@@ -118,6 +118,20 @@ Sistem sahibi (👔, dükkân seçimi gerekmez, yalnız merkez sunucu):
 | PATCH | `/platform/businesses/:id` | `{ status, plan, subscriptionUntil, extendDays, adminNote, isActive, directoryVisible, features }` — `features: { corel?, network?, directory? }` (yalnız gönderilenler değişir; bilinmeyen ad 400) |
 | POST | `/platform/businesses/:id/approve` | Onayla (deneme süresi yazılır) |
 | CRUD | `/platform/labels` | İş kolu etiketleri |
+| GET/POST/PATCH/DELETE | `/platform/plans[/:id]` | Paketler: `{ key, name, description, maxBranches, maxEmployees, maxDevices (null=sınırsız), features, durationDays, priceText, isActive, sortOrder }`; kullanılan paket silinemez (409) |
+| GET / PUT | `/platform/license` | Kurulum lisansı durumu / `{ key }` ("" kaldırır; geçersiz imza 400). Salt okunurken de çalışır |
+| GET / PATCH | `/platform/branding` | Ürün adı, logo, destek iletişimi (beyaz etiket) |
+| GET | `/branding` | Herkese açık marka bilgisi (giriş ekranı) |
+| GET | `/platform/limits` | Bütün ana işletmelerin limit/kullanım/aşım özeti |
+| GET / PATCH | `/platform/businesses/:id/limits` | `{ limits: { branches?, employees?, devices? } }`: sayı, `null` (sınırsız) ya da `"plan"` (özel değeri kaldır) |
+| GET / DELETE | `/platform/businesses/:id/sessions[/:sessionId]` | İşletmenin açık cihazları / bir oturumu ya da (id'siz) hepsini kapat |
+| GET | `/shops/:id/account` | İşletmenin paketi, limitleri, kullanımı, kalan hakları (yönetici) |
+| POST | `/shops/:id/branches` | `{ name, copyCatalog?, copySettings? }` şube aç (ana işletmenin yöneticisi; limit dolunca 409) |
+| GET / DELETE | `/shops/:id/sessions[/:sessionId]` | İşletmenin açık cihazları ve kapatma (ana işletme yöneticisi) |
+| GET / DELETE | `/auth/sessions[/:sessionId]` | Cihazlarım: kendi oturumları; id'siz DELETE bu cihaz dışındakileri kapatır |
+| POST | `/auth/logout` | `{ refreshToken }` bu cihazın oturumunu kapatır |
+
+Giriş (`POST /auth/login`) cihaz limiti doluysa **409 `DEVICE_LIMIT`** ve `details.sessions[]` döner; aynı istek `revokeSessionIds[]` / `revokeOwnOthers` ile tekrarlanır. Limit dolunca ekleme **409 `LIMIT_REACHED`** (`details: { key, limit, used }`); lisans salt okunurken yazma **403 `LICENSE_READ_ONLY`**, işletme sayısı aşımı **403 `LICENSE_LIMIT`**.
 | CRUD | `/platform/machine-types`, `POST /platform/machine-types/:id/sizes`, `PATCH/DELETE /platform/machine-type-sizes/:sizeId` | Makine türü ağacı ve standart ebatlar |
 | GET / POST | `/system/cache`, `/system/cache/flush` | Önbellek durumu / temizleme |
 

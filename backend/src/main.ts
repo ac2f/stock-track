@@ -16,6 +16,7 @@ import { RateLimitGuard } from './common/cache/rate-limit';
 import { trustProxy } from './common/http/trust-proxy';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { LicenseGuard } from './modules/licensing/license.guard';
 import { shopContextMiddleware } from './common/shop/shop-context.middleware';
 import { installShopScope } from './common/shop/shop-scope.typeorm';
 import { ShopAccessGuard } from './modules/shops/shop-access.guard';
@@ -170,6 +171,8 @@ async function bootstrap(): Promise<void> {
     app.get(RateLimitGuard),
     new RolesGuard(reflector),
     new ShopAccessGuard(reflector, app.get(ShopAccessService)),
+    // Lisans süresi dolmuş / zorunlu lisans yok: yazma istekleri reddedilir (salt okunur).
+    app.get(LicenseGuard),
     // Yerel sunucuda yalnız merkezde yapılabilen işlemler 409 döner.
     new PrimaryOnlyGuard(reflector, sync.role),
   );

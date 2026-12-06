@@ -15,6 +15,7 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { fullPermissions } from '../../common/shop/shop-permissions';
 import { seedShopDefaults } from '../../database/seed';
 import { AuthResult, AuthService } from '../auth/auth.service';
+import { LicenseService } from '../licensing/license.service';
 import { GeoService } from '../geo/geo.service';
 import { ShopMember } from '../shops/entities/shop-member.entity';
 import { Shop } from '../shops/entities/shop.entity';
@@ -68,6 +69,7 @@ export class RegistrationService {
     private readonly labels: LabelsService,
     private readonly auth: AuthService,
     private readonly events: EventEmitter2,
+    private readonly license: LicenseService,
   ) {}
 
   async register(dto: RegisterBusinessDto): Promise<RegistrationResult> {
@@ -95,6 +97,8 @@ export class RegistrationService {
     let shopId = '';
     try {
       await this.dataSource.transaction(async (m) => {
+        // Kurulum lisansının işletme sayısı (kilitli sayım: aynı anda iki kayıt sınırı aşamaz).
+        await this.license.assertCanAddBusiness(m);
         const user = await m.save(
           m.create(User, {
             fullName: dto.ownerName,

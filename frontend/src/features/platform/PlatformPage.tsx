@@ -3,15 +3,19 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { BusinessesTab } from './BusinessesTab';
 import { LabelsTab } from './LabelsTab';
 import { MachineTypesTab } from './MachineTypesTab';
+import { LicenseTab } from './LicenseTab';
+import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
 
-type Tab = 'businesses' | 'labels' | 'machines' | 'settings';
+type Tab = 'businesses' | 'plans' | 'labels' | 'machines' | 'settings' | 'license';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
+  { id: 'plans', label: '📦 Paketler' },
   { id: 'labels', label: '🏷️ İş kolu etiketleri' },
   { id: 'machines', label: '⚙️ Makine türleri' },
   { id: 'settings', label: '🛠️ Kayıt ve sistem' },
+  { id: 'license', label: '🔑 Lisans ve marka' },
 ];
 
 /**
@@ -20,7 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
  * türlerini (alt kategoriler, standart ebatlar) tanımlayın.
  */
 export function PlatformPage() {
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'labels', 'machines', 'settings']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'plans', 'labels', 'machines', 'settings', 'license']);
   return (
     <div>
       <PageHeader
@@ -44,9 +48,11 @@ export function PlatformPage() {
         ))}
       </div>
       {tab === 'businesses' && <BusinessesTab />}
+      {tab === 'plans' && <PlansTab />}
       {tab === 'labels' && <LabelsTab />}
       {tab === 'machines' && <MachineTypesTab />}
       {tab === 'settings' && <PlatformSettingsTab />}
+      {tab === 'license' && <LicenseTab />}
     </div>
   );
 }

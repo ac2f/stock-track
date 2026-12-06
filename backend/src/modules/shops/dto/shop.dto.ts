@@ -32,6 +32,11 @@ export class CreateShopDto {
   @IsOptional()
   @IsBoolean()
   copySettings?: boolean;
+
+  /** Verilirse bu işletmenin şubesi (alt işletme) olarak açılır. */
+  @IsOptional()
+  @IsUUID()
+  parentShopId?: string;
 }
 
 export class UpdateShopDto {

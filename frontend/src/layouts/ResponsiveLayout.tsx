@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
@@ -555,6 +555,9 @@ function UserMenu({
               ) : (
                 <span />
               )}
+              <Link to="/devices" className="btn-secondary btn-sm col-span-2 text-center" onClick={() => setOpen(false)}>
+                💻 Cihazlarım
+              </Link>
               <button className="btn-danger-soft btn-sm col-span-2" onClick={logout}>
                 Çıkış yap
               </button>

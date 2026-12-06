@@ -26,6 +26,8 @@ export const CacheGroup = {
   DIRECTORY: 'directory',
   /** Platform ayarları, etiket ve makine türü tanımları. */
   PLATFORM: 'platform',
+  /** Oturum (cihaz) kayıtları: access token'daki oturumun iptal edilip edilmediği. */
+  SESSIONS: 'sessions',
 } as const;
 
 export type CacheGroupName = (typeof CacheGroup)[keyof typeof CacheGroup];
@@ -53,6 +55,8 @@ export const GLOBAL_TABLE_GROUPS: Record<string, readonly string[]> = {
   machine_types: [CacheGroup.DIRECTORY, CacheGroup.PLATFORM],
   machine_type_sizes: [CacheGroup.DIRECTORY, CacheGroup.PLATFORM],
   system_settings: [CacheGroup.PLATFORM],
+  plans: [CacheGroup.PLATFORM],
+  user_sessions: [CacheGroup.SESSIONS],
 };
 
 /**

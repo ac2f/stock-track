@@ -20,6 +20,8 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import { SHOP_FEATURES } from '../../lib/shop';
 import type { ShopFeatureKey } from '../../types';
 import { PagePlaceholderError } from '../directory/parts';
+import { fetchLimitsOverview, type BusinessLimitRow } from '../../api/licensing.api';
+import { LimitBadges, LimitsPanel } from './LimitsPanel';
 
 const STATUS: Record<BusinessStatus, { label: string; cls: string }> = {
   pending: { label: 'Onay bekliyor', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
@@ -39,6 +41,11 @@ export function BusinessesTab() {
   const [pageSize, setPageSize] = useState(20);
   const q = useDebounced(search.trim(), 350);
   const labels = useQuery({ queryKey: ['platform', 'labels'], queryFn: fetchLabelsAdmin, staleTime: 60_000 });
+
+  // Limit ve kullanım özeti (ana işletme başına); şubeler ana işletmeyle birlikte sayılır.
+  const limitRows = useQuery({ queryKey: ['platform', 'limits'], queryFn: fetchLimitsOverview, refetchInterval: 60_000 });
+  const limitsById = new Map((limitRows.data ?? []).map((r) => [r.shopId, r]));
+  const overCount = (limitRows.data ?? []).filter((r) => r.over.length > 0).length;
 
   const stats = useQuery({ queryKey: ['platform', 'stats'], queryFn: fetchPlatformStats, refetchInterval: 60_000 });
   const list = useQuery({
@@ -69,6 +76,11 @@ export function BusinessesTab() {
 
   return (
     <div className="space-y-4">
+      {overCount > 0 && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" role="status">
+          ⚠ {overCount} işletmenin kullanımı limitini aşıyor (kırmızı rozet). Var olan kayıtlar silinmez; yalnız yeni ekleme engellenir.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => (
           <button
@@ -130,7 +142,7 @@ export function BusinessesTab() {
       {list.data?.items.length === 0 && <EmptyState icon="🏭" title="Bu süzgeçle işletme yok" />}
       <div className="space-y-3">
         {list.data?.items.map((b) => (
-          <BusinessCard key={b.id} b={b} onChanged={refresh} />
+          <BusinessCard key={b.id} b={b} limits={limitsById.get(b.id)} onChanged={refresh} />
         ))}
       </div>
       {list.data && list.data.meta.total > 0 && (
@@ -150,7 +162,7 @@ export function BusinessesTab() {
   );
 }
 
-function BusinessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => void }) {
+function BusinessCard({ b, limits, onChanged }: { b: BusinessRow; limits: BusinessLimitRow | undefined; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [until, setUntil] = useState(b.subscriptionUntil ?? '');
   const [plan, setPlan] = useState(b.plan);
@@ -212,6 +224,7 @@ function BusinessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => void 
           </p>
         </div>
       </div>
+      <LimitBadges row={limits} />
       {b.labels.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {b.labels.map((l) => (
@@ -292,6 +305,8 @@ function BusinessCard({ b, onChanged }: { b: BusinessRow; onChanged: () => void 
             />
             Rehberde göster
           </label>
+
+          {limits && <LimitsPanel row={limits} />}
 
           {/* Bu işletmenin kullanabileceği hizmetler: yalnız siz açıp kapatırsınız; işletme kendisi açamaz. */}
           <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">

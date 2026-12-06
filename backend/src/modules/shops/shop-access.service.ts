@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,6 +20,7 @@ import { CacheService } from '../../common/cache/cache.service';
 import { ShopMember } from './entities/shop-member.entity';
 import { Shop, ShopStatus } from './entities/shop.entity';
 import { CatalogMode, normalizeCatalogMode, rememberCatalogMode } from '../../common/shop/catalog-mode';
+import { LicenseService } from '../licensing/license.service';
 
 /** Bir kullanıcının bir dükkândaki çözülmüş erişimi. */
 export interface ShopAccessInfo {
@@ -81,7 +83,13 @@ export class ShopAccessService {
     @InjectRepository(Shop) private readonly shops: Repository<Shop>,
     @InjectRepository(ShopMember) private readonly members: Repository<ShopMember>,
     private readonly cache: CacheService,
+    @Optional() private readonly license?: LicenseService,
   ) {}
+
+  /** Kurulum lisansının izin vermediği özellikler kapanır (önbellek sonrası: lisans değişince hemen geçerli). */
+  private mask(features: ShopFeatures): ShopFeatures {
+    return this.license ? this.license.maskFeatures(features) : features;
+  }
 
   static isOwner(actor: ShopActor): boolean {
     return actor.role === UserRole.OWNER;
@@ -110,7 +118,7 @@ export class ShopAccessService {
       await this.cache.invalidateMany(Object.values(CacheGroup).map((g) => [info.shopId, g] as const));
     }
     // "Süresi doldu mu" günün saatine bağlıdır: önbellekte değil, her istekte hesaplanır.
-    return { ...info, expired: isExpired(info.subscriptionUntil) };
+    return { ...info, expired: isExpired(info.subscriptionUntil), features: this.mask(info.features) };
   }
 
   private async resolveUncached(actor: ShopActor, shopId: string): Promise<ShopAccessInfo> {
@@ -139,12 +147,13 @@ export class ShopAccessService {
    */
   async featuresOf(shopId: string): Promise<ShopFeatures> {
     if (!ShopContext.isUuid(shopId)) return resolveFeatures({ corel: false, network: false, directory: false, trade: false });
-    return this.cache.wrap(GLOBAL_SCOPE, CacheGroup.ACCESS, `features:${shopId}`, 300, async () => {
+    const features = await this.cache.wrap(GLOBAL_SCOPE, CacheGroup.ACCESS, `features:${shopId}`, 300, async () => {
       const shop = await this.shops.findOne({ where: { id: shopId } });
       return shop && shop.isActive && shop.status === 'active'
         ? resolveFeatures(shop.features)
         : resolveFeatures({ corel: false, network: false, directory: false, trade: false });
     });
+    return this.mask(features);
   }
 
   /** Kullanıcının girebildiği dükkânlar (sistem sahibi: hepsi). */
@@ -162,7 +171,7 @@ export class ShopAccessService {
         isAdmin: true,
         permissions: fullPermissions(),
         // Sistem sahibi her özelliği kullanabilir; işletmeye ne açıldığını Platform ekranında görür.
-        features: allFeatures(),
+        features: this.mask(allFeatures()),
         catalogMode: normalizeCatalogMode(s.catalogMode),
       }));
     }
@@ -183,7 +192,7 @@ export class ShopAccessService {
         expired: isExpired(m.shop!.subscriptionUntil),
         isAdmin: m.isAdmin,
         permissions: normalizePermissions(m.permissions),
-        features: resolveFeatures(m.shop!.features),
+        features: this.mask(resolveFeatures(m.shop!.features)),
         catalogMode: normalizeCatalogMode(m.shop!.catalogMode),
       }));
   }

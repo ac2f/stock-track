@@ -21,6 +21,7 @@ const ProcessingQueuePage = lazyPage(
   'ProcessingQueuePage',
 );
 const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'PortalPage');
+const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
 const PaymentsPage = lazyPage(() => import('./features/payments/PaymentsPage'), 'PaymentsPage');
 const BankReconciliationPage = lazyPage(
@@ -266,6 +267,7 @@ export default function App() {
             </TeamGate>
           }
         />
+        <Route path="/devices" element={<DevicesPage />} />
         <Route path="/employees" element={<Navigate to="/team" replace />} />
         <Route
           path="/expenses"

@@ -31,6 +31,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { BackupsModule } from './modules/backups/backups.module';
 import { CorelModule } from './modules/corel/corel.module';
 import { ShopsModule } from './modules/shops/shops.module';
+import { LicensingModule } from './modules/licensing/licensing.module';
 import { GeoModule } from './modules/geo/geo.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { ShopTransfersModule } from './modules/shop-transfers/shop-transfers.module';
@@ -60,6 +61,7 @@ import { HealthController } from './health.controller';
     CacheModule,
 
     // İş modülleri (bounded contexts).
+    LicensingModule,
     ShopsModule,
     GeoModule,
     PlatformModule,

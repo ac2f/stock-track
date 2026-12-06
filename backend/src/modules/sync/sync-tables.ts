@@ -16,6 +16,8 @@ export const NO_CAPTURE_TABLES = new Set([
   'idempotency_keys',
   // İşletme sayaçları (stok kodu sırası): her sunucu kendi sırasını tutar, günlüğe yazılmaz.
   'shop_counters',
+  // Oturum (cihaz) kayıtları: her sunucu kendi oturumlarını tutar; cihaz limiti yalnız merkezde sayılır.
+  'user_sessions',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).
