@@ -26,7 +26,8 @@ export interface Section {
  * yazdırılan/indirilen aynı içeriktir.
  */
 export interface DocModel {
-  business: ResolvedBusiness;
+  /** `logoPng`: onaylı işletme logosu (512×512 PNG); varsa başlıkta gösterilir. */
+  business: ResolvedBusiness & { logoPng?: Buffer | null };
   docTitle: string;
   pageTitle: string;
   meta: [string, string][];

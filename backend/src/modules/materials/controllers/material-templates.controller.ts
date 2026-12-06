@@ -8,7 +8,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CreateMaterialTemplateDto } from '../dto/create-material-template.dto';
 import {
@@ -22,6 +24,7 @@ import { TemplateCommunityService } from '../services/template-community.service
 import { CommunityTemplateQueryDto } from '../dto/community-template-query.dto';
 import { Cached } from '../../../common/cache/cached.decorator';
 import { CacheGroup } from '../../../common/cache/cache.groups';
+import { CatalogApprovalGate, pendingResponse } from '../services/catalog-approval.service';
 
 @ApiTags('material-templates')
 @ApiBearerAuth()
@@ -31,11 +34,20 @@ export class MaterialTemplatesController {
   constructor(
     private readonly templatesService: MaterialTemplatesService,
     private readonly communityService: TemplateCommunityService,
+    private readonly approval: CatalogApprovalGate,
   ) {}
 
-  // Şablon tanımı kataloğu yönetir → Sahip yetkisi.
+  /**
+   * Şablon tanımı kataloğu yönetir. Ayrıntılı katalog kipinde (sistem sahibi hariç) onaya gider:
+   * denetimler (aynı özellikte tür var mı, marka bu türün mü …) önce yapılır, geçerliyse 202 + talep.
+   */
   @Post()
-  create(@Body() dto: CreateMaterialTemplateDto) {
+  async create(@Body() dto: CreateMaterialTemplateDto, @Res({ passthrough: true }) res: Response) {
+    if (await this.approval.required()) {
+      await this.templatesService.validateCreate(dto);
+      res.status(202);
+      return pendingResponse(await this.approval.submitTemplateCreate(dto, await this.templatesService.describe(dto)));
+    }
     return this.templatesService.create(dto);
   }
 
@@ -78,15 +90,36 @@ export class MaterialTemplatesController {
 
   /** Kopyaları bu türe birleştirir (stok kalemleri taşınır, silinmez). */
   @Post(':id/merge')
-  merge(
+  async merge(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: MergeMaterialTemplatesDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
+    // Birleştirme kopyaları siler: ayrıntılı kipte silme gibi onaya gider.
+    if (await this.approval.required()) {
+      const { target, sources } = await this.templatesService.mergeParts(id, dto.sourceIds);
+      if (sources.length) {
+        res.status(202);
+        return pendingResponse(
+          await this.approval.submitTemplateMerge(target, sources),
+          'Birleştirme sistem yöneticisinin onayına gönderildi. Onaylanana dek ürün türleri olduğu gibi durur.',
+        );
+      }
+    }
     return this.templatesService.merge(id, dto.sourceIds);
   }
 
+  /** Ayrıntılı kipte silme onaya gider; onaylanana dek ürün türü durur. */
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
+    if (await this.approval.required()) {
+      const template = await this.templatesService.findOne(id);
+      res.status(202);
+      return pendingResponse(
+        await this.approval.submitTemplateDelete(template, await this.templatesService.plateCount(id)),
+        `"${template.name}" ürün türünün silinmesi sistem yöneticisinin onayına gönderildi. Onaylanana dek durur.`,
+      );
+    }
     return this.templatesService.remove(id);
   }
 }

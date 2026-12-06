@@ -21,6 +21,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { PERMISSION_PRESETS, SHOP_MODULES, emptyPermissions } from '../../lib/shop';
 import type { ShopModule, ShopPermissions } from '../../types';
+import { AccountPanel, MySessionsCard } from './AccountPanel';
 
 const errText = (e: unknown) =>
   ((e as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message as string) ??
@@ -181,6 +182,8 @@ export function TeamPage() {
         </div>
       )}
 
+      {current && <AccountPanel key={`acc-${current.id}`} shopId={current.id} />}
+
       {current && (
         <ShopPanel
           key={current.id}
@@ -189,6 +192,8 @@ export function TeamPage() {
           onStartedAdding={() => setAddRequest(false)}
         />
       )}
+
+      <MySessionsCard />
 
       {isOwner && <AccountsSection />}
     </div>

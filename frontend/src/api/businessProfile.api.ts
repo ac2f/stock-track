@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { CatalogMode, ShopStatus } from '../types';
+import type { ChangeRequest } from './changeRequests.api';
 
 export interface BusinessProfile {
   id: string;
@@ -24,6 +25,8 @@ export interface BusinessProfile {
   plan: string;
   subscriptionUntil: string | null;
   missingForDirectory: string[];
+  /** Onay bekleyen işletme bilgisi talebi; onaylanana dek yukarıdaki ESKİ bilgiler geçerlidir. */
+  pendingChange?: ChangeRequest | null;
 }
 
 export type BusinessProfilePatch = Partial<

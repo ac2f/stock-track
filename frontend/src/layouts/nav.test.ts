@@ -51,3 +51,13 @@ describe('menü', () => {
     expect(none).toEqual(['/help']);
   });
 });
+
+describe('gelen talepler menüsü', () => {
+  it('özellik kapalıysa ya da teklif/müşteri alanı görülmüyorsa menüde yoktur', () => {
+    const has = (groups: ReturnType<typeof visibleNav>) => groups.flatMap((g) => g.items).some((i) => i.to === '/customer-requests');
+    expect(has(visibleNav((m) => m === 'quotes', false))).toBe(true);
+    expect(has(visibleNav((m) => m === 'customers', false))).toBe(true);
+    expect(has(visibleNav((m) => m === 'stock', false))).toBe(false);
+    expect(has(visibleNav(() => true, true, 1, false, (f) => f !== 'customerRequests'))).toBe(false);
+  });
+});

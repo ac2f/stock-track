@@ -83,6 +83,13 @@ export class MaterialCategoriesService {
     return `${slug}-${Date.now()}`;
   }
 
+  /** Ada göre (büyük/küçük harf, boşluk farkı yok sayılarak) bulur; yoksa null — hiçbir şey açmaz. */
+  async findByName(name: string): Promise<MaterialCategoryEntity | null> {
+    const key = normalizeName(name);
+    if (!key) return null;
+    return (await this.findAll()).find((c) => normalizeName(c.name) === key) ?? null;
+  }
+
   findAll(): Promise<MaterialCategoryEntity[]> {
     return this.categoriesRepo.find({ order: { name: 'ASC' } });
   }
@@ -108,6 +115,12 @@ export class MaterialCategoriesService {
   }
 
   async remove(id: string): Promise<void> {
+    const category = await this.assertRemovable(id);
+    await this.categoriesRepo.softRemove(category);
+  }
+
+  /** Silinebilir mi (kullanan ürün türü yok)? Onaya göndermeden önce de denetlenir. */
+  async assertRemovable(id: string): Promise<MaterialCategoryEntity> {
     const category = await this.findOne(id);
     const inUse = await this.templatesRepo.count({
       where: { categoryId: id },
@@ -117,6 +130,6 @@ export class MaterialCategoriesService {
         'Bu malzeme türünü kullanan şablonlar var; önce onları taşıyın veya silin.',
       );
     }
-    await this.categoriesRepo.softRemove(category);
+    return category;
   }
 }

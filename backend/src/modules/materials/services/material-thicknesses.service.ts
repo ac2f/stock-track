@@ -34,16 +34,19 @@ export class MaterialThicknessesService {
     categoryId: string,
     valueMm: number,
   ): Promise<MaterialThickness> {
-    const key = normalizeNumber(valueMm);
-    const existing = (await this.findAll(categoryId)).find(
-      (t) => normalizeNumber(t.valueMm) === key,
-    );
+    const existing = await this.findByValue(categoryId, valueMm);
     if (existing) return existing;
     return this.thicknessesRepo.save(
       this.thicknessesRepo.create({ categoryId, valueMm }),
     );
   }
 
+
+  /** Değere göre bulur; yoksa null (hiçbir şey açmaz). */
+  async findByValue(categoryId: string, valueMm: number): Promise<MaterialThickness | null> {
+    const key = normalizeNumber(valueMm);
+    return (await this.findAll(categoryId)).find((t) => normalizeNumber(t.valueMm) === key) ?? null;
+  }
 
   findAll(categoryId?: string): Promise<MaterialThickness[]> {
     return this.thicknessesRepo.find({

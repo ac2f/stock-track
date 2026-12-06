@@ -1,5 +1,6 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { customerRequests } from '../api/customerRequests.api';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { useDensity } from '../context/DensityContext';
@@ -59,6 +60,18 @@ function usePendingTransferCount(enabled: boolean, shopId?: string): number {
   return data?.awaitingMe ?? 0;
 }
 
+/** Gelen müşteri talepleri ve bağlanma istekleri (menü rozeti). */
+function useIncomingCount(enabled: boolean, shopId?: string): number {
+  const { data } = useQuery({
+    queryKey: ['customer-requests', 'summary', shopId],
+    queryFn: customerRequests.summary,
+    enabled,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  return data?.total ?? 0;
+}
+
 /**
  * Mobil öncelikli kabuk:
  *  - Mobil: üstte sade başlık, altta dört ana öğe + "Menü" (bütün ekranlar
@@ -79,7 +92,8 @@ export function ResponsiveLayout() {
   const queueCount = useQueueCount(can('processing'));
   const tradeOn = hasFeature('trade') && (can('sales') || can('purchases'));
   const transferCount = usePendingTransferCount(tradeOn, shop?.id);
-  const badges: Record<string, number> = { '/queue': queueCount, '/shop-transfers': transferCount };
+  const incomingCount = useIncomingCount(hasFeature('customerRequests') && (can('quotes') || can('customers')), shop?.id);
+  const badges: Record<string, number> = { '/queue': queueCount, '/shop-transfers': transferCount, '/customer-requests': incomingCount };
 
   useGlobalShortcuts({
     openPalette: () => setPaletteOpen(true),
@@ -555,6 +569,9 @@ function UserMenu({
               ) : (
                 <span />
               )}
+              <Link to="/devices" className="btn-secondary btn-sm col-span-2 text-center" onClick={() => setOpen(false)}>
+                💻 Cihazlarım
+              </Link>
               <button className="btn-danger-soft btn-sm col-span-2" onClick={logout}>
                 Çıkış yap
               </button>

@@ -15,6 +15,8 @@ const NOT_SHOP_RECORDS: Record<string, string[]> = {
   suppliers: ['linked_shop_id'],
   idempotency_keys: ['user_id'],
   machines: ['size_id'],
+  // müşteri hesabı (sektör dışı, dükkâna bağlı değil)
+  quote_requests: ['account_id'],
   replica_outbox: ['resolved_by_id', 'user_id'],
   shop_stock_shares: ['ref_id'],
   sync_changes: ['row_id'],

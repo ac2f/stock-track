@@ -56,6 +56,21 @@ export class Shop extends BaseEntity {
   @Column({ type: 'jsonb', default: () => "'{}'" })
   features: Partial<Record<string, boolean>>;
 
+  /**
+   * Bu dükkân bir işletmenin ŞUBESİ ise ana dükkânı (alt işletme). Boşsa işletmenin kendisidir (ana dükkân).
+   * Limitler (şube, çalışan, cihaz) ana dükkân ve şubelerinin toplamına uygulanır (bkz. common/licensing/limits.ts).
+   */
+  @Index()
+  @Column({ name: 'parent_shop_id', type: 'uuid', nullable: true })
+  parentShopId?: string | null;
+
+  /**
+   * İşletmeye özel limitler (paketin limitini ezer): { branches?, employees?, devices? }; anahtar yoksa paketten,
+   * null ise sınırsız. Yalnız sistem sahibi yazar. Şubede kullanılmaz (ana dükkânınki geçer).
+   */
+  @Column({ type: 'jsonb', default: () => "'{}'" })
+  limits: Partial<Record<string, number | null>>;
+
   // ── İşletme profili (rehberde görünür) ───────────────────────────────
 
   @Column({ name: 'legal_name', type: 'varchar', length: 160, nullable: true })

@@ -1,0 +1,727 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { createHash } from 'crypto';
+import { DataSource } from 'typeorm';
+import { buildPaginatedResult, PaginatedResult } from '../../../common/dto/paginated-result';
+import { QuoteStatus } from '../../../common/enums/quote-status.enum';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
+import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
+import { QuotesService } from '../../quotes/services/quotes.service';
+import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../attachment.util';
+import { CreateQuoteRequestDto, RequestLinkDto } from '../dto/customer-account.dto';
+import { CustomerAccountLink } from '../entities/customer-account-link.entity';
+import { CustomerAccount } from '../entities/customer-account.entity';
+import { CustomerQuoteAction, CustomerQuoteActionKind } from '../entities/customer-quote-action.entity';
+import { QuoteRequestAttachment } from '../entities/quote-request-attachment.entity';
+import { OPEN_REQUEST_STATUSES, QuoteRequest } from '../entities/quote-request.entity';
+import {
+  linkedRecordSql,
+  requestQuoteSql,
+  shopOpenSql,
+  visibleQuoteSql,
+} from './customer-access.sql';
+
+/** Bir müşterinin bir işletmede aynı anda açık tutabileceği talep sayısı (kötüye kullanım sınırı). */
+export const MAX_OPEN_REQUESTS_PER_SHOP = 5;
+/** Toplam açık talep sınırı. */
+export const MAX_OPEN_REQUESTS_TOTAL = 30;
+
+/** Bildirim olayı: işletmenin Telegram grubuna (satış konusu) gider. */
+export interface CustomerPortalActivityEvent {
+  shopId: string;
+  subject: string;
+  body: string;
+  relatedId?: string;
+}
+
+export interface PanelShop {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  province: string | null;
+  district: string | null;
+}
+
+export const hashInviteCode = (code: string): string =>
+  createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
+
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+
+/** Ham UPDATE/DELETE … RETURNING sonucu ([satırlar, sayı]) → etkilenen satır sayısı. */
+export function affectedRows(res: unknown): number {
+  if (Array.isArray(res) && res.length === 2 && Array.isArray(res[0]) && typeof res[1] === 'number') return res[1];
+  return Array.isArray(res) ? res.length : 0;
+}
+
+/**
+ * Müşteri panelinin bütün okuma/yazmaları. Her yöntem ETKİN bir müşteri hesabı alır (controller
+ * `requireActive` ile çözer) ve yalnız o hesaba ait/açık veriyi döndürür. İşletme verisi yalnız
+ * müşteriye açık alanlarla gider: maliyet, alış, tedarikçi, iç not, kâr, personel bilgisi hiçbir
+ * yanıtta yoktur (alan listesi burada açıkça yazılır, varlık nesnesi olduğu gibi dönmez).
+ */
+@Injectable()
+export class CustomerPanelService {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly quotes: QuotesService,
+    private readonly ledger: LedgerService,
+    private readonly events: EventEmitter2,
+  ) {}
+
+  // ── İşletme rehberi (müşteri görünümü) ─────────────────────────────
+
+  /**
+   * Talep gönderilebilecek işletmeler: rehberde görünen, müşteri talebi özelliği açık işletmeler.
+   * Müşterinin ilçesi/ili önce gelir. Yalnız işletmenin rehber profilinde yayımladığı bilgiler.
+   */
+  async directory(
+    acc: CustomerAccount,
+    q: { search?: string; province?: string; district?: string; labelId?: string; page: number; limit: number },
+  ): Promise<PaginatedResult<PanelShop & { description: string | null; website: string | null; labels: string[] }>> {
+    const params: unknown[] = [];
+    const add = (v: unknown) => (params.push(v), `$${params.length}`);
+    const where = [
+      shopOpenSql('s'),
+      's.directory_visible',
+      `COALESCE((s.features ->> 'directory')::boolean, true)`,
+    ];
+    if (q.province) where.push(`${sqlFold('s.province')} = ${add(foldTr(q.province))}`);
+    if (q.district) where.push(`${sqlFold('s.district')} = ${add(foldTr(q.district))}`);
+    if (q.labelId) where.push(`EXISTS (SELECT 1 FROM shop_labels sl WHERE sl.shop_id = s.id AND sl.label_id = ${add(q.labelId)}::uuid)`);
+    for (const w of foldedWords(q.search)) {
+      const p = add(`%${w}%`);
+      where.push(
+        `(${sqlFold('s.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.description')} LIKE ${p} ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM shop_labels sl JOIN business_labels bl ON bl.id = sl.label_id AND bl.deleted_at IS NULL
+                      WHERE sl.shop_id = s.id AND ${sqlFold('bl.name')} LIKE ${p} ESCAPE '\\'))`,
+      );
+    }
+    const cond = where.join(' AND ');
+    const [{ n }] = await this.dataSource.query(`SELECT COUNT(*)::int AS n FROM shops s WHERE ${cond}`, params);
+    const rank = [
+      `(${sqlFold('s.district')} = ${add(foldTr(acc.district))} AND ${sqlFold('s.province')} = ${add(foldTr(acc.province))}) DESC`,
+      `(${sqlFold('s.province')} = ${add(foldTr(acc.province))}) DESC`,
+      sqlFold('s.name'),
+    ];
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT s.id, s.name, s.description, s.province, s.district, s.phone, s.email, s.website,
+              COALESCE((SELECT array_agg(bl.name ORDER BY bl.sort_order, bl.name) FROM shop_labels sl
+                          JOIN business_labels bl ON bl.id = sl.label_id AND bl.deleted_at IS NULL AND bl.is_active
+                         WHERE sl.shop_id = s.id), '{}') AS labels
+         FROM shops s WHERE ${cond}
+        ORDER BY ${rank.join(', ')}
+        LIMIT ${add(q.limit)} OFFSET ${add((q.page - 1) * q.limit)}`,
+      params,
+    );
+    return buildPaginatedResult(
+      rows.map((r) => ({
+        ...this.shopView(r),
+        description: (r.description as string) ?? null,
+        website: (r.website as string) ?? null,
+        labels: (r.labels as string[]) ?? [],
+      })),
+      n,
+      q.page,
+      q.limit,
+    );
+  }
+
+  // ── Teklif talepleri ───────────────────────────────────────────────
+
+  async createRequest(acc: CustomerAccount, email: string, dto: CreateQuoteRequestDto) {
+    await this.assertCanRequest(acc, dto.shopId);
+    const [{ shop, total }] = await this.dataSource.query(
+      `SELECT COUNT(*) FILTER (WHERE shop_id = $2)::int AS shop, COUNT(*)::int AS total
+         FROM quote_requests WHERE account_id = $1 AND deleted_at IS NULL AND status = ANY($3)`,
+      [acc.id, dto.shopId, OPEN_REQUEST_STATUSES],
+    );
+    if (shop >= MAX_OPEN_REQUESTS_PER_SHOP) {
+      throw new ConflictException(
+        `Bu işletmede yanıt bekleyen ${MAX_OPEN_REQUESTS_PER_SHOP} talebiniz var. Yanıtlanmasını bekleyin ya da birini iptal edin.`,
+      );
+    }
+    if (total >= MAX_OPEN_REQUESTS_TOTAL) {
+      throw new ConflictException('Yanıt bekleyen talep sayınız sınıra ulaştı. Eski taleplerinizi iptal edin.');
+    }
+    // Fatura bilgisi yalnız müşteri bu talepte paylaşmayı seçtiyse kopyalanır.
+    const billing = dto.shareBilling
+      ? await this.dataSource.query(`SELECT tax_id, tax_office FROM customer_accounts WHERE id = $1`, [acc.id])
+      : [];
+    const saved = await ShopContext.forShop(dto.shopId, () =>
+      this.dataSource.getRepository(QuoteRequest).save(
+        this.dataSource.getRepository(QuoteRequest).create({
+          accountId: acc.id,
+          title: dto.title,
+          description: dto.description,
+          widthMm: dto.widthMm ?? null,
+          heightMm: dto.heightMm ?? null,
+          quantity: dto.quantity ?? 1,
+          materialPreference: dto.materialPreference ?? null,
+          neededBy: dto.neededBy ? dto.neededBy.slice(0, 10) : null,
+          contactName: acc.fullName,
+          companyName: acc.companyName ?? null,
+          contactPhone: acc.phone,
+          contactEmail: email,
+          province: acc.province,
+          district: acc.district,
+          shareBilling: !!dto.shareBilling,
+          taxId: dto.shareBilling ? billing[0]?.tax_id ?? null : null,
+          taxOffice: dto.shareBilling ? billing[0]?.tax_office ?? null : null,
+          status: 'new',
+        }),
+      ),
+    );
+    this.notify({
+      shopId: dto.shopId,
+      subject: 'Yeni müşteri talebi',
+      body: `${acc.companyName || acc.fullName} (${acc.district}/${acc.province}) teklif istedi: ${dto.title}`,
+      relatedId: saved.id,
+    });
+    return this.getRequest(acc, saved.id);
+  }
+
+  async listRequests(acc: CustomerAccount) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT r.id, r.title, r.description, r.status, r.created_at, r.seen_at, r.decided_at, r.decline_reason,
+              r.quantity, r.width_mm, r.height_mm, r.material_preference, r.needed_by, r.attachment_count,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district,
+              q.id AS quote_id, q.quote_no, q.status AS quote_status, q.total AS quote_total, q.currency AS quote_currency
+         FROM quote_requests r
+         JOIN shops s ON s.id = r.shop_id
+         LEFT JOIN quotes q ON q.id = r.quote_id AND q.shop_id = r.shop_id AND q.deleted_at IS NULL
+        WHERE r.account_id = $1 AND r.deleted_at IS NULL AND ${shopOpenSql('s')}
+        ORDER BY r.created_at DESC LIMIT 200`,
+      [acc.id],
+    );
+    return rows.map((r) => this.requestView(r));
+  }
+
+  async getRequest(acc: CustomerAccount, id: string) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT r.id, r.title, r.description, r.status, r.created_at, r.seen_at, r.decided_at, r.decline_reason,
+              r.quantity, r.width_mm, r.height_mm, r.material_preference, r.needed_by, r.attachment_count,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district,
+              q.id AS quote_id, q.quote_no, q.status AS quote_status, q.total AS quote_total, q.currency AS quote_currency
+         FROM quote_requests r
+         JOIN shops s ON s.id = r.shop_id
+         LEFT JOIN quotes q ON q.id = r.quote_id AND q.shop_id = r.shop_id AND q.deleted_at IS NULL
+        WHERE r.id = $1 AND r.account_id = $2 AND r.deleted_at IS NULL AND ${shopOpenSql('s')}`,
+      [id, acc.id],
+    );
+    // Başka hesabın talebi "bulunamadı" ile aynı yanıtı alır (var olduğu sızmasın).
+    if (!rows.length) throw new NotFoundException('Talep bulunamadı.');
+    const attachments: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT id, file_name, mime_type, size_bytes, created_at FROM quote_request_attachments
+        WHERE request_id = $1 AND account_id = $2 AND deleted_at IS NULL ORDER BY created_at`,
+      [id, acc.id],
+    );
+    return { ...this.requestView(rows[0]), attachments: attachments.map((a) => this.attachmentView(a)) };
+  }
+
+  async cancelRequest(acc: CustomerAccount, id: string) {
+    const current = await this.getRequest(acc, id);
+    // İşletmenin bağlamında yazılır: yalnız o işletmenin önbelleği tazelenir.
+    const res = await ShopContext.forShop(current.shop.id, () => this.dataSource.query(
+      `UPDATE quote_requests SET status = 'cancelled', decided_at = now(), updated_at = now()
+        WHERE id = $1 AND account_id = $2 AND deleted_at IS NULL AND status = ANY($3) RETURNING id`,
+      [id, acc.id, OPEN_REQUEST_STATUSES],
+    ));
+    if (!affectedRows(res)) {
+      throw new ConflictException('Bu talep yanıtlanmış; iptal edilemez.');
+    }
+    return this.getRequest(acc, id);
+  }
+
+  async addAttachment(
+    acc: CustomerAccount,
+    requestId: string,
+    file: { buffer?: Buffer; originalname?: string; size?: number } | undefined,
+  ) {
+    const req = await this.getRequest(acc, requestId);
+    if (!OPEN_REQUEST_STATUSES.includes(req.status as 'new' | 'seen')) {
+      throw new ConflictException('Yanıtlanmış talebe dosya eklenemez.');
+    }
+    const check = checkAttachment(file);
+    if (!check.ok) throw new BadRequestException(check.reason);
+    // Sayı sınırı: talep satırı kilitlenerek sayılır (eşzamanlı yüklemede sınır aşılmasın).
+    return ShopContext.forShop(req.shop.id, () => this.dataSource.transaction(async (m) => {
+      const [row] = await m.query(
+        `SELECT attachment_count FROM quote_requests WHERE id = $1 AND account_id = $2 FOR UPDATE`,
+        [requestId, acc.id],
+      );
+      if ((row?.attachment_count ?? 0) >= ATTACHMENTS_PER_REQUEST) {
+        throw new ConflictException(`Bir talebe en çok ${ATTACHMENTS_PER_REQUEST} dosya eklenebilir.`);
+      }
+      const saved = await m.save(
+        m.create(QuoteRequestAttachment, {
+          requestId,
+          shopId: req.shop.id,
+          accountId: acc.id,
+          fileName: check.fileName,
+          mimeType: check.mime,
+          sizeBytes: check.size,
+          data: file!.buffer!,
+        }),
+      );
+      await m.query(`UPDATE quote_requests SET attachment_count = attachment_count + 1, updated_at = now() WHERE id = $1`, [
+        requestId,
+      ]);
+      return this.attachmentView({
+        id: saved.id,
+        file_name: saved.fileName,
+        mime_type: saved.mimeType,
+        size_bytes: saved.sizeBytes,
+        created_at: saved.createdAt,
+      });
+    }));
+  }
+
+  /** Müşterinin kendi ekini indirmesi. */
+  async attachmentFile(acc: CustomerAccount, requestId: string, attachmentId: string) {
+    const rows: { file_name: string; mime_type: string; data: Buffer }[] = await this.dataSource.query(
+      `SELECT a.file_name, a.mime_type, a.data FROM quote_request_attachments a
+        WHERE a.id = $1 AND a.request_id = $2 AND a.account_id = $3 AND a.deleted_at IS NULL`,
+      [attachmentId, requestId, acc.id],
+    );
+    if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
+    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: rows[0].data };
+  }
+
+  // ── Teklifler ──────────────────────────────────────────────────────
+
+  async listQuotes(acc: CustomerAccount) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT q.id, q.quote_no, q.status, q.total, q.currency, q.valid_until, COALESCE(q.quote_date, q.created_at) AS date,
+              q.updated_at,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district,
+              (SELECT a.action FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $1
+                 AND a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 1) AS last_action,
+              (SELECT a.created_at FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $1
+                 AND a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 1) AS last_action_at
+         FROM quotes q JOIN shops s ON s.id = q.shop_id
+        WHERE ${visibleQuoteSql('$1')}
+        ORDER BY (q.status = 'sent') DESC, COALESCE(q.quote_date, q.created_at) DESC
+        LIMIT 200`,
+      [acc.id],
+    );
+    return rows.map((r) => this.quoteSummary(r));
+  }
+
+  async getQuote(acc: CustomerAccount, id: string) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT q.id, q.quote_no, q.status, q.total, q.subtotal, q.discount_amount, q.discount_label, q.currency,
+              q.valid_until, COALESCE(q.quote_date, q.created_at) AS date, q.note, q.updated_at,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district,
+              (SELECT a.action FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $2
+                 AND a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 1) AS last_action,
+              (SELECT a.created_at FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $2
+                 AND a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 1) AS last_action_at
+         FROM quotes q JOIN shops s ON s.id = q.shop_id
+        WHERE q.id = $1 AND ${visibleQuoteSql('$2')}`,
+      [id, acc.id],
+    );
+    if (!rows.length) throw new NotFoundException('Teklif bulunamadı.');
+    const r = rows[0];
+    // Kalemler: yalnız müşteriye yazılan bilgiler (ad, açıklama, ölçü, adet, birim fiyat, tutar).
+    // Malzeme sahibi, konsinye payı, komisyon, stok kaynağı, tarif ve iç kimlikler gönderilmez.
+    const items: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT COALESCE(i.item_name, mp.name, 'Kalem') AS name, i.description, i.line_kind, i.quantity, i.unit_price,
+              i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes
+         FROM quote_items i LEFT JOIN material_plates mp ON mp.id = i.plate_id
+        WHERE i.quote_id = $1 AND i.shop_id = $2 AND i.deleted_at IS NULL
+        ORDER BY i.created_at, i.id`,
+      [id, r.shop_id],
+    );
+    const actions: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT action, note, created_at FROM customer_quote_actions
+        WHERE quote_id = $1 AND account_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20`,
+      [id, acc.id],
+    );
+    return {
+      ...this.quoteSummary(r),
+      subtotal: Number(r.subtotal),
+      discountAmount: Number(r.discount_amount ?? 0),
+      discountLabel: (r.discount_label as string) ?? null,
+      // Teklifin notu yazdırılan teklifte de müşteriye görünür (iç not değildir).
+      note: (r.note as string) ?? null,
+      items: items.map((i) => ({
+        name: String(i.name),
+        description: (i.description as string) ?? null,
+        kind: i.line_kind as string,
+        quantity: Number(i.quantity),
+        unit: (i.billing_unit as string) ?? null,
+        widthMm: num(i.width_mm),
+        heightMm: num(i.height_mm),
+        lengthMeters: num(i.length_meters),
+        durationMinutes: num(i.duration_minutes),
+        unitPrice: Number(i.unit_price),
+        lineTotal: Number(i.line_total),
+      })),
+      history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),
+    };
+  }
+
+  async decideQuote(
+    acc: CustomerAccount,
+    id: string,
+    action: CustomerQuoteActionKind,
+    note: string | null | undefined,
+  ) {
+    const quote = await this.getQuote(acc, id);
+    if (quote.status !== QuoteStatus.SENT) {
+      throw new ConflictException('Bu teklif artık yanıt beklemiyor (onaylanmış, reddedilmiş ya da işletme geri almış).');
+    }
+    if (action !== 'revision' && quote.validUntil && new Date(quote.validUntil).getTime() < Date.now()) {
+      throw new ConflictException('Teklifin geçerlilik süresi dolmuş. İşletmeden güncel teklif isteyin (revizyon).');
+    }
+    // Teklifin durumu işletmenin kendi akışıyla değişir (kilit, kabulde stoğa giriş ...): istek bu işletmenin
+    // bağlamına girer. Müşteri yalnız SENT → ACCEPTED/REJECTED yapabilir; revizyon durumu değiştirmez.
+    ShopContext.enter(quote.shop.id);
+    if (action === 'accepted') await this.quotes.setStatus(id, QuoteStatus.ACCEPTED);
+    if (action === 'rejected') await this.quotes.setStatus(id, QuoteStatus.REJECTED);
+    await this.dataSource.getRepository(CustomerQuoteAction).save(
+      this.dataSource.getRepository(CustomerQuoteAction).create({
+        quoteId: id,
+        shopId: quote.shop.id,
+        accountId: acc.id,
+        action,
+        note: note?.trim() || null,
+      }),
+    );
+    const who = acc.companyName || acc.fullName;
+    const label = action === 'accepted' ? 'onayladı' : action === 'rejected' ? 'reddetti' : 'için revizyon istedi';
+    this.notify({
+      shopId: quote.shop.id,
+      subject: action === 'accepted' ? 'Teklif onaylandı' : action === 'rejected' ? 'Teklif reddedildi' : 'Revizyon istendi',
+      body: `${who}, ${quote.quoteNo} teklifini ${label}.${note ? ` Not: ${note}` : ''}`,
+      relatedId: id,
+    });
+    return this.getQuote(acc, id);
+  }
+
+  // ── Hesap bağları, cari ve ekstre ──────────────────────────────────
+
+  async listLinks(acc: CustomerAccount) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district,
+              CASE WHEN l.status = 'active' THEN c.current_balance END AS balance
+         FROM customer_account_links l
+         JOIN shops s ON s.id = l.shop_id
+         LEFT JOIN customers c ON c.id = l.customer_id AND c.shop_id = l.shop_id AND c.deleted_at IS NULL
+        WHERE l.account_id = $1 AND l.deleted_at IS NULL AND l.status IN ('active', 'requested', 'declined')
+          AND ${shopOpenSql('s')}
+        ORDER BY (l.status = 'active') DESC, s.name`,
+      [acc.id],
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      status: r.status as string,
+      initiatedBy: r.initiated_by as string,
+      createdAt: r.created_at as Date,
+      decidedAt: (r.decided_at as Date) ?? null,
+      note: (r.request_note as string) ?? null,
+      shop: this.shopView(r, 'shop_'),
+      // Bakiye yalnız etkin bağda (pozitif: müşteri borçlu).
+      balance: r.balance == null ? null : Number(r.balance),
+    }));
+  }
+
+  /** Müşteri işletmeye "beni müşteri kaydınıza bağlayın" der; işletme bir kayıt seçip onaylar. */
+  async requestLink(acc: CustomerAccount, dto: RequestLinkDto) {
+    await this.assertCanRequest(acc, dto.shopId);
+    const repo = this.dataSource.getRepository(CustomerAccountLink);
+    const existing = await repo.findOne({
+      where: [
+        { accountId: acc.id, shopId: dto.shopId, status: 'active' },
+        { accountId: acc.id, shopId: dto.shopId, status: 'requested' },
+      ],
+    });
+    if (existing?.status === 'active') throw new ConflictException('Bu işletmeye zaten bağlısınız.');
+    if (existing) throw new ConflictException('Bu işletmeye bağlanma isteğiniz zaten gönderildi; yanıt bekleniyor.');
+    const link = await repo.save(
+      repo.create({
+        accountId: acc.id,
+        shopId: dto.shopId,
+        status: 'requested',
+        initiatedBy: 'customer',
+        requestNote: dto.note ?? null,
+      }),
+    );
+    this.notify({
+      shopId: dto.shopId,
+      subject: 'Hesap bağlama isteği',
+      body: `${acc.companyName || acc.fullName} müşteri hesabını cari kaydınıza bağlamak istiyor.`,
+      relatedId: link.id,
+    });
+    return { id: link.id, status: link.status };
+  }
+
+  /** İşletmenin verdiği davet kodunu kullanır: bağ hemen etkin olur (iki tarafın rızası). */
+  async redeemInvite(acc: CustomerAccount, code: string) {
+    const repo = this.dataSource.getRepository(CustomerAccountLink);
+    const link = await repo.findOne({ where: { inviteCodeHash: hashInviteCode(code), status: 'invited' } });
+    // Geçersiz, süresi dolmuş, kullanılmış kod aynı yanıtı alır.
+    const invalid = () => new NotFoundException('Davet kodu geçersiz ya da süresi dolmuş.');
+    if (!link || !link.inviteExpiresAt || link.inviteExpiresAt.getTime() < Date.now()) throw invalid();
+    const open = await this.dataSource.query(`SELECT 1 FROM shops s WHERE s.id = $1 AND ${shopOpenSql('s')}`, [link.shopId]);
+    if (!open.length) throw invalid();
+    const already = await repo.findOne({ where: { accountId: acc.id, shopId: link.shopId, status: 'active' } });
+    if (already) throw new ConflictException('Bu işletmeye zaten bağlısınız.');
+    // Kod tek kullanımlıktır: koşullu güncelleme (iki hesap aynı anda kullanamaz).
+    const updated = await this.dataSource.query(
+      `UPDATE customer_account_links SET status = 'active', account_id = $2, invite_code_hash = NULL,
+              decided_at = now(), updated_at = now()
+        WHERE id = $1 AND status = 'invited' AND deleted_at IS NULL RETURNING id`,
+      [link.id, acc.id],
+    );
+    if (!affectedRows(updated)) throw invalid();
+    // Bekleyen kendi isteği varsa gereksizdir.
+    await this.dataSource.query(
+      `UPDATE customer_account_links SET status = 'revoked', revoked_by = 'customer', updated_at = now()
+        WHERE account_id = $1 AND shop_id = $2 AND status = 'requested'`,
+      [acc.id, link.shopId],
+    );
+    this.notify({
+      shopId: link.shopId,
+      subject: 'Müşteri hesabı bağlandı',
+      body: `${acc.companyName || acc.fullName} davet kodunu kullandı; cari kaydı müşteri hesabına bağlandı.`,
+      relatedId: link.id,
+    });
+    return { id: link.id, status: 'active' as const };
+  }
+
+  /** Müşteri bağı kaldırır ya da bekleyen isteğini geri çeker. */
+  async removeLink(acc: CustomerAccount, id: string) {
+    const res = await this.dataSource.query(
+      `UPDATE customer_account_links SET status = 'revoked', revoked_by = 'customer', updated_at = now()
+        WHERE id = $1 AND account_id = $2 AND status IN ('active', 'requested') AND deleted_at IS NULL RETURNING id`,
+      [id, acc.id],
+    );
+    if (!affectedRows(res)) throw new NotFoundException('Bağ bulunamadı.');
+    return { id, status: 'revoked' as const };
+  }
+
+  /** Etkin bağdaki cari ekstre: son 100 hareket ve bakiye (portal ile aynı alanlar). */
+  async statement(acc: CustomerAccount, linkId: string) {
+    const rows: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT l.customer_id, s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district, c.current_balance
+         FROM customer_account_links l
+         JOIN shops s ON s.id = l.shop_id
+         JOIN customers c ON c.id = l.customer_id AND c.shop_id = l.shop_id AND c.deleted_at IS NULL
+        WHERE l.id = $1 AND l.account_id = $2 AND l.status = 'active' AND l.deleted_at IS NULL AND ${shopOpenSql('s')}`,
+      [linkId, acc.id],
+    );
+    // Bağ etkin değilse (istek bekliyor, reddedildi, kaldırıldı) ekstre YOK.
+    if (!rows.length) throw new NotFoundException('Bu işletmede bağlı bir cari hesabınız yok.');
+    const r = rows[0];
+    const entries = await ShopContext.forShop(String(r.shop_id), () => this.ledger.listLedger(String(r.customer_id)));
+    return {
+      shop: this.shopView(r, 'shop_'),
+      balance: Number(r.current_balance),
+      entries: entries.slice(-100).map((e) => ({
+        date: e.occurredAt,
+        type: e.entryType,
+        sourceType: e.sourceType,
+        amount: Number(e.amount),
+        balanceAfter: Number(e.balanceAfter),
+        description: e.description ?? null,
+      })),
+    };
+  }
+
+  // ── Siparişler (iş/üretim ve satış durumu) ─────────────────────────
+
+  /**
+   * Müşterinin siparişleri: kendi talebinden doğan tekliflerin işleri/satışları ve etkin bağlı cari
+   * kaydındaki işler/satışlar. Yalnız durum, ad, ölçü, adet, tarih ve müşteriye yazılan tutar —
+   * maliyet, tüketilen malzeme, makine, personel, iç not GÖNDERİLMEZ.
+   */
+  async orders(acc: CustomerAccount) {
+    const jobs: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT j.id, COALESCE(j.title, mp.name, 'İş') AS name, j.status, j.quantity, j.width_mm, j.height_mm,
+              j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district
+         FROM processing_jobs j
+         JOIN shops s ON s.id = j.shop_id
+         LEFT JOIN material_plates mp ON mp.id = j.plate_id
+         LEFT JOIN quotes q ON q.id = j.quote_id AND q.shop_id = j.shop_id
+        WHERE j.deleted_at IS NULL AND ${shopOpenSql('s')}
+          AND ((j.quote_id IS NOT NULL AND ${requestQuoteSql('$1', 'j.quote_id', 'j.shop_id')})
+               OR (j.customer_id IS NOT NULL AND ${linkedRecordSql('$1', 'j.customer_id', 'j.shop_id')}))
+        ORDER BY j.processed_at DESC LIMIT 200`,
+      [acc.id],
+    );
+    const sales: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT sa.id, sa.sale_date, sa.sale_total, sa.currency,
+              (SELECT string_agg(COALESCE(si.item_name, mp.name, 'Kalem') || ' × ' || trim(to_char(si.quantity, 'FM999999990.##')), ', ')
+                 FROM sale_items si LEFT JOIN material_plates mp ON mp.id = si.plate_id
+                WHERE si.sale_id = sa.id AND si.deleted_at IS NULL) AS items,
+              s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district
+         FROM sales sa
+         JOIN shops s ON s.id = sa.shop_id
+        WHERE sa.deleted_at IS NULL AND ${shopOpenSql('s')}
+          AND (${linkedRecordSql('$1', 'sa.buyer_customer_id', 'sa.shop_id')}
+               OR EXISTS (SELECT 1 FROM quotes q WHERE q.converted_sale_id = sa.id AND q.shop_id = sa.shop_id
+                            AND ${requestQuoteSql('$1', 'q.id', 'q.shop_id')}))
+        ORDER BY sa.sale_date DESC LIMIT 200`,
+      [acc.id],
+    );
+    return {
+      jobs: jobs.map((j) => ({
+        id: String(j.id),
+        name: String(j.name),
+        status: j.status as string,
+        quantity: Number(j.quantity),
+        widthMm: num(j.width_mm),
+        heightMm: num(j.height_mm),
+        date: j.processed_at as Date,
+        completedAt: (j.completed_at as Date) ?? null,
+        total: Number(j.total_cost),
+        currency: j.currency as string,
+        quoteNo: (j.quote_no as string) ?? null,
+        shop: this.shopView(j, 'shop_'),
+      })),
+      sales: sales.map((s) => ({
+        id: String(s.id),
+        date: s.sale_date as Date,
+        total: Number(s.sale_total),
+        currency: s.currency as string,
+        items: (s.items as string) ?? '',
+        shop: this.shopView(s, 'shop_'),
+      })),
+    };
+  }
+
+  /** Panel özeti: sayılar (menü rozetleri). */
+  async summary(acc: CustomerAccount) {
+    const [quotes] = await this.dataSource.query(
+      `SELECT COUNT(*) FILTER (WHERE q.status = 'sent')::int AS waiting FROM quotes q JOIN shops s ON s.id = q.shop_id
+        WHERE ${visibleQuoteSql('$1')}`,
+      [acc.id],
+    );
+    const [reqs] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS open FROM quote_requests r JOIN shops s ON s.id = r.shop_id
+        WHERE r.account_id = $1 AND r.deleted_at IS NULL AND r.status = ANY($2) AND ${shopOpenSql('s')}`,
+      [acc.id, OPEN_REQUEST_STATUSES],
+    );
+    return { quotesAwaiting: quotes.waiting as number, openRequests: reqs.open as number };
+  }
+
+  // ── yardımcılar ────────────────────────────────────────────────────
+
+  /**
+   * Bu işletmeye talep/bağ isteği gönderilebilir mi? İşletme açık (müşteri talepleri özelliği açık) ve
+   * rehberde görünür olmalı; rehberde değilse yalnız zaten ilişkisi olan (bağlı ya da daha önce teklif
+   * almış) müşteri yazabilir.
+   */
+  private async assertCanRequest(acc: CustomerAccount, shopId: string): Promise<void> {
+    const rows: { visible: boolean; related: boolean }[] = await this.dataSource.query(
+      `SELECT (s.directory_visible AND COALESCE((s.features ->> 'directory')::boolean, true)) AS visible,
+              (EXISTS (SELECT 1 FROM customer_account_links l WHERE l.account_id = $2 AND l.shop_id = s.id
+                         AND l.status = 'active' AND l.deleted_at IS NULL)
+               OR EXISTS (SELECT 1 FROM quote_requests r WHERE r.account_id = $2 AND r.shop_id = s.id
+                         AND r.quote_id IS NOT NULL AND r.deleted_at IS NULL)) AS related
+         FROM shops s WHERE s.id = $1 AND ${shopOpenSql('s')}`,
+      [shopId, acc.id],
+    );
+    if (!rows.length || !(rows[0].visible || rows[0].related)) {
+      throw new ForbiddenException('Bu işletme şu an müşteri talebi almıyor.');
+    }
+  }
+
+  private notify(e: CustomerPortalActivityEvent): void {
+    this.events.emit('customer-portal.activity', e);
+  }
+
+  private shopView(r: Record<string, unknown>, prefix = ''): PanelShop {
+    const get = (k: string) => r[`${prefix}${k}`] ?? (prefix ? undefined : r[k]);
+    return {
+      id: String(prefix ? r[`${prefix}id`] : r.id),
+      name: String(prefix ? r[`${prefix}name`] : r.name),
+      phone: (get('phone') as string) ?? null,
+      email: (get('email') as string) ?? null,
+      province: (get('province') as string) ?? null,
+      district: (get('district') as string) ?? null,
+    };
+  }
+
+  private requestView(r: Record<string, unknown>) {
+    const quoteVisible = !!r.quote_id && r.quote_status !== 'draft';
+    return {
+      id: String(r.id),
+      title: String(r.title),
+      description: String(r.description),
+      status: r.status === 'converting' ? 'seen' : (r.status as string),
+      createdAt: r.created_at as Date,
+      seenAt: (r.seen_at as Date) ?? null,
+      decidedAt: (r.decided_at as Date) ?? null,
+      declineReason: (r.decline_reason as string) ?? null,
+      quantity: Number(r.quantity),
+      widthMm: num(r.width_mm),
+      heightMm: num(r.height_mm),
+      materialPreference: (r.material_preference as string) ?? null,
+      neededBy: (r.needed_by as string) ?? null,
+      attachmentCount: Number(r.attachment_count ?? 0),
+      shop: this.shopView(r, 'shop_'),
+      // İşletme teklifi hazırlarken (taslak) müşteri yalnız "hazırlanıyor" görür; tutar ve numara gönderilince.
+      quote: r.quote_id
+        ? quoteVisible
+          ? {
+              id: String(r.quote_id),
+              quoteNo: String(r.quote_no),
+              status: r.quote_status as string,
+              total: Number(r.quote_total),
+              currency: r.quote_currency as string,
+            }
+          : { id: null, quoteNo: null, status: 'preparing', total: null, currency: null }
+        : null,
+    };
+  }
+
+  private quoteSummary(r: Record<string, unknown>) {
+    const lastAction = (r.last_action as string) ?? null;
+    const lastActionAt = r.last_action_at ? new Date(r.last_action_at as string) : null;
+    // Revizyon isteğinden sonra işletme teklifi düzenlediyse istek karşılanmış sayılır.
+    const revisionPending =
+      lastAction === 'revision' && r.status === 'sent' && !!lastActionAt && new Date(r.updated_at as string) <= lastActionAt;
+    return {
+      id: String(r.id),
+      quoteNo: String(r.quote_no),
+      status: r.status as string,
+      total: Number(r.total),
+      currency: r.currency as string,
+      validUntil: (r.valid_until as Date) ?? null,
+      date: r.date as Date,
+      revisionPending,
+      shop: this.shopView(r, 'shop_'),
+    };
+  }
+
+  private attachmentView(a: Record<string, unknown>) {
+    return {
+      id: String(a.id),
+      fileName: String(a.file_name),
+      mimeType: String(a.mime_type),
+      size: Number(a.size_bytes),
+      createdAt: a.created_at as Date,
+    };
+  }
+}

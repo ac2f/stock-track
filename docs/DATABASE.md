@@ -542,3 +542,31 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 | Açılışta geçiş (`normalizeCatalogNames`) | 1) `material_plates.name` (eski elle yazılmış ad) silinir. 2) Hiç özelliği olmayan ürün türlerinde ayırt edici tek bilgi addı: adın tür öneki dışındaki kısmı **alt türe** taşınır ("Folyo 641" → alt tür "641"; görünen ad aynı kalır, türler karışmaz). 3) Bütün ürün türlerinin adı yeniden üretilir. Her açılışta, her iki rolde çalışır; tekrarı zararsızdır; günlüğe yazılmaz. Özelliği olan türlerin adındaki fazladan sözcükler (ör. "Vida M4" → "Vida X") düşer: gerekiyorsa alt tür alanına yazılır. |
 | Ürün türü anahtarı | `templateKey` artık adı içermez: kategori + marka + renk + ebat + kalınlık + alt tür. |
 | `shops.catalog_mode` (yeni) | `simple` (öntanımlı) \| `detailed`. Basit kipte stok kalemi ve ürün türü adı yalnız türün adıdır ("Alüminyum Kompozit"): API, teklif/satış belgeleri, stok listesi. Veri silinmez; ayrıntılıya dönülünce her şey görünür. Sütun eklenince var olan bütün işletmeler basit kipe geçer. Yalnız işletme yöneticisi ve sistem sahibi değiştirir (`PATCH /business-profile { catalogMode }`). Kip belleğe alınır (ad üreten kod eşzamanlıdır); kip değişince işletmenin önbelleği silinir. |
+
+## v10 Genişletme (lisanslama, paketler, limitler)
+
+Şema `DB_SYNCHRONIZE` ile eklenir; tüm yeni kolonlar varsayılanlıdır, mevcut işletmeler etkilenmez.
+
+- `shops.parent_shop_id` (uuid, boş = ana dükkân, indeksli) — şube/alt işletme. `shops.limits` (jsonb, `{}`): işletmeye özel şube/çalışan/cihaz limiti (paketi ezer; `null` sınırsız).
+- `plans`: `key` (tekil), `name`, `description`, `max_branches`, `max_employees`, `max_devices` (null = sınırsız; öntanımlı 1/1/2), `features` jsonb, `duration_days`, `price_text`, `is_active`, `sort_order`. Açılışta `deneme` ve `standard` ile işletmelerde geçen plan adları eklenir (tekrarı zararsız).
+- `user_sessions`: `user_id`, `device_label`, `user_agent`, `ip`, `issued_at` (son yenileme), `expires_at`, `revoked_at`, `revoked_reason` (`self|admin|owner|limit|logout`), `revoked_by`. Eşitleme günlüğüne yazılmaz (`NO_CAPTURE_TABLES`); önbellek grubu `sessions`.
+- `system_settings`: `license_key`, `product_name`, `product_logo_url`, `support_email`, `support_phone`, `support_url`.
+
+Limit sayımları ham sorguyla yapılır ve ana dükkân satırı `FOR UPDATE` ile kilitlenerek (yarış güvenli) işlenir. Ayrıntı: `docs/LISANSLAMA.md`.
+
+## v11 Genişletme (sistem sahibi onay akışları)
+
+| Değişiklik | Açıklama |
+| ---------- | -------- |
+| `change_requests` (yeni tablo) | Onay bekleyen değişiklik talepleri. Kolonlar: `shop_id`, `type`, `subject_key` (aynı konu tekilleştirme anahtarı), `status` (`pending`/`approved`/`rejected`/`cancelled`), `title`, `proposed` (jsonb), `snapshot` (jsonb; talep anındaki mevcut veri: fark ve çakışma denetimi), `reason`, `attachment` (bytea, bekleyen logo; listelerde seçilmez) + `attachment_type`, `requested_by_id/name`, `decided_by_id/name`, `decision_note`, `decided_at`, `applied_result` (jsonb). Kısmi tekil dizin `uq_change_requests_pending_subject (shop_id, type, subject_key) WHERE status='pending'`: işletme başına tür+konu için tek bekleyen talep. Dükkâna bağlı varlık DEĞİLDİR (sistem sahibi tüm işletmelerinkini listeler; erişimi servis denetler). Yerel sunucuya **eşitlenmez** (`NOT_REPLICATED_TABLES`). |
+| `app_settings` (+kolon) | `business_logo` (bytea, onaylı 512×512 PNG; listelerde seçilmez) ve `business_logo_at` (timestamptz). Boş = logo yok. Var olan satırlar etkilenmez. |
+
+## v12 Genişletme (sektör dışı müşteri hesapları)
+- `users.kind` varchar(16) öntanımlı `business` (`business|customer`).
+- `system_settings.customer_registration` varchar(16) öntanımlı `open`.
+- `customer_accounts` (user_id benzersiz; ad/unvan, hesap türü, vergi/TC no, telefon, il/ilçe, KVKK/rıza zamanı ve sürümü, durum, yönetici notu). Dükkâna bağlı DEĞİL.
+- `quote_requests` (dükkâna bağlı; `account_id` müşteri hesabı, `customer_id` cari kaydı, `quote_id` açılan teklif, durum `new|seen|converting|quoted|declined|cancelled`, iletişim kopyası).
+- `quote_request_attachments` (dosya içeriği `bytea`; günlüğe yazılmaz).
+- `customer_account_links` (hesap ↔ işletme cari kaydı; durum `invited|requested|active|declined|revoked`; davet kodunun yalnız SHA-256 özeti).
+- `customer_quote_actions` (müşterinin teklife onay/ret/revizyon yanıtı).
+- Müşteri tabloları yerel sunuculara eşitlenmez (`NOT_REPLICATED_TABLES`); `users` eşitlenirken `kind <> 'customer'` süzülür.

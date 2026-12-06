@@ -21,6 +21,7 @@ const ProcessingQueuePage = lazyPage(
   'ProcessingQueuePage',
 );
 const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'PortalPage');
+const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
 const PaymentsPage = lazyPage(() => import('./features/payments/PaymentsPage'), 'PaymentsPage');
 const BankReconciliationPage = lazyPage(
@@ -37,6 +38,11 @@ const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 
 const SyncPage = lazyPage(() => import('./features/sync/SyncPage'), 'SyncPage');
 const DirectoryPage = lazyPage(() => import('./features/directory/DirectoryPage'), 'DirectoryPage');
 const BusinessPage = lazyPage(() => import('./features/business/BusinessPage'), 'BusinessPage');
+const CustomerPanelPage = lazyPage(() => import('./features/customer-panel/CustomerPanelPage'), 'CustomerPanelPage');
+const IncomingRequestsPage = lazyPage(
+  () => import('./features/customer-requests/IncomingRequestsPage'),
+  'IncomingRequestsPage',
+);
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 
@@ -114,7 +120,32 @@ function HomeRedirect() {
   return <Navigate to={first} replace />;
 }
 
+/** Gelen talepler: özellik açık ve teklif ya da müşteri alanını görebilen (sunucu da denetler). */
+function IncomingGate({ children }: { children: ReactNode }) {
+  const { can, hasFeature } = useAuth();
+  if (!hasFeature('customerRequests') || !(can('quotes') || can('customers'))) return <NoAccess what="Gelen talepler" />;
+  return <>{children}</>;
+}
+
+/** Müşteri hesabı (sektör dışı): yalnız Müşteri paneli; işletme ekranlarına yönlenmez. */
+function CustomerApp() {
+  return (
+    <Routes>
+      <Route
+        path="*"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <CustomerPanelPage />
+          </Suspense>
+        }
+      />
+    </Routes>
+  );
+}
+
 export default function App() {
+  const { user } = useAuth();
+  if (user?.kind === 'customer') return <CustomerApp />;
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -201,6 +232,14 @@ export default function App() {
           }
         />
         <Route
+          path="/customer-requests"
+          element={
+            <IncomingGate>
+              <IncomingRequestsPage />
+            </IncomingGate>
+          }
+        />
+        <Route
           path="/business"
           element={
             <BusinessGate>
@@ -269,6 +308,7 @@ export default function App() {
             </TeamGate>
           }
         />
+        <Route path="/devices" element={<DevicesPage />} />
         <Route path="/employees" element={<Navigate to="/team" replace />} />
         <Route
           path="/expenses"

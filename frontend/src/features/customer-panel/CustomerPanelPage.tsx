@@ -1,0 +1,724 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../context/AuthContext';
+import {
+  customerPanel,
+  openRequestAttachment,
+  type DirectoryShop,
+  type PanelQuote,
+  type PanelShop,
+} from '../../api/customerPanel.api';
+import { confirmDialog } from '../../components/ConfirmDialog';
+import { LocationPicker } from '../../components/network/LocationPicker';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { useUrlField } from '../../hooks/useUrlState';
+import { formatDate, formatMoney } from '../../lib/format';
+import { apiErrorMessage, toast } from '../../lib/toast';
+import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, validPhone } from './customerLabels';
+
+type Tab = 'requests' | 'quotes' | 'orders' | 'accounts' | 'profile';
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'requests', label: 'Taleplerim', icon: '✉️' },
+  { id: 'quotes', label: 'Tekliflerim', icon: '📝' },
+  { id: 'orders', label: 'Siparişlerim', icon: '📦' },
+  { id: 'accounts', label: 'Hesaplarım', icon: '💳' },
+  { id: 'profile', label: 'Profilim', icon: '👤' },
+];
+
+const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => (
+  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{children}</span>
+);
+
+const shopLine = (s: PanelShop) => [s.name, [s.district, s.province].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+
+/**
+ * Müşteri paneli: sektör dışı müşteri hesabının tek ekranı (işletme ekranlarına erişimi yoktur).
+ * Mobil öncelikli: alt çubukta beş sekme. Hiçbir ekranda maliyet, iç not ya da personel bilgisi yoktur.
+ */
+export function CustomerPanelPage() {
+  const { user, logout } = useAuth();
+  const [tab, setTab] = useUrlField<Tab>('tab', 'requests', TABS.map((t) => t.id));
+  const { data: summary } = useQuery({ queryKey: ['cp', 'summary'], queryFn: customerPanel.summary, refetchInterval: 60_000 });
+  useEffect(() => {
+    document.title = 'Müşteri paneli';
+  }, []);
+  const badge = (t: Tab) => (t === 'quotes' ? summary?.quotesAwaiting : t === 'requests' ? summary?.openRequests : 0);
+
+  return (
+    <div className="mx-auto flex min-h-full max-w-3xl flex-col pb-20">
+      <header className="flex items-center justify-between gap-2 px-4 py-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold">Müşteri paneli</h1>
+          <p className="truncate text-xs text-slate-500">{user?.fullName}</p>
+        </div>
+        <button className="btn-secondary btn-sm" onClick={logout}>
+          Çıkış
+        </button>
+      </header>
+      <main className="flex-1 px-4">
+        {tab === 'requests' && <RequestsTab />}
+        {tab === 'quotes' && <QuotesTab />}
+        {tab === 'orders' && <OrdersTab />}
+        {tab === 'accounts' && <AccountsTab />}
+        {tab === 'profile' && <ProfileTab />}
+      </main>
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95" aria-label="Müşteri paneli">
+        <ul className="mx-auto grid max-w-3xl grid-cols-5">
+          {TABS.map((t) => (
+            <li key={t.id}>
+              <button
+                onClick={() => setTab(t.id)}
+                aria-current={tab === t.id ? 'page' : undefined}
+                className={`relative flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 text-[11px] ${tab === t.id ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'}`}
+              >
+                <span className="text-lg leading-none" aria-hidden>
+                  {t.icon}
+                </span>
+                {t.label}
+                {!!badge(t.id) && <span className="absolute right-3 top-1.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold text-white">{badge(t.id)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+// ── Talepler ─────────────────────────────────────────────────────────
+
+function RequestsTab() {
+  const [creating, setCreating] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { data, isLoading } = useQuery({ queryKey: ['cp', 'requests'], queryFn: customerPanel.requests });
+  if (creating) return <NewRequest onDone={() => setCreating(false)} />;
+  if (openId) return <RequestDetail id={openId} onBack={() => setOpenId(null)} />;
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold">Taleplerim</h2>
+        <button className="btn-primary btn-sm" onClick={() => setCreating(true)}>
+          + Teklif iste
+        </button>
+      </div>
+      {isLoading && <LoadingBlock rows={3} />}
+      {data?.length === 0 && <EmptyState icon="✉️" title="Henüz talebiniz yok" hint="Bir işletme seçip ne istediğinizi yazın; işletme size teklif gönderir." />}
+      <ul className="space-y-2">
+        {data?.map((r) => (
+          <li key={r.id}>
+            <button className="card w-full text-left" onClick={() => setOpenId(r.id)}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-medium">{r.title}</span>
+                <Badge tone={REQUEST_STATUS[r.status]?.tone ?? ''}>{REQUEST_STATUS[r.status]?.label ?? r.status}</Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {shopLine(r.shop)} · {formatDate(r.createdAt)}
+              </p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['cp', 'request', id], queryFn: () => customerPanel.request(id) });
+  const cancel = useMutation({
+    mutationFn: () => customerPanel.cancelRequest(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cp'] });
+      toast.success('Talep iptal edildi');
+    },
+    onError: (e) => toast.error('İptal edilemedi', apiErrorMessage(e)),
+  });
+  if (!data) return <LoadingBlock rows={3} />;
+  const open = data.status === 'new' || data.status === 'seen';
+  return (
+    <section className="space-y-3">
+      <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
+        ← Taleplerim
+      </button>
+      <div className="card space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="text-base font-semibold">{data.title}</h2>
+          <Badge tone={REQUEST_STATUS[data.status]?.tone ?? ''}>{REQUEST_STATUS[data.status]?.label ?? data.status}</Badge>
+        </div>
+        <p className="text-sm text-slate-500">{shopLine(data.shop)}</p>
+        <p className="whitespace-pre-wrap text-sm">{data.description}</p>
+        <p className="text-xs text-slate-500">
+          {data.quantity} adet
+          {data.widthMm && data.heightMm ? ` · ${data.widthMm}×${data.heightMm} mm` : ''}
+          {data.materialPreference ? ` · ${data.materialPreference}` : ''}
+        </p>
+        {data.declineReason && <p className="rounded-lg bg-slate-100 p-2 text-sm dark:bg-slate-800">İşletme notu: {data.declineReason}</p>}
+        {data.quote && (
+          <p className="rounded-lg bg-emerald-50 p-2 text-sm dark:bg-emerald-950/30">
+            {data.quote.status === 'draft' ? 'İşletme teklifinizi hazırlıyor.' : `Teklif ${data.quote.quoteNo}: ${formatMoney(data.quote.total, data.quote.currency)} — "Tekliflerim" sekmesinden yanıtlayın.`}
+          </p>
+        )}
+        {!!data.attachments?.length && (
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {data.attachments.map((a) => (
+              <li key={a.id}>
+                <button className="btn-secondary btn-sm" onClick={() => void openRequestAttachment(data.id, a.id)}>
+                  📎 {a.fileName}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {open && (
+          <button
+            className="btn-secondary btn-sm"
+            disabled={cancel.isPending}
+            onClick={async () => {
+              if (await confirmDialog({ title: 'Talep iptal edilsin mi?', message: 'İşletme bu talebi artık görmez.', confirmText: 'İptal et' })) cancel.mutate();
+            }}
+          >
+            Talebi iptal et
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function NewRequest({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
+  const { data: profile } = useQuery({ queryKey: ['cp', 'profile'], queryFn: customerPanel.profile });
+  const [province, setProvince] = useState('');
+  const [district, setDistrict] = useState('');
+  const [search, setSearch] = useState('');
+  const [shop, setShop] = useState<DirectoryShop | null>(null);
+  const [f, setF] = useState({ title: '', description: '', width: '', height: '', quantity: '1', material: '', shareBilling: false });
+  const [files, setFiles] = useState<File[]>([]);
+  useEffect(() => {
+    if (profile && !province) {
+      setProvince(profile.province);
+      setDistrict(profile.district);
+    }
+  }, [profile, province]);
+  const dir = useQuery({
+    queryKey: ['cp', 'directory', search, province, district],
+    queryFn: () => customerPanel.directory({ search: search || undefined, province: province || undefined, district: district || undefined }),
+    enabled: !shop,
+  });
+  const send = useMutation({
+    mutationFn: async () => {
+      const r = await customerPanel.createRequest({
+        shopId: shop!.id,
+        title: f.title.trim(),
+        description: f.description.trim(),
+        quantity: Number(f.quantity) || 1,
+        widthMm: f.width ? Number(f.width) : undefined,
+        heightMm: f.height ? Number(f.height) : undefined,
+        materialPreference: f.material.trim() || undefined,
+        shareBilling: f.shareBilling || undefined,
+      });
+      for (const file of files) {
+        try {
+          await customerPanel.uploadAttachment(r.id, file);
+        } catch (e) {
+          toast.error(`${file.name} eklenemedi`, apiErrorMessage(e));
+        }
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cp'] });
+      toast.success('Talebiniz gönderildi');
+      onDone();
+    },
+    onError: (e) => toast.error('Gönderilemedi', apiErrorMessage(e)),
+  });
+  const ready = !!shop && f.title.trim().length >= 3 && f.description.trim().length >= 5;
+  return (
+    <section className="space-y-3">
+      <button className="text-sm text-blue-700 hover:underline" onClick={onDone}>
+        ← Taleplerim
+      </button>
+      <h2 className="text-base font-semibold">Teklif iste</h2>
+      {!shop ? (
+        <div className="card space-y-3">
+          <p className="text-sm font-medium">1. İşletme seçin</p>
+          <input className="input" placeholder="İşletme ara…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <LocationPicker province={province} district={district} allowAll idPrefix="rq" onChange={(p, d) => (setProvince(p), setDistrict(d))} />
+          {dir.isLoading && <LoadingBlock rows={2} />}
+          {dir.data?.items.length === 0 && <p className="text-sm text-slate-500">Bu bölgede talep alan işletme bulunamadı.</p>}
+          <ul className="space-y-2">
+            {dir.data?.items.map((s) => (
+              <li key={s.id}>
+                <button className="w-full rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800" onClick={() => setShop(s)}>
+                  <span className="font-medium">{s.name}</span>
+                  <span className="block text-xs text-slate-500">{[s.district, s.province].filter(Boolean).join('/')}</span>
+                  {s.description && <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{s.description}</span>}
+                  {!!s.labels.length && <span className="mt-1 block text-xs text-slate-500">{s.labels.join(' · ')}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <form
+          className="card space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready && !send.isPending) send.mutate();
+          }}
+        >
+          <p className="text-sm">
+            <b>{shop.name}</b>{' '}
+            <button type="button" className="text-blue-700 hover:underline" onClick={() => setShop(null)}>
+              değiştir
+            </button>
+          </p>
+          <label className="block">
+            <span className="label">Ne yaptırmak istiyorsunuz? *</span>
+            <input className="input" maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Örn. Dükkân tabelası" />
+          </label>
+          <label className="block">
+            <span className="label">Açıklama *</span>
+            <textarea className="input min-h-[96px]" maxLength={4000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block">
+              <span className="label">En (mm)</span>
+              <input className="input" inputMode="numeric" value={f.width} onChange={(e) => setF({ ...f, width: e.target.value.replace(/\D/g, '') })} />
+            </label>
+            <label className="block">
+              <span className="label">Boy (mm)</span>
+              <input className="input" inputMode="numeric" value={f.height} onChange={(e) => setF({ ...f, height: e.target.value.replace(/\D/g, '') })} />
+            </label>
+            <label className="block">
+              <span className="label">Adet</span>
+              <input className="input" inputMode="numeric" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value.replace(/\D/g, '') })} />
+            </label>
+          </div>
+          <label className="block">
+            <span className="label">Malzeme tercihi (ops.)</span>
+            <input className="input" maxLength={300} value={f.material} onChange={(e) => setF({ ...f, material: e.target.value })} placeholder="Örn. 3 mm beyaz pleksi, folyo" />
+          </label>
+          <label className="block">
+            <span className="label">Fotoğraf / PDF (en çok 5 dosya, her biri 5 MB)</span>
+            <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
+          </label>
+          {profile?.taxId && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1 h-4 w-4" checked={f.shareBilling} onChange={(e) => setF({ ...f, shareBilling: e.target.checked })} />
+              Fatura bilgilerimi (vergi/TC no) bu işletmeyle paylaş
+            </label>
+          )}
+          <p className="text-xs text-slate-500">Adınız, telefonunuz ve e-postanız bu işletmeye iletilir.</p>
+          <button type="submit" className="btn-primary w-full" disabled={!ready || send.isPending}>
+            {send.isPending && <Spinner />} Talebi gönder
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+// ── Teklifler ────────────────────────────────────────────────────────
+
+function QuotesTab() {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { data, isLoading } = useQuery({ queryKey: ['cp', 'quotes'], queryFn: customerPanel.quotes });
+  if (openId) return <QuoteDetail id={openId} onBack={() => setOpenId(null)} />;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-base font-semibold">Tekliflerim</h2>
+      {isLoading && <LoadingBlock rows={3} />}
+      {data?.length === 0 && <EmptyState icon="📝" title="Henüz teklif yok" hint="İşletmeler size teklif gönderince burada görünür." />}
+      <ul className="space-y-2">
+        {data?.map((q) => (
+          <li key={q.id}>
+            <button className="card w-full text-left" onClick={() => setOpenId(q.id)}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-medium">{q.quoteNo}</span>
+                <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{q.revisionPending ? 'Revizyon bekleniyor' : (QUOTE_STATUS[q.status]?.label ?? q.status)}</Badge>
+              </div>
+              <p className="text-sm">{formatMoney(q.total, q.currency)}</p>
+              <p className="text-xs text-slate-500">
+                {shopLine(q.shop)} · {formatDate(q.date)}
+              </p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['cp', 'quote', id], queryFn: () => customerPanel.quote(id) });
+  const [note, setNote] = useState('');
+  const [mode, setMode] = useState<'revision' | null>(null);
+  const act = useMutation({
+    mutationFn: (a: 'accept' | 'reject' | 'revision') => customerPanel.decide(id, a, note.trim()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cp'] });
+      toast.success('Yanıtınız iletildi');
+      setMode(null);
+      setNote('');
+    },
+    onError: (e) => toast.error('Yanıt gönderilemedi', apiErrorMessage(e)),
+  });
+  if (!data) return <LoadingBlock rows={4} />;
+  return (
+    <section className="space-y-3">
+      <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
+        ← Tekliflerim
+      </button>
+      <QuoteBody q={data} />
+      {data.status === 'sent' && (
+        <div className="card space-y-2">
+          {mode === 'revision' ? (
+            <>
+              <label className="block">
+                <span className="label">Neyin değişmesini istersiniz? *</span>
+                <textarea className="input min-h-[72px]" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+              </label>
+              <div className="flex gap-2">
+                <button className="btn-primary flex-1" disabled={note.trim().length < 3 || act.isPending} onClick={() => act.mutate('revision')}>
+                  Revizyon iste
+                </button>
+                <button className="btn-secondary" onClick={() => setMode(null)}>
+                  Vazgeç
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                className="btn-primary"
+                disabled={act.isPending}
+                onClick={async () => {
+                  if (await confirmDialog({ title: 'Teklifi onaylıyor musunuz?', message: `${formatMoney(data.total, data.currency)} tutarındaki teklif onaylanacak.`, confirmText: 'Onayla' })) act.mutate('accept');
+                }}
+              >
+                ✓ Onayla
+              </button>
+              <button className="btn-secondary" disabled={act.isPending} onClick={() => setMode('revision')}>
+                ✎ Revizyon iste
+              </button>
+              <button
+                className="btn-secondary"
+                disabled={act.isPending}
+                onClick={async () => {
+                  if (await confirmDialog({ title: 'Teklif reddedilsin mi?', message: 'İşletmeye bildirilir.', confirmText: 'Reddet' })) act.mutate('reject');
+                }}
+              >
+                ✕ Reddet
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function QuoteBody({ q }: { q: PanelQuote }) {
+  return (
+    <div className="card space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">{q.quoteNo}</h2>
+          <p className="text-xs text-slate-500">
+            {shopLine(q.shop)} · {formatDate(q.date)}
+            {q.validUntil ? ` · geçerlilik ${formatDate(q.validUntil)}` : ''}
+          </p>
+        </div>
+        <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{QUOTE_STATUS[q.status]?.label ?? q.status}</Badge>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs text-slate-500">
+              <th className="py-1 pr-2">Kalem</th>
+              <th className="py-1 pr-2 text-right">Adet</th>
+              <th className="py-1 pr-2 text-right">Birim</th>
+              <th className="py-1 text-right">Tutar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {q.items.map((i, n) => (
+              <tr key={n} className="border-b border-slate-100 align-top dark:border-slate-800">
+                <td className="py-1 pr-2">
+                  {i.name}
+                  {i.description && <span className="block text-xs text-slate-500">{i.description}</span>}
+                </td>
+                <td className="py-1 pr-2 text-right">{i.quantity}</td>
+                <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency)}</td>
+                <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="space-y-0.5 text-right text-sm">
+        {q.discountAmount > 0 && <p>{q.discountLabel || 'İndirim'}: −{formatMoney(q.discountAmount, q.currency)}</p>}
+        <p className="text-base font-semibold">Toplam: {formatMoney(q.total, q.currency)}</p>
+      </div>
+      {q.note && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-800/60">{q.note}</p>}
+      {!!q.history.length && (
+        <ul className="text-xs text-slate-500">
+          {q.history.map((h, n) => (
+            <li key={n}>
+              {formatDate(h.at)} — {ACTION_LABEL[h.action] ?? h.action}
+              {h.note ? `: ${h.note}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ── Siparişler ───────────────────────────────────────────────────────
+
+function OrdersTab() {
+  const { data, isLoading } = useQuery({ queryKey: ['cp', 'orders'], queryFn: customerPanel.orders });
+  if (isLoading || !data) return <LoadingBlock rows={3} />;
+  const empty = !data.jobs.length && !data.sales.length;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-base font-semibold">Siparişlerim</h2>
+      {empty && <EmptyState icon="📦" title="Henüz sipariş yok" hint="Onayladığınız tekliflerin üretim ve satış durumu burada görünür." />}
+      <ul className="space-y-2">
+        {data.jobs.map((j) => (
+          <li key={j.id} className="card">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-medium">{j.name}</span>
+              <Badge tone="bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">{JOB_STATUS[j.status] ?? j.status}</Badge>
+            </div>
+            <p className="text-xs text-slate-500">
+              {shopLine(j.shop)} · {j.quantity} adet · {formatDate(j.date)}
+              {j.quoteNo ? ` · ${j.quoteNo}` : ''}
+            </p>
+          </li>
+        ))}
+        {data.sales.map((s) => (
+          <li key={s.id} className="card">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-medium">{s.items || 'Satış'}</span>
+              <span className="text-sm">{formatMoney(s.total, s.currency)}</span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {shopLine(s.shop)} · {formatDate(s.date)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ── Hesaplarım (cari) ────────────────────────────────────────────────
+
+function AccountsTab() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ['cp', 'links'], queryFn: customerPanel.links });
+  const [code, setCode] = useState('');
+  const [stmtId, setStmtId] = useState<string | null>(null);
+  const redeem = useMutation({
+    mutationFn: () => customerPanel.redeem(code),
+    onSuccess: () => {
+      setCode('');
+      void qc.invalidateQueries({ queryKey: ['cp', 'links'] });
+      toast.success('Hesabınız bağlandı');
+    },
+    onError: (e) => toast.error('Kod kabul edilmedi', apiErrorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => customerPanel.removeLink(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['cp', 'links'] }),
+    onError: (e) => toast.error('Kaldırılamadı', apiErrorMessage(e)),
+  });
+  if (stmtId) return <Statement id={stmtId} onBack={() => setStmtId(null)} />;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-base font-semibold">Hesaplarım</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Bir işletmeyle cari hesabınız varsa, işletmenin verdiği davet koduyla hesabınızı bağlayın; bakiye ve ekstre burada görünür. Bağlama işletme tarafından da
+        onaylanmadan açılmaz.
+      </p>
+      <form
+        className="card flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.length === 8 && !redeem.isPending) redeem.mutate();
+        }}
+      >
+        <input className="input flex-1 uppercase tracking-widest" placeholder="Davet kodu (8 hane)" maxLength={12} value={code} onChange={(e) => setCode(e.target.value.replace(/[\s-]/g, '').toUpperCase())} />
+        <button className="btn-primary" disabled={code.length !== 8 || redeem.isPending}>
+          Bağla
+        </button>
+      </form>
+      {isLoading && <LoadingBlock rows={2} />}
+      <ul className="space-y-2">
+        {data?.map((l) => (
+          <li key={l.id} className="card">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-medium">{l.shop.name}</span>
+              <Badge tone={l.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}>
+                {l.status === 'active' ? 'Bağlı' : l.status === 'requested' ? 'İşletme onayı bekleniyor' : 'Reddedildi'}
+              </Badge>
+            </div>
+            {l.status === 'active' && l.balance != null && (
+              <p className="text-sm">
+                Bakiye: <b className={l.balance > 0 ? 'text-red-700' : ''}>{formatMoney(Math.abs(l.balance))}</b> {l.balance > 0 ? '(borcunuz)' : l.balance < 0 ? '(alacağınız)' : ''}
+              </p>
+            )}
+            <div className="mt-2 flex gap-2">
+              {l.status === 'active' && (
+                <button className="btn-secondary btn-sm" onClick={() => setStmtId(l.id)}>
+                  Ekstre
+                </button>
+              )}
+              <button
+                className="btn-secondary btn-sm"
+                onClick={async () => {
+                  if (await confirmDialog({ title: 'Bağ kaldırılsın mı?', message: 'Bu işletmenin cari bilgisini artık göremezsiniz.', confirmText: 'Kaldır' })) remove.mutate(l.id);
+                }}
+              >
+                Kaldır
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Statement({ id, onBack }: { id: string; onBack: () => void }) {
+  const { data } = useQuery({ queryKey: ['cp', 'statement', id], queryFn: () => customerPanel.statement(id) });
+  if (!data) return <LoadingBlock rows={4} />;
+  return (
+    <section className="space-y-3">
+      <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
+        ← Hesaplarım
+      </button>
+      <div className="card space-y-2">
+        <h2 className="text-base font-semibold">{data.shop.name} — ekstre</h2>
+        <p className="text-sm">
+          Bakiye: <b>{formatMoney(data.balance)}</b>
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-slate-500">
+                <th className="py-1 pr-2">Tarih</th>
+                <th className="py-1 pr-2">Açıklama</th>
+                <th className="py-1 pr-2 text-right">Tutar</th>
+                <th className="py-1 text-right">Bakiye</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.entries.map((e, n) => (
+                <tr key={n} className="border-b border-slate-100 dark:border-slate-800">
+                  <td className="py-1 pr-2 whitespace-nowrap">{formatDate(e.date)}</td>
+                  <td className="py-1 pr-2">{e.description || e.type}</td>
+                  <td className="py-1 pr-2 text-right">{formatMoney(e.amount)}</td>
+                  <td className="py-1 text-right">{formatMoney(e.balanceAfter)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
+      </div>
+    </section>
+  );
+}
+
+// ── Profil ───────────────────────────────────────────────────────────
+
+function ProfileTab() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['cp', 'profile'], queryFn: customerPanel.profile });
+  const [f, setF] = useState({ fullName: '', companyName: '', phone: '', taxId: '', taxOffice: '', province: '', district: '' });
+  const [pwd, setPwd] = useState({ cur: '', next: '' });
+  useEffect(() => {
+    if (data) setF({ fullName: data.fullName, companyName: data.companyName ?? '', phone: data.phone, taxId: data.taxId ?? '', taxOffice: data.taxOffice ?? '', province: data.province, district: data.district });
+  }, [data]);
+  const save = useMutation({
+    mutationFn: () =>
+      customerPanel.updateProfile({ fullName: f.fullName.trim(), companyName: f.companyName.trim() || null, phone: f.phone.trim(), taxId: f.taxId.trim() || null, taxOffice: f.taxOffice.trim() || null, province: f.province, district: f.district }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cp', 'profile'] });
+      toast.success('Profil kaydedildi');
+    },
+    onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
+  });
+  const change = useMutation({
+    mutationFn: () => customerPanel.changePassword(pwd.cur, pwd.next),
+    onSuccess: () => {
+      setPwd({ cur: '', next: '' });
+      toast.success('Parola değişti', 'Diğer cihazlardaki oturumlar kapandı.');
+    },
+    onError: (e) => toast.error('Parola değişmedi', apiErrorMessage(e)),
+  });
+  if (!data) return <LoadingBlock rows={4} />;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-base font-semibold">Profilim</h2>
+      <form
+        className="card space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (f.fullName.trim().length >= 2 && validPhone(f.phone)) save.mutate();
+        }}
+      >
+        <p className="text-xs text-slate-500">{data.email}</p>
+        <label className="block">
+          <span className="label">Ad soyad</span>
+          <input className="input" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
+        </label>
+        {data.accountType === 'corporate' && (
+          <label className="block">
+            <span className="label">Unvan</span>
+            <input className="input" value={f.companyName} onChange={(e) => setF({ ...f, companyName: e.target.value })} />
+          </label>
+        )}
+        <label className="block">
+          <span className="label">Telefon</span>
+          <input className="input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </label>
+        <LocationPicker province={f.province} district={f.district} idPrefix="pf" onChange={(province, district) => setF((x) => ({ ...x, province, district }))} />
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="label">Vergi / T.C. no (yalnız fatura için)</span>
+            <input className="input" inputMode="numeric" maxLength={11} value={f.taxId} onChange={(e) => setF({ ...f, taxId: e.target.value.replace(/\D/g, '') })} />
+          </label>
+          <label className="block">
+            <span className="label">Vergi dairesi</span>
+            <input className="input" value={f.taxOffice} onChange={(e) => setF({ ...f, taxOffice: e.target.value })} />
+          </label>
+        </div>
+        <button className="btn-primary w-full" disabled={save.isPending}>
+          {save.isPending && <Spinner />} Kaydet
+        </button>
+      </form>
+      <form
+        className="card space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pwd.cur && pwd.next.length >= 8) change.mutate();
+        }}
+      >
+        <h3 className="text-sm font-semibold">Parola değiştir</h3>
+        <input className="input" type="password" autoComplete="current-password" placeholder="Mevcut parola" value={pwd.cur} onChange={(e) => setPwd({ ...pwd, cur: e.target.value })} />
+        <input className="input" type="password" autoComplete="new-password" placeholder="Yeni parola (en az 8 karakter)" value={pwd.next} onChange={(e) => setPwd({ ...pwd, next: e.target.value })} />
+        <button className="btn-secondary w-full" disabled={change.isPending || pwd.next.length < 8 || !pwd.cur}>
+          Parolayı değiştir
+        </button>
+      </form>
+    </section>
+  );
+}
+

@@ -16,10 +16,25 @@ export const NO_CAPTURE_TABLES = new Set([
   'idempotency_keys',
   // İşletme sayaçları (stok kodu sırası): her sunucu kendi sırasını tutar, günlüğe yazılmaz.
   'shop_counters',
+  // Oturum (cihaz) kayıtları: her sunucu kendi oturumlarını tutar; cihaz limiti yalnız merkezde sayılır.
+  'user_sessions',
+  // Müşteri talebi ekleri (dosya içeriği): merkezde kalır; günlüğe yazılmaz (tetikleyici dosyayı JSON'a çevirmesin).
+  'quote_request_attachments',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).
-export const NOT_REPLICATED_TABLES = new Set([...NO_CAPTURE_TABLES, 'system_settings', 'shop_partner_grants']);
+// Değişiklik talepleri (sistem sahibi onayı) yalnız merkezde açılır ve karara bağlanır.
+// Müşteri hesapları ve onların talep/bağ kayıtları merkezde kalır (kişisel veri; müşteri paneli yalnız merkezde).
+export const NOT_REPLICATED_TABLES = new Set([
+  ...NO_CAPTURE_TABLES,
+  'system_settings',
+  'shop_partner_grants',
+  'change_requests',
+  'customer_accounts',
+  'customer_account_links',
+  'quote_requests',
+  'customer_quote_actions',
+]);
 
 /** Bir tablonun replikaya hangi satırlarının gittiği. */
 export type TableScope =

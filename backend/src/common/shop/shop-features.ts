@@ -7,7 +7,7 @@
  * hiç kullanabilir"i, yalnız sistem sahibi belirler. İşletme yöneticisi bir
  * özelliği kendisi açamaz; kapalı özellik hem arayüzden hem API'den kalkar.
  */
-export const SHOP_FEATURES = ['corel', 'network', 'directory', 'trade'] as const;
+export const SHOP_FEATURES = ['corel', 'network', 'directory', 'trade', 'customerRequests'] as const;
 
 export type ShopFeature = (typeof SHOP_FEATURES)[number];
 
@@ -36,7 +36,17 @@ export const SHOP_FEATURE_INFO: Record<ShopFeature, { label: string; hint: strin
     hint: 'Başka işletmelere satış teklifi (onay/ret), paylaşılan stok listesi, ortak yetkileri ve başka işletmelerin ürün türlerinden seçme.',
     default: true,
   },
+  customerRequests: {
+    label: 'Müşteri hesaplarından talep',
+    hint: 'Sisteme kayıtlı müşteriler (esnaf, şirket, kişi) rehberden teklif talebi gönderir; teklifleri panelinden onaylar; hesap bağlama ile cari/sipariş durumunu görür.',
+    default: true,
+  },
 };
+
+/** Her özellik kapalı (dükkân yok/silinmiş/etkin değil). */
+export function noFeatures(): ShopFeatures {
+  return Object.fromEntries(SHOP_FEATURES.map((f) => [f, false])) as ShopFeatures;
+}
 
 export function isShopFeature(value: unknown): value is ShopFeature {
   return typeof value === 'string' && (SHOP_FEATURES as readonly string[]).includes(value);

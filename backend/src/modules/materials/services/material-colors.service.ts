@@ -66,23 +66,40 @@ export class MaterialColorsService {
       throw new BadRequestException('Renk adı boş olamaz.');
     }
     const brand = brandId ?? null;
+    const hit = await this.findByName(categoryId, name, code, brand);
+    if (hit) return hit;
+    if (normalizeName(code)) {
+      return this.colorsRepo.save(
+        this.colorsRepo.create({ categoryId, name: cleanName(name), code: code!.trim(), brandId: brand }),
+      );
+    }
+    return this.colorsRepo.save(this.colorsRepo.create({ categoryId, name: cleanName(name) }));
+  }
+
+  /**
+   * findOrCreateByName'in eşleştirme kuralıyla bulur; açılması gerekecekse null döner (hiçbir şey
+   * açmaz). Onay gerektiren katalogda "bu ürün türü zaten var mı?" sorusu için.
+   */
+  async findByName(
+    categoryId: string,
+    name: string,
+    code?: string,
+    brandId?: string | null,
+  ): Promise<MaterialColor | null> {
+    const key = normalizeName(name);
+    if (!key) return null;
+    const brand = brandId ?? null;
     const codeKey = normalizeName(code);
     const sameName = (await this.findAll(categoryId)).filter((c) => normalizeName(c.name) === key);
     const usable = sameName.filter((c) => !c.brandId || c.brandId === brand);
     const byBrandFirst = (list: MaterialColor[]) =>
       list.find((c) => c.brandId === brand && brand) ?? list.find((c) => !c.brandId) ?? list[0];
 
-    if (codeKey) {
-      const hit = byBrandFirst(usable.filter((c) => normalizeName(c.code) === codeKey));
-      if (hit) return hit;
-      return this.colorsRepo.save(
-        this.colorsRepo.create({ categoryId, name: cleanName(name), code: code!.trim(), brandId: brand }),
-      );
-    }
+    if (codeKey) return byBrandFirst(usable.filter((c) => normalizeName(c.code) === codeKey)) ?? null;
     const noCode = byBrandFirst(usable.filter((c) => !normalizeName(c.code)));
     if (noCode) return noCode;
     if (usable.length === 1) return usable[0];
-    return this.colorsRepo.save(this.colorsRepo.create({ categoryId, name: cleanName(name) }));
+    return null;
   }
 
   findAll(categoryId?: string): Promise<MaterialColor[]> {

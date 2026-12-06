@@ -492,7 +492,15 @@ export class ShopTransfersService {
     const { supplier, templateIds } = await ShopContext.forShop(toShopId, async () => {
       const templateIds = new Map<string, string>();
       for (const [plateId, item] of catalog) {
-        templateIds.set(plateId, await this.intake.resolveTemplateByNames(item));
+        // Ayrıntılı katalogda alıcıda karşılığı yoksa tür yine açılır (alım yarıda kalmasın) ve
+        // sistem sahibine inceleme talebi gider (PlateIntakeService.resolveTemplateByNames).
+        templateIds.set(
+          plateId,
+          await this.intake.resolveTemplateByNames(item, {
+            actorId: a.buyerActorId,
+            context: `İşletmeler arası alım: ${a.fromName}`,
+          }),
+        );
       }
       return { supplier: await this.linkedSupplier(fromShopId, a.fromName), templateIds };
     });

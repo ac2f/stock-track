@@ -75,6 +75,16 @@ export function announceSuccess(response: AxiosResponse): void {
     toast.warning('Çevrimdışı: işlem sıraya alındı', 'Bağlantı gelince kendiliğinden gönderilecek.');
     return;
   }
+  const body = response.data as { pendingApproval?: boolean; message?: string; pendingChange?: unknown } | undefined;
+  // Sistem sahibi onayına giden değişiklik: uygulanmadı, bekliyor (bilgilendirme, başarı değil).
+  if (body?.pendingApproval) {
+    toast.info('Onaya gönderildi', body.message);
+    return;
+  }
+  if (body?.pendingChange && config.url && /\/(business-profile|settings\/business)$/.test(pathOf(config))) {
+    toast.info('Onaya gönderildi', 'İşletme bilgisi değişikliği sistem yöneticisinin onayından sonra geçerli olur.');
+    return;
+  }
   const path = pathOf(config);
   const special = SPECIAL.find(([r]) => r.test(path))?.[1];
   const method = config.method!.toLowerCase();

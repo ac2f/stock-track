@@ -96,6 +96,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
           : 'Beklenmeyen bir hata oluştu.');
     // Makinelerin okuduğu kısa hata kodu (ör. eşitlemede RESNAPSHOT).
     let code: string | undefined;
+    // Makinenin/arayüzün okuduğu ek ayrıntı (ör. cihaz limitinde kapatılabilecek oturumlar).
+    let details: unknown;
     if (exception instanceof HttpException) {
       const res = exception.getResponse();
       message =
@@ -105,6 +107,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
             exception.message;
       const c = typeof res === 'object' ? (res as Record<string, unknown>).code : undefined;
       if (typeof c === 'string' && /^[A-Z_]{2,40}$/.test(c)) code = c;
+      const d = typeof res === 'object' ? (res as Record<string, unknown>).details : undefined;
+      if (code && d && typeof d === 'object') details = d;
     }
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR && !dbDown) {
@@ -118,6 +122,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       success: false,
       statusCode: status,
       ...(code ? { code } : {}),
+      ...(details ? { details } : {}),
       message,
       path: request.url,
       timestamp: new Date().toISOString(),

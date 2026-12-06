@@ -19,6 +19,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ProcessingModule } from './modules/processing/processing.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { CustomerAccountsModule } from './modules/customer-accounts/customer-accounts.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -31,7 +32,9 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { BackupsModule } from './modules/backups/backups.module';
 import { CorelModule } from './modules/corel/corel.module';
 import { ShopsModule } from './modules/shops/shops.module';
+import { LicensingModule } from './modules/licensing/licensing.module';
 import { GeoModule } from './modules/geo/geo.module';
+import { ChangeRequestsModule } from './modules/change-requests/change-requests.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { ShopTransfersModule } from './modules/shop-transfers/shop-transfers.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -60,9 +63,11 @@ import { HealthController } from './health.controller';
     CacheModule,
 
     // İş modülleri (bounded contexts).
+    LicensingModule,
     ShopsModule,
     GeoModule,
     PlatformModule,
+    ChangeRequestsModule,
     SyncModule,
     IdempotencyModule,
     AuthModule,
@@ -76,6 +81,7 @@ import { HealthController } from './health.controller';
     PurchasesModule,
     ProcessingModule,
     CustomersModule,
+    CustomerAccountsModule,
     SalesModule,
     ShopTransfersModule,
     QuotesModule,

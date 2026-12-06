@@ -35,14 +35,17 @@ export class MaterialSizesService {
     widthMm: number,
     heightMm: number,
   ): Promise<MaterialSize> {
-    const key = sizeKey(widthMm, heightMm);
-    const existing = (await this.findAll(categoryId)).find(
-      (s) => sizeKey(s.widthMm, s.heightMm) === key,
-    );
+    const existing = await this.findBySize(categoryId, widthMm, heightMm);
     if (existing) return existing;
     return this.sizesRepo.save(
       this.sizesRepo.create({ categoryId, widthMm, heightMm }),
     );
+  }
+
+  /** En×boya göre bulur; yoksa null (hiçbir şey açmaz). */
+  async findBySize(categoryId: string, widthMm: number, heightMm: number): Promise<MaterialSize | null> {
+    const key = sizeKey(widthMm, heightMm);
+    return (await this.findAll(categoryId)).find((s) => sizeKey(s.widthMm, s.heightMm) === key) ?? null;
   }
 
   findAll(categoryId?: string): Promise<MaterialSize[]> {

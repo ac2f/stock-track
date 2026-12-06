@@ -104,7 +104,7 @@ Herkese açık (🔓):
 | GET | `/directory/machines` | 👥 | Aynı süzgeçler; uyan makineler + sahibi işletme |
 | GET | `/directory/facets?province=` | 👥 | İl/ilçe/etiket/makine türü sayıları |
 | GET | `/directory/machine-types` | 👥 | Makine türü ağacı, ebatlarıyla |
-| GET / PATCH | `/business-profile` | settings (okuma: üye; yazma: settings yazma) | İşletme profili: iletişim, il/ilçe, `labelIds`, `directoryVisible`, `shareDebtInfo`, `shareCustomerInfo`, `catalogMode` (`simple` \| `detailed`; **yalnız işletme yöneticisi / sistem sahibi** değiştirir, çalışana `403`) |
+| GET / PATCH | `/business-profile` | settings (okuma: üye; yazma: settings yazma) | İşletme profili: iletişim, il/ilçe, `labelIds`, `directoryVisible`, `shareDebtInfo`, `shareCustomerInfo`, `catalogMode` (`simple` \| `detailed`; **yalnız işletme yöneticisi / sistem sahibi** değiştirir, çalışana `403`). Kimlik/iletişim/adres alanları (`name`, `legalName`, `contactPerson`, `phone`, `email`, `website`, `province`, `district`, `addressLine`, `description`) **sistem sahibi onayına gider** (yanıtta `pendingChange`); tercihler anında uygulanır. `PrimaryOnly`. Bkz. [PLATFORM.md › Onay akışları](PLATFORM.md#onay-akışları-değişiklik-talepleri) |
 | CRUD | `/machines` | catalog | Makine: `machineTypeId`, `sizeId`, `workWidthMm/HeightMm`, `brand`, `model`, `quantity`, `isPublic` |
 | GET | `/customer-network/lookup?phone=` | customers yazma | `{ phone, own, suggestion, debtWarnings[], network }`. Dakikada 40 sorgu. **Tutar yoktur**: `debtWarnings: [{ shopName, since, ageDays, bucket, openItems }]` |
 | GET | `/customer-network/customers/:id` | customers | Kayıtlı müşterinin başka işletmelerdeki borç uyarıları |
@@ -118,6 +118,20 @@ Sistem sahibi (👔, dükkân seçimi gerekmez, yalnız merkez sunucu):
 | PATCH | `/platform/businesses/:id` | `{ status, plan, subscriptionUntil, extendDays, adminNote, isActive, directoryVisible, features }` — `features: { corel?, network?, directory? }` (yalnız gönderilenler değişir; bilinmeyen ad 400) |
 | POST | `/platform/businesses/:id/approve` | Onayla (deneme süresi yazılır) |
 | CRUD | `/platform/labels` | İş kolu etiketleri |
+| GET/POST/PATCH/DELETE | `/platform/plans[/:id]` | Paketler: `{ key, name, description, maxBranches, maxEmployees, maxDevices (null=sınırsız), features, durationDays, priceText, isActive, sortOrder }`; kullanılan paket silinemez (409) |
+| GET / PUT | `/platform/license` | Kurulum lisansı durumu / `{ key }` ("" kaldırır; geçersiz imza 400). Salt okunurken de çalışır |
+| GET / PATCH | `/platform/branding` | Ürün adı, logo, destek iletişimi (beyaz etiket) |
+| GET | `/branding` | Herkese açık marka bilgisi (giriş ekranı) |
+| GET | `/platform/limits` | Bütün ana işletmelerin limit/kullanım/aşım özeti |
+| GET / PATCH | `/platform/businesses/:id/limits` | `{ limits: { branches?, employees?, devices? } }`: sayı, `null` (sınırsız) ya da `"plan"` (özel değeri kaldır) |
+| GET / DELETE | `/platform/businesses/:id/sessions[/:sessionId]` | İşletmenin açık cihazları / bir oturumu ya da (id'siz) hepsini kapat |
+| GET | `/shops/:id/account` | İşletmenin paketi, limitleri, kullanımı, kalan hakları (yönetici) |
+| POST | `/shops/:id/branches` | `{ name, copyCatalog?, copySettings? }` şube aç (ana işletmenin yöneticisi; limit dolunca 409) |
+| GET / DELETE | `/shops/:id/sessions[/:sessionId]` | İşletmenin açık cihazları ve kapatma (ana işletme yöneticisi) |
+| GET / DELETE | `/auth/sessions[/:sessionId]` | Cihazlarım: kendi oturumları; id'siz DELETE bu cihaz dışındakileri kapatır |
+| POST | `/auth/logout` | `{ refreshToken }` bu cihazın oturumunu kapatır |
+
+Giriş (`POST /auth/login`) cihaz limiti doluysa **409 `DEVICE_LIMIT`** ve `details.sessions[]` döner; aynı istek `revokeSessionIds[]` / `revokeOwnOthers` ile tekrarlanır. Limit dolunca ekleme **409 `LIMIT_REACHED`** (`details: { key, limit, used }`); lisans salt okunurken yazma **403 `LICENSE_READ_ONLY`**, işletme sayısı aşımı **403 `LICENSE_LIMIT`**.
 | CRUD | `/platform/machine-types`, `POST /platform/machine-types/:id/sizes`, `PATCH/DELETE /platform/machine-type-sizes/:sizeId` | Makine türü ağacı ve standart ebatlar |
 | GET / POST | `/system/cache`, `/system/cache/flush` | Önbellek durumu / temizleme |
 
@@ -168,11 +182,34 @@ satış, müşteri ve ödemelerde okuma+yazma izniyle eklenir. Sistem sahibi
 ## Materials — Türler (Kategoriler)
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|
-| POST | `/material-categories` | 👔 | Yeni tür (ad, kod, varsayılan ölçüm tipi) |
+| POST | `/material-categories` | 👔 | Yeni tür (ad, kod, varsayılan ölçüm tipi). **Ayrıntılı kipte (sistem sahibi hariç) `202` + `{ pendingApproval, message, changeRequest }`**: onaya gider |
 | GET | `/material-categories` | 👥 | |
 | GET | `/material-categories/:id` | 👥 | |
 | PATCH | `/material-categories/:id` | 👔 | |
-| DELETE | `/material-categories/:id` | 👔 | Kullanan şablon varsa `409` |
+| DELETE | `/material-categories/:id` | 👔 | Kullanan şablon varsa `409`. Ayrıntılı kipte silme onaya gider (`202`) |
+
+## Değişiklik talepleri (sistem sahibi onayı — bkz. [PLATFORM.md › Onay akışları](PLATFORM.md#onay-akışları-değişiklik-talepleri))
+
+Talep türleri: `catalog_category_create|delete`, `catalog_template_create|delete|merge`, `catalog_dedupe`,
+`catalog_template_review`, `business_info`, `business_logo`. Durumlar: `pending`, `approved`, `rejected`, `cancelled`.
+Ayrıntılı kipte şu uçlar `202 { pendingApproval, message, changeRequest }` dönebilir: `POST /material-categories`,
+`DELETE /material-categories/:id`, `POST /material-templates`, `DELETE /material-templates/:id`,
+`POST /material-templates/:id/merge`, `POST /material-catalog/dedupe`, `POST /plates/ensure-template`
+(`template: null`); `POST /plates/batch` eksik tür için `409 { code: 'CATALOG_APPROVAL_PENDING' }`.
+
+| Metot | Yol | Yetki | Açıklama |
+|-------|-----|-------|----------|
+| GET | `/change-requests` | 👥 | İşletmenin talepleri (`status`, `type`, `page`, `limit`). Yönetici/sahip hepsini, çalışan yalnız kendi açtıklarını görür |
+| GET | `/change-requests/pending` | 👥 | Bekleyenler (arayüz bandı) |
+| GET | `/change-requests/:id` | 👥 | Tek talep (başka işletmenin ya da başkasının talebi `404`) |
+| GET | `/change-requests/:id/attachment` | 👥 | Bekleyen logonun önizlemesi `{ dataUrl }` |
+| POST | `/change-requests/:id/cancel` | 👥 | Bekleyeni geri çek (açan ya da yönetici; otomatik açılan tür incelemesi geri çekilemez). `PrimaryOnly` |
+| GET | `/platform/change-requests` | 👔 sistem sahibi | Tüm talepler (`status`, `type`, `shopId`, sayfalı), `PrimaryOnly` |
+| GET | `/platform/change-requests/summary` | 👔 sistem sahibi | `{ total, byType }` (sekme rozeti) |
+| GET | `/platform/change-requests/:id` | 👔 sistem sahibi | Ayrıntı: `rows` (eski/yeni farkı) ve `conflicts` |
+| GET | `/platform/change-requests/:id/attachment` | 👔 sistem sahibi | Bekleyen logo önizlemesi |
+| POST | `/platform/change-requests/:id/approve` | 👔 sistem sahibi | `{ note?, force? }`: uygular. Veri talepten sonra değiştiyse `409 CHANGE_REQUEST_CONFLICT` (`force: true` ile yine de) |
+| POST | `/platform/change-requests/:id/reject` | 👔 sistem sahibi | `{ note }` (en az 3 karakter, zorunlu): hiçbir şey uygulanmaz |
 
 ## Materials — Marka/Renk/Ebat/Kalınlık Katalogları
 Her biri kategori bazlıdır (`categoryId`) — bir kategoride tanımlı kayıt başka kategoride
@@ -532,7 +569,11 @@ Sahibe ödeme (OUTGOING): `POST /customers/:ownerId/payments` gövdesine `"direc
 | Metot | Yol | Açıklama |
 |-------|-----|----------|
 | GET | `/settings/business` | İşletme kimliği (belgelerde kullanılır). `portalBaseUrl` ve `logoPath` **yalnız sistem sahibine dolu** gelir, işletmeye boş |
-| PUT | `/settings/business` | İşletme kimliğini güncelle; yanıt çözümlenmiş kimliktir (ham ayar satırı değil). `portalBaseUrl` / `businessLogoPath` işletmeden gelirse **403** (boş değer yok sayılır); `portalBaseUrl` http(s):// olmalı |
+| PUT | `/settings/business` | İşletme kimliğini güncelle (sistem sahibi dışında `businessName/Address/Phone/TaxNo` **onaya gider**, yanıtta `pendingChange`); yanıt çözümlenmiş kimliktir (ham ayar satırı değil). `portalBaseUrl` / `businessLogoPath` işletmeden gelirse **403** (boş değer yok sayılır); `portalBaseUrl` http(s):// olmalı |
+| GET | `/settings/business/pending` | Bekleyen işletme bilgisi ve logo talepleri `{ info, logo }` (üye) |
+| GET | `/settings/logo` | Onaylı logo `{ dataUrl }` (üye) |
+| POST | `/settings/logo` | Logo yükle: multipart `file` (**512×512 PNG, ≤ 2 MB**; SVG/sahte/yanlış boyut `400`, büyük `413`). Sistem sahibi `202 { applied: true }`, diğerleri `202 { applied: false, request }` (onaya). `PrimaryOnly`, settings yazma |
+| DELETE | `/settings/logo` | Logoyu kaldır (aynı kural: onaya gider) |
 | GET / PUT | `/settings/pricing` | Malzeme satış kâr yüzdesi ve konsinye komisyonu |
 | GET / PUT | `/settings/cut-pricing` | **İşleme birim ücretleri — tek menü:** `areaRate` (m²), `meterRate` (metre), `hourlyRate` + `minMinutes` (süre), `pieceRate` (adet). `minArea`, `feedMmS`, `rapidMmS`, `plungeSec`, `passDepthMm` yalnız **Corel özelliği açık** işletmede gelir/yazılır |
 | GET / PUT | `/settings/telegram` | Telegram. **İşletme görünümü:** `{ configured, botReady, botUsername, chatId, routes[], ownerView:false }` — bot jetonu, yedek sohbeti, yetkili kullanıcılar, `.env` sohbeti ve başka işletme adları **hiç yoktur**. **Sistem sahibi görünümü** (`ownerView:true`): ayrıca maskeli jeton, kaynak, yedek sohbeti, `allowedUserIds`, `chatSharedWith`. PUT: `telegramChatId` ve `telegramRoutes` işletmenin; `telegramBotToken`, `backupTelegramChatId`, `telegramAllowedUserIds` yalnız sistem sahibinin (işletmeden **403**). İşletme yeni sohbet kimliği yazarken biçim denetlenir ve bot o grupta mı Telegram'dan doğrulanır (kişisel sohbet reddedilir). Alan gönderilmezse değişmez, **boş** gönderilirse temizlenir. `telegramRoutes: { sales: { chatId }, … }` verilen nesne öncekinin yerine geçer |
@@ -1078,3 +1119,24 @@ Zaman `MORNING_SUMMARY_CRON` (varsayılan `0 8 * * *`) ve
 `MORNING_SUMMARY_TZ` (varsayılan `Europe/Istanbul`) ile değişir;
 `SCHEDULER_ENABLED=false` iken zamanlı gönderim çalışmaz. Yalnız Telegram'a
 gider (müşterilere WhatsApp gitmez).
+
+## Müşteri hesapları (sektör dışı) — docs/MUSTERI-HESABI.md
+Hepsi yalnız merkezde (`@PrimaryOnly`). Müşteri jetonu işletme uçlarına giremez (`AccountKindGuard`, 403).
+
+| Uç | Kim | Açıklama |
+|---|---|---|
+| `POST /customer-registration` | herkese açık (hız sınırlı) | Müşteri hesabı kaydı; `open` kipinde oturum döner |
+| `GET /registration/options` | herkese açık | `customerRegistration` alanı eklendi |
+| `GET /auth/me` | her iki tür | Müşteride `kind: 'customer'`, `shops: []` |
+| `GET/PATCH /customer-panel/profile`, `POST /customer-panel/change-password`, `GET /customer-panel/summary` | müşteri | Profil, parola, rozet sayıları |
+| `GET /customer-panel/directory` | müşteri | Talep alan işletmeler |
+| `GET/POST /customer-panel/requests`, `GET /requests/:id`, `POST /requests/:id/cancel` | müşteri | Teklif talebi |
+| `POST /customer-panel/requests/:id/attachments`, `GET .../attachments/:attId` | müşteri | Ek (PNG/JPEG/WebP/PDF, 5 MB, en çok 5) |
+| `GET /customer-panel/quotes`, `GET /quotes/:id`, `POST /quotes/:id/accept\|reject\|revision` | müşteri | Gönderilmiş teklifler ve yanıt |
+| `GET /customer-panel/links`, `POST /links`, `POST /links/redeem`, `DELETE /links/:id`, `GET /links/:id/statement` | müşteri | Hesap bağlama, cari/ekstre |
+| `GET /customer-panel/orders` | müşteri | İş ve satış durumu (maliyetsiz) |
+| `GET /customer-requests`, `/summary`, `/activity`, `/:id`, `/:id/attachments/:attId` | işletme (`quotes` okuma, özellik `customerRequests`) | Gelen talepler |
+| `POST /customer-requests/:id/convert`, `/:id/decline` | işletme (`quotes` yazma) | Teklif taslağına çevir / reddet |
+| `GET /customer-requests/links`, `POST /links/invite`, `/links/:id/approve\|decline\|revoke` | işletme (`customers`) | Hesap bağlama |
+| `GET /platform/customer-accounts`, `/stats`, `PATCH /:id` | sistem sahibi | Liste, onay/askıya alma, not |
+| `PATCH /platform/settings` | sistem sahibi | `customerRegistration: open\|approval\|closed` |

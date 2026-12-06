@@ -57,7 +57,8 @@ describe('giriş denemesi sınırı (yalnız başarısız denemeler)', () => {
     const users = { findByEmailWithPassword: jest.fn(async (e: string) => (e.toLowerCase() === user.email ? user : null)) };
     const jwt = { signAsync: jest.fn(async () => 'token') };
     const config = { get: () => ({ accessSecret: 'a', refreshSecret: 'r', accessExpiresIn: '15m', refreshExpiresIn: '7d' }) };
-    return new AuthService(users as never, jwt as never, config as never, new LoginThrottle(cache));
+    const sessions = { open: jest.fn(async () => ({ id: 's1' })) };
+    return new AuthService(users as never, jwt as never, config as never, new LoginThrottle(cache), sessions as never);
   }
 
   it('başkasının hatalı denemeleri kullanıcıyı kendi adresinden kilitlemez', async () => {

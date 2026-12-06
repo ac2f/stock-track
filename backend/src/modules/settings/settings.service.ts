@@ -29,6 +29,8 @@ export interface ResolvedBusiness {
   phone: string;
   taxNo: string;
   logoPath: string;
+  /** Onaylı logo (512×512 PNG) yüklü mü. */
+  hasLogo?: boolean;
   portalBaseUrl: string;
   defaultCurrency: string;
 }
@@ -244,9 +246,35 @@ export class SettingsService {
       phone: s.businessPhone ?? '',
       taxNo: s.businessTaxNo ?? '',
       logoPath: s.businessLogoPath ?? '',
+      hasLogo: !!s.businessLogoAt,
       portalBaseUrl: s.portalBaseUrl || this.business.portalBaseUrl,
       defaultCurrency: this.business.defaultCurrency,
     };
+  }
+
+  /** Onaylı logo (PNG) ya da null. */
+  async getLogo(): Promise<Buffer | null> {
+    const row = await this.repo
+      .createQueryBuilder('s')
+      .addSelect('s.businessLogo')
+      .orderBy('s.createdAt', 'ASC')
+      .getOne();
+    return row?.businessLogo?.length ? row.businessLogo : null;
+  }
+
+  /** Belge üretimi için işletme kimliği + logo (PDF/HTML'e gömülür). */
+  async getBusinessWithLogo(): Promise<ResolvedBusiness & { logoPng: Buffer | null }> {
+    const [business, logoPng] = await Promise.all([this.getBusiness(), this.getLogo()]);
+    return { ...business, logoPng };
+  }
+
+  /**
+   * Logoyu yazar/kaldırır. YALNIZ onay uygulayıcısı (ya da sistem sahibi) çağırır; tamponun
+   * doğrulanmış olması çağıranın işidir (assertValidLogoPng).
+   */
+  async setLogo(png: Buffer | null): Promise<void> {
+    const s = await this.getOrCreate();
+    await this.repo.update(s.id, { businessLogo: png, businessLogoAt: png ? new Date() : null });
   }
 
   /**

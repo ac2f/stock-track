@@ -46,13 +46,18 @@ export class MaterialBrandsService {
     if (!key) {
       throw new BadRequestException('Marka adı boş olamaz.');
     }
-    const existing = (await this.findAll(categoryId)).find(
-      (b) => normalizeName(b.name) === key,
-    );
+    const existing = await this.findByName(categoryId, name);
     if (existing) return existing;
     return this.brandsRepo.save(
       this.brandsRepo.create({ categoryId, name: cleanName(name) }),
     );
+  }
+
+  /** Ada göre bulur; yoksa null (hiçbir şey açmaz). */
+  async findByName(categoryId: string, name: string): Promise<MaterialBrand | null> {
+    const key = normalizeName(name);
+    if (!key) return null;
+    return (await this.findAll(categoryId)).find((b) => normalizeName(b.name) === key) ?? null;
   }
 
   findAll(categoryId?: string): Promise<MaterialBrand[]> {

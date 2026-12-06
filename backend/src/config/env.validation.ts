@@ -98,6 +98,11 @@ export const envValidationSchema = Joi.object({
   SYNC_RETENTION_DAYS: Joi.number().min(1).default(30),
   SYNC_GAP_WAIT_SECONDS: Joi.number().min(5).default(60),
 
+  // Kurulum lisansı (docs/LISANSLAMA.md): false → lisanssız da sınırsız çalışır (geriye uyumlu öntanımlı)
+  LICENSE_REQUIRED: Joi.boolean().default(false),
+  LICENSE_KEY: Joi.string().allow('').optional(),
+  LICENSE_PUBLIC_KEY: Joi.string().allow('').optional(),
+
   // Veritabanı yedekleme
   BACKUP_DIR: Joi.string().default('backups'),
   BACKUP_CRON: Joi.string().default('0 3 * * *'),

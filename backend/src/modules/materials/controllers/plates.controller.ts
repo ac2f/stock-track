@@ -9,7 +9,9 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { CreatePlateDto } from '../dto/create-plate.dto';
@@ -56,8 +58,11 @@ export class PlatesController {
    * eklemede ve teklif formunda arama boş çıkınca kullanılır.
    */
   @Post('ensure-template')
-  ensureTemplate(@Body() dto: EnsureTemplateDto) {
-    return this.intakeService.ensureTemplate(dto);
+  async ensureTemplate(@Body() dto: EnsureTemplateDto, @Res({ passthrough: true }) res: Response) {
+    const result = await this.intakeService.ensureTemplate(dto);
+    // Ayrıntılı katalogta yeni tür onaya gitti: 202 (tür henüz yok, `template` null).
+    if (!result.template) res.status(202);
+    return result;
   }
 
   /**

@@ -4,10 +4,19 @@ import { Repository } from 'typeorm';
 import { SystemSetting } from '../settings/entities/system-setting.entity';
 import { UpdatePlatformSettingsDto } from './dto/platform.dto';
 
+export type CustomerRegistrationMode = 'open' | 'approval' | 'closed';
+export const CUSTOMER_REGISTRATION_MODES: readonly CustomerRegistrationMode[] = ['open', 'approval', 'closed'];
+
 export interface PlatformSettingsView {
   registrationOpen: boolean;
   registrationAutoApprove: boolean;
   trialDays: number;
+  /** Müşteri hesabı kaydı: açık (hemen etkin) / onaylı / kapalı. */
+  customerRegistration: CustomerRegistrationMode;
+}
+
+function customerMode(value: unknown): CustomerRegistrationMode {
+  return (CUSTOMER_REGISTRATION_MODES as readonly unknown[]).includes(value) ? (value as CustomerRegistrationMode) : 'open';
 }
 
 /** Platform (kiralama) ayarları: kayıt açık mı, onay gerekir mi, deneme süresi. */
@@ -26,6 +35,7 @@ export class PlatformSettingsService {
       registrationOpen: s.registrationOpen,
       registrationAutoApprove: s.registrationAutoApprove,
       trialDays: s.trialDays,
+      customerRegistration: customerMode(s.customerRegistration),
     };
   }
 
@@ -34,6 +44,7 @@ export class PlatformSettingsService {
     if (dto.registrationOpen !== undefined) s.registrationOpen = dto.registrationOpen;
     if (dto.registrationAutoApprove !== undefined) s.registrationAutoApprove = dto.registrationAutoApprove;
     if (dto.trialDays !== undefined) s.trialDays = dto.trialDays;
+    if (dto.customerRegistration !== undefined) s.customerRegistration = dto.customerRegistration;
     await this.repo.save(s);
     return this.get();
   }
