@@ -7,6 +7,8 @@ import { AuthenticatedUser } from '../../../common/decorators/current-user.decor
 import { UsersService } from '../../users/users.service';
 import { CacheGroup, GLOBAL_SCOPE } from '../../../common/cache/cache.groups';
 import { CacheService } from '../../../common/cache/cache.service';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { SessionsService } from '../../licensing/sessions.service';
 
 export interface JwtPayload {
   sub: string; // user id
@@ -15,6 +17,22 @@ export interface JwtPayload {
   fullName: string;
   /** Verilme zamanı (sn); jsonwebtoken kendiliğinden ekler. Parola değişikliğinden öncekileri reddetmek için. */
   iat?: number;
+  /** Oturum (cihaz) kaydının kimliği: kayıt kapatılınca belge geçersizdir. */
+  sid?: string;
+}
+
+/** Bu süreç açılmadan önce verilmiş (oturum kimliği olmayan, yükseltme öncesi) belgeler için sınır (sn). */
+const LEGACY_CUTOFF_SEC = Math.floor(Date.now() / 1000);
+
+/**
+ * Oturum kimliği (`sid`) olmayan access token kabul edilir mi? Yalnız iki durumda: merkezin yerel sunucu
+ * işlemini yeniden oynatırken kendi ürettiği kısa ömürlü iç belge (gizli başlıkla doğrulanmış istek) ve
+ * bu sürüm açılmadan önce verilmiş eski belgeler (en çok access token ömrü kadar). Başka yoldan sid'siz
+ * belge üretilmez; böylece iptal edilen oturum açık kapı bırakmaz.
+ */
+export function acceptsSessionlessToken(iat: number | undefined, replay: boolean, cutoffSec = LEGACY_CUTOFF_SEC): boolean {
+  if (replay) return true;
+  return typeof iat === 'number' && iat < cutoffSec;
 }
 
 /** Token, parola değişikliğinden ÖNCE mi verilmiş? (saniye hassasiyeti: aynı saniyedeki yeni oturum etkilenmez) */
@@ -40,6 +58,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     configService: ConfigService,
     private readonly usersService: UsersService,
     private readonly cache: CacheService,
+    private readonly sessions: SessionsService,
   ) {
     const jwt = configService.get<JwtConfig>('jwt')!;
     super({
@@ -73,11 +92,20 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         'Oturum geçersiz. Lütfen yeniden giriş yapın.',
       );
     }
+    // Oturum (cihaz) kapatıldıysa belge süresi dolmadan da reddedilir (30 sn önbellekli; kapatınca silinir).
+    if (payload.sid) {
+      if (!(await this.sessions.isLive(payload.sid, user.id))) {
+        throw new UnauthorizedException('Bu cihazın oturumu kapatıldı. Lütfen yeniden giriş yapın.');
+      }
+    } else if (!acceptsSessionlessToken(payload.iat, !!ShopContext.current()?.sync?.replay)) {
+      throw new UnauthorizedException('Oturum geçersiz. Lütfen yeniden giriş yapın.');
+    }
     return {
       id: user.id,
       email: user.email,
       role: user.role,
       fullName: user.fullName,
+      sessionId: payload.sid,
     };
   }
 }

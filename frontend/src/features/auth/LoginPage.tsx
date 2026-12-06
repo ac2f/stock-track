@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { getBrand } from '../../lib/brand';
 import { Spinner } from '../../components/ui/Loading';
 import { useSystemInfo } from '../../hooks/useSystemInfo';
+import { useBranding } from '../../hooks/useBranding';
+import type { SessionView } from '../../api/licensing.api';
 
 /** Parola göster/gizle simgeleri (göz / üstü çizili göz). */
 function EyeIcon({ off = false }: { off?: boolean }) {
@@ -26,27 +28,41 @@ export function LoginPage() {
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const brand = getBrand();
+  const branding = useBranding();
+  const [choices, setChoices] = useState<SessionView[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  // Son bilinen işletme adı; yoksa kurulumun ürün adı (beyaz etiket).
+  const stored = getBrand();
+  const brand = stored === 'ERP' ? branding.productName : stored;
   const letter = (brand.trim()[0] ?? 'E').toLocaleUpperCase('tr-TR');
   // Giriş ekranında sekme başlığı da son bilinen işletme adını göstersin.
   useEffect(() => {
-    document.title = getBrand();
-  }, []);
+    document.title = brand;
+  }, [brand]);
 
   // Caps Lock açıkken parola yanlış yazılmasın diye uyar.
   const checkCaps = (e: KeyboardEvent<HTMLInputElement>) => {
     if (typeof e.getModifierState === 'function') setCapsLock(e.getModifierState('CapsLock'));
   };
 
-  async function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent, revokeIds?: string[]) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await login(email, password);
+      await login(email, password, revokeIds?.length ? { revokeSessionIds: revokeIds } : undefined);
       navigate('/plates');
     } catch (err) {
-      const e = err as { response?: { status?: number } };
+      const e = err as { response?: { status?: number; data?: { code?: string; message?: string; details?: { sessions?: SessionView[] } } } };
+      if (e.response?.status === 409 && e.response.data?.code === 'DEVICE_LIMIT') {
+        // Cihaz limiti dolu: hangi cihazın oturumunun kapatılacağı seçilir.
+        const list = e.response.data.details?.sessions ?? [];
+        setChoices(list);
+        setPicked([]);
+        setError(e.response.data.message ?? 'Açık cihaz limiti dolu.');
+        setBusy(false);
+        return;
+      }
       if (!e.response) {
         // Yanıt yok → sunucuya/ağa ulaşılamadı (yanlış parola DEĞİL).
         setError(
@@ -74,6 +90,9 @@ export function LoginPage() {
           >
             {letter}
           </div>
+          {branding.logoUrl && stored === 'ERP' ? (
+            <img src={branding.logoUrl} alt="" className="mt-4 max-h-14 max-w-[12rem] object-contain" />
+          ) : null}
           <h1 className="mt-4 break-words text-2xl font-bold text-slate-900">{brand}</h1>
           <p className="mt-1 text-sm text-slate-500">Devam etmek için giriş yapın.</p>
         </div>
@@ -165,6 +184,36 @@ export function LoginPage() {
             </div>
           )}
 
+          {choices && choices.length > 0 && (
+            <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+              <legend className="px-1 text-xs font-medium text-slate-500">Kapatılacak oturumları seçin</legend>
+              {choices.map((s) => (
+                <label key={s.id} className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={picked.includes(s.id)}
+                    onChange={(ev) => setPicked((p) => (ev.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id)))}
+                  />
+                  <span>
+                    <span className="font-medium">{s.deviceLabel}</span> · {s.fullName}
+                    <span className="block text-xs text-slate-500">
+                      {s.ip || '—'} · son: {new Date(s.lastSeenAt).toLocaleString('tr-TR')}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              <button
+                type="button"
+                className="btn-secondary w-full"
+                disabled={busy || picked.length === 0}
+                onClick={(ev) => void onSubmit(ev as unknown as FormEvent, picked)}
+              >
+                Seçilenleri kapat ve giriş yap
+              </button>
+            </fieldset>
+          )}
+
           <button type="submit" className="btn-primary w-full" disabled={busy}>
             {busy ? (
               <>
@@ -185,6 +234,21 @@ export function LoginPage() {
         <p className="mt-1 text-center text-xs text-slate-500">
           Bir işletmenin çalışanıysanız yöneticinizden davet isteyin.
         </p>
+        {(branding.supportEmail || branding.supportPhone || branding.supportUrl) && (
+          <p className="mt-3 text-center text-xs text-slate-500">
+            Destek:{' '}
+            {branding.supportEmail && <a className="hover:underline" href={`mailto:${branding.supportEmail}`}>{branding.supportEmail}</a>}
+            {branding.supportPhone && <span> · {branding.supportPhone}</span>}
+            {branding.supportUrl && (
+              <>
+                {' · '}
+                <a className="hover:underline" href={branding.supportUrl} target="_blank" rel="noreferrer">
+                  {branding.supportUrl.replace(/^https:\/\//, '')}
+                </a>
+              </>
+            )}
+          </p>
+        )}
       </div>
     </div>
   );

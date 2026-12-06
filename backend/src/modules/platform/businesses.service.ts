@@ -5,6 +5,7 @@ import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginate
 import { foldedWords, foldTr, sqlFold } from '../../common/utils/search.util';
 import { defaultFeatures, mergeFeatures, resolveFeatures, ShopFeature, ShopFeatures } from '../../common/shop/shop-features';
 import { Shop } from '../shops/entities/shop.entity';
+import { PlansService } from '../licensing/plans.service';
 import { PlatformSettingsService } from './platform-settings.service';
 import { QueryBusinessesDto, UpdateBusinessAdminDto } from './dto/platform.dto';
 
@@ -23,6 +24,8 @@ export interface BusinessRow {
   email: string | null;
   directoryVisible: boolean;
   createdAt: string;
+  /** Şube ise ana dükkânı. */
+  parentShopId: string | null;
   memberCount: number;
   machineCount: number;
   labels: string[];
@@ -57,6 +60,7 @@ export class BusinessesService {
     @InjectRepository(Shop) private readonly shops: Repository<Shop>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly settings: PlatformSettingsService,
+    private readonly plans: PlansService,
   ) {}
 
   /** Onaylar: etkin yapar; kiralama bitişi yoksa deneme süresi kadar verir. */
@@ -152,7 +156,14 @@ export class BusinessesService {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
     if (dto.status !== undefined) shop.status = dto.status;
-    if (dto.plan !== undefined) shop.plan = dto.plan || 'standard';
+    let planChanged: Awaited<ReturnType<PlansService['byKey']>> = null;
+    if (dto.plan !== undefined) {
+      const key = dto.plan || 'standard';
+      const plan = await this.plans.byKey(key);
+      if (!plan) throw new BadRequestException('Böyle bir paket yok. Önce Paketler bölümünden tanımlayın.');
+      if (key !== shop.plan) planChanged = plan;
+      shop.plan = key;
+    }
     if (dto.subscriptionUntil !== undefined) {
       if (dto.subscriptionUntil && Number.isNaN(Date.parse(dto.subscriptionUntil))) {
         throw new BadRequestException('Geçersiz tarih.');
@@ -167,6 +178,14 @@ export class BusinessesService {
     if (dto.isActive !== undefined) shop.isActive = dto.isActive;
     if (dto.directoryVisible !== undefined) shop.directoryVisible = dto.directoryVisible;
     if (dto.features !== undefined) shop.features = mergeFeatures(shop.features, dto.features);
+    if (planChanged) {
+      // Paket değişince paketin açık/kapalı yazdığı özellikler uygulanır (aynı istekte elle verilenler ezer);
+      // süre tanımlıysa ve bitiş elle verilmediyse bitiş paket süresi kadar ileri alınır.
+      shop.features = mergeFeatures(shop.features, { ...planChanged.features, ...(dto.features ?? {}) });
+      if (planChanged.durationDays && dto.subscriptionUntil === undefined && dto.extendDays === undefined) {
+        shop.subscriptionUntil = new Date(Date.now() + planChanged.durationDays * DAY).toISOString().slice(0, 10);
+      }
+    }
     await this.shops.save(shop);
     return this.get(id);
   }
@@ -226,6 +245,7 @@ export class BusinessesService {
           email: (s.email as string) ?? null,
           directoryVisible: Boolean(s.directory_visible),
           createdAt: new Date(s.created_at as string).toISOString(),
+          parentShopId: (s.parent_shop_id as string | null) ?? null,
           memberCount: mem.get(String(s.id)) ?? 0,
           machineCount: mac.get(String(s.id)) ?? 0,
           labels: (lab.get(String(s.id)) ?? []).map((l) => l.name),

@@ -1,0 +1,49 @@
+TİCARİ YAZILIM LİSANSI
+
+Bu yazılım ("Yazılım") ve ilgili belgeler, Lisans veren'in ("Lisans veren") mülkiyetindedir ve telif hakkı ile
+korunur. Yazılım satılmaz; aşağıdaki koşullarla kullanım hakkı verilir.
+
+1. Tanımlar
+   "Lisans alan": Lisans veren ile yazılı ya da elektronik olarak anlaşan, geçerli bir lisans anahtarı edinen
+   gerçek veya tüzel kişi. "Kurulum": Yazılımın bir sunucuya (merkez) ve ona bağlı yerel sunuculara kurulmuş
+   hâli. "Lisans anahtarı": Lisans alanın adını, izin verilen işletme sayısını, süreyi ve özellikleri taşıyan
+   imzalı anahtar.
+
+2. Hak verilmesi
+   Lisans veren, Lisans alana; lisans anahtarında yazılı süre, işletme sayısı ve özellikler içinde, devredilemez
+   ve münhasır olmayan bir kullanım hakkı verir. Lisans alan, Yazılımı kendi işletmelerinin ya da kendi
+   müşterilerine kiraladığı işletmelerin işleri için kurabilir ve çalıştırabilir.
+
+3. Kısıtlamalar
+   Lisans alan; (a) lisans anahtarında yazılı sınırları (işletme sayısı, süre, özellikler) aşmayacak, (b) lisans
+   doğrulamasını, limitleri veya imzaları devre dışı bırakmayacak, değiştirmeyecek ya da taklit etmeyecek,
+   (c) kaynak kodu üçüncü kişilere açmayacak, kopyalamayacak, alt lisans vermeyecek ya da yeniden satmayacak,
+   (d) Lisans verenin açıkça yazılı izni olmadan Yazılımı kendi adıyla yeniden dağıtmayacaktır. Beyaz etiket
+   (ürün adı ve logo değiştirme) yalnız lisans anahtarının izin verdiği ölçüde kullanılır.
+
+4. Süre, sona erme ve veri
+   Lisans, anahtarda yazılı bitiş gününe kadar geçerlidir. Süre dolduğunda ya da lisans geçersiz olduğunda
+   Yazılım salt okunur çalışır: veriler silinmez, görüntülenebilir ve dışa aktarılabilir; yeni kayıt yazılamaz.
+   Yeni geçerli anahtar girildiğinde kullanım kaldığı yerden sürer. Lisans veren, bu koşulların ihlali hâlinde
+   lisansı sona erdirebilir.
+
+5. Garanti reddi
+   Yazılım "olduğu gibi" sunulur. Yürürlükteki mevzuatın izin verdiği ölçüde Lisans veren, ticari elverişlilik ya da
+   belirli bir amaca uygunluk dâhil hiçbir açık veya zımni garanti vermez. Lisans alan, verilerinin düzenli
+   yedeğini almaktan sorumludur.
+
+6. Sorumluluğun sınırı
+   Mevzuatın izin verdiği ölçüde Lisans verenin toplam sorumluluğu, ilgili lisans için ödenen bedelle sınırlıdır;
+   dolaylı zararlar, kâr ya da veri kaybından sorumluluk kabul edilmez. Bu madde kasıt ve ağır kusur hâllerini
+   kapsamaz.
+
+7. Gizlilik ve veri koruma
+   Lisans alan, kendi kullanıcılarının kişisel verilerinin sorumlusudur; Yazılım bu verileri Lisans verene
+   göndermez. Lisans doğrulaması çevrimdışı yapılır.
+
+8. Genel hükümler
+   Bu lisans Türkiye Cumhuriyeti hukukuna tabidir; uyuşmazlıklarda Lisans verenin bulunduğu yerin mahkemeleri ve
+   icra daireleri yetkilidir. Bir hükmün geçersizliği diğerlerini etkilemez. Bu metin, taraflar arasında ayrıca
+   imzalanmış bir sözleşme varsa onunla birlikte okunur; çelişkide o sözleşme geçerlidir.
+
+© Lisans veren. Tüm hakları saklıdır.

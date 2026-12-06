@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { fetchMe, login as loginApi, logout as logoutApi } from '../api/auth.api';
+import { fetchMe, login as loginApi, logout as logoutApi, type LoginOptions } from '../api/auth.api';
 import { isOfflineError, tokenStore } from '../api/client';
 import { getActiveShopId, resolveFeatures, setActiveShopId } from '../lib/shop';
 import { clearUserCache } from '../offline/cache';
@@ -19,7 +19,7 @@ import type { AuthUser, ShopAccess, ShopFeatureKey, ShopModule, UserRole } from 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, options?: LoginOptions) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: UserRole[]) => boolean;
   /** Girebildiği dükkânlar (sistem sahibi: hepsi). */
@@ -141,8 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, refreshMe]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const basic = await loginApi(email, password);
+    async (email: string, password: string, options?: LoginOptions) => {
+      const basic = await loginApi(email, password, options);
       setSessionUser(basic.id);
       try {
         adopt(await fetchMe());

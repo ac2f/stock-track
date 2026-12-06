@@ -46,4 +46,27 @@ export class SystemSetting extends BaseEntity {
   /** Yeni kayıtta deneme süresi (gün). 0 → süresiz (yönetici sonradan belirler). */
   @Column({ name: 'trial_days', type: 'int', default: 14 })
   trialDays: number;
+
+  // ── Kurulum lisansı ve beyaz etiket (docs/LISANSLAMA.md) ─────────────
+
+  /** Platform ekranından girilen lisans anahtarı (boşsa LICENSE_KEY ortam değişkeni). */
+  @Column({ name: 'license_key', type: 'text', default: '' })
+  licenseKey: string;
+
+  /** Arayüzde ve belgelerde görünen ürün adı (beyaz etiket). */
+  @Column({ name: 'product_name', type: 'varchar', length: 60, default: 'StockTrack' })
+  productName: string;
+
+  /** Ürün logosu adresi (https:// ya da /yol); boşsa baş harf gösterilir. */
+  @Column({ name: 'product_logo_url', type: 'varchar', length: 300, default: '' })
+  productLogoUrl: string;
+
+  @Column({ name: 'support_email', type: 'varchar', length: 160, default: '' })
+  supportEmail: string;
+
+  @Column({ name: 'support_phone', type: 'varchar', length: 40, default: '' })
+  supportPhone: string;
+
+  @Column({ name: 'support_url', type: 'varchar', length: 300, default: '' })
+  supportUrl: string;
 }

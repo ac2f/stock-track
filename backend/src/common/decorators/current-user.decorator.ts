@@ -6,6 +6,8 @@ export interface AuthenticatedUser {
   email: string;
   role: string;
   fullName: string;
+  /** Oturum (cihaz) kaydı; yerel sunucu işleminin iç belgesinde yoktur. */
+  sessionId?: string;
 }
 
 /**

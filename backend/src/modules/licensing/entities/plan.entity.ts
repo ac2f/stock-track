@@ -1,0 +1,51 @@
+import { Column, Entity, Index } from 'typeorm';
+import { BaseEntity } from '../../../common/entities/base.entity';
+
+/**
+ * Paket (kiralama planı): sistem sahibinin tanımladığı limitler, açık özellikler, süre ve fiyat bilgisi.
+ * İşletmeye `shops.plan` = `key` ile bağlanır (eski serbest metin alanıyla uyumlu: 'standard', 'deneme' ...).
+ * Silinmez; pasife alınır (atanmış işletmeler etkilenmez, yalnız yeni atamada görünmez).
+ */
+@Entity('plans')
+export class Plan extends BaseEntity {
+  /** İşletmedeki `plan` değeri (küçük harf, boşluksuz). */
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 40 })
+  key: string;
+
+  @Column({ type: 'varchar', length: 80 })
+  name: string;
+
+  @Column({ type: 'text', nullable: true })
+  description?: string | null;
+
+  /** Ek şube (alt işletme) sayısı; null = sınırsız. */
+  @Column({ name: 'max_branches', type: 'int', nullable: true, default: 1 })
+  maxBranches: number | null;
+
+  /** Çalışan hesabı (hesap sahibi hariç); null = sınırsız. */
+  @Column({ name: 'max_employees', type: 'int', nullable: true, default: 1 })
+  maxEmployees: number | null;
+
+  /** Aynı anda açık cihaz (hesap sahibi dahil); null = sınırsız. */
+  @Column({ name: 'max_devices', type: 'int', nullable: true, default: 2 })
+  maxDevices: number | null;
+
+  /** Pakette açık/kapalı özellikler (corel, network, directory, trade); yazılmayan varsayılanına düşer. */
+  @Column({ type: 'jsonb', default: () => "'{}'" })
+  features: Partial<Record<string, boolean>>;
+
+  /** Onayda verilecek deneme/kiralama süresi (gün); null → platform ayarındaki deneme süresi. 0 → süresiz. */
+  @Column({ name: 'duration_days', type: 'int', nullable: true })
+  durationDays?: number | null;
+
+  /** Fiyat bilgisi (serbest metin: "₺1.500 / ay"); ödeme alınmaz. */
+  @Column({ name: 'price_text', type: 'varchar', length: 120, nullable: true })
+  priceText?: string | null;
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
+}

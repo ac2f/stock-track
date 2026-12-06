@@ -142,6 +142,13 @@ başkalarınınkini görür; kapatan ikisinden de çıkar. Yeni kayıtlar açık
 başına dakikada 40 ile sınırlıdır, telefon maskelenerek günlüğe yazılır, yalnız *Müşteriler: yazma*
 izni olan sorgulayabilir ve sonuçlar cihazda saklanmaz.
 
+## Paketler, limitler, cihazlar ve lisans
+
+Ayrıntı: `docs/LISANSLAMA.md`. Platform ekranında: **📦 Paketler** (ad, şube/çalışan/cihaz limiti, açık özellikler, süre, fiyat metni),
+**🏭 İşletmeler** kartında "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1" kullanımı, limit aşımı uyarısı, işletmeye özel limit ve açık cihaz
+listesi (oturum kapatma), **🔑 Lisans ve marka** (kurulum lisansı durumu/anahtarı, ürün adı, logo, destek iletişimi). İşletme tarafında
+**Ekip** ekranı kalan hakları, şube açmayı ve işletmenin cihazlarını (yönetici) gösterir; herkes `/devices` (Cihazlarım) ile kendi oturumlarını kapatabilir.
+
 ## Mevcut kurulumu yükseltmek
 
 Platform öncesi sürümü kullanan bir kurulum `docker compose -f docker-compose.prod.yml up -d --build`
@@ -153,7 +160,7 @@ açarsınız). Ayrıntı ve geri dönüş: `docs/DEPLOYMENT.md` › *3b) Eski s�
 
 ## Veri modeli (özet)
 
-`shops` (durum, plan, kiralama bitişi, profil, ağ tercihleri) · `business_labels` ·
+`shops` (durum, plan, kiralama bitişi, `parent_shop_id`, `limits`, profil, ağ tercihleri) · `plans` · `user_sessions` · `business_labels` ·
 `shop_labels` · `machine_types` (ağaç) · `machine_type_sizes` · `machines` (tür, ebat, marka/model, adet,
 rehberde göster) · `customers.phone_normalized` (eşleşme dizini) · `system_settings` (kayıt kuralları).
 Şema, mevcut kurulumlarda açılışta eklenir; mevcut dükkân, durumu `active` ve rehberde görünmez olarak devam eder.

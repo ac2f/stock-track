@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Ip, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Ip, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
@@ -30,9 +30,14 @@ export class AuthController {
   @SyncSkip()
   @Post('login')
   @HttpCode(200)
-  async login(@Body() dto: LoginDto, @Ip() ip: string, @Res({ passthrough: true }) res: Response) {
+  async login(
+    @Body() dto: LoginDto,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     try {
-      return await this.authService.login(dto, ip);
+      return await this.authService.login(dto, ip, userAgent);
     } catch (err) {
       if (err instanceof LoginLimitedException) res.setHeader('Retry-After', String(err.retryAfter));
       throw err;
@@ -44,8 +49,19 @@ export class AuthController {
   @SyncSkip()
   @Post('refresh')
   @HttpCode(200)
-  refresh(@Body() dto: RefreshDto) {
-    return this.authService.refresh(dto.refreshToken);
+  refresh(@Body() dto: RefreshDto, @Ip() ip: string, @Headers('user-agent') userAgent: string | undefined) {
+    return this.authService.refresh(dto.refreshToken, { ip, userAgent });
+  }
+
+  /** Çıkış: bu cihazın oturumu sunucuda kapanır (yenileme belgesi bir daha geçmez). */
+  @RateLimit({ name: 'logout-ip', by: 'ip', limit: 300, windowSeconds: 900 })
+  @Public()
+  @SyncSkip()
+  @Post('logout')
+  @HttpCode(200)
+  async logout(@Body() dto: RefreshDto) {
+    await this.authService.logout(dto.refreshToken);
+    return { ok: true };
   }
 
   /** Oturumdaki kullanıcı ve girebildiği dükkânlar (izinleriyle). */

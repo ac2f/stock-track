@@ -50,7 +50,19 @@ function build(opts: { memberRows?: unknown[]; userByEmail?: unknown; allowedTel
     }),
     save: jest.fn(async (u: unknown) => u),
   };
-  const dataSource = { query: jest.fn(async () => [{ shop_id: SHOP_A, n: '3' }]) };
+  const manager = {
+    query: jest.fn(async () => []),
+    getRepository: jest.fn(() => members),
+  };
+  const dataSource = {
+    query: jest.fn(async () => [{ shop_id: SHOP_A, n: '3' }]),
+    transaction: jest.fn(async (fn: (m: unknown) => unknown) => fn(manager)),
+  };
+  const limits = {
+    rootOf: jest.fn(async (id: string) => ({ id, name: 'A', plan: 'standard', limits: {} })),
+    lockRoot: jest.fn(async () => undefined),
+    assertEmployeeSlot: jest.fn(async () => undefined),
+  };
   const access = {
     resolve: jest.fn(async (_actor: unknown, shopId: string) => ({
       shopId,
@@ -67,8 +79,10 @@ function build(opts: { memberRows?: unknown[]; userByEmail?: unknown; allowedTel
     dataSource as never,
     access as never,
     settings as never,
+    limits as never,
+    {} as never,
   );
-  return { service, shops, members, users, access, settings };
+  return { service, shops, members, users, access, settings, limits };
 }
 
 describe('ShopsService — işletmeye gösterilen veri', () => {

@@ -125,6 +125,20 @@ export interface RedisConfig {
   connectTimeoutMs: number;
 }
 
+/**
+ * Kurulum lisansı (docs/LISANSLAMA.md). Öntanımlı LICENSE_REQUIRED=false: lisanssız kurulum eskisi gibi
+ * sınırsız çalışır; geçerli bir lisans girilirse onun sınırları uygulanır.
+ */
+export interface LicenseConfig {
+  /** true → geçerli lisans yoksa tek işletme kipi. */
+  required: boolean;
+  /** Lisans anahtarı (Platform ekranından girilen anahtar önceliklidir). */
+  key: string;
+  /** Doğrulama açık anahtarı (PEM ya da base64 SPKI); üretimde gömülü anahtar varsa yok sayılır. */
+  publicKey: string;
+  production: boolean;
+}
+
 export interface RootConfig {
   app: AppConfig;
   redis: RedisConfig;
@@ -136,6 +150,7 @@ export interface RootConfig {
   backup: BackupConfig;
   notifications: NotificationsConfig;
   sync: SyncConfig;
+  license: LicenseConfig;
 }
 
 export default (): RootConfig => ({
@@ -230,5 +245,12 @@ export default (): RootConfig => ({
     role: process.env.SYNC_ROLE === 'replica' ? 'replica' : 'primary',
     retentionDays: Math.max(1, parseInt(process.env.SYNC_RETENTION_DAYS ?? '30', 10) || 30),
     gapWaitSeconds: Math.max(5, parseInt(process.env.SYNC_GAP_WAIT_SECONDS ?? '60', 10) || 60),
+  },
+  license: {
+    required: process.env.LICENSE_REQUIRED === 'true',
+    key: process.env.LICENSE_KEY ?? '',
+    // .env'de tek satır: PEM satır sonları "\n" olarak yazılabilir.
+    publicKey: (process.env.LICENSE_PUBLIC_KEY ?? '').replace(/\\n/g, '\n'),
+    production: process.env.NODE_ENV === 'production',
   },
 });
