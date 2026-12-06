@@ -38,6 +38,7 @@ const SyncPage = lazyPage(() => import('./features/sync/SyncPage'), 'SyncPage');
 const DirectoryPage = lazyPage(() => import('./features/directory/DirectoryPage'), 'DirectoryPage');
 const BusinessPage = lazyPage(() => import('./features/business/BusinessPage'), 'BusinessPage');
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
+const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 
 /** Platform yönetimi: yalnız sistem sahibi. */
 function OwnerGate({ children }: { children: ReactNode }) {
@@ -215,6 +216,8 @@ export default function App() {
             </OwnerGate>
           }
         />
+        {/* Kullanım rehberi: her oturum açan görür (kapalı özelliklerin bölümleri sayfada gizlenir). */}
+        <Route path="/help" element={<HelpPage />} />
         {/* Yerel sunucu (replika) eşitleme durumu ve kararlar — her oturum açan görür. */}
         <Route path="/sync" element={<SyncPage />} />
         <Route path="/processing" element={<Placeholder title="İşleme" />} />

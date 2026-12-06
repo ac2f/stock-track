@@ -1,20 +1,24 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 /**
  * Sayfa başlığı: solda küçük başlık, sağda eylemler. Açıklama (subtitle) yer kaplamasın diye
  * başlığın yanındaki ⓘ düğmesinin arkasındadır; tıklayınca açılır. Telefonda eylemler başlığın
- * yanında kalır, sığmazsa alta sarılır.
+ * yanında kalır, sığmazsa alta sarılır. `help` verilirse yanında "?" düğmesi kullanım rehberinin o bölümünü açar.
  */
 export function PageHeader({
   title,
   subtitle,
   icon,
   actions,
+  help,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   icon?: string;
   actions?: ReactNode;
+  /** Kullanım rehberindeki bölüm adresi (ör. "teklif" → /help#teklif). */
+  help?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -43,10 +47,25 @@ export function PageHeader({
               i
             </button>
           )}
+          {help && <HelpLink section={help} className="ml-1" />}
         </h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {subtitle && open && <p className="mt-1 max-w-3xl text-xs text-slate-500">{subtitle}</p>}
     </div>
+  );
+}
+
+/** Kullanım rehberinin bir bölümüne giden küçük "?" düğmesi. */
+export function HelpLink({ section, className = '', label = 'Kullanım rehberinde aç' }: { section: string; className?: string; label?: string }) {
+  return (
+    <Link
+      to={`/help#${section}`}
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-bold text-slate-500 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100 ${className}`}
+      aria-label={label}
+      title={label}
+    >
+      ?
+    </Link>
   );
 }
