@@ -833,6 +833,7 @@ export function QuotesPage() {
       <PageHeader
         title="Teklifler"
         icon="📝"
+        help="teklif"
         subtitle="Satış ve işleme kalemlerini tek teklifte toplayın; kabul edilen teklifi satışa ve üretim kuyruğuna dönüştürün."
         actions={
           <>

@@ -68,6 +68,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/settings', label: 'Ayarlar', title: 'Dükkân ayarları', icon: '⚙️', module: 'settings', keywords: 'ayar telegram fiyat yedek' },
     ],
   },
+  {
+    label: 'Yardım',
+    items: [
+      // İzin gerektirmez: herkes rehberi okuyabilir.
+      { to: '/help', label: 'Yardım', title: 'Kullanım rehberi', icon: '❓', keywords: 'yardım kılavuz nasıl kullanılır sss soru sorun teklif nasıl hazırlanır' },
+    ],
+  },
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
