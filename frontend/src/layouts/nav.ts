@@ -64,6 +64,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/services', label: 'Hizmetler', title: 'Hizmet listesi', icon: '🛠️', module: 'catalog', keywords: 'hizmet grup tür harf büküm yapıştırma montaj kademe kombinasyon indirim paket' },
       { to: '/catalog', label: 'Katalog', title: 'Katalog', icon: '🗂️', module: 'catalog', keywords: 'ürün türü malzeme türü şablon kategori marka renk kalınlık ebat pleksi dekota' },
       { to: '/team', label: 'Ekip', title: 'Ekip ve yetkiler', icon: '👥', team: true, keywords: 'çalışan kullanıcı yetki dükkân' },
+      { to: '/audit', label: 'Hareket Geçmişi', title: 'Hareket geçmişi', icon: '🧾', team: true, keywords: 'denetim kayıt log kim sildi işlem geçmişi' },
+      { to: '/privacy', label: 'Veri ve Gizlilik', title: 'Veri ve gizlilik', icon: '🔐', keywords: 'kvkk kişisel veri dışa aktar rıza izin pazarlama yedek' },
       { to: '/settings', label: 'Ayarlar', title: 'Dükkân ayarları', icon: '⚙️', module: 'settings', keywords: 'ayar telegram fiyat yedek' },
     ],
   },

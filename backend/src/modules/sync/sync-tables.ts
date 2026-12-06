@@ -16,6 +16,10 @@ export const NO_CAPTURE_TABLES = new Set([
   'idempotency_keys',
   // İşletme sayaçları (stok kodu sırası): her sunucu kendi sırasını tutar, günlüğe yazılmaz.
   'shop_counters',
+  // Denetim kaydı yalnız eklenir (güncellemeyi veritabanı reddeder), kayıt yazıldığı sunucuda kalır; rıza kayıtları kişisel
+  // veridir, başka işletmelerin yerel sunucularına dağıtılmaz.
+  'audit_logs',
+  'legal_acceptances',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).

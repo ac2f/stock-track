@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchRegistrationOptions, registerBusiness, type RegisterInput } from '../../api/registration.api';
+import { fetchLegalCurrent } from '../../api/legal.api';
+import { LegalText } from '../legal/LegalText';
 import { LabelChips } from '../../components/network/LabelChips';
 import { LocationPicker } from '../../components/network/LocationPicker';
 import { Spinner } from '../../components/ui/Loading';
@@ -35,6 +37,10 @@ export function RegisterPage() {
   });
   const [form, setForm] = useState<RegisterInput>(EMPTY);
   const [showPassword, setShowPassword] = useState(false);
+  // Yasal metinler (sistem sahibi yayımlar): zorunlular ayrı onay kutusuyla, isteğe bağlılar (pazarlama) ayrıca.
+  const legal = useQuery({ queryKey: ['legal', 'current'], queryFn: fetchLegalCurrent, staleTime: 60_000, retry: false });
+  const [legalOk, setLegalOk] = useState<Record<string, boolean>>({});
+  const legalDocs = legal.data ?? [];
   useEffect(() => {
     document.title = 'İşletme kaydı';
   }, []);
@@ -46,6 +52,7 @@ export function RegisterPage() {
         addressLine: input.addressLine?.trim() || undefined,
         description: input.description?.trim() || undefined,
         website: input.website?.trim() || undefined,
+        acceptedLegal: legalDocs.filter((d) => legalOk[d.id]).map((d) => d.id),
       }),
     onSuccess: (res) => {
       // Hemen etkinleştiyse oturum anahtarları kaydedildi: uygulamayı baştan aç.
@@ -65,7 +72,8 @@ export function RegisterPage() {
     !!form.province &&
     !!form.district &&
     form.labelIds.length > 0 &&
-    form.acceptTerms;
+    form.acceptTerms &&
+    legalDocs.every((d) => !d.required || legalOk[d.id]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -279,6 +287,23 @@ export function RegisterPage() {
               uyarısı ağına katılmayı (tutar paylaşılmaz; Ayarlar'dan kapatılabilir) kabul ediyorum.
             </span>
           </label>
+
+          {legalDocs.map((d) => (
+            <div key={d.id} className="space-y-1">
+              <LegalText doc={d} />
+              <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                  checked={!!legalOk[d.id]}
+                  onChange={(e) => setLegalOk((o) => ({ ...o, [d.id]: e.target.checked }))}
+                />
+                <span>
+                  {d.title} metnini okudum{d.required ? ', kabul ediyorum.' : ' ve izin veriyorum (isteğe bağlı; istediğim zaman geri alabilirim).'}
+                </span>
+              </label>
+            </div>
+          ))}
 
           {mut.isError && (
             <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">

@@ -8,6 +8,7 @@ import { Can, NoAccess } from './components/Can';
 import { useAuth } from './context/AuthContext';
 import { PageFallback } from './components/ui/Loading';
 import { lazyPage } from './lib/lazyPage';
+import { LegalGate } from './features/legal/LegalGate';
 
 const PlatesListPage = lazyPage(() => import('./features/materials/PlatesListPage'), 'PlatesListPage');
 const CatalogPage = lazyPage(() => import('./features/materials/CatalogPage'), 'CatalogPage');
@@ -37,6 +38,8 @@ const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 
 const SyncPage = lazyPage(() => import('./features/sync/SyncPage'), 'SyncPage');
 const DirectoryPage = lazyPage(() => import('./features/directory/DirectoryPage'), 'DirectoryPage');
 const BusinessPage = lazyPage(() => import('./features/business/BusinessPage'), 'BusinessPage');
+const AuditPage = lazyPage(() => import('./features/audit/AuditPage'), 'AuditPage');
+const PrivacyPage = lazyPage(() => import('./features/privacy/PrivacyPage'), 'PrivacyPage');
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
 
 /** Platform yönetimi: yalnız sistem sahibi. */
@@ -133,7 +136,9 @@ export default function App() {
         element={
           <Protected>
             <AccountGate>
-              <ResponsiveLayout />
+              <LegalGate>
+                <ResponsiveLayout />
+              </LegalGate>
             </AccountGate>
           </Protected>
         }
@@ -267,6 +272,24 @@ export default function App() {
           }
         />
         <Route path="/employees" element={<Navigate to="/team" replace />} />
+        <Route
+          path="/audit"
+          element={
+            <TeamGate>
+              <Suspense fallback={<PageFallback />}>
+                <AuditPage />
+              </Suspense>
+            </TeamGate>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <PrivacyPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/expenses"
           element={

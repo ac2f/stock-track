@@ -80,6 +80,13 @@ export class Customer extends ShopScopedEntity {
   @Column({ name: 'linked_shop_id', type: 'uuid', nullable: true })
   linkedShopId?: string | null;
 
+  /**
+   * KVKK: kişisel bilgileri silinip hesap arşivlendiği an. Mali hareketleri olan
+   * müşteri silinmez, anonimleştirilir (kayıt tutma yükümlülüğü); tutarlar kalır.
+   */
+  @Column({ name: 'anonymized_at', type: 'timestamptz', nullable: true })
+  anonymizedAt?: Date | null;
+
   @BeforeInsert()
   @BeforeUpdate()
   private syncPhoneNormalized(): void {

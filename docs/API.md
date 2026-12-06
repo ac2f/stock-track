@@ -1078,3 +1078,20 @@ Zaman `MORNING_SUMMARY_CRON` (varsayılan `0 8 * * *`) ve
 `MORNING_SUMMARY_TZ` (varsayılan `Europe/Istanbul`) ile değişir;
 `SCHEDULER_ENABLED=false` iken zamanlı gönderim çalışmaz. Yalnız Telegram'a
 gider (müşterilere WhatsApp gitmez).
+
+## Uyum: denetim kaydı, yasal metinler, KVKK (bkz. [UYUM.md](UYUM.md))
+
+| Yöntem ve yol | Kim | Açıklama |
+| ------------- | --- | -------- |
+| `GET /audit-logs?entity=&entityId=&userId=&action=&from=&to=&page=&limit=` | işletme yöneticisi (kendi dükkânı) · sistem sahibi (hepsi; `shopId=` ile süzer) | Hareket geçmişi, yeniden eskiye. Çalışana 403. |
+| `GET /legal/current` | herkese açık | Her türün yayımlanmış güncel metni (kayıt formu). |
+| `GET /legal/me/status` | oturum | `{ pending: [...zorunlu bekleyen], optional: [...isteğe bağlı + granted] }`. |
+| `POST /legal/me/accept` `{ documentIds }` | oturum | Güncel metinleri kabul (kullanıcı, sürüm, zaman, IP kaydolur). |
+| `PUT /legal/me/consents/:kind` `{ granted }` | oturum | İsteğe bağlı rıza (marketing, cookie, consent) ver / geri al. Zorunluda 400. |
+| `GET /legal/me/export` | oturum | Kullanıcının kendi verisi (JSON). |
+| `GET/POST /legal/admin/documents`, `PATCH/DELETE /legal/admin/documents/:id`, `POST …/:id/publish` | sistem sahibi, yalnız merkez | Taslak aç/düzenle/sil, yayımla. Yayımlanan değişmez. Örnek şablon notu ya da boş `[ALAN]` varsa yayımlanmaz. |
+| `POST /registration` + `acceptedLegal: string[]` | herkese açık | Yayımlanmış her zorunlu metnin kimliği bulunmalı, yoksa 400. |
+| `DELETE /customers/:id` | müşteri yazma izni | Yanıt `{ mode: 'deleted' \| 'anonymized' }`. Mali kaydı olan müşteri silinmez, anonimleştirilir. |
+| `POST /customers/:id/anonymize` | işletme yöneticisi | KVKK silme talebi: kişisel bilgiler silinir, tutarlar kalır. |
+| `GET /customers/:id/kvkk-export` | işletme yöneticisi | Müşterinin tüm verisi (JSON). |
+| `GET /compliance/shop-export` (`?format=csv&table=<ad>`) | işletme yöneticisi / sistem sahibi (`X-Shop-Id`) | İşletmenin tüm verisi, akışla JSON ya da tek tablo CSV. `…/tables` tablo ve satır sayıları. |

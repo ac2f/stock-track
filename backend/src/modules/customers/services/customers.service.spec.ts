@@ -233,3 +233,39 @@ describe('CustomersService — ekstre dönemi', () => {
     expect(s.entries).toHaveLength(2);
   });
 });
+
+
+describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
+  function build(counts: { ledger?: number; sales?: number }) {
+    const calls: { op: string; entity: string; arg: unknown }[] = [];
+    const manager = {
+      count: (entity: { name: string }) =>
+        Promise.resolve(entity.name === 'CustomerLedgerEntry' ? (counts.ledger ?? 0) : entity.name === 'Sale' ? (counts.sales ?? 0) : 0),
+      update: (entity: { name: string }, _w: unknown, set: unknown) => (calls.push({ op: 'update', entity: entity.name, arg: set }), Promise.resolve()),
+      delete: (entity: { name: string }, w: unknown) => (calls.push({ op: 'delete', entity: entity.name, arg: w }), Promise.resolve()),
+    };
+    const service = new CustomersService(
+      { findOne: jest.fn(() => Promise.resolve({ id: 'abcdef12-0000' })) } as never,
+      {} as never, {} as never, {} as never,
+      { transaction: (cb: (m: unknown) => Promise<unknown>) => cb(manager) } as never,
+    );
+    return { service, calls };
+  }
+
+  it('hareketi olan müşteri silinmez; kişisel bilgiler temizlenir, mali kayıtlara dokunulmaz', async () => {
+    const { service, calls } = build({ sales: 2 });
+    const res = await service.remove('abcdef12-0000');
+    expect(res.mode).toBe('anonymized');
+    expect(calls.some((c) => c.op === 'delete')).toBe(false);
+    const set = calls.find((c) => c.op === 'update' && c.entity === 'Customer')!.arg as Record<string, unknown>;
+    expect(set).toMatchObject({ name: 'Silinmiş müşteri #abcdef12', phone: null, email: null, address: null, taxNumber: null, isActive: false });
+    expect(set.anonymizedAt).toBeInstanceOf(Date);
+    expect(calls.map((c) => c.entity)).toEqual(['Customer']); // satış/tahsilat/defter hiç silinmedi
+  });
+
+  it('hareketsiz müşteri gerçekten silinir', async () => {
+    const { service, calls } = build({});
+    expect((await service.remove('abcdef12-0000')).mode).toBe('deleted');
+    expect(calls).toEqual([{ op: 'delete', entity: 'Customer', arg: { id: 'abcdef12-0000' } }]);
+  });
+});

@@ -21,6 +21,7 @@ import { Shop } from '../shops/entities/shop.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterBusinessDto } from './dto/platform.dto';
 import { ShopLabel } from './entities/shop-label.entity';
+import { LegalService } from '../legal/legal.service';
 import { LabelsService } from './labels.service';
 import { PlatformSettingsService } from './platform-settings.service';
 
@@ -68,6 +69,7 @@ export class RegistrationService {
     private readonly labels: LabelsService,
     private readonly auth: AuthService,
     private readonly events: EventEmitter2,
+    private readonly legal: LegalService,
   ) {}
 
   async register(dto: RegisterBusinessDto): Promise<RegistrationResult> {
@@ -81,6 +83,8 @@ export class RegistrationService {
     const district = this.geo.canonicalDistrict(province, dto.district);
     if (!district) throw new BadRequestException(`"${province}" iline ait bir ilçe seçin.`);
     await this.labels.assertUsable(dto.labelIds);
+    // Yayımlanmış zorunlu yasal metinlerin hepsi kabul edilmeli (sürümleri kayda yazılır).
+    await this.legal.assertRegistrationAccepted(dto.acceptedLegal);
 
     const email = dto.email.trim().toLowerCase();
     const taken: unknown[] = await this.dataSource.query(`SELECT 1 FROM users WHERE lower(email) = $1 LIMIT 1`, [email]);
@@ -151,6 +155,11 @@ export class RegistrationService {
       await this.rollbackRegistration(shopId, userId);
       throw new InternalServerErrorException('Hesabınız oluşturulamadı. Lütfen biraz sonra tekrar deneyin.');
     }
+
+    // Kabul kaydı (kullanıcı, sürüm, zaman, IP). Başarısız olsa da kayıt bozulmaz: kullanıcı girişte yeniden onaylar.
+    await this.legal.accept(userId, dto.acceptedLegal ?? [], 'register').catch((err: Error) =>
+      this.logger.warn(`Kayıt rızası yazılamadı: ${err.message}`),
+    );
 
     const event: BusinessRegisteredEvent = {
       shopId,

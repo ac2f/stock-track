@@ -4,14 +4,16 @@ import { BusinessesTab } from './BusinessesTab';
 import { LabelsTab } from './LabelsTab';
 import { MachineTypesTab } from './MachineTypesTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
+import { LegalTab } from './LegalTab';
 
-type Tab = 'businesses' | 'labels' | 'machines' | 'settings';
+type Tab = 'businesses' | 'labels' | 'machines' | 'settings' | 'legal';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
   { id: 'labels', label: '🏷️ İş kolu etiketleri' },
   { id: 'machines', label: '⚙️ Makine türleri' },
   { id: 'settings', label: '🛠️ Kayıt ve sistem' },
+  { id: 'legal', label: '⚖️ Yasal metinler' },
 ];
 
 /**
@@ -20,7 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
  * türlerini (alt kategoriler, standart ebatlar) tanımlayın.
  */
 export function PlatformPage() {
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'labels', 'machines', 'settings']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'labels', 'machines', 'settings', 'legal']);
   return (
     <div>
       <PageHeader
@@ -47,6 +49,7 @@ export function PlatformPage() {
       {tab === 'labels' && <LabelsTab />}
       {tab === 'machines' && <MachineTypesTab />}
       {tab === 'settings' && <PlatformSettingsTab />}
+      {tab === 'legal' && <LegalTab />}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { CustomerNetworkController } from './controllers/customer-network.contro
 import { CustomersService } from './services/customers.service';
 import { PaymentsService } from './services/payments.service';
 import { CustomerAccountService } from './services/customer-account.service';
+import { CustomerDataExportService } from './services/customer-data-export.service';
 import { CustomerNetworkService } from './services/customer-network.service';
 
 @Module({
@@ -25,7 +26,7 @@ import { CustomerNetworkService } from './services/customer-network.service';
     SettingsModule, // müşteri portalı bağlantısının temel adresi
   ],
   controllers: [CustomersController, PaymentsController, PaymentsAdminController, CustomerNetworkController],
-  providers: [CustomersService, PaymentsService, CustomerAccountService, CustomerNetworkService],
+  providers: [CustomersService, PaymentsService, CustomerAccountService, CustomerNetworkService, CustomerDataExportService],
   // İşleme modülü, faturalandırmada CustomerAccountService kullanır.
   // Telegram arayüzü tahsilat kaydı için PaymentsService'i de kullanır.
   exports: [CustomerAccountService, CustomersService, PaymentsService],

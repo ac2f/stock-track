@@ -81,7 +81,7 @@ export class DocumentHtmlService {
 
     return this.layout({
       business,
-      docTitle: 'SATIŞ FATURASI',
+      docTitle: 'SATIŞ FİŞİ — mali değeri yoktur',
       pageTitle: `Satış ${sale.id.slice(0, 8)}`,
       meta: [
         ['Belge No', `#${sale.id.slice(0, 8)}`],

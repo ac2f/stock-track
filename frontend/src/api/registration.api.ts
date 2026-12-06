@@ -29,6 +29,8 @@ export interface RegisterInput {
   website?: string;
   labelIds: string[];
   acceptTerms: boolean;
+  /** Kabul edilen yasal metinlerin kimlikleri (GET /legal/current). */
+  acceptedLegal?: string[];
 }
 
 export interface RegistrationResult {
