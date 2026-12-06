@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PrimaryOnly } from '../sync/sync.decorators';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
 import { AnyShopMember, ShopScope } from '../../common/shop/shop-access.decorator';
 import { ShopAccessInfo } from '../shops/shop-access.service';
@@ -19,12 +21,26 @@ export class BusinessProfileController {
 
   @AnyShopMember()
   @Get()
-  get(@CurrentShop() shop: ShopAccessInfo) {
-    return this.profile.get(shop.shopId);
+  async get(@CurrentShop() shop: ShopAccessInfo) {
+    return this.profile.withPending(await this.profile.get(shop.shopId));
   }
 
+  /**
+   * Kimlik/iletişim/adres alanları sistem sahibi onayına gider (sahip hariç); tercihler (rehber,
+   * paylaşım, iş kolu, katalog kipi) anında uygulanır. Yanıttaki `pendingChange` bekleyen talebi gösterir.
+   */
+  @PrimaryOnly()
   @Patch()
-  update(@CurrentShop() shop: ShopAccessInfo, @Body() dto: UpdateBusinessProfileDto) {
-    return this.profile.update(shop.shopId, dto, shop.isAdmin || shop.isOwner);
+  update(
+    @CurrentShop() shop: ShopAccessInfo,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateBusinessProfileDto,
+  ) {
+    return this.profile.updateWithApproval(
+      shop.shopId,
+      dto,
+      { id: user.id, name: user.fullName ?? '' },
+      { canManage: shop.isAdmin || shop.isOwner, isOwner: shop.isOwner },
+    );
   }
 }

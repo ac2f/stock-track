@@ -9,7 +9,7 @@ import { fold, rankBySearch, suggestQuery } from '../../lib/search';
 import { useAuth } from '../../context/AuthContext';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { applyEnsuredTemplate, NewTemplatePanel } from './NewTemplatePanel';
-import { ensureTemplate, type EnsureTemplateInput, type EnsureTemplateResult } from '../../api/materials.api';
+import { ensureTemplate, isEnsurePending, type EnsureTemplateInput, type EnsureTemplateResult } from '../../api/materials.api';
 import { formatNumber } from '../../lib/format';
 import { stripNamePlaceholders } from '../../lib/plateLabel';
 import { draftLabel, finderDraft, type TemplateDraft } from '../../lib/templateDraft';
@@ -72,6 +72,7 @@ function useEnsure(onPick: (id: string) => void, onCreated?: (r: EnsureTemplateR
   return useMutation({
     mutationFn: (input: EnsureTemplateInput) => ensureTemplate(input),
     onSuccess: (res) => {
+      if (isEnsurePending(res)) return; // onaya gönderildi; bildirim gösterildi, seçim yapılmaz
       applyEnsuredTemplate(qc, res);
       if (onCreated) onCreated(res);
       else onPick(res.template.id);

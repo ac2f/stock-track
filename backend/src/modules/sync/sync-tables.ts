@@ -19,7 +19,13 @@ export const NO_CAPTURE_TABLES = new Set([
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).
-export const NOT_REPLICATED_TABLES = new Set([...NO_CAPTURE_TABLES, 'system_settings', 'shop_partner_grants']);
+// Değişiklik talepleri (sistem sahibi onayı) yalnız merkezde açılır ve karara bağlanır.
+export const NOT_REPLICATED_TABLES = new Set([
+  ...NO_CAPTURE_TABLES,
+  'system_settings',
+  'shop_partner_grants',
+  'change_requests',
+]);
 
 /** Bir tablonun replikaya hangi satırlarının gittiği. */
 export type TableScope =

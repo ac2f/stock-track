@@ -9,6 +9,7 @@ import {
   fetchMaterialThicknesses,
   type CommunityTemplate,
   type CommunityTemplateQuery,
+  isEnsurePending,
   type EnsureTemplateResult,
 } from '../../api/materials.api';
 import { PickOrNew } from '../../components/ui/PickOrNew';
@@ -248,6 +249,11 @@ export function NewTemplatePanel({
         measurementType: category?.defaultMeasurementType,
       }),
     onSuccess: (res) => {
+      // Onaya gitti (ayrıntılı katalog): tür henüz yok; bildirim gösterildi, panel kapanır.
+      if (isEnsurePending(res)) {
+        onCancel();
+        return;
+      }
       applyEnsuredTemplate(qc, res);
       onCreated(res);
     },

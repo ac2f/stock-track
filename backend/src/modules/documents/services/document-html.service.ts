@@ -57,7 +57,7 @@ export class DocumentHtmlService {
 
   // ── Satış faturası ──────────────────────────────────────────────────
   async saleHtml(saleId: string): Promise<string> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const sale = await this.salesService.findOne(saleId);
     const rows = (sale.items ?? []).map((it) => [
       it.plate?.name ?? it.itemName ?? it.plateId?.slice(0, 8) ?? '—',
@@ -101,7 +101,7 @@ export class DocumentHtmlService {
 
   // ── İşleme fişi ─────────────────────────────────────────────────────
   async processingHtml(jobId: string): Promise<string> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const job = await this.processingService.findOne(jobId);
     const customer = job.customerId
       ? await this.customersService.findOne(job.customerId)
@@ -155,7 +155,7 @@ export class DocumentHtmlService {
     customerId: string,
     query: QueryStatementDto = {},
   ): Promise<DocModel> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const customer = await this.customersService.findOne(customerId);
     // Varsayılan dönem: borcun en son kapandığı andan bugüne (kronolojik,
     // bakiyesi yeniden yürütülmüş). Dönem başı bakiyesi devir satırı olur.
@@ -233,7 +233,7 @@ export class DocumentHtmlService {
 
   // ── Gider raporu ────────────────────────────────────────────────────
   async expensesReportHtml(query: QueryExpenseDto): Promise<string> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const list = await this.expensesService.findExpenses({
       ...query,
       page: 1,
@@ -281,7 +281,7 @@ export class DocumentHtmlService {
 
   // ── Mali rapor (kâr/zarar + yaşlandırma) ────────────────────────────
   async financialReportHtml(from?: string, to?: string): Promise<string> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const fromDate = from ? new Date(from) : undefined;
     const toDate = to ? new Date(to) : undefined;
     const pl = await this.financialReports.profitLoss(fromDate, toDate);
@@ -407,6 +407,7 @@ export class DocumentHtmlService {
     <div class="sheet">
       <div class="head">
         <div>
+          ${logoImg(opts.business.logoPng)}
           <h1>${esc(opts.business.name || 'StockTrack')}</h1>
           <div class="muted">${esc(opts.business.phone || '')}</div>
           <div class="muted">${esc(opts.business.address || '')}</div>
@@ -511,4 +512,10 @@ function esc(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Logo (PNG) belgeye gömülü img olarak girer: ek istek ve yetkilendirme gerekmez. */
+export function logoImg(png?: Buffer | null): string {
+  if (!png?.length) return '';
+  return `<img src="data:image/png;base64,${png.toString('base64')}" alt="" style="width:64px;height:64px;object-fit:contain;display:block;margin-bottom:6px;" />`;
 }

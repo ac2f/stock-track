@@ -101,11 +101,35 @@ export class MaterialTemplatesService {
     }
   }
 
-  async create(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
+  /** Ekleme denetimleri (onaya göndermeden önce de çalışır: geçersiz talep açılmasın). */
+  async validateCreate(dto: CreateMaterialTemplateDto): Promise<void> {
     await this.categoriesService.findOne(dto.categoryId);
     await this.validateCatalogRefs(dto.categoryId, dto);
     await this.validateColorBrand(dto.defaultColorId, dto.defaultBrandId);
     await this.assertUnique(dto);
+  }
+
+  /** Kimliklerle verilen özelliklerin okunur özeti (onay talebinin başlığı). */
+  async describe(dto: CreateMaterialTemplateDto): Promise<string> {
+    const category = await this.categoriesService.findOne(dto.categoryId);
+    const brand = dto.defaultBrandId ? await this.brandsService.findOne(dto.defaultBrandId) : null;
+    const color = dto.defaultColorId ? await this.colorsService.findOne(dto.defaultColorId) : null;
+    const thickness = dto.defaultThicknessId ? await this.thicknessesService.findOne(dto.defaultThicknessId) : null;
+    const size = dto.defaultSizeId ? await this.sizesService.findOne(dto.defaultSizeId) : null;
+    return [
+      category.name,
+      brand?.name,
+      color ? [color.name, color.code].filter(Boolean).join(' ') : null,
+      thickness ? `${Number(thickness.valueMm)} mm` : null,
+      size ? `${Number(size.widthMm)}×${Number(size.heightMm)}` : null,
+      dto.defaultVariant?.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  async create(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
+    await this.validateCreate(dto);
     // Ad elle verilmez: kaydedildikten sonra özelliklerden üretilir (eager ilişkiler yüklü hâlde).
     const { name: _name, ...fields } = dto;
     const saved = await this.templatesRepo.save(
@@ -189,18 +213,34 @@ export class MaterialTemplatesService {
    * kopyalar silinir. Hepsi aynı kategoride olmalı.
    */
   async merge(id: string, sourceIds: string[]): Promise<{ merged: number; template: MaterialTemplate }> {
+    const { sources } = await this.mergeParts(id, sourceIds);
+    const merged = await this.dedupe.mergeTemplates(
+      id,
+      sources.map((s) => s.id),
+    );
+    return { merged, template: await this.findOne(id) };
+  }
+
+  /** Birleştirmenin hedefi ve kopyaları (doğrulanmış: hepsi var, aynı malzeme türünde). */
+  async mergeParts(id: string, sourceIds: string[]): Promise<{ target: MaterialTemplate; sources: MaterialTemplate[] }> {
     const target = await this.findOne(id);
-    const sources = [];
+    const sources: MaterialTemplate[] = [];
     for (const sid of new Set(sourceIds)) {
       if (sid === id) continue;
       const src = await this.findOne(sid);
       if (src.categoryId !== target.categoryId) {
         throw new BadRequestException('Yalnız aynı malzeme türündeki ürün türleri birleştirilebilir.');
       }
-      sources.push(src.id);
+      sources.push(src);
     }
-    const merged = await this.dedupe.mergeTemplates(id, sources);
-    return { merged, template: await this.findOne(id) };
+    return { target, sources };
+  }
+
+  /** Ürün türüne bağlı (silinmemiş) stok kalemi sayısı — silme talebinin anlık görüntüsü için. */
+  plateCount(id: string): Promise<number> {
+    return this.templatesRepo.manager
+      .query(`SELECT count(*)::int AS n FROM material_plates WHERE template_id = $1 AND deleted_at IS NULL`, [id])
+      .then((r: { n: number }[]) => Number(r[0]?.n ?? 0));
   }
 
   async remove(id: string): Promise<void> {

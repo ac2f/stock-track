@@ -21,6 +21,9 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../context/AuthContext';
+import { LogoCard } from '../changeRequests/LogoCard';
+import { MyRequestsCard } from '../changeRequests/MyRequestsCard';
+import { PendingBanner } from '../changeRequests/PendingBanner';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
 function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {
@@ -48,6 +51,8 @@ export function BusinessPage() {
         subtitle="Diğer işletmeler sizi il/ilçe, iş kolu ve makinelerinize göre bulabilir. Neyin görüneceğini siz belirlersiniz."
       />
       {can('settings') && <ProfileCard />}
+      {can('settings') && <LogoCard />}
+      <MyRequestsCard />
       {can('catalog') && <MachinesCard />}
     </div>
   );
@@ -122,7 +127,7 @@ function ProfileCard() {
       qc.setQueryData(['business-profile'], p);
       qc.invalidateQueries({ queryKey: ['settings'] });
       void refreshMe();
-      toast.success('İşletme profili kaydedildi');
+      if (!p.pendingChange) toast.success('İşletme profili kaydedildi');
     },
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
   });
@@ -156,6 +161,13 @@ function ProfileCard() {
           {profile.subscriptionUntil ? ` · bitiş ${profile.subscriptionUntil}` : ' · süresiz'}
         </p>
       </div>
+      <PendingBanner request={profile.pendingChange} what="İşletme bilgisi değişikliği" />
+      {canEdit && (
+        <p className="text-xs text-slate-500">
+          İşletme adı, unvan, iletişim ve adres değişiklikleri sistem yöneticisinin onayından sonra geçerli olur; rehber ve paylaşım
+          tercihleri hemen uygulanır.
+        </p>
+      )}
       {!canEdit && (
         <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
           Profili yalnız "Dükkân ayarları" yazma izni olanlar değiştirebilir.

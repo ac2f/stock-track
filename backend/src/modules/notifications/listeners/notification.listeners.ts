@@ -111,6 +111,51 @@ export class NotificationListeners {
     });
   }
 
+  /** Yeni/güncellenen değişiklik talebi: sistem sahibine (ilk dükkânın bildirim sohbetine) haber verir. */
+  @OnEvent('change-request.submitted')
+  async onChangeRequestSubmitted(e: {
+    requestId: string;
+    shopName: string;
+    typeLabel: string;
+    title: string;
+    updated: boolean;
+  }): Promise<void> {
+    // Talep isteyen işletmenin bağlamında açılır; bildirim sistem sahibine gider (dükkânsız bağlam).
+    await ShopContext.unscoped(() =>
+      this.notifications.notify({
+        type: NotificationType.GENERIC,
+        subject: e.updated ? 'Onay bekleyen talep güncellendi' : 'Yeni onay talebi',
+        body: `${e.shopName}: ${e.typeLabel} — ${e.title}. Platform > Onay bekleyenler'den inceleyin.`,
+        relatedType: 'change-request',
+        relatedId: e.requestId,
+      }),
+    );
+  }
+
+  /** Talebin kararı (onay/ret/geri çekme): isteyen işletmenin bildirim sohbetine gider. */
+  @OnEvent('change-request.decided')
+  async onChangeRequestDecided(e: {
+    requestId: string;
+    shopId: string;
+    status: string;
+    typeLabel: string;
+    title: string;
+    note: string | null;
+  }): Promise<void> {
+    if (e.status === 'cancelled') return; // geri çekmeyi isteyen kendisi yaptı
+    const approved = e.status === 'approved';
+    await ShopContext.forShop(e.shopId, () =>
+      this.notifications.notify({
+        type: NotificationType.GENERIC,
+        subject: approved ? 'Değişiklik talebi onaylandı' : 'Değişiklik talebi reddedildi',
+        body: `${e.typeLabel}: ${e.title}.${e.note ? ` Not: ${e.note}` : ''}`,
+        topic: NotificationTopic.SALES,
+        relatedType: 'change-request',
+        relatedId: e.requestId,
+      }),
+    );
+  }
+
   /**
    * İşletmeler arası teklif/onay/ret/geri alma: bildirim, olayı BAŞLATAN değil, haberdar edilecek
    * işletmenin bağlamında ve o işletmenin Telegram grubuna (satış konusu) gider. İçerikte yalnız

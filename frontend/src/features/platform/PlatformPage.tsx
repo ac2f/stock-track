@@ -4,11 +4,13 @@ import { BusinessesTab } from './BusinessesTab';
 import { LabelsTab } from './LabelsTab';
 import { MachineTypesTab } from './MachineTypesTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
+import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
 
-type Tab = 'businesses' | 'labels' | 'machines' | 'settings';
+type Tab = 'businesses' | 'approvals' | 'labels' | 'machines' | 'settings';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
+  { id: 'approvals', label: '✅ Onay bekleyenler' },
   { id: 'labels', label: '🏷️ İş kolu etiketleri' },
   { id: 'machines', label: '⚙️ Makine türleri' },
   { id: 'settings', label: '🛠️ Kayıt ve sistem' },
@@ -20,13 +22,14 @@ const TABS: { id: Tab; label: string }[] = [
  * türlerini (alt kategoriler, standart ebatlar) tanımlayın.
  */
 export function PlatformPage() {
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'labels', 'machines', 'settings']);
+  const pendingCount = usePendingRequestCount();
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'approvals', 'labels', 'machines', 'settings']);
   return (
     <div>
       <PageHeader
         icon="🛰️"
         title="Platform yönetimi"
-        subtitle="Kiralanan işletmeler, iş kolu etiketleri, makine türleri ve kayıt ayarları."
+        subtitle="Kiralanan işletmeler, onay bekleyen değişiklikler, iş kolu etiketleri, makine türleri ve kayıt ayarları."
       />
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {TABS.map((t) => (
@@ -40,10 +43,14 @@ export function PlatformPage() {
             }`}
           >
             {t.label}
+            {t.id === 'approvals' && pendingCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">{pendingCount}</span>
+            )}
           </button>
         ))}
       </div>
       {tab === 'businesses' && <BusinessesTab />}
+      {tab === 'approvals' && <ChangeRequestsTab />}
       {tab === 'labels' && <LabelsTab />}
       {tab === 'machines' && <MachineTypesTab />}
       {tab === 'settings' && <PlatformSettingsTab />}

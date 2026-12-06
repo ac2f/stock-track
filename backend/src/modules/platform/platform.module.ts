@@ -7,6 +7,9 @@ import { SystemSetting } from '../settings/entities/system-setting.entity';
 import { ShopMember } from '../shops/entities/shop-member.entity';
 import { Shop } from '../shops/entities/shop.entity';
 import { User } from '../users/entities/user.entity';
+import { ChangeRequestsModule } from '../change-requests/change-requests.module';
+import { SettingsModule } from '../settings/settings.module';
+import { BusinessApprovalAppliers } from './business-approval.appliers';
 import { BusinessProfileController } from './business-profile.controller';
 import { BusinessProfileService } from './business-profile.service';
 import { BusinessesService } from './businesses.service';
@@ -42,6 +45,8 @@ import { RegistrationService } from './registration.service';
     ]),
     GeoModule,
     AuthModule,
+    ChangeRequestsModule,
+    SettingsModule,
   ],
   controllers: [
     PlatformAdminController,
@@ -55,6 +60,7 @@ import { RegistrationService } from './registration.service';
     MachineTypesService,
     BusinessesService,
     BusinessProfileService,
+    BusinessApprovalAppliers,
     DirectoryService,
     RegistrationService,
   ],

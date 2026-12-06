@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { ChangeRequest } from './changeRequests.api';
 
 /** İşletme/proje kimliği — belgelerde ve arayüz başlığında kullanılır. */
 export interface BusinessSettings {
@@ -11,6 +12,10 @@ export interface BusinessSettings {
   /** Yalnız sistem sahibine dolu gelir (işletmeye boş). */
   portalBaseUrl: string;
   defaultCurrency: string;
+  /** Onaylı logo yüklü mü. */
+  hasLogo?: boolean;
+  /** Onay bekleyen işletme bilgisi talebi (yalnız güncelleme yanıtında). */
+  pendingChange?: ChangeRequest | null;
 }
 
 export interface UpdateBusinessInput {
