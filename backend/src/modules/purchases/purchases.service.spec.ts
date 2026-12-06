@@ -13,6 +13,7 @@ describe('PurchasesService.findAll', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       { get: jest.fn() } as never,
     );
     return { service, ordersRepo };

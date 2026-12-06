@@ -570,6 +570,8 @@ function EditCustomerForm({
     email: customer.email,
     address: customer.address,
     taxNumber: customer.taxNumber,
+    paymentTermDays: customer.paymentTermDays,
+    creditLimit: customer.creditLimit,
   });
   // Telefon değişirse (ya da kayıtlı numara için) diğer işletmelerdeki borç uyarısı ve
   // aynı kişi önerisi görünür; düzenleme formunda bilgiler elle yüklenir.
@@ -650,6 +652,37 @@ function EditCustomerForm({
         {field('E-posta', 'email', { type: 'email', inputMode: 'email' })}
         {field('Vergi No', 'taxNumber', { inputMode: 'numeric' })}
         {field('Adres', 'address')}
+        <label className="block">
+          <span className="label">Kredi limiti (boş = sınırsız)</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            placeholder="Sınırsız"
+            value={form.creditLimit ?? ''}
+            onChange={(e) => setForm({ ...form, creditLimit: e.target.value === '' ? null : Number(e.target.value) })}
+          />
+          <span className="mt-1 block text-xs text-slate-400">
+            Satış bu tutarı aşacaksa uyarılır; yalnız işletme yöneticisi aşabilir.
+          </span>
+        </label>
+        <label className="block">
+          <span className="label">Varsayılan vade (gün; boş = işletme varsayılanı)</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={720}
+            placeholder="İşletme varsayılanı"
+            value={form.paymentTermDays ?? ''}
+            onChange={(e) =>
+              setForm({ ...form, paymentTermDays: e.target.value === '' ? null : Math.round(Number(e.target.value)) })
+            }
+          />
+        </label>
       </div>
       <PhoneNetworkNotice
         lookup={lookup.data}

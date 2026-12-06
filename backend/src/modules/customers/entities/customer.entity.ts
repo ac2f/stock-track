@@ -92,4 +92,19 @@ export class Customer extends ShopScopedEntity {
 
   @OneToMany(() => Payment, (payment) => payment.customer)
   payments?: Payment[];
+
+  /** Müşterinin varsayılan ödeme koşulu (gün). Boş: işletme varsayılanı geçerli. */
+  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
+  paymentTermDays?: number | null;
+
+  /** Kredi limiti (baz para). Boş: sınırsız. Bakiye + yeni borç bunu aşarsa uyarı verilir. */
+  @Column({
+    name: 'credit_limit',
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    nullable: true,
+    transformer: { to: (v?: number | null) => v ?? null, from: (v: string | null) => (v == null ? null : Number(v)) },
+  })
+  creditLimit?: number | null;
 }

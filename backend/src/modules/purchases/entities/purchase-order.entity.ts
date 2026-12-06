@@ -17,6 +17,8 @@ import { PurchaseOrderItem } from './purchase-order-item.entity';
 // Tedarikçi hesap dökümü ve alış listesi (dükkân + tarih).
 @Index(['supplierId'])
 @Index(['shopId', 'purchaseDate'])
+// Belge numarası işletme içinde benzersiz (boşlar çakışmaz: eski kayıtlar numarasız).
+@Index(['shopId', 'docNo'], { unique: true })
 export class PurchaseOrder extends ShopScopedEntity {
   @ManyToOne(() => Supplier, { eager: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'supplier_id' })
@@ -70,4 +72,33 @@ export class PurchaseOrder extends ShopScopedEntity {
     eager: true,
   })
   items: PurchaseOrderItem[];
+
+  // ── KDV (docs/MALI.md) ──
+  /** Fiyat biçimi: 'none' (KDV yok, eski davranış) | 'excluded' (KDV hariç) | 'included' (KDV dahil). */
+  @Column({ name: 'vat_mode', type: 'varchar', length: 10, default: 'none' })
+  vatMode: string;
+
+  /** Matrah toplamı (yalnız vatMode != 'none' iken dolu). */
+  @Column({ name: 'net_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  netTotal: number;
+
+  @Column({ name: 'vat_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  vatTotal: number;
+
+  /** Tevkifat toplamı; müşteriden alınacak = genel toplam − tevkifat. */
+  @Column({ name: 'withholding_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  withholdingTotal: number;
+
+  /** Belge numarası (SAT-2026-000123); eski kayıtlarda boş olabilir. */
+  @Column({ name: 'doc_no', type: 'varchar', length: 30, nullable: true })
+  docNo?: string | null;
+
+  // ── Vade / ödeme koşulu ──
+  /** Ödeme koşulu (gün); 0 = peşin. */
+  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
+  paymentTermDays?: number | null;
+
+  /** Vade tarihi = belge tarihi + ödeme koşulu (boşsa vadesiz). */
+  @Column({ name: 'due_date', type: 'date', nullable: true })
+  dueDate?: string | null;
 }

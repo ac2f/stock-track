@@ -42,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Cari ve finans',
     items: [
       { to: '/customers', label: 'Cari', title: 'Müşteriler / Cari', icon: '💳', module: 'customers', keywords: 'müşteri borç ekstre' },
+      { to: '/cheques', label: 'Çek/Senet', title: 'Çek / Senet', icon: '🧾', module: 'payments', keywords: 'çek senet portföy vade ciro tahsil karşılıksız' },
       { to: '/purchases', label: 'Satın Alma', title: 'Satın Alma', icon: '🛒', module: 'purchases', keywords: 'tedarikçi alış' },
       { to: '/shop-transfers', label: 'İşletmeler Arası', title: 'İşletmeler Arası Satış', icon: '🔁', anyOf: ['sales', 'purchases', 'stock', 'settings'], feature: 'trade', keywords: 'işletme dükkân şube transfer aktarım satış alış onay bende var stok paylaşım pazar yetki otomatik onay' },
       { to: '/expenses', label: 'Gider', title: 'Giderler', icon: '🧾', module: 'expenses', keywords: 'masraf' },

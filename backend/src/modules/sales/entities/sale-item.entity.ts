@@ -96,4 +96,20 @@ export class SaleItem extends ShopScopedEntity {
   /** AREA dışı satışta stoktan düşülen adet/metre. İadede bu kadar geri eklenir. */
   @Column({ name: 'consumed_quantity', type: 'numeric', precision: 12, scale: 2, default: 0 })
   consumedQuantity: number;
+
+  // ── KDV (işletmede KDV açıksa dolar; kapalıyken boş/0 kalır) ──
+  /** KDV oranı (yüzde). Boş: KDV uygulanmamış kalem. */
+  @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })
+  vatRate?: number | null;
+
+  /** Tevkifat payı (n/10); 0 = yok. */
+  @Column({ name: 'withholding_tenths', type: 'smallint', default: 0 })
+  withholdingTenths: number;
+
+  /** Matrah (KDV hariç, iskonto düşülmüş) ve KDV tutarı (kalem başına yuvarlanmış). */
+  @Column({ name: 'net_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  netAmount?: number | null;
+
+  @Column({ name: 'vat_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  vatAmount?: number | null;
 }

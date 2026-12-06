@@ -542,3 +542,20 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 | Açılışta geçiş (`normalizeCatalogNames`) | 1) `material_plates.name` (eski elle yazılmış ad) silinir. 2) Hiç özelliği olmayan ürün türlerinde ayırt edici tek bilgi addı: adın tür öneki dışındaki kısmı **alt türe** taşınır ("Folyo 641" → alt tür "641"; görünen ad aynı kalır, türler karışmaz). 3) Bütün ürün türlerinin adı yeniden üretilir. Her açılışta, her iki rolde çalışır; tekrarı zararsızdır; günlüğe yazılmaz. Özelliği olan türlerin adındaki fazladan sözcükler (ör. "Vida M4" → "Vida X") düşer: gerekiyorsa alt tür alanına yazılır. |
 | Ürün türü anahtarı | `templateKey` artık adı içermez: kategori + marka + renk + ebat + kalınlık + alt tür. |
 | `shops.catalog_mode` (yeni) | `simple` (öntanımlı) \| `detailed`. Basit kipte stok kalemi ve ürün türü adı yalnız türün adıdır ("Alüminyum Kompozit"): API, teklif/satış belgeleri, stok listesi. Veri silinmez; ayrıntılıya dönülünce her şey görünür. Sütun eklenince var olan bütün işletmeler basit kipe geçer. Yalnız işletme yöneticisi ve sistem sahibi değiştirir (`PATCH /business-profile { catalogMode }`). Kip belleğe alınır (ad üreten kod eşzamanlıdır); kip değişince işletmenin önbelleği silinir. |
+
+## v10 Genişletme (mali belgeler: KDV, belge numarası, vade, çek/senet, taksit)
+
+Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var olan kayıtlar olduğu gibi kalır.
+
+| Tablo | Değişiklik |
+| ----- | ---------- |
+| `app_settings` | `vat_enabled` (bool, **false**), `vat_default_rate` (numeric(5,2), 20), `vat_price_mode` (`excluded`\|`included`), `default_payment_term_days` (int, 0) |
+| `quotes`, `sales`, `purchase_orders` | `vat_mode` (`none` varsayılan), `net_total`, `vat_total`, `withholding_total` (numeric(14,2), 0), `payment_term_days` (int, boş), `due_date` (date, boş). `sales` ve `purchase_orders`: `doc_no` (varchar(30), boş) + `UNIQUE (shop_id, doc_no)` (boşlar çakışmaz) |
+| `quote_items`, `sale_items`, `purchase_order_items` | `vat_rate` (numeric(5,2), boş), `withholding_tenths` (smallint, 0), `net_amount`, `vat_amount` (numeric(14,2), boş) |
+| `customers` | `payment_term_days` (int, boş), `credit_limit` (numeric(14,2), boş = sınırsız) |
+| `cheques` (yeni) | Müşteriden alınan çek/senet: `customer_id` (CASCADE), `kind`, `serial_no`, `bank_name`, `drawer`, `amount`, `received_date`, `due_date`, `status` (`in_portfolio`\|`collected`\|`endorsed`\|`bounced`), `status_date`, `endorsed_to`, `bank_account_id`, `note` |
+| `installment_plans`, `installments` (yeni) | Taksit planı (`customer_id` CASCADE, `sale_id`, `total_amount`, `status`) ve taksitleri (`seq`, `due_date`, `amount`, `paid_amount`, `paid_at`, `payment_id`) |
+| `shop_counters` | Yeni anahtarlar: `doc_TKF_<yıl>`, `doc_SAT_<yıl>`, `doc_ALS_<yıl>` (yıllık belge sırası) |
+
+Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş) kalır. Yerel sunucu eşitlemesinde
+`sales.doc_no` ve `purchase_orders.doc_no` teklif numarası gibi yeniden oynatmada korunur.

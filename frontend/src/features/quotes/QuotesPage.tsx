@@ -7,6 +7,9 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUrlState } from '../../hooks/useUrlState';
 import { useAuth } from '../../context/AuthContext';
+import { computeVatDocument } from '../../lib/vatCalc';
+import { fetchFinanceSettings } from '../../api/settings.api';
+import { VatPanel, defaultVatChoice, type VatChoice } from './VatPanel';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -632,7 +635,7 @@ export function QuotesPage() {
 
   // Hızlı arama (Ctrl+K) bağlantıları: ?new=1 yeni teklif formunu açar (yazma
   // izni varsa), ?q=… aramayı doldurur (beklemeden uygulanır).
-  const { can, hasFeature } = useAuth();
+  const { can, hasFeature, isShopAdmin } = useAuth();
   // Corel/runner/klasör: yalnız sistem sahibinin açtığı işletmelerde (kapalıysa ad bile görünmez).
   const corel = hasFeature('corel');
   useUrlParam('new', () => {
@@ -751,10 +754,24 @@ export function QuotesPage() {
     mutationFn: ({
       id,
       completeProcessing,
+      creditOverride,
     }: {
       id: string;
       completeProcessing: boolean;
-    }) => convertQuote(id, { completeProcessing }),
+      creditOverride?: boolean;
+    }) => convertQuote(id, { completeProcessing, creditOverride }),
+    // Kredi limiti aşılıyorsa: yönetici onaylarsa aynı dönüşüm izinle yeniden gönderilir (başkası mesajı görür).
+    onError: async (err, vars) => {
+      const body = (err as { response?: { data?: { code?: string; message?: string } } })?.response?.data;
+      if (body?.code !== 'CREDIT_LIMIT_EXCEEDED' || !isShopAdmin || vars.creditOverride) return;
+      const ok = await confirmDialog({
+        title: 'Kredi limiti aşılıyor',
+        message: `${body.message ?? ''} Yine de dönüştürülsün mü?`,
+        confirmText: 'Limiti aş ve dönüştür',
+        danger: true,
+      });
+      if (ok) convertMut.mutate({ ...vars, creditOverride: true });
+    },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['quotes'] });
       qc.invalidateQueries({ queryKey: ['queue'] });
@@ -2104,7 +2121,36 @@ function NewQuoteForm({
         )
       : null;
   const discount = bundleHit && !discountOff ? bundleHit.amount : 0;
-  const grandTotal = subTotal - discount;
+  // KDV ve vade (docs/MALI.md). KDV kapalı işletmede toplam eskisi gibi kalem toplamıdır.
+  const { data: finance } = useQuery({
+    queryKey: ['settings', 'finance'],
+    queryFn: fetchFinanceSettings,
+    staleTime: 60_000,
+  });
+  const [vatEdit, setVatEdit] = useState<Partial<VatChoice>>(() => {
+    if (!editQuote) return {};
+    const first = editQuote.items.find((i) => i.vatRate != null);
+    return {
+      ...(editQuote.vatMode ? { mode: editQuote.vatMode } : {}),
+      ...(first ? { rate: Number(first.vatRate), tenths: Number(first.withholdingTenths ?? 0) } : {}),
+      ...(editQuote.paymentTermDays ? { termDays: String(editQuote.paymentTermDays) } : {}),
+    };
+  });
+  const vat: VatChoice = { ...defaultVatChoice(finance), ...vatEdit };
+  const vatLines = items.map((it) => ({
+    amount: quoteLinePreview(it, getPlate(it.plateId), minMinutes).lineTotal,
+    // Kombinasyon indirimi yalnız hizmet kalemlerine paylaştırılır.
+    discountable: discount > 0 ? !!it.serviceTypeId : true,
+  }));
+  const vatDoc =
+    finance?.vatEnabled && vat.mode !== 'none'
+      ? computeVatDocument(
+          vat.mode,
+          vatLines.map((l) => ({ amount: l.amount, vatRate: vat.rate, withholdingTenths: vat.tenths, discountable: l.discountable })),
+          discount,
+        )
+      : null;
+  const grandTotal = vatDoc ? vatDoc.grandTotal : subTotal - discount;
 
   // #D Tahmini kâr (yalnızca MALZEME SATIŞLARINDAN): konsinye ise komisyon geliri,
   // işletmenin kendi malıysa satış tutarının tamamı (maliyet ayrı/giderde tutulur).
@@ -2206,7 +2252,14 @@ function NewQuoteForm({
       skipFolders,
       finalize: !editQuote || backdated ? (finalizeMode === 'none' ? undefined : finalizeMode) : undefined,
       discountOff: discountOff || undefined,
-      items: mapped,
+      ...(finance?.vatEnabled
+        ? { vatMode: vat.mode }
+        : {}),
+      paymentTermDays: vat.termDays !== '' ? Math.max(0, Math.round(Number(vat.termDays) || 0)) : undefined,
+      items:
+        finance?.vatEnabled && vat.mode !== 'none'
+          ? mapped.map((it) => ({ ...it, vatRate: vat.rate, withholdingTenths: vat.tenths || undefined }))
+          : mapped,
     });
   };
 
@@ -3329,6 +3382,8 @@ function NewQuoteForm({
           </span>
         </div>
       )}
+
+      <VatPanel finance={finance} value={vat} onChange={(v) => setVatEdit(v)} lines={vatLines} discount={discount} />
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <button type="button" className="btn-secondary" onClick={() => addItem('sale')}>

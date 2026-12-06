@@ -8,6 +8,8 @@ import { ShopContext } from '../../common/shop/shop-context';
 /** Belge numarası taşıyan alanlar → tablo (yeniden oynatmada korunur). */
 const DOC_NO_FIELDS: Record<string, string> = {
   quotes: 'quoteNo',
+  sales: 'docNo',
+  purchase_orders: 'docNo',
   shop_transfers: 'transferNo',
 };
 

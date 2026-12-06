@@ -172,6 +172,9 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
   processing_jobs: { quote_id: 'quotes', service_type_id: 'service_types' },
   corel_cut_reports: { quote_id: 'quotes' },
   price_rules: { reference_entry_id: 'price_rule_entries' },
+  installment_plans: { sale_id: 'sales' },
+  installments: { payment_id: 'payments' },
+  cheques: { bank_account_id: 'bank_accounts' },
 };
 
 /** Kayıttaki dış anahtarlar (müşteri, plaka, depo ...) aynı dükkândan mı? */

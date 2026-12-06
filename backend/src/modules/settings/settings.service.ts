@@ -50,6 +50,14 @@ export interface PricingSettings {
   consignmentCommissionPercent: number;
 }
 
+/** Mali belge ayarları (KDV, vade). */
+export interface FinanceSettings {
+  vatEnabled: boolean;
+  vatDefaultRate: number;
+  vatPriceMode: 'excluded' | 'included';
+  defaultPaymentTermDays: number;
+}
+
 /** Arayüz görünüm tercihleri. */
 export interface DisplaySettings {
   /**
@@ -319,6 +327,28 @@ export class SettingsService {
     }
     await this.repo.save(s);
     return this.getPricing();
+  }
+
+  // ── Mali belgeler (KDV, vade) ───────────────────────────────────────
+
+  async getFinance(): Promise<FinanceSettings> {
+    const s = await this.getOrCreate();
+    return {
+      vatEnabled: !!s.vatEnabled,
+      vatDefaultRate: Number(s.vatDefaultRate ?? 20),
+      vatPriceMode: s.vatPriceMode === 'included' ? 'included' : 'excluded',
+      defaultPaymentTermDays: Number(s.defaultPaymentTermDays ?? 0),
+    };
+  }
+
+  async updateFinance(dto: Partial<FinanceSettings>): Promise<FinanceSettings> {
+    const s = await this.getOrCreate();
+    if (dto.vatEnabled !== undefined) s.vatEnabled = dto.vatEnabled;
+    if (dto.vatDefaultRate !== undefined) s.vatDefaultRate = dto.vatDefaultRate;
+    if (dto.vatPriceMode !== undefined) s.vatPriceMode = dto.vatPriceMode;
+    if (dto.defaultPaymentTermDays !== undefined) s.defaultPaymentTermDays = dto.defaultPaymentTermDays;
+    await this.repo.save(s);
+    return this.getFinance();
   }
 
   // ── Kesim fiyatlandırması ───────────────────────────────────────────

@@ -8,6 +8,8 @@ import {
 } from '../../common/enums/sale-source.enum';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { SalesService } from './sales.service';
+import { FiscalService } from '../fiscal/fiscal.service';
+import type { FinanceSettings } from '../settings/settings.service';
 
 /**
  * Konsinye (müşteri malzemesi) satışında cari yansıması.
@@ -40,6 +42,8 @@ describe('SalesService — konsinye satışta sahip payı', () => {
     owners?: Record<string, string[]>;
     /** plateId → işletmenin kendi stoğu. */
     businessQty?: Record<string, number>;
+    /** İşletmenin mali ayarı (verilmezse KDV kapalı: varsayılan). */
+    finance?: Partial<FinanceSettings>;
   }) {
     const credits: Credit[] = [];
     const debits: Credit[] = [];
@@ -77,6 +81,18 @@ describe('SalesService — konsinye satışta sahip payı', () => {
       }),
     };
 
+    const finance = async () => ({
+      vatEnabled: false,
+      vatDefaultRate: 20,
+      vatPriceMode: 'excluded' as const,
+      defaultPaymentTermDays: 0,
+      ...opts.finance,
+    });
+    const fiscal = new FiscalService({ getFinance: finance } as never);
+    // Transaction içinde ayar aynı bağlantıdan okunur (sahte yönetici sorgu bilmez).
+    jest.spyOn(fiscal, 'finance').mockImplementation(finance);
+    jest.spyOn(fiscal, 'nextDocNo').mockResolvedValue('SAT-2026-000001');
+
     const service = new SalesService(
       {} as never, // salesRepo (persist kullanmıyor)
       platesService as never,
@@ -92,6 +108,7 @@ describe('SalesService — konsinye satışta sahip payı', () => {
       accountService as never,
       { emit: jest.fn() } as never,
       {} as never,
+      fiscal,
       { get: jest.fn(() => undefined) } as never,
     );
 
@@ -308,5 +325,136 @@ describe('SalesService — konsinye satışta sahip payı', () => {
         sourceId: result.sale.id,
       });
     }
+  });
+
+  describe('KDV (docs/MALI.md)', () => {
+    const baseDto = (extra: Partial<CreateSaleDto> = {}): CreateSaleDto => ({
+      buyerCustomerId: BUYER,
+      items: [
+        { itemName: 'Pleksi', quantity: 3, unitPrice: 33.33 },
+        { itemName: 'Folyo', quantity: 1, unitPrice: 10 },
+      ],
+      ...extra,
+    });
+
+    it('KDV kapalıyken (varsayılan) toplam, cari borcu ve belge alanları ESKİSİ GİBİDİR', async () => {
+      const { service, manager, debits } = buildService({});
+      const { result } = await service.persist(manager, baseDto(), 'u1');
+      // 3 × 33,33 = 99,99 + 10 = 109,99 — hiçbir KDV yok.
+      expect(result.sale.saleTotal).toBe(109.99);
+      expect(debits).toEqual([{ customerId: BUYER, amount: 109.99 }]);
+      const sale = result.sale as unknown as Record<string, unknown>;
+      expect(sale.docNo).toBe('SAT-2026-000001');
+      expect(sale.vatMode).toBe('none');
+      expect(sale.vatTotal).toBe(0);
+      expect(sale.netTotal).toBe(0);
+      expect(sale.withholdingTotal).toBe(0);
+      const items = result.sale.items as unknown as Record<string, unknown>[];
+      expect(items.every((i) => i.vatRate === null && i.withholdingTenths === 0)).toBe(true);
+    });
+
+    it('KDV kapalıyken istekte gelen oran/biçim yok sayılır (toplam değişmez)', async () => {
+      const { service, manager } = buildService({});
+      const dto = baseDto({ vatMode: 'included' });
+      dto.items[0].vatRate = 20;
+      dto.items[0].withholdingTenths = 5;
+      const { result } = await service.persist(manager, dto, 'u1');
+      expect(result.sale.saleTotal).toBe(109.99);
+    });
+
+    it('KDV açık + hariç: matrah + KDV = genel toplam; cariye genel toplam yazılır', async () => {
+      const { service, manager, debits } = buildService({ finance: { vatEnabled: true } });
+      const { result } = await service.persist(manager, baseDto(), 'u1');
+      const sale = result.sale as unknown as Record<string, number | string>;
+      // 99,99 × %20 = 20,00 (19,998) ; 10 × %20 = 2,00  → KDV 22,00
+      expect(sale.vatMode).toBe('excluded');
+      expect(sale.netTotal).toBe(109.99);
+      expect(sale.vatTotal).toBe(22);
+      expect(sale.saleTotal).toBe(131.99);
+      expect(debits).toEqual([{ customerId: BUYER, amount: 131.99 }]);
+    });
+
+    it('KDV açık + dahil + tevkifat: cariye genel toplamdan tevkifat düşülmüş tutar yazılır', async () => {
+      const { service, manager, debits } = buildService({ finance: { vatEnabled: true } });
+      const dto: CreateSaleDto = {
+        buyerCustomerId: BUYER,
+        vatMode: 'included',
+        items: [{ itemName: 'Hizmet', quantity: 1, unitPrice: 120, vatRate: 20, withholdingTenths: 5 }],
+      };
+      const { result } = await service.persist(manager, dto, 'u1');
+      const sale = result.sale as unknown as Record<string, number | string>;
+      // 120 dahil → matrah 100, KDV 20, tevkifat 5/10 × 20 = 10
+      expect(sale.netTotal).toBe(100);
+      expect(sale.vatTotal).toBe(20);
+      expect(sale.withholdingTotal).toBe(10);
+      expect(sale.saleTotal).toBe(120);
+      expect(debits).toEqual([{ customerId: BUYER, amount: 110 }]);
+    });
+
+    it("istekte vatMode 'none' ise KDV açık olsa da KDV eklenmez", async () => {
+      const { service, manager } = buildService({ finance: { vatEnabled: true } });
+      const { result } = await service.persist(manager, baseDto({ vatMode: 'none' }), 'u1');
+      expect(result.sale.saleTotal).toBe(109.99);
+    });
+
+    it('geçersiz KDV oranı 400 döner', async () => {
+      const { service, manager } = buildService({ finance: { vatEnabled: true } });
+      const dto = baseDto();
+      dto.items[0].vatRate = 20.123;
+      await expect(service.persist(manager, dto, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('kredi limiti ve vade', () => {
+    const dto: CreateSaleDto = {
+      buyerCustomerId: BUYER,
+      items: [{ itemName: 'Pleksi', quantity: 1, unitPrice: 500 }],
+    };
+    const withCustomer = (m: EntityManager, c: Record<string, unknown>) => {
+      (m as unknown as { findOne: jest.Mock }).findOne = jest.fn(async () => c);
+      return m;
+    };
+
+    it('limit aşılırsa satış kaydedilmez ve cari borçlanmaz (409)', async () => {
+      const { service, manager, debits } = buildService({});
+      withCustomer(manager, { creditLimit: 1000, currentBalance: 800 });
+      await expect(
+        service.persist(manager, dto, 'u1', { credit: { canOverride: true } }),
+      ).rejects.toMatchObject({ response: { code: 'CREDIT_LIMIT_EXCEEDED' } });
+      expect(debits).toEqual([]);
+    });
+
+    it('yönetici creditOverride ile geçer; yönetici olmayan 403 alır', async () => {
+      const a = buildService({});
+      withCustomer(a.manager, { creditLimit: 1000, currentBalance: 800 });
+      await a.service.persist(a.manager, { ...dto, creditOverride: true }, 'u1', { credit: { canOverride: true } });
+      expect(a.debits).toEqual([{ customerId: BUYER, amount: 500 }]);
+
+      const b = buildService({});
+      withCustomer(b.manager, { creditLimit: 1000, currentBalance: 800 });
+      await expect(
+        b.service.persist(b.manager, { ...dto, creditOverride: true }, 'u1', { credit: { canOverride: false } }),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('credit seçeneği verilmezse (ör. dükkânlar arası aktarım) denetlenmez', async () => {
+      const { service, manager, debits } = buildService({});
+      withCustomer(manager, { creditLimit: 1, currentBalance: 800 });
+      await service.persist(manager, dto, 'u1');
+      expect(debits).toHaveLength(1);
+    });
+
+    it('vade: belgedeki gün, yoksa müşteri varsayılanı, yoksa işletme varsayılanı', async () => {
+      const a = buildService({ finance: { defaultPaymentTermDays: 15 } });
+      const r1 = await a.service.persist(a.manager, { ...dto, saleDate: '2026-03-01T10:00:00' }, 'u1');
+      expect((r1.result.sale as unknown as Record<string, unknown>).paymentTermDays).toBe(15);
+      expect((r1.result.sale as unknown as Record<string, unknown>).dueDate).toBe('2026-03-16');
+      const r2 = await a.service.persist(
+        a.manager,
+        { ...dto, saleDate: '2026-03-01T10:00:00', paymentTermDays: 45 },
+        'u1',
+      );
+      expect((r2.result.sale as unknown as Record<string, unknown>).dueDate).toBe('2026-04-15');
+    });
   });
 });

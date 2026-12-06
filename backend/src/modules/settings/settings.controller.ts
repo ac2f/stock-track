@@ -12,6 +12,7 @@ import { UpdateBusinessDto } from './dto/update-business.dto';
 import { UpdateTelegramDto } from './dto/update-telegram.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
 import { UpdateDisplayDto } from './dto/update-display.dto';
+import { UpdateFinanceDto } from './dto/update-finance.dto';
 import { UpdateCutPricingDto } from './dto/update-cut-pricing.dto';
 import { UpdateMorningSummaryDto } from './dto/update-morning-summary.dto';
 import { UpdateFolderSettingsDto } from './dto/update-folder-settings.dto';
@@ -70,6 +71,18 @@ export class SettingsController {
   @Put('display')
   updateDisplay(@Body() dto: UpdateDisplayDto) {
     return this.settings.updateDisplay(dto);
+  }
+
+  /** Mali belge ayarları: KDV açık/kapalı, varsayılan oran ve fiyat biçimi, varsayılan vade. */
+  @AnyShopMember()
+  @Get('finance')
+  getFinance() {
+    return this.settings.getFinance();
+  }
+
+  @Put('finance')
+  updateFinance(@Body() dto: UpdateFinanceDto) {
+    return this.settings.updateFinance(dto);
   }
 
   /** Satış kâr yüzdesi ve konsinye komisyon oranı. */

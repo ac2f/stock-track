@@ -237,4 +237,21 @@ export class AppSetting extends ShopScopedEntity {
    */
   @Column({ name: 'show_ledger_undo', default: false })
   showLedgerUndo: boolean;
+
+  // ── Mali belgeler (docs/MALI.md) ──
+  /** KDV açık mı? VARSAYILAN KAPALI: kapalıyken bütün toplamlar ve belgeler eskisi gibidir. */
+  @Column({ name: 'vat_enabled', default: false })
+  vatEnabled: boolean;
+
+  /** Kalemde oran verilmezse uygulanan KDV oranı (yüzde). */
+  @Column({ name: 'vat_default_rate', type: 'numeric', precision: 5, scale: 2, default: 20 })
+  vatDefaultRate: number;
+
+  /** Belgede fiyat biçimi verilmezse: 'excluded' (KDV hariç) | 'included' (KDV dahil). */
+  @Column({ name: 'vat_price_mode', type: 'varchar', length: 10, default: 'excluded' })
+  vatPriceMode: string;
+
+  /** Müşteride ve belgede vade verilmezse varsayılan ödeme koşulu (gün); 0 = peşin/vadesiz. */
+  @Column({ name: 'default_payment_term_days', type: 'int', default: 0 })
+  defaultPaymentTermDays: number;
 }

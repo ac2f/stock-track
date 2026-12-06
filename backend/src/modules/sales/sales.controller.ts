@@ -13,6 +13,8 @@ import { CreateSaleDto } from './dto/create-sale.dto';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { SalesService } from './sales.service';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
+import { CurrentShop } from '../../common/decorators/current-shop.decorator';
+import type { ShopAccessInfo } from '../shops/shop-access.service';
 
 @ApiTags('sales')
 @ApiBearerAuth()
@@ -23,8 +25,14 @@ export class SalesController {
 
   // Satış çalışanın yetkisindedir; satışı yapan personel token'dan alınır.
   @Post()
-  create(@Body() dto: CreateSaleDto, @CurrentUser('id') userId: string) {
-    return this.salesService.create(dto, userId);
+  create(
+    @Body() dto: CreateSaleDto,
+    @CurrentUser('id') userId: string,
+    @CurrentShop() shop: ShopAccessInfo,
+  ) {
+    return this.salesService.create(dto, userId, {
+      canOverrideCredit: shop.isOwner || shop.isAdmin,
+    });
   }
 
   @Get()

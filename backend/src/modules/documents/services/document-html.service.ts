@@ -13,6 +13,7 @@ import { FinancialReportsService } from '../../reports/services/financial-report
 import { QueryExpenseDto } from '../../expenses/dto/expense.dto';
 import { SettingsService } from '../../settings/settings.service';
 import { DocModel, Party, Section } from './document-model';
+import { hasVat, vatFootRows } from './vat-rows';
 
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
@@ -65,9 +66,21 @@ export class DocumentHtmlService {
       `${this.money.format(Number(it.unitPrice))}`,
       `${this.money.format(Number(it.lineTotal))}`,
     ]);
-    const foot: [string, string][] = [
-      ['Toplam', this.cur(Number(sale.saleTotal), sale.currency)],
-    ];
+    // KDV kapalıysa (vatMode 'none') tek 'Toplam' satırı: belge eskisi gibi basılır.
+    const foot: [string, string][] = hasVat(sale)
+      ? [
+          ...vatFootRows(sale, (n) => this.cur(n, sale.currency)),
+          ['Genel toplam', this.cur(Number(sale.saleTotal), sale.currency)],
+          ...(Number(sale.withholdingTotal) > 0
+            ? ([
+                [
+                  'Ödenecek tutar',
+                  this.cur(Number(sale.saleTotal) - Number(sale.withholdingTotal), sale.currency),
+                ],
+              ] as [string, string][])
+            : []),
+        ]
+      : [['Toplam', this.cur(Number(sale.saleTotal), sale.currency)]];
     if (Number(sale.ownerAmount) > 0) {
       foot.push([
         'Malzeme sahibi payı',
@@ -84,8 +97,9 @@ export class DocumentHtmlService {
       docTitle: 'SATIŞ FATURASI',
       pageTitle: `Satış ${sale.id.slice(0, 8)}`,
       meta: [
-        ['Belge No', `#${sale.id.slice(0, 8)}`],
+        ['Belge No', sale.docNo ?? `#${sale.id.slice(0, 8)}`],
         ['Tarih', this.date(sale.saleDate)],
+        ...(sale.dueDate ? ([['Vade', this.date(sale.dueDate)]] as [string, string][]) : []),
       ],
       parties: [this.partyOf('Müşteri', sale.buyerCustomer)],
       sections: [

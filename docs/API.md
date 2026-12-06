@@ -1078,3 +1078,61 @@ Zaman `MORNING_SUMMARY_CRON` (varsayılan `0 8 * * *`) ve
 `MORNING_SUMMARY_TZ` (varsayılan `Europe/Istanbul`) ile değişir;
 `SCHEDULER_ENABLED=false` iken zamanlı gönderim çalışmaz. Yalnız Telegram'a
 gider (müşterilere WhatsApp gitmez).
+
+## Mali belgeler (KDV · vade · çek/senet · taksit · e-Fatura)
+
+Ayrıntı ve kararlar: [MALI.md](MALI.md). KDV **varsayılan kapalıdır**; kapalıyken aşağıdaki yeni alanlar
+yok sayılır ve bütün toplamlar/belgeler eskisi gibidir.
+
+### Ayarlar
+| Metot | Yol | Yetki | Açıklama |
+|-------|-----|-------|----------|
+| GET | `/settings/finance` | 👥 | `{ vatEnabled, vatDefaultRate, vatPriceMode, defaultPaymentTermDays }` |
+| PUT | `/settings/finance` | 👔 | Kısmi güncelleme (aynı alanlar). `vatPriceMode`: `excluded` \| `included` |
+
+### Belge alanları (teklif `POST/PATCH /quotes`, satış `POST /sales`, alış `POST /purchases`)
+| Alan | Açıklama |
+|------|----------|
+| `vatMode` | `excluded` (KDV hariç) \| `included` (KDV dahil) \| `none` (bu belgede KDV yok). Yalnız KDV açıkken; boşsa işletme ayarı |
+| `items[].vatRate` | KDV oranı (yüzde, en çok 2 ondalık, 0–100). Boşsa varsayılan oran |
+| `items[].withholdingTenths` | Tevkifat payı n/10 (0–10); ör. 2/10 → `2` |
+| `paymentTermDays` | Ödeme koşulu (gün). Boşsa müşteri varsayılanı → işletme varsayılanı |
+| `creditOverride` | (satış) Kredi limiti aşılsa da devam; yalnız işletme yöneticisi/sahibi için geçerli |
+
+Yanıtta belge: `vatMode`, `netTotal` (matrah), `vatTotal`, `withholdingTotal`, `paymentTermDays`, `dueDate`,
+`docNo` (satış/alış; teklifte `quoteNo`); kalemde `vatRate`, `withholdingTenths`, `netAmount`, `vatAmount`.
+KDV açıkken `total` / `saleTotal` / `totalAmount` **genel toplamdır** (matrah + KDV); cariye yazılan
+= genel toplam − `withholdingTotal`.
+
+`POST /quotes/:id/convert` gövdesine `creditOverride?: boolean` eklenebilir.
+
+**Kredi limiti**: müşteride `creditLimit` / `paymentTermDays` (`POST/PATCH /customers`). Satış (ve teklif
+dönüşümü) borcu limiti aşıyorsa **409** `{ code: "CREDIT_LIMIT_EXCEEDED", creditLimit, balance, newBalance,
+canOverride }`; yönetici/sahip `creditOverride: true` ile yeniden gönderir, başkası 403 alır.
+
+### Çek / senet (`payments` izni)
+| Metot | Yol | Açıklama |
+|-------|-----|----------|
+| POST | `/cheques` | `{ customerId, kind: cheque\|note, serialNo, bankName?, drawer?, amount, receivedDate?, dueDate, note? }` — müşteri alacaklanır |
+| GET | `/cheques` | `?status=&customerId=&dueFrom=&dueTo=&overdue=true&search=&page=&limit=` |
+| GET | `/cheques/summary` | Duruma göre adet/tutar, vadesi geçen ve 7 gün içinde gelen |
+| GET | `/cheques/:id` | Tek evrak |
+| PATCH | `/cheques/:id/status` | `{ status: collected\|endorsed\|bounced, endorsedTo?, bankAccountId?, date?, note? }`. `bounced` → müşteri yeniden borçlanır |
+| DELETE | `/cheques/:id` | Yalnız portföydeki evrak; cari hareketi geri alınır |
+
+### Taksit planı (`payments` izni)
+| Metot | Yol | Açıklama |
+|-------|-----|----------|
+| POST | `/installment-plans` | `{ customerId, saleId?, totalAmount, count (2–60), firstDueDate, intervalMonths?, note? }` |
+| GET | `/installment-plans` | `?customerId=&status=` |
+| GET | `/installment-plans/due` | `?until=` — vadesi gelmiş ödenmemiş taksitler |
+| GET | `/installment-plans/:id` | Plan + taksitler |
+| POST | `/installment-plans/:id/installments/:installmentId/pay` | Taksit tahsilatı: `{ method, amount?, paymentDate?, receivedById?, bankAccountId?, note? }` — gerçek tahsilat (Payment) kaydedilir |
+| DELETE | `/installment-plans/:id` | Planı iptal eder |
+
+### e-Fatura hazırlığı (`sales` izni)
+| Metot | Yol | Açıklama |
+|-------|-----|----------|
+| GET | `/einvoice/provider` | `{ name: "null", configured: false }` |
+| GET | `/einvoice/sales/:saleId/xml` | UBL-TR 2.1 XML taslağı (`application/xml`). KDV'siz satış için 400 |
+| POST | `/einvoice/sales/:saleId/send` | Merkez. Entegratör yoksa `{ status: "not_configured" }`; hiçbir şey gönderilmez |

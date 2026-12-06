@@ -1,0 +1,103 @@
+{
+  "_aciklama": "KDV hesabı için ön yüz (frontend/src/lib/vatCalc.ts) ve sunucunun (backend/src/common/money/vat-calc.ts) AYNI sonucu verdiğini sınayan ortak örnekler. Değerler elle hesaplanmıştır (docs/MALI.md § Yuvarlama).",
+  "cases": [
+    {
+      "name": "KDV hariç tek kalem %20",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 100, "vatRate": 20 }],
+      "expect": { "subtotal": 100, "discount": 0, "netTotal": 100, "vatTotal": 20, "withholdingTotal": 0, "grandTotal": 120, "payableTotal": 120,
+        "lines": [{ "discount": 0, "net": 100, "vat": 20, "withholding": 0 }] }
+    },
+    {
+      "name": "KDV dahil 120 → matrah 100",
+      "mode": "included", "discount": 0,
+      "lines": [{ "amount": 120, "vatRate": 20 }],
+      "expect": { "subtotal": 120, "discount": 0, "netTotal": 100, "vatTotal": 20, "withholdingTotal": 0, "grandTotal": 120, "payableTotal": 120,
+        "lines": [{ "discount": 0, "net": 100, "vat": 20, "withholding": 0 }] }
+    },
+    {
+      "name": "KDV dahil 100 → matrah 83,33 + KDV 16,67",
+      "mode": "included", "discount": 0,
+      "lines": [{ "amount": 100, "vatRate": 20 }],
+      "expect": { "subtotal": 100, "discount": 0, "netTotal": 83.33, "vatTotal": 16.67, "withholdingTotal": 0, "grandTotal": 100, "payableTotal": 100,
+        "lines": [{ "discount": 0, "net": 83.33, "vat": 16.67, "withholding": 0 }] }
+    },
+    {
+      "name": "Tevkifat 2/10",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 1000, "vatRate": 20, "withholdingTenths": 2 }],
+      "expect": { "subtotal": 1000, "discount": 0, "netTotal": 1000, "vatTotal": 200, "withholdingTotal": 40, "grandTotal": 1200, "payableTotal": 1160,
+        "lines": [{ "discount": 0, "net": 1000, "vat": 200, "withholding": 40 }] }
+    },
+    {
+      "name": "Yarım kuruş sıfırdan uzağa: 0,50 × %1 = 0,005 → 0,01",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 0.5, "vatRate": 1 }, { "amount": 10.05, "vatRate": 1 }],
+      "expect": { "subtotal": 10.55, "discount": 0, "netTotal": 10.55, "vatTotal": 0.11, "withholdingTotal": 0, "grandTotal": 10.66, "payableTotal": 10.66,
+        "lines": [{ "discount": 0, "net": 0.5, "vat": 0.01, "withholding": 0 }, { "discount": 0, "net": 10.05, "vat": 0.1, "withholding": 0 }] }
+    },
+    {
+      "name": "Karışık oranlar (20/10/1/0)",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 100, "vatRate": 20 }, { "amount": 50, "vatRate": 10 }, { "amount": 33.33, "vatRate": 1 }, { "amount": 10, "vatRate": 0 }],
+      "expect": { "subtotal": 193.33, "discount": 0, "netTotal": 193.33, "vatTotal": 25.33, "withholdingTotal": 0, "grandTotal": 218.66, "payableTotal": 218.66,
+        "lines": [{ "discount": 0, "net": 100, "vat": 20, "withholding": 0 }, { "discount": 0, "net": 50, "vat": 5, "withholding": 0 }, { "discount": 0, "net": 33.33, "vat": 0.33, "withholding": 0 }, { "discount": 0, "net": 10, "vat": 0, "withholding": 0 }] }
+    },
+    {
+      "name": "Belge iskontosu orantılı, KDV'den önce",
+      "mode": "excluded", "discount": 40,
+      "lines": [{ "amount": 100, "vatRate": 20 }, { "amount": 300, "vatRate": 20 }],
+      "expect": { "subtotal": 400, "discount": 40, "netTotal": 360, "vatTotal": 72, "withholdingTotal": 0, "grandTotal": 432, "payableTotal": 432,
+        "lines": [{ "discount": 10, "net": 90, "vat": 18, "withholding": 0 }, { "discount": 30, "net": 270, "vat": 54, "withholding": 0 }] }
+    },
+    {
+      "name": "İskonto paylaştırmasında son kalem kalanı alır",
+      "mode": "excluded", "discount": 1,
+      "lines": [{ "amount": 1, "vatRate": 20 }, { "amount": 1, "vatRate": 20 }, { "amount": 1, "vatRate": 20 }],
+      "expect": { "subtotal": 3, "discount": 1, "netTotal": 2, "vatTotal": 0.39, "withholdingTotal": 0, "grandTotal": 2.39, "payableTotal": 2.39,
+        "lines": [{ "discount": 0.33, "net": 0.67, "vat": 0.13, "withholding": 0 }, { "discount": 0.33, "net": 0.67, "vat": 0.13, "withholding": 0 }, { "discount": 0.34, "net": 0.66, "vat": 0.13, "withholding": 0 }] }
+    },
+    {
+      "name": "KDV bilgisi yok (eski davranış): tutar − iskonto",
+      "mode": "none", "discount": 10,
+      "lines": [{ "amount": 100 }, { "amount": 50.55 }],
+      "expect": { "subtotal": 150.55, "discount": 10, "netTotal": 140.55, "vatTotal": 0, "withholdingTotal": 0, "grandTotal": 140.55, "payableTotal": 140.55,
+        "lines": [{ "discount": 6.64, "net": 93.36, "vat": 0, "withholding": 0 }, { "discount": 3.36, "net": 47.19, "vat": 0, "withholding": 0 }] }
+    },
+    {
+      "name": "KDV dahil %18 + tevkifat 9/10",
+      "mode": "included", "discount": 0,
+      "lines": [{ "amount": 118, "vatRate": 18, "withholdingTenths": 9 }],
+      "expect": { "subtotal": 118, "discount": 0, "netTotal": 100, "vatTotal": 18, "withholdingTotal": 16.2, "grandTotal": 118, "payableTotal": 101.8,
+        "lines": [{ "discount": 0, "net": 100, "vat": 18, "withholding": 16.2 }] }
+    },
+    {
+      "name": "Tevkifatta yarım kuruş",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 33.33, "vatRate": 20, "withholdingTenths": 5 }],
+      "expect": { "subtotal": 33.33, "discount": 0, "netTotal": 33.33, "vatTotal": 6.67, "withholdingTotal": 3.34, "grandTotal": 40, "payableTotal": 36.66,
+        "lines": [{ "discount": 0, "net": 33.33, "vat": 6.67, "withholding": 3.34 }] }
+    },
+    {
+      "name": "Bir kuruşluk KDV dahil kalem",
+      "mode": "included", "discount": 0,
+      "lines": [{ "amount": 0.01, "vatRate": 20 }],
+      "expect": { "subtotal": 0.01, "discount": 0, "netTotal": 0.01, "vatTotal": 0, "withholdingTotal": 0, "grandTotal": 0.01, "payableTotal": 0.01,
+        "lines": [{ "discount": 0, "net": 0.01, "vat": 0, "withholding": 0 }] }
+    },
+    {
+      "name": "Büyük tutar (taşma yok)",
+      "mode": "excluded", "discount": 0,
+      "lines": [{ "amount": 12345678.91, "vatRate": 20 }],
+      "expect": { "subtotal": 12345678.91, "discount": 0, "netTotal": 12345678.91, "vatTotal": 2469135.78, "withholdingTotal": 0, "grandTotal": 14814814.69, "payableTotal": 14814814.69,
+        "lines": [{ "discount": 0, "net": 12345678.91, "vat": 2469135.78, "withholding": 0 }] }
+    },
+    {
+      "name": "İskontodan pay almayan kalem",
+      "mode": "excluded", "discount": 50,
+      "lines": [{ "amount": 200, "vatRate": 20 }, { "amount": 100, "vatRate": 10, "discountable": false }],
+      "expect": { "subtotal": 300, "discount": 50, "netTotal": 250, "vatTotal": 40, "withholdingTotal": 0, "grandTotal": 290, "payableTotal": 290,
+        "lines": [{ "discount": 50, "net": 150, "vat": 30, "withholding": 0 }, { "discount": 0, "net": 100, "vat": 10, "withholding": 0 }] }
+    }
+  ]
+}

@@ -332,6 +332,10 @@ export interface Customer {
   address?: string;
   taxNumber?: string;
   currentBalance: number;
+  /** Varsayılan ödeme koşulu (gün); boşsa işletme varsayılanı. */
+  paymentTermDays?: number | null;
+  /** Kredi limiti; boş = sınırsız. */
+  creditLimit?: number | null;
 }
 
 export interface DashboardSummary {
@@ -399,6 +403,10 @@ export interface QuoteItemInput {
   description?: string;
   quantity: number;
   unitPrice: number;
+  /** KDV oranı (yüzde); yalnız işletmede KDV açıkken. */
+  vatRate?: number;
+  /** Tevkifat payı (n/10). */
+  withholdingTenths?: number;
   // Kaleme özel işlenme/teslim tarihi (YYYY-MM-DD). Dönüşümde işleme işinin
   // processedAt'ine / satışın saleDate'ine yansır.
   itemDate?: string;
@@ -443,6 +451,13 @@ export interface Quote {
   currency: string;
   subtotal: number;
   total: number;
+  /** KDV: 'none' (yok) | 'excluded' (fiyatlar KDV hariç) | 'included' (KDV dahil). */
+  vatMode?: 'none' | 'excluded' | 'included';
+  netTotal?: number | string;
+  vatTotal?: number | string;
+  withholdingTotal?: number | string;
+  paymentTermDays?: number | null;
+  dueDate?: string | null;
   /** Hizmet kombinasyonu indirimi (ayrı satır): total = subtotal − discountAmount. */
   discountAmount?: number | string;
   discountLabel?: string | null;

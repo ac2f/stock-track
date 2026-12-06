@@ -2,6 +2,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsInt,
   IsDateString,
   IsEnum,
   IsIn,
@@ -24,6 +26,20 @@ import {
 } from '../../../common/enums/measurement-type.enum';
 
 export class SaleItemDto {
+  // KDV oranı (yüzde); yalnız işletmede KDV açıkken kullanılır, verilmezse varsayılan oran.
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
+
+  // Tevkifat payı (n/10): 0–10.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  withholdingTenths?: number;
+
   // Stoktaki malzeme seçildiğinde plaka kimliği. Serbest (stoksuz) satış
   // kaleminde boş bırakılır → stok hareketi olmaz, yalnızca cariye yansır.
   @IsOptional()
@@ -90,6 +106,23 @@ export class SaleItemDto {
 }
 
 export class CreateSaleDto {
+  // Fiyatlar KDV hariç mi dahil mi (işletmede KDV açıkken; verilmezse işletme ayarı).
+  @IsOptional()
+  @IsIn(['excluded', 'included', 'none'])
+  vatMode?: 'excluded' | 'included' | 'none';
+
+  // Ödeme koşulu (gün); verilmezse müşteri varsayılanı, o da yoksa işletme varsayılanı.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  paymentTermDays?: number;
+
+  // Kredi limiti aşılsa da devam et (yalnız işletme yöneticisi/sahibi için geçerli).
+  @IsOptional()
+  @IsBoolean()
+  creditOverride?: boolean;
+
   @IsUUID()
   buyerCustomerId: string;
 

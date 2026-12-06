@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEnum,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -24,6 +25,20 @@ import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
 
 export class QuoteItemDto {
+  // KDV oranı (yüzde); yalnız işletmede KDV açıkken kullanılır, verilmezse varsayılan oran.
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
+
+  // Tevkifat payı (n/10): 0–10.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  withholdingTenths?: number;
+
   @IsEnum(QuoteLineKind)
   lineKind: QuoteLineKind;
 
@@ -138,6 +153,18 @@ export class QuoteItemDto {
 }
 
 export class CreateQuoteDto {
+  // Fiyatlar KDV hariç mi dahil mi ('none': bu belgede KDV yok); verilmezse işletme ayarı.
+  @IsOptional()
+  @IsIn(['excluded', 'included', 'none'])
+  vatMode?: 'excluded' | 'included' | 'none';
+
+  // Ödeme koşulu (gün); verilmezse müşteri varsayılanı, o da yoksa işletme varsayılanı.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  paymentTermDays?: number;
+
   @IsUUID()
   buyerCustomerId: string;
 
