@@ -3,13 +3,14 @@ import {
   defaultFeatures,
   isShopFeature,
   mergeFeatures,
+  noFeatures,
   resolveFeatures,
   SHOP_FEATURES,
 } from './shop-features';
 
 describe('işletme özellikleri', () => {
-  it('Corel varsayılan KAPALI; rehber, ağ ve işletmeler arası ticaret açık', () => {
-    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true });
+  it('Corel varsayılan KAPALI; rehber, ağ, işletmeler arası ticaret ve müşteri talepleri açık', () => {
+    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true, customerRequests: true });
   });
 
   it('yazılmamış özellik varsayılanına düşer, bilinmeyen anahtar ve boolean olmayan değer atılır', () => {
@@ -21,8 +22,15 @@ describe('işletme özellikleri', () => {
       network: true,
       directory: true,
       trade: true,
+      customerRequests: true,
     });
-    expect(resolveFeatures({ network: false })).toEqual({ corel: false, network: false, directory: true, trade: true });
+    expect(resolveFeatures({ network: false })).toEqual({
+      corel: false,
+      network: false,
+      directory: true,
+      trade: true,
+      customerRequests: true,
+    });
   });
 
   it('sistem sahibi için hepsi açık', () => {
@@ -35,6 +43,11 @@ describe('işletme özellikleri', () => {
     expect(mergeFeatures({ corel: true }, { corel: false, hack: true, directory: 'x' })).toEqual({ corel: false });
     expect(mergeFeatures(undefined, undefined)).toEqual({});
     expect(mergeFeatures({ corel: true, zzz: true }, null)).toEqual({ corel: true });
+  });
+
+  it('noFeatures hepsini kapalı verir (silinmiş/etkin olmayan dükkân)', () => {
+    expect(Object.values(noFeatures()).some(Boolean)).toBe(false);
+    expect(Object.keys(noFeatures())).toEqual([...SHOP_FEATURES]);
   });
 
   it('isShopFeature', () => {

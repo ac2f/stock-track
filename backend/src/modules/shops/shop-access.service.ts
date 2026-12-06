@@ -13,7 +13,7 @@ import {
   normalizePermissions,
   ShopPermissions,
 } from '../../common/shop/shop-permissions';
-import { allFeatures, resolveFeatures, ShopFeatures } from '../../common/shop/shop-features';
+import { allFeatures, noFeatures, resolveFeatures, ShopFeatures } from '../../common/shop/shop-features';
 import { CacheGroup, GLOBAL_SCOPE } from '../../common/cache/cache.groups';
 import { CacheService } from '../../common/cache/cache.service';
 import { ShopMember } from './entities/shop-member.entity';
@@ -138,12 +138,12 @@ export class ShopAccessService {
    * ('access' grubu) önbellek kendiliğinden silinir.
    */
   async featuresOf(shopId: string): Promise<ShopFeatures> {
-    if (!ShopContext.isUuid(shopId)) return resolveFeatures({ corel: false, network: false, directory: false, trade: false });
+    if (!ShopContext.isUuid(shopId)) return noFeatures();
     return this.cache.wrap(GLOBAL_SCOPE, CacheGroup.ACCESS, `features:${shopId}`, 300, async () => {
       const shop = await this.shops.findOne({ where: { id: shopId } });
       return shop && shop.isActive && shop.status === 'active'
         ? resolveFeatures(shop.features)
-        : resolveFeatures({ corel: false, network: false, directory: false, trade: false });
+        : noFeatures();
     });
   }
 

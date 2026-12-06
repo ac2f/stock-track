@@ -63,6 +63,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
             email: row.email,
             role: row.role,
             fullName: row.fullName,
+            kind: row.kind ?? 'business',
             isActive: row.isActive,
             pwdAt: row.passwordChangedAt ? new Date(row.passwordChangedAt).getTime() : 0,
           }
@@ -78,6 +79,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       email: user.email,
       role: user.role,
       fullName: user.fullName,
+      // Tür jetondan değil veritabanından okunur: jeton biçimi değişmez, tür sonradan değiştirilemez.
+      kind: user.kind === 'customer' ? 'customer' : 'business',
     };
   }
 }

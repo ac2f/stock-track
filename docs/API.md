@@ -1078,3 +1078,24 @@ Zaman `MORNING_SUMMARY_CRON` (varsayılan `0 8 * * *`) ve
 `MORNING_SUMMARY_TZ` (varsayılan `Europe/Istanbul`) ile değişir;
 `SCHEDULER_ENABLED=false` iken zamanlı gönderim çalışmaz. Yalnız Telegram'a
 gider (müşterilere WhatsApp gitmez).
+
+## Müşteri hesapları (sektör dışı) — docs/MUSTERI-HESABI.md
+Hepsi yalnız merkezde (`@PrimaryOnly`). Müşteri jetonu işletme uçlarına giremez (`AccountKindGuard`, 403).
+
+| Uç | Kim | Açıklama |
+|---|---|---|
+| `POST /customer-registration` | herkese açık (hız sınırlı) | Müşteri hesabı kaydı; `open` kipinde oturum döner |
+| `GET /registration/options` | herkese açık | `customerRegistration` alanı eklendi |
+| `GET /auth/me` | her iki tür | Müşteride `kind: 'customer'`, `shops: []` |
+| `GET/PATCH /customer-panel/profile`, `POST /customer-panel/change-password`, `GET /customer-panel/summary` | müşteri | Profil, parola, rozet sayıları |
+| `GET /customer-panel/directory` | müşteri | Talep alan işletmeler |
+| `GET/POST /customer-panel/requests`, `GET /requests/:id`, `POST /requests/:id/cancel` | müşteri | Teklif talebi |
+| `POST /customer-panel/requests/:id/attachments`, `GET .../attachments/:attId` | müşteri | Ek (PNG/JPEG/WebP/PDF, 5 MB, en çok 5) |
+| `GET /customer-panel/quotes`, `GET /quotes/:id`, `POST /quotes/:id/accept\|reject\|revision` | müşteri | Gönderilmiş teklifler ve yanıt |
+| `GET /customer-panel/links`, `POST /links`, `POST /links/redeem`, `DELETE /links/:id`, `GET /links/:id/statement` | müşteri | Hesap bağlama, cari/ekstre |
+| `GET /customer-panel/orders` | müşteri | İş ve satış durumu (maliyetsiz) |
+| `GET /customer-requests`, `/summary`, `/activity`, `/:id`, `/:id/attachments/:attId` | işletme (`quotes` okuma, özellik `customerRequests`) | Gelen talepler |
+| `POST /customer-requests/:id/convert`, `/:id/decline` | işletme (`quotes` yazma) | Teklif taslağına çevir / reddet |
+| `GET /customer-requests/links`, `POST /links/invite`, `/links/:id/approve\|decline\|revoke` | işletme (`customers`) | Hesap bağlama |
+| `GET /platform/customer-accounts`, `/stats`, `PATCH /:id` | sistem sahibi | Liste, onay/askıya alma, not |
+| `PATCH /platform/settings` | sistem sahibi | `customerRegistration: open\|approval\|closed` |

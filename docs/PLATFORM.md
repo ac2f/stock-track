@@ -142,6 +142,12 @@ başkalarınınkini görür; kapatan ikisinden de çıkar. Yeni kayıtlar açık
 başına dakikada 40 ile sınırlıdır, telefon maskelenerek günlüğe yazılır, yalnız *Müşteriler: yazma*
 izni olan sorgulayabilir ve sonuçlar cihazda saklanmaz.
 
+## Müşteri hesapları (sektör dışı)
+Sistem sahibi, işletmelerin yanında sektör dışı müşterilerin (esnaf, şirket, kişi) kendi hesabıyla kayıt olmasına
+izin verir: Platform › Kayıt ve sistem'de **müşteri kaydı** açık / onaylı / kapalı; Platform › Müşteri hesapları'nda
+liste, onay ve askıya alma. Her işletme için `customerRequests` özelliği (Platform › işletme) kapatılabilir.
+Ayrıntı: `docs/MUSTERI-HESABI.md`.
+
 ## Mevcut kurulumu yükseltmek
 
 Platform öncesi sürümü kullanan bir kurulum `docker compose -f docker-compose.prod.yml up -d --build`

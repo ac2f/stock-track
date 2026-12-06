@@ -46,4 +46,11 @@ export class SystemSetting extends BaseEntity {
   /** Yeni kayıtta deneme süresi (gün). 0 → süresiz (yönetici sonradan belirler). */
   @Column({ name: 'trial_days', type: 'int', default: 14 })
   trialDays: number;
+
+  /**
+   * Sektör dışı müşteri hesabı kaydı (docs/MUSTERI-HESABI.md): 'open' → hemen etkin (varsayılan),
+   * 'approval' → sistem sahibi onaylayana kadar bekler, 'closed' → form çalışmaz.
+   */
+  @Column({ name: 'customer_registration', type: 'varchar', length: 16, default: 'open' })
+  customerRegistration: string;
 }

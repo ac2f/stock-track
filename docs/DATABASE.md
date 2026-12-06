@@ -542,3 +542,13 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 | Açılışta geçiş (`normalizeCatalogNames`) | 1) `material_plates.name` (eski elle yazılmış ad) silinir. 2) Hiç özelliği olmayan ürün türlerinde ayırt edici tek bilgi addı: adın tür öneki dışındaki kısmı **alt türe** taşınır ("Folyo 641" → alt tür "641"; görünen ad aynı kalır, türler karışmaz). 3) Bütün ürün türlerinin adı yeniden üretilir. Her açılışta, her iki rolde çalışır; tekrarı zararsızdır; günlüğe yazılmaz. Özelliği olan türlerin adındaki fazladan sözcükler (ör. "Vida M4" → "Vida X") düşer: gerekiyorsa alt tür alanına yazılır. |
 | Ürün türü anahtarı | `templateKey` artık adı içermez: kategori + marka + renk + ebat + kalınlık + alt tür. |
 | `shops.catalog_mode` (yeni) | `simple` (öntanımlı) \| `detailed`. Basit kipte stok kalemi ve ürün türü adı yalnız türün adıdır ("Alüminyum Kompozit"): API, teklif/satış belgeleri, stok listesi. Veri silinmez; ayrıntılıya dönülünce her şey görünür. Sütun eklenince var olan bütün işletmeler basit kipe geçer. Yalnız işletme yöneticisi ve sistem sahibi değiştirir (`PATCH /business-profile { catalogMode }`). Kip belleğe alınır (ad üreten kod eşzamanlıdır); kip değişince işletmenin önbelleği silinir. |
+
+## v10 Genişletme (sektör dışı müşteri hesapları)
+- `users.kind` varchar(16) öntanımlı `business` (`business|customer`).
+- `system_settings.customer_registration` varchar(16) öntanımlı `open`.
+- `customer_accounts` (user_id benzersiz; ad/unvan, hesap türü, vergi/TC no, telefon, il/ilçe, KVKK/rıza zamanı ve sürümü, durum, yönetici notu). Dükkâna bağlı DEĞİL.
+- `quote_requests` (dükkâna bağlı; `account_id` müşteri hesabı, `customer_id` cari kaydı, `quote_id` açılan teklif, durum `new|seen|converting|quoted|declined|cancelled`, iletişim kopyası).
+- `quote_request_attachments` (dosya içeriği `bytea`; günlüğe yazılmaz).
+- `customer_account_links` (hesap ↔ işletme cari kaydı; durum `invited|requested|active|declined|revoked`; davet kodunun yalnız SHA-256 özeti).
+- `customer_quote_actions` (müşterinin teklife onay/ret/revizyon yanıtı).
+- Müşteri tabloları yerel sunuculara eşitlenmez (`NOT_REPLICATED_TABLES`); `users` eşitlenirken `kind <> 'customer'` süzülür.

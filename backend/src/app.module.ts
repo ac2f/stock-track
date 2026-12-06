@@ -19,6 +19,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ProcessingModule } from './modules/processing/processing.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { CustomerAccountsModule } from './modules/customer-accounts/customer-accounts.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -76,6 +77,7 @@ import { HealthController } from './health.controller';
     PurchasesModule,
     ProcessingModule,
     CustomersModule,
+    CustomerAccountsModule,
     SalesModule,
     ShopTransfersModule,
     QuotesModule,

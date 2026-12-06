@@ -68,7 +68,8 @@ export class UsersService {
   }
 
   findAll(): Promise<User[]> {
-    return this.usersRepo.find({ order: { fullName: 'ASC' } });
+    // Müşteri hesapları personel değildir: Platform › Müşteri hesapları'nda ayrıca listelenir.
+    return this.usersRepo.find({ where: { kind: 'business' }, order: { fullName: 'ASC' } });
   }
 
   async findOne(id: string): Promise<User> {

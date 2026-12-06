@@ -19,6 +19,7 @@ export interface AuthResult extends AuthTokens {
     fullName: string;
     email: string;
     role: string;
+    kind: 'business' | 'customer';
   };
 }
 
@@ -85,6 +86,7 @@ export class AuthService {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        kind: user.kind === 'customer' ? 'customer' : 'business',
       },
     };
   }

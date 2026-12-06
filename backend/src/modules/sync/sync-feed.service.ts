@@ -140,6 +140,9 @@ export class SyncFeedService {
    * hizmet ediyorsa koşul yoktur. `param` dükkân kimlikleri dizisinin yeri.
    */
   scopeSql(table: SyncTable, alias: string, scope: string[] | null, param: string): string | null {
+    // Müşteri hesapları (sektör dışı, docs/MUSTERI-HESABI.md) hiçbir yerel sunucuya gitmez: kişisel veri ve
+    // parola özeti merkezde kalır; müşteri paneli yalnız merkezde çalışır.
+    if (table.name === 'users') return `${alias}.kind <> 'customer'`;
     if (!scope) return null;
     const any = `ANY(${param}::uuid[])`;
     switch (table.scope) {
@@ -165,7 +168,7 @@ export class SyncFeedService {
     const scope = SyncFeedService.scopeOf(replica);
     const params: unknown[] = [afterId || NIL_UUID, limit];
     const cond = this.scopeSql(table, 't', scope, '$3');
-    if (cond) params.push(scope);
+    if (cond?.includes('$3')) params.push(scope);
     const rows: { row: Record<string, unknown> }[] = await this.dataSource.query(
       `SELECT to_jsonb(t) AS row FROM "${table.name}" t
         WHERE t.id > $1::uuid ${cond ? `AND ${cond}` : ''}
@@ -200,7 +203,7 @@ export class SyncFeedService {
     if (!ids.length) return new Map();
     const params: unknown[] = [ids];
     const cond = this.scopeSql(table, 't', scope, '$2');
-    if (cond) params.push(scope);
+    if (cond?.includes('$2')) params.push(scope);
     const rows: { row: Record<string, unknown> }[] = await this.dataSource.query(
       `SELECT to_jsonb(t) AS row FROM "${table.name}" t WHERE t.id = ANY($1::uuid[]) ${cond ? `AND ${cond}` : ''}`,
       params,

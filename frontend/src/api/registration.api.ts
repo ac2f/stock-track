@@ -13,6 +13,8 @@ export interface RegistrationOptions {
   open: boolean;
   autoApprove: boolean;
   trialDays: number;
+  /** Müşteri hesabı kaydı: açık / onaylı / kapalı. */
+  customerRegistration?: 'open' | 'approval' | 'closed';
   labels: BusinessLabel[];
 }
 
@@ -46,6 +48,35 @@ export async function fetchRegistrationOptions(): Promise<RegistrationOptions> {
 /** Kaydı yapar; hemen etkinleşirse oturum anahtarlarını saklar. */
 export async function registerBusiness(input: RegisterInput): Promise<RegistrationResult> {
   const { data } = await api.post<RegistrationResult>('/registration', input);
+  if (data.auth) tokenStore.set(data.auth.accessToken, data.auth.refreshToken);
+  return data;
+}
+
+export interface RegisterCustomerInput {
+  accountType: 'individual' | 'corporate';
+  fullName: string;
+  companyName?: string;
+  taxId?: string;
+  taxOffice?: string;
+  phone: string;
+  email: string;
+  password: string;
+  province: string;
+  district: string;
+  addressLine?: string;
+  acceptKvkk: boolean;
+  acceptConsent: boolean;
+}
+
+export interface CustomerRegistrationResult {
+  status: 'pending' | 'active';
+  message: string;
+  auth?: { accessToken: string; refreshToken: string };
+}
+
+/** Müşteri hesabı kaydı (dükkân açılmaz); hemen etkinleşirse oturum anahtarları saklanır. */
+export async function registerCustomer(input: RegisterCustomerInput): Promise<CustomerRegistrationResult> {
+  const { data } = await api.post<CustomerRegistrationResult>('/customer-registration', input);
   if (data.auth) tokenStore.set(data.auth.accessToken, data.auth.refreshToken);
   return data;
 }

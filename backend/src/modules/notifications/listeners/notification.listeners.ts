@@ -130,6 +130,21 @@ export class NotificationListeners {
     );
   }
 
+  /** Müşteri hesabından gelen talep/yanıt: işletmenin bağlamında, satış konusuna. */
+  @OnEvent('customer-portal.activity')
+  async onCustomerPortalActivity(e: { shopId: string; subject: string; body: string; relatedId?: string }): Promise<void> {
+    await ShopContext.forShop(e.shopId, () =>
+      this.notifications.notify({
+        type: NotificationType.GENERIC,
+        subject: e.subject,
+        body: e.body,
+        topic: NotificationTopic.SALES,
+        relatedType: 'customer-request',
+        relatedId: e.relatedId,
+      }),
+    );
+  }
+
   @OnEvent('stock.low')
   async onStockLow(e: StockLowEvent): Promise<void> {
     // Hedef owner chat (varsayılan); recipient verilmezse TelegramChannel default'u kullanır.
