@@ -1,3 +1,4 @@
+import { DEFAULT_TRUST_PROXY_FROM } from '../common/http/trust-proxy';
 /**
  * Tipli (typed) uygulama konfigürasyonu.
  * .env'den okunan tüm değerler tek bir yerden, tip güvenli biçimde sağlanır.
@@ -10,6 +11,8 @@ export interface AppConfig {
   corsOrigin: string;
   /** Önündeki güvenilir ters vekil sayısı (HAProxy, nginx ...): gerçek istemci IP'si için. */
   trustProxyHops: number;
+  /** Vekillerin adresleri (adres / alt ağ, `loopback`): yalnız onlardan gelen X-Forwarded-For'a inanılır. */
+  trustProxyFrom: string;
 }
 
 export interface DatabaseConfig {
@@ -142,6 +145,7 @@ export default (): RootConfig => ({
     globalPrefix: process.env.APP_GLOBAL_PREFIX ?? 'api',
     corsOrigin: process.env.APP_CORS_ORIGIN ?? '*',
     trustProxyHops: Math.max(0, parseInt(process.env.TRUST_PROXY_HOPS ?? '1', 10) || 0),
+    trustProxyFrom: process.env.TRUST_PROXY_FROM?.trim() || DEFAULT_TRUST_PROXY_FROM,
   },
   redis: {
     url: process.env.REDIS_URL ?? '',

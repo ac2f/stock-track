@@ -169,4 +169,22 @@ describe('ShopsService — hesap düzenleme', () => {
     ).rejects.toThrow('başka bir hesaba bağlı');
     expect(users.save).not.toHaveBeenCalled();
   });
+
+  it('yönetici parolayı değiştirince kişinin açık oturumları düşer (parola değişme zamanı yazılır)', async () => {
+    const target = { id: 'u1', shopId: SHOP_A, userId: 'u1', user: { id: 'u1', fullName: 'Ali' } };
+    const { service, members, users } = build();
+    members.findOne.mockResolvedValue(target as never);
+    users.findOne.mockResolvedValue({ id: 'u1', fullName: 'Ali', passwordChangedAt: null } as never);
+    members.find.mockImplementation((async (q: { where: { isAdmin?: boolean } }) =>
+      q.where.isAdmin
+        ? [{ shopId: SHOP_A, userId: 'admin-a', isAdmin: true, shop: shop(SHOP_A, 'Atölye A') }]
+        : [{ shopId: SHOP_A, userId: 'u1' }]) as never);
+    const before = Date.now();
+
+    await service.updateMemberAccount(adminUser, SHOP_A, 'u1', { password: 'YeniParola1!' });
+
+    const saved = (users.save as jest.Mock).mock.calls[0][0] as { passwordChangedAt?: Date };
+    expect(saved.passwordChangedAt).toBeInstanceOf(Date);
+    expect(saved.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
+  });
 });

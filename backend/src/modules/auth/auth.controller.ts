@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import {
@@ -8,6 +9,7 @@ import {
 import { ShopAccessService } from '../shops/shop-access.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { LoginLimitedException } from './login-throttle';
 import { RefreshDto } from './dto/refresh.dto';
 import { NoShop } from '../../common/shop/shop-access.decorator';
 import { SyncSkip } from '../sync/sync.decorators';
@@ -21,17 +23,20 @@ export class AuthController {
     private readonly shopAccess: ShopAccessService,
   ) {}
 
-  // Kaba kuvvet denemesine karşı: hesap başına ve IP başına sınır (Redis'te paylaşılır).
-  @RateLimit(
-    { name: 'login-account', by: 'none', bodyField: 'email', limit: 50, windowSeconds: 900 },
-    { name: 'login-ip', by: 'ip', limit: 300, windowSeconds: 900 },
-  )
+  // Kaba kuvvet denemesine karşı: başarısız denemeler hesap+adres, adres ve hesap başına sayılır (LoginThrottle;
+  // doğru parolayla giren sayılmaz → başkası hesabı kilitleyemez). Burada yalnız adres başına istek seli sınırı.
+  @RateLimit({ name: 'login-ip', by: 'ip', limit: 300, windowSeconds: 900 })
   @Public()
   @SyncSkip()
   @Post('login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Ip() ip: string, @Res({ passthrough: true }) res: Response) {
+    try {
+      return await this.authService.login(dto, ip);
+    } catch (err) {
+      if (err instanceof LoginLimitedException) res.setHeader('Retry-After', String(err.retryAfter));
+      throw err;
+    }
   }
 
   @RateLimit({ name: 'refresh-ip', by: 'ip', limit: 300, windowSeconds: 900 })

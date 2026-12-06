@@ -13,6 +13,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
 import { HttpCacheInterceptor } from './common/cache/http-cache.interceptor';
 import { RateLimitGuard } from './common/cache/rate-limit';
+import { trustProxy } from './common/http/trust-proxy';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { shopContextMiddleware } from './common/shop/shop-context.middleware';
@@ -114,13 +115,13 @@ async function bootstrap(): Promise<void> {
   // Merkezde, replikadan gelen işlemin iç yeniden oynatması (gizli başlıkla).
   app.use(syncReplayMiddleware(replaySecret(configService.get<JwtConfig>('jwt')!.accessSecret)));
 
-  // Önündeki ters vekiller (HAProxy, nginx ...): gerçek istemci IP'si (hız sınırı, kayıtlar).
-  if (appConfig.trustProxyHops > 0) {
-    (app.getHttpAdapter().getInstance() as { set(key: string, value: unknown): void }).set(
-      'trust proxy',
-      appConfig.trustProxyHops,
-    );
-  }
+  // Önündeki ters vekiller (HAProxy, nginx ...): gerçek istemci IP'si (hız sınırı, kayıtlar). X-Forwarded-For
+  // yalnız vekil adreslerinden (TRUST_PROXY_FROM) gelirse geçer: 3000 portuna doğrudan bağlanan biri başlığa
+  // istediği adresi yazıp her istekte yeni bir hız sınırı sayacı alamaz.
+  (app.getHttpAdapter().getInstance() as { set(key: string, value: unknown): void }).set(
+    'trust proxy',
+    trustProxy(appConfig.trustProxyHops, appConfig.trustProxyFrom),
+  );
 
   // Güvenlik & CORS (mobil + masaüstü istemciler için açık)
   app.use(helmet());

@@ -291,7 +291,11 @@ export class ShopsService {
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || undefined;
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
-    if (dto.password) user.passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
+    if (dto.password) {
+      user.passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
+      // Yönetici parolayı değiştirince (ör. çalınan hesap) kişinin açık oturumları da düşer.
+      user.passwordChangedAt = new Date();
+    }
     if (dto.telegramUserId !== undefined) {
       const tg = dto.telegramUserId.trim() || null;
       // Sistem sahibinin güvendiği (botta tam yetkili) Telegram kimliği, bir işletme yöneticisi

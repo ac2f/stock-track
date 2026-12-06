@@ -6,6 +6,7 @@ import { UsersService } from '../users/users.service';
 import { User } from '../users/entities/user.entity';
 import { issuedBeforePasswordChange, JwtPayload } from './strategies/jwt.strategy';
 import { LoginDto } from './dto/login.dto';
+import { LoginThrottle } from './login-throttle';
 
 export interface AuthTokens {
   accessToken: string;
@@ -29,14 +30,18 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     configService: ConfigService,
+    private readonly throttle: LoginThrottle,
   ) {
     this.jwtConfig = configService.get<JwtConfig>('jwt')!;
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
+  /** `ip`: istemci adresi (başarısız deneme sınırı için; bkz. LoginThrottle). */
+  async login(dto: LoginDto, ip = '?'): Promise<AuthResult> {
+    await this.throttle.assertAllowed(dto.email, ip);
     const user = await this.usersService.findByEmailWithPassword(dto.email);
     if (!user || !user.isActive) {
       await UsersService.burnPasswordCheck(dto.password);
+      await this.throttle.failed(dto.email, ip);
       throw new UnauthorizedException('E-posta veya parola hatalı.');
     }
     const valid = await UsersService.verifyPassword(
@@ -44,6 +49,7 @@ export class AuthService {
       user.passwordHash,
     );
     if (!valid) {
+      await this.throttle.failed(dto.email, ip);
       throw new UnauthorizedException('E-posta veya parola hatalı.');
     }
     return this.buildAuthResult(user);

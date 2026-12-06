@@ -92,6 +92,9 @@ interface MemEntry {
  * Redis yoksa ya da çökerse uygulama ÇALIŞMAYA DEVAM EDER: okumalar
  * doğrudan veritabanına gider.
  */
+/** Süreç içi (Redis'siz) hız sınırı sayaçlarının üst sayısı. */
+const MAX_MEM_COUNTERS = 50_000;
+
 @Injectable()
 export class CacheService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CacheService.name);
@@ -344,10 +347,28 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     const cur = this.memCounters.get(key);
     if (!cur || cur.expiresAt <= now) {
       this.memCounters.set(key, { n: 1, expiresAt: now + windowSeconds * 1000 });
-      if (this.memCounters.size > 20_000) this.sweepCounters(now);
+      if (this.memCounters.size > MAX_MEM_COUNTERS) this.sweepCounters(now);
       return { count: 1, retryAfter: windowSeconds };
     }
     cur.n++;
+    return { count: cur.n, retryAfter: Math.max(1, Math.ceil((cur.expiresAt - now) / 1000)) };
+  }
+
+  /** `hit` sayacının şu anki değeri; bu bakış sayılmaz (sayaç yoksa 0). */
+  async peek(key: string): Promise<{ count: number; retryAfter: number }> {
+    const redisKey = `${this.cfg.prefix}:rl:${key}`;
+    if (this.client && this.ready) {
+      try {
+        const [n, ttl] = await Promise.all([this.client.get(redisKey), this.client.pttl(redisKey)]);
+        return { count: Number(n ?? 0) || 0, retryAfter: Math.max(1, Math.ceil(Number(ttl) / 1000)) };
+      } catch (err) {
+        this.counters.errors++;
+        this.logError('Sayaç okunamadı', err as Error);
+      }
+    }
+    const now = Date.now();
+    const cur = this.memCounters.get(key);
+    if (!cur || cur.expiresAt <= now) return { count: 0, retryAfter: 1 };
     return { count: cur.n, retryAfter: Math.max(1, Math.ceil((cur.expiresAt - now) / 1000)) };
   }
 
@@ -497,6 +518,12 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
 
   private sweepCounters(now: number): void {
     for (const [k, v] of this.memCounters) if (v.expiresAt <= now) this.memCounters.delete(k);
+    // (hâlâ çok sayaç varsa — sürekli yeni anahtarlı istekler, ör. uydurma e-postalar — en eskiler atılır: bellek
+    // sınırlı kalır; erken silinen sayaç yalnız bir isteğin daha geçmesine yol açar)
+    for (const k of this.memCounters.keys()) {
+      if (this.memCounters.size <= MAX_MEM_COUNTERS * 0.8) break;
+      this.memCounters.delete(k);
+    }
   }
 
   private logError(message: string, err: Error): void {

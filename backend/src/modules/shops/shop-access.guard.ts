@@ -81,7 +81,16 @@ export class ShopAccessGuard implements CanActivate {
     if (context.getType() !== 'http') return true;
     const req = context.switchToHttp().getRequest<ShopRequest>();
     const required = ShopAccessGuard.required(this.reflector, context, req.method);
-    if (!required) return true;
+    if (!required) {
+      // Yerel sunucudan (replika) aktarılan işlem yalnız bir dükkânın alanına yazabilir. Dükkânsız uçlar (sistem
+      // yönetimi, işletme onayı ve abonelik, önbellek, kur ...) aktarılamaz: aksi hâlde yalnız bir dükkâna verilmiş
+      // yerel sunucu anahtarıyla, işlemi sistem sahibi adına göndererek o uçlar kullanılabiliyordu.
+      const replay = ShopContext.current()?.sync?.replay;
+      if (replay && replay.actor !== 'corel') {
+        throw new ForbiddenException('Bu işlem yerel sunucudan aktarılamaz; merkezde yapın.');
+      }
+      return true;
+    }
 
     const user = req.user;
     if (!user) throw new UnauthorizedException();

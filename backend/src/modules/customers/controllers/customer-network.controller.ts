@@ -26,7 +26,12 @@ export class CustomerNetworkController {
 
   /** Yeni müşteri kaydederken telefon yazılınca: öneri + başka işletmelerdeki borç uyarıları. */
   @ShopAccess('customers', 'write')
-  @RateLimit({ name: 'phone-lookup', by: 'user', limit: 40, windowSeconds: 60, message: 'Çok sık sorgu yapıldı. Bir dakika bekleyin.' })
+  // Başka işletmelerin müşteri bilgisi numara numara taranıp toplanamasın: kullanıcı başına dakikada 40, işletme
+  // başına (bütün çalışanlar birlikte) günde 500 sorgu.
+  @RateLimit(
+    { name: 'phone-lookup', by: 'user', limit: 40, windowSeconds: 60, message: 'Çok sık sorgu yapıldı. Bir dakika bekleyin.' },
+    { name: 'phone-lookup-shop', by: 'shop', limit: 500, windowSeconds: 86_400, message: 'Bugünkü müşteri ağı sorgu hakkı doldu; yarın yeniden deneyin.' },
+  )
   @Get('lookup')
   lookup(@Query() q: PhoneQueryDto) {
     return this.network.lookup(q.phone);

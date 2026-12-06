@@ -105,6 +105,14 @@ export class PortalService {
     if (!customer) {
       throw new NotFoundException('Geçersiz veya iptal edilmiş portal bağlantısı.');
     }
+    // Kapatılmış, silinmiş, askıya alınmış ya da onay bekleyen işletmenin portalı açılmaz (bağlantı aynı yanıtı verir).
+    const shop: { ok: boolean }[] = await this.salesRepo.manager.query(
+      `SELECT (is_active AND status = 'active' AND deleted_at IS NULL) AS ok FROM shops WHERE id = $1`,
+      [customer.shopId],
+    );
+    if (!shop[0]?.ok) {
+      throw new NotFoundException('Geçersiz veya iptal edilmiş portal bağlantısı.');
+    }
     ShopContext.enter(customer.shopId);
     return customer;
   }

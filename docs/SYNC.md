@@ -217,7 +217,12 @@ opId`. Sonuç:
   cari hareketi, runner klasörü…) ve kayıtların `created_at`'i `occurredAt`
   olur — bağlantının geldiği saat değil.
 - Aktarılamayan yollar: `/v1/sync`, `/v1/auth`, `/v1/users`, `/v1/shops`,
-  `/v1/backups`, `/v1/system` → `rejected`.
+  `/v1/backups`, `/v1/system`, `/v1/platform`, `/v1/registration`,
+  `/v1/exchange-rates`, `/v1/portal` → `rejected`. Asıl kural merkezdedir:
+  aktarılan kullanıcı işlemi yalnız bir **dükkânın alanına** yazan uca gidebilir
+  (dükkânsız uç → 403). Yoksa yalnız bir dükkâna verilmiş yerel sunucu anahtarıyla,
+  işlem sistem sahibi adına gönderilerek platform yönetimi (abonelik, özellikler,
+  onay) kullanılabilirdi. `corel` işlemi yalnız `/v1/corel/…` uçlarına gider.
 - `clientIds` iç istek başlığına sığmazsa (≈8 KB) her tablonun ilk kaydı
   korunarak kısaltılır.
 

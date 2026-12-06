@@ -109,6 +109,19 @@ describe('Eşitleme', () => {
       }
     });
 
+    it('sistem sahibinin platform yönetimi, kayıt, önbellek ve kur uçları da aktarılamaz', async () => {
+      for (const path of ['/v1/platform/businesses/x', '/v1/registration', '/v1/system/cache/flush', '/v1/exchange-rates']) {
+        const [r] = await service.push(replica as never, [{ ...base, method: 'PATCH', path }]);
+        expect(r.outcome).toBe('rejected');
+      }
+    });
+
+    it('Corel işlemi yalnız Corel uçlarına gider', async () => {
+      const [r] = await service.push(replica as never, [{ ...base, actor: 'corel', path: '/v1/customers' }]);
+      expect(r).toMatchObject({ outcome: 'rejected' });
+      expect(r.error).toContain('Corel');
+    });
+
     it('yerel sunucunun yetkili olmadığı dükkân reddedilir', async () => {
       const [r] = await service.push(replica as never, [
         { ...base, shopId: '9b2f5a3e-1111-4c4c-8a8a-000000000000' },

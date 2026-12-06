@@ -41,10 +41,23 @@ grubun kapsadığı tablolardan okumalıdır (`shop` grubu dükkânın her tablo
 
 ## İstek sınırı
 
-Giriş, kayıt ve telefon sorgusu Redis sayaçlarıyla sınırlanır (birden çok API kopyası aynı sayacı
-paylaşır); aşılınca `429` + `Retry-After`. Sınırlar `@RateLimit(...)` ile uç noktada tanımlıdır.
+İstekler Redis sayaçlarıyla sınırlanır (birden çok API kopyası aynı sayacı paylaşır); aşılınca `429` +
+`Retry-After`:
+
+* **Her uç (genel sınır):** oturumlu kullanıcı başına dakikada 1200, oturumsuz istemci adresi başına 600
+  istek (`RATE_LIMIT_USER_PER_MINUTE`, `RATE_LIMIT_IP_PER_MINUTE`; 0 = kapalı). Merkez–yerel sunucu
+  eşitlemesi (`/sync`, kendi anahtarıyla) ve merkezin iç yeniden oynatması bu sınırın dışındadır.
+* **Giriş:** yalnız **başarısız** denemeler sayılır (15 dakikada): bir hesaba tek adresten 10, tek adresten
+  bütün hesaplara 100, bir hesaba bütün adreslerden 200. Doğru parolayla giren sayılmaz; başkası hatalı
+  deneyerek bir kullanıcıyı kendi adresinden kilitleyemez. Adres başına ayrıca 300 istek (her sonuç).
+* **Kayıt, müşteri portalı, işletmeler arası teklif:** uç noktada `@RateLimit(...)` ile.
+* **Müşteri ağı telefon sorgusu:** kullanıcı başına dakikada 40, **işletme başına günde 500** (bütün
+  çalışanlar birlikte): başka işletmelerin müşteri bilgisi numara numara taranıp toplanamaz.
+
 API'nin önünde ters vekil varsa **`TRUST_PROXY_HOPS`**'u ayarlayın (yalnız API açık: 0; nginx→API: 1;
-HAProxy→nginx→API: 2), yoksa tüm istemciler tek IP görünür.
+HAProxy→nginx→API: 2), yoksa tüm istemciler tek IP görünür. `X-Forwarded-For`'a yalnız
+**`TRUST_PROXY_FROM`**'daki vekil adreslerinden (öntanımlı `loopback,172.16.0.0/12`) gelen isteklerde
+inanılır; API portuna doğrudan bağlanan biri sahte başlıkla sınırı aşamaz.
 
 ## Kurulum
 

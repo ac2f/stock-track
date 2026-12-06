@@ -270,7 +270,11 @@ da çalışır, ama önbellek ve istek sınırı süreçler arasında paylaşıl
 
 API'nin önünde ters vekil varsa gerçek istemci IP'si için `backend/.env`'e **`TRUST_PROXY_HOPS`**
 yazın: yalnız API açık → `0`; nginx(web) → API → `1` (varsayılan); HAProxy → nginx → API → `2`.
-Yanlış değer istek sınırını bozar (herkes tek IP görünür).
+Yanlış değer istek sınırını bozar (herkes tek IP görünür). `X-Forwarded-For` başlığına yalnız
+**`TRUST_PROXY_FROM`**'daki adreslerden (öntanımlı: bu makine ve Docker ağları, `loopback,172.16.0.0/12`)
+gelen isteklerde inanılır: 3000 portuna doğrudan bağlanan biri başlığa sahte adres yazarak istek
+sınırını aşamaz. HAProxy gibi bir vekil başka bir makinedeyse adresini ekleyin
+(`TRUST_PROXY_FROM=loopback,172.16.0.0/12,192.168.1.10`).
 
 Sistemi **birden çok işletmeye kiralayacaksanız** [PLATFORM.md](PLATFORM.md)'ye bakın: `/register`
 herkese açıktır; kayıt kuralları (açık/kapalı, onay, deneme süresi) Platform ekranından yönetilir.

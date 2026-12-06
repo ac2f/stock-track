@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { proxyList } from '../common/http/trust-proxy';
 
 /**
  * .env şema doğrulaması. Uygulama, eksik/yanlış bir ortam değişkeniyle
@@ -40,6 +41,18 @@ export const envValidationSchema = Joi.object({
   APP_GLOBAL_PREFIX: Joi.string().default('api'),
   APP_CORS_ORIGIN: Joi.string().default('*'),
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(10).default(1),
+  // Vekillerin adresleri (virgüllü: loopback, 172.16.0.0/12, 192.168.1.10 ...); yalnız onların X-Forwarded-For'u geçer.
+  TRUST_PROXY_FROM: Joi.string()
+    .allow('')
+    .optional()
+    .custom((v: string) => {
+      if (v.trim()) proxyList(v);
+      return v;
+    }, 'adres listesi'),
+
+  // Genel istek sınırı (dakikada; 0 = kapalı): oturumlu kullanıcı başına / oturumsuz istemci adresi başına.
+  RATE_LIMIT_USER_PER_MINUTE: Joi.number().integer().min(0).default(1200),
+  RATE_LIMIT_IP_PER_MINUTE: Joi.number().integer().min(0).default(600),
 
   // Redis: boşsa süreç içi bellek önbelleği (bkz. common/cache)
   REDIS_URL: Joi.string().allow('').optional(),

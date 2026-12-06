@@ -54,6 +54,8 @@ async function send(op: OutboxOp): Promise<SendResult> {
     const e = err as { response?: { status?: number; data?: { message?: string | string[]; code?: string } } };
     // Oturum kapandıysa (401) işlem silinmez; yeniden girişten sonra gönderilir.
     if (e.response?.status === 401) return { ok: false, offline: true };
+    // İstek sınırı (429): işlem reddedilmedi, biraz sonra yeniden gönderilir.
+    if (e.response?.status === 429) return { ok: false, offline: true };
     // Aynı işlem sunucuda hâlâ işleniyor (önceki gönderim istemcide zaman aşımına uğradı ama sunucuya ulaştı):
     // reddedilmiş sayılmaz, sonra yeniden gönderilir — sunucu o zaman saklanan yanıtı döner.
     if (e.response?.status === 409 && e.response.data?.code === 'IN_PROGRESS') return { ok: false, offline: true };

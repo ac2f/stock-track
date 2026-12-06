@@ -52,8 +52,14 @@ export interface PushResult {
 
 const KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-/** Yeniden oynatılamayan yollar: oturum, ekip/dükkân/kullanıcı yönetimi, yedek, eşitleme, sistem. */
-const DENIED_PATH = /^\/v1\/(sync|auth|users|shops|backups|system)(\/|\?|$)/;
+/**
+ * Yeniden oynatılamayan yollar: oturum, ekip/dükkân/kullanıcı yönetimi, yedek, eşitleme, sistem, sistem sahibinin
+ * platform yönetimi, kayıt, önbellek, kur. (Asıl engel ShopAccessGuard'dadır: aktarılan işlem dükkânsız bir uca
+ * gidemez; bu liste erken ve anlaşılır ret içindir.)
+ */
+const DENIED_PATH = /^\/v1\/(sync|auth|users|shops|backups|system|platform|registration|cache|exchange-rates|portal)(\/|\?|$)/;
+/** Corel eklentisinin (runner) işlemleri yalnız Corel uçlarına gider. */
+const COREL_PATH = /^\/v1\/corel\//;
 /** İç istek başlığı için üst sınır (Node varsayılanı 16 KB). */
 const META_MAX = 8 * 1024;
 
@@ -120,6 +126,9 @@ export class SyncPushService {
     const path = String(op.path ?? '');
     if (!path.startsWith('/v1/') || path.includes('..') || DENIED_PATH.test(path)) {
       return reject(`Bu işlem yerel sunucudan aktarılamaz: ${method} ${path}`);
+    }
+    if (op.actor === 'corel' && !COREL_PATH.test(path)) {
+      return reject(`Corel işlemi yalnız Corel uçlarına aktarılır: ${method} ${path}`);
     }
     if (!ShopContext.isUuid(op.shopId)) return reject('Dükkân kimliği eksik.');
     if (replica.shopIds?.length && !replica.shopIds.includes(op.shopId)) {

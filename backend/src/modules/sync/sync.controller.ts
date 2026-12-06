@@ -27,6 +27,7 @@ import {
   UpdateReplicaDto,
 } from './dto/sync.dto';
 import { ReplicaGuard, ReplicaRequest } from './replica.guard';
+import { NoDefaultRateLimit } from '../../common/cache/rate-limit';
 import { SyncSkip } from './sync.decorators';
 import { SyncFeedService } from './sync-feed.service';
 import { PushOp, SyncPushService } from './sync-push.service';
@@ -41,6 +42,7 @@ import { SyncReplicasService } from './sync-replicas.service';
 @NoShop()
 @SyncSkip()
 @UseGuards(ReplicaGuard)
+@NoDefaultRateLimit()
 @Controller({ path: 'sync', version: '1' })
 export class SyncController {
   constructor(
