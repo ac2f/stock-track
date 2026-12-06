@@ -38,6 +38,9 @@ import { ChangeRequestsModule } from './modules/change-requests/change-requests.
 import { PlatformModule } from './modules/platform/platform.module';
 import { ShopTransfersModule } from './modules/shop-transfers/shop-transfers.module';
 import { SyncModule } from './modules/sync/sync.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { LegalModule } from './modules/legal/legal.module';
+import { ComplianceModule } from './modules/compliance/compliance.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CacheModule } from './common/cache/cache.module';
 import { HealthController } from './health.controller';
@@ -65,6 +68,9 @@ import { HealthController } from './health.controller';
     // İş modülleri (bounded contexts).
     LicensingModule,
     ShopsModule,
+    AuditModule,
+    LegalModule,
+    ComplianceModule,
     GeoModule,
     PlatformModule,
     ChangeRequestsModule,

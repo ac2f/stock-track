@@ -85,7 +85,10 @@ describe('hesap türü koruması', () => {
     }
     expect(scanned).toBeGreaterThan(150);
     const outsidePanel = allowed.filter((a) => !a.startsWith('CustomerPanelController.'));
-    expect(outsidePanel).toEqual(['AuthController.me']);
+    // Bilinçli istisnalar: oturum bilgisi ve kişinin kendi yasal onayları / KVKK verisi (her iki hesap türü).
+    expect(outsidePanel.sort()).toEqual(
+      ['AuthController.me', 'LegalController.accept', 'LegalController.consent', 'LegalController.exportMine', 'LegalController.status'].sort(),
+    );
     expect(allowed.length).toBeGreaterThan(20);
   });
 

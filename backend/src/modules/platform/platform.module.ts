@@ -1,3 +1,4 @@
+import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
@@ -44,6 +45,7 @@ import { RegistrationService } from './registration.service';
       MachineTypeSize,
     ]),
     GeoModule,
+    LegalModule,
     AuthModule,
     ChangeRequestsModule,
     SettingsModule,

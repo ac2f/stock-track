@@ -8,7 +8,14 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  ForbiddenException,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import type { ShopAccessInfo } from '../../shops/shop-access.service';
+import { AuditService } from '../../audit/audit.service';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { CustomerDataExportService } from '../services/customer-data-export.service';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { CreateCustomerDto } from '../dto/create-customer.dto';
@@ -29,6 +36,8 @@ export class CustomersController {
   constructor(
     private readonly customersService: CustomersService,
     private readonly settings: SettingsService,
+    private readonly audit: AuditService,
+    private readonly dataExport: CustomerDataExportService,
   ) {}
 
   // Çalışan yeni müşteri açabilir (ör. tahsilat öncesi cari oluşturma).
@@ -118,9 +127,46 @@ export class CustomersController {
     return this.customersService.update(id, dto);
   }
 
+  // Mali kaydı olan müşteri silinmez, anonimleştirilir; hareketsiz müşteri silinir (bkz. CustomersService.remove).
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.customersService.remove(id);
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    const res = await this.customersService.remove(id);
+    // Önce eski izin kişisel içeriği karartılır, sonra bu işlemin kaydı yazılır (kendi kaydı karartılmasın).
+    await this.audit.redactEntity('customers', id, ShopContext.shopId() ?? null);
+    await this.audit.record({
+      action: res.mode === 'deleted' ? 'delete' : 'anonymize',
+      entity: 'customers',
+      entityId: id,
+      summary: res.mode === 'deleted' ? 'Müşteri silindi (hareketsiz)' : 'Müşteri anonimleştirildi (mali kayıtlar korundu)',
+    });
+    return res;
+  }
+
+  // KVKK: silme/unutulma talebi. Hareketi olsa da kişisel bilgiler silinir; yalnız işletme yöneticisi.
+  @Post(':id/anonymize')
+  async anonymize(@Req() req: Request & { shopAccess?: ShopAccessInfo }, @Param('id', ParseUUIDPipe) id: string) {
+    this.assertAdmin(req);
+    const customer = await this.customersService.anonymize(id);
+    await this.audit.redactEntity('customers', id, ShopContext.shopId() ?? null);
+    await this.audit.record({ action: 'anonymize', entity: 'customers', entityId: id, summary: 'KVKK talebiyle anonimleştirildi' });
+    return customer;
+  }
+
+  // KVKK: erişim hakkı — müşterinin işletmedeki tüm verisi (JSON).
+  @ShopAccess('customers', 'read')
+  @Get(':id/kvkk-export')
+  async kvkkExport(@Req() req: Request & { shopAccess?: ShopAccessInfo }, @Param('id', ParseUUIDPipe) id: string) {
+    this.assertAdmin(req);
+    const data = await this.dataExport.export(id);
+    await this.audit.record({ action: 'export', entity: 'customers', entityId: id, summary: 'Müşteri verisi dışa aktarıldı (KVKK)' });
+    return data;
+  }
+
+  private assertAdmin(req: { shopAccess?: ShopAccessInfo }): void {
+    const a = req.shopAccess;
+    if (!a || !(a.isOwner || a.isAdmin)) {
+      throw new ForbiddenException('Bu işlemi yalnız işletme yöneticisi yapabilir.');
+    }
   }
 
   // Müşteri portalı için salt-okunur paylaşılabilir bağlantı üretir/yeniler.

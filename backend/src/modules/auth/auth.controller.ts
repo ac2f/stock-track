@@ -15,6 +15,7 @@ import { NoShop } from '../../common/shop/shop-access.decorator';
 import { SyncSkip } from '../sync/sync.decorators';
 import { RateLimit } from '../../common/cache/rate-limit';
 import { AnyAccountKind } from '../../common/decorators/account-kind.decorator';
+import { AuditService } from '../audit/audit.service';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
@@ -22,6 +23,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly shopAccess: ShopAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   // Kaba kuvvet denemesine karşı: başarısız denemeler hesap+adres, adres ve hesap başına sayılır (LoginThrottle;
@@ -38,9 +40,27 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     try {
-      return await this.authService.login(dto, ip, userAgent);
+      const result = await this.authService.login(dto, ip, userAgent);
+      // Denetim: giriş (kayıt başarısız olsa da giriş bozulmaz).
+      await this.audit.record({
+        action: 'login',
+        entity: 'auth',
+        entityId: result.user.id,
+        shopId: null,
+        summary: 'Oturum açıldı',
+        actor: { userId: result.user.id, name: result.user.fullName, role: result.user.role === 'owner' ? 'owner' : 'member' },
+      });
+      return result;
     } catch (err) {
       if (err instanceof LoginLimitedException) res.setHeader('Retry-After', String(err.retryAfter));
+      // Başarısız giriş: denenen e-posta yazılır, parola asla.
+      await this.audit.record({
+        action: err instanceof LoginLimitedException ? 'login.blocked' : 'login.failed',
+        entity: 'auth',
+        shopId: null,
+        summary: `Başarısız giriş: ${String(dto.email).slice(0, 120)}`,
+        changes: { email: String(dto.email).slice(0, 120) },
+      });
       throw err;
     }
   }

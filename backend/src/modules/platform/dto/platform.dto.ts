@@ -361,6 +361,16 @@ export class RegisterBusinessDto {
 
   @Equals(true, { message: 'Kullanım koşullarını kabul etmelisiniz.' })
   acceptTerms: boolean;
+
+  /**
+   * Kabul edilen yasal metin sürümleri (GET /legal/current kimlikleri). Zorunlu yayımlanmış
+   * her metin burada olmalı; isteğe bağlı rızalar (pazarlama) da buradan verilir.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  acceptedLegal?: string[];
 }
 
 // ── Platform yönetimi: işletmeler ve ayarlar ─────────────────────────

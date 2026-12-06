@@ -21,6 +21,7 @@ import {
   type UpdateCustomerInput,
 } from '../../api/customers.api';
 import { downloadFile } from '../../api/documents.api';
+import { downloadCustomerData } from '../../api/compliance.api';
 import { PdfViewer } from '../../components/PdfViewer';
 import { fold } from '../../lib/search';
 import { useBankAccounts, useDisplaySettings, useStaff } from '../../hooks/useReferenceData';
@@ -584,6 +585,7 @@ function EditCustomerForm({
       onDone();
     },
   });
+  const { isShopAdmin } = useAuth();
   const delMut = useMutation({
     mutationFn: () => deleteCustomer(customer.id),
     onSuccess: () => {
@@ -596,8 +598,8 @@ function EditCustomerForm({
   async function handleDelete() {
     if (
       !(await confirmDialog({
-        title: 'Müşteri kalıcı silinsin mi?',
-        message: `"${customer.name}" carisini KALICI olarak silmek üzeresiniz. Müşterinin tüm borç/alacak geçmişi, ödemeleri, teklifleri ve satışları silinir ve raporlarda artık görünmez. Devam edilsin mi?`,
+        title: 'Müşteri silinsin mi?',
+        message: `"${customer.name}" silinecek. Hiç hareketi (satış, tahsilat, teklif, iş, cari kayıt) yoksa tamamen silinir. Hareketi varsa MALİ KAYITLAR SİLİNMEZ: kişisel bilgileri (ad, telefon, e-posta, adres, vergi no) temizlenir, kayıt "Silinmiş müşteri" olarak arşivlenir; tutarlar ve cari hareketler raporlarda kalır. Devam edilsin mi?`,
         confirmText: 'Devam et',
         danger: true,
       }))
@@ -607,8 +609,8 @@ function EditCustomerForm({
     if (
       !(await confirmDialog({
         title: 'Son onay',
-        message: `"${customer.name}" ve tüm kayıtları geri alınamaz biçimde silinecek. Emin misiniz?`,
-        confirmText: 'Kalıcı olarak sil',
+        message: `"${customer.name}" için kişisel bilgiler geri alınamaz biçimde silinecek. Emin misiniz?`,
+        confirmText: 'Sil / anonimleştir',
         danger: true,
       }))
     ) {
@@ -694,8 +696,8 @@ function EditCustomerForm({
       <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900/60 dark:bg-red-950/30">
         <p className="text-xs font-semibold text-red-700 dark:text-red-300">⚠ Tehlikeli bölge</p>
         <p className="text-xs text-red-600 dark:text-red-300">
-          Müşteriyi kalıcı siler; borç/alacak geçmişi, ödemeleri, teklif ve
-          satışları tamamen kaldırılır ve raporlarda görünmez.
+          Hareketi olmayan müşteri silinir. Satış/tahsilat/cari kaydı olan müşteri
+          anonimleştirilir: kişisel bilgileri silinir, mali kayıtlar korunur (yasal saklama).
         </p>
         {delMut.isError && (
           <p className="text-xs text-red-700">
@@ -703,12 +705,17 @@ function EditCustomerForm({
               ?.response?.data?.message ?? 'Silinemedi. Tekrar deneyin.'}
           </p>
         )}
+        {isShopAdmin && (
+          <button className="btn-secondary btn-sm mr-2" onClick={() => void downloadCustomerData(customer.id)}>
+            Müşteri verisini indir (KVKK)
+          </button>
+        )}
         <button
           className="btn-danger btn-sm"
           disabled={delMut.isPending}
           onClick={handleDelete}
         >
-          {delMut.isPending ? 'Siliniyor…' : 'Müşteriyi kalıcı sil'}
+          {delMut.isPending ? 'İşleniyor…' : 'Müşteriyi sil / anonimleştir'}
         </button>
       </div>
     </div>

@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
@@ -18,6 +18,7 @@ import {
 } from '../../../common/dto/paginated-result';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
+import { Payment } from '../entities/payment.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
@@ -49,6 +50,11 @@ const REVERSIBLE_SOURCES: readonly LedgerSourceType[] = [
   LedgerSourceType.DISCOUNT,
   LedgerSourceType.MANUAL_ADJUSTMENT,
 ];
+
+/** Anonimleştirilmiş müşterinin görünen adı (kimlikten türetilir; kişiyi ele vermez). */
+export function anonymizedName(id: string): string {
+  return `Silinmiş müşteri #${id.slice(0, 8)}`;
+}
 
 /** Verilen tarihin gün sonu (23:59:59.999) — bitiş filtresi o günü kapsasın. */
 function endOfDay(date: Date): Date {
@@ -163,51 +169,57 @@ export class CustomersService {
   }
 
   /**
-   * #3 Müşteriyi TAMAMEN siler (kalıcı). Soft-delete değil — silinen müşterinin
-   * borçları raporlarda/alınacak ödemelerde hiç görünmez. Tek transaction içinde:
-   *  - müşterinin ALICI olduğu satışları kaldırır (RESTRICT FK'yi açar); bu
-   *    satışların sahip (owner) payı başka carilere CREDIT yazmış olabileceği için
-   *    o defter hareketlerini de kaldırıp ilgili carileri yeniden hesaplar,
-   *  - müşterinin ALICI olduğu teklifleri kaldırır (kalemler CASCADE),
-   *  - müşteriyi fiziksel siler → kendi defter hareketleri + ödemeleri CASCADE;
-   *    sahip olduğu malzeme satış/teklifleri ve işleme işleri SET NULL ile boşalır.
+   * Müşteri silme (docs/UYUM.md). MALİ KAYITLAR SİLİNMEZ: satış, tahsilat, cari
+   * hareket, teklif ya da iş kaydı olan müşteri ANONİMLEŞTİRİLİR (kişisel
+   * bilgiler temizlenir, tutarlar ve defter kalır; vergi/ticari kayıt saklama
+   * yükümlülüğü). Hiç hareketi olmayan müşteri gerçekten silinir.
    */
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<{ mode: 'deleted' | 'anonymized' }> {
     await this.findOne(id); // yoksa 404
-    await this.dataSource.transaction(async (manager) => {
-      const buyerSales = await manager.find(Sale, {
-        where: { buyerCustomerId: id },
-        withDeleted: true,
-      });
-      const affectedOwners = new Set<string>();
-      for (const sale of buyerSales) {
-        const entries = await manager.find(CustomerLedgerEntry, {
-          where: { sourceType: LedgerSourceType.SALE, sourceId: sale.id },
-        });
-        for (const e of entries) {
-          if (e.customerId !== id) affectedOwners.add(e.customerId);
-        }
-        await manager.delete(CustomerLedgerEntry, {
-          sourceType: LedgerSourceType.SALE,
-          sourceId: sale.id,
-        });
-        await manager.delete(Sale, { id: sale.id });
+    return this.dataSource.transaction(async (manager) => {
+      if (await this.hasFinancialRecords(manager, id)) {
+        await this.anonymizeIn(manager, id);
+        return { mode: 'anonymized' as const };
       }
-
-      await manager.delete(Quote, { buyerCustomerId: id });
-
-      // Müşteriye ait işleme işlerini de sil — aksi halde customer_id SET NULL
-      // olup kuyrukta/geçmişte "Müşterisiz" öksüz iş olarak kalıyordu. (Bunların
-      // cari hareketleri zaten müşteriyle birlikte CASCADE silinir.)
-      await manager.delete(ProcessingJob, { customerId: id });
-
       await manager.delete(Customer, { id });
+      return { mode: 'deleted' as const };
+    });
+  }
 
-      for (const ownerId of affectedOwners) {
-        if (ownerId !== id) {
-          await this.accountService.recomputeBalances(manager, ownerId);
-        }
-      }
+  /** KVKK silme/unutulma talebi: hareketi olsun olmasın kişisel bilgileri siler, kaydı arşivler. */
+  async anonymize(id: string): Promise<Customer> {
+    await this.findOne(id);
+    return this.dataSource.transaction(async (manager) => {
+      await this.anonymizeIn(manager, id);
+      return manager.findOneOrFail(Customer, { where: { id } });
+    });
+  }
+
+  /** Müşteriye bağlı mali/ticari kayıt (defter, tahsilat, satış, teklif, iş) var mı? */
+  private async hasFinancialRecords(manager: EntityManager, id: string): Promise<boolean> {
+    const counts = await Promise.all([
+      manager.count(CustomerLedgerEntry, { where: { customerId: id }, withDeleted: true }),
+      manager.count(Payment, { where: { customerId: id }, withDeleted: true }),
+      manager.count(Sale, { where: [{ buyerCustomerId: id }, { ownerCustomerId: id }], withDeleted: true }),
+      manager.count(Quote, { where: [{ buyerCustomerId: id }, { ownerCustomerId: id }], withDeleted: true }),
+      manager.count(ProcessingJob, { where: { customerId: id }, withDeleted: true }),
+    ]);
+    return counts.some((n) => n > 0);
+  }
+
+  private async anonymizeIn(manager: EntityManager, id: string): Promise<void> {
+    await manager.update(Customer, { id }, {
+      name: anonymizedName(id),
+      companyName: null as never,
+      phone: null as never,
+      phoneNormalized: null,
+      email: null as never,
+      address: null as never,
+      taxNumber: null as never,
+      telegramChatId: null as never,
+      portalToken: null,
+      isActive: false,
+      anonymizedAt: new Date(),
     });
   }
 

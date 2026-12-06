@@ -570,3 +570,14 @@ Limit sayımları ham sorguyla yapılır ve ana dükkân satırı `FOR UPDATE` i
 - `customer_account_links` (hesap ↔ işletme cari kaydı; durum `invited|requested|active|declined|revoked`; davet kodunun yalnız SHA-256 özeti).
 - `customer_quote_actions` (müşterinin teklife onay/ret/revizyon yanıtı).
 - Müşteri tabloları yerel sunuculara eşitlenmez (`NOT_REPLICATED_TABLES`); `users` eşitlenirken `kind <> 'customer'` süzülür.
+
+## v13 Genişletme (uyum: denetim kaydı, yasal metinler, KVKK)
+
+Ayrıntı: [`UYUM.md`](UYUM.md).
+
+| Tablo / Kolon | Açıklama |
+| ------------- | -------- |
+| `audit_logs` (yeni) | `id`, `created_at`, `occurred_at`, `shop_id` (boş olabilir), `user_id`, `user_name`, `actor_role` (owner/admin/member/system/corel/portal/anonymous), `action`, `entity`, `entity_id`, `summary`, `changes` (jsonb; hassas alanlar `[gizli]`), `method`, `path`, `status`, `ip`, `user_agent`, `replica_id`. Dizinler: `(shop_id, created_at)`, `(entity, entity_id)`, `(user_id, created_at)`. **Yalnız eklenir:** `audit_logs_guard` tetikleyicisi UPDATE/DELETE/TRUNCATE'i reddeder (açılışta kurulur; yalnız saklama temizliği ve KVKK karartması `stocktrack.audit_maintenance` bayrağıyla yapar). Dükkâna bağlı varlık DEĞİLDİR; eşitleme günlüğüne girmez. |
+| `legal_documents` (yeni) | `kind` (privacy/terms/consent/cookie/marketing), `version`, `title`, `body`, `status` (draft/published/retired), `required`, `published_at`, `created_by_id`. `(kind, version)` benzersiz. Ayrık platform verisi (dükkânsız). İlk açılışta örnek şablonlar taslak eklenir. |
+| `legal_acceptances` (yeni) | `user_id`, `document_id`, `kind`, `version`, `source` (register/gate/settings), `accepted_at`, `ip`, `user_agent`, `revoked_at` (isteğe bağlı rıza geri alınınca). Kişisel veri: replikalara dağıtılmaz. |
+| `customers.anonymized_at` (+kolon) | Anonimleştirildiği an (boş = normal). Ad `Silinmiş müşteri #<kimlik>`, iletişim/vergi alanları boş, `is_active=false`; defter, ödeme, satış ve teklif kayıtları kalır. |

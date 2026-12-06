@@ -8,6 +8,7 @@ import { Can, NoAccess } from './components/Can';
 import { useAuth } from './context/AuthContext';
 import { PageFallback } from './components/ui/Loading';
 import { lazyPage } from './lib/lazyPage';
+import { LegalGate } from './features/legal/LegalGate';
 
 const PlatesListPage = lazyPage(() => import('./features/materials/PlatesListPage'), 'PlatesListPage');
 const CatalogPage = lazyPage(() => import('./features/materials/CatalogPage'), 'CatalogPage');
@@ -43,6 +44,8 @@ const IncomingRequestsPage = lazyPage(
   () => import('./features/customer-requests/IncomingRequestsPage'),
   'IncomingRequestsPage',
 );
+const AuditPage = lazyPage(() => import('./features/audit/AuditPage'), 'AuditPage');
+const PrivacyPage = lazyPage(() => import('./features/privacy/PrivacyPage'), 'PrivacyPage');
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 
@@ -134,9 +137,11 @@ function CustomerApp() {
       <Route
         path="*"
         element={
-          <Suspense fallback={<PageFallback />}>
-            <CustomerPanelPage />
-          </Suspense>
+          <LegalGate>
+            <Suspense fallback={<PageFallback />}>
+              <CustomerPanelPage />
+            </Suspense>
+          </LegalGate>
         }
       />
     </Routes>
@@ -165,7 +170,9 @@ export default function App() {
         element={
           <Protected>
             <AccountGate>
-              <ResponsiveLayout />
+              <LegalGate>
+                <ResponsiveLayout />
+              </LegalGate>
             </AccountGate>
           </Protected>
         }
@@ -310,6 +317,24 @@ export default function App() {
         />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/employees" element={<Navigate to="/team" replace />} />
+        <Route
+          path="/audit"
+          element={
+            <TeamGate>
+              <Suspense fallback={<PageFallback />}>
+                <AuditPage />
+              </Suspense>
+            </TeamGate>
+          }
+        />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <PrivacyPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/expenses"
           element={

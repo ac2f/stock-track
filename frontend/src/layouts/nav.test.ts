@@ -46,9 +46,9 @@ describe('menü', () => {
     expect(items(() => true, true)).toContain('/platform');
   });
 
-  it('Yardım (kullanım rehberi) hiçbir izni olmayana da görünür', () => {
+  it('Yardım ve Veri ve gizlilik hiçbir izni olmayana da görünür', () => {
     const none = visibleNav(() => false, false, 1, false, () => false).flatMap((g) => g.items.map((i) => i.to));
-    expect(none).toEqual(['/help']);
+    expect(none).toEqual(['/privacy', '/help']);
   });
 });
 
