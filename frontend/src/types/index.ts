@@ -138,7 +138,7 @@ export type ShopStatus = 'pending' | 'active' | 'suspended';
  * Sistem sahibinin işletmeye açtığı/kapattığı özellikler. İşletme bunları
  * değiştiremez; kapalı özellik arayüzden kalkar ve API'den de kullanılamaz.
  */
-export type ShopFeatureKey = 'corel' | 'network' | 'directory' | 'trade';
+export type ShopFeatureKey = 'corel' | 'network' | 'directory' | 'trade' | 'customerRequests';
 export type ShopFeatures = Record<ShopFeatureKey, boolean>;
 
 export interface ShopAccess {
@@ -169,6 +169,8 @@ export interface AuthUser {
   fullName: string;
   email: string;
   role: UserRole;
+  /** Hesap türü: müşteri hesabı yalnız Müşteri paneline girer (eski yanıtta yoksa işletme). */
+  kind?: 'business' | 'customer';
   /** `/auth/me` doldurur; girişte boş gelir, hemen ardından yüklenir. */
   shops?: ShopAccess[];
 }

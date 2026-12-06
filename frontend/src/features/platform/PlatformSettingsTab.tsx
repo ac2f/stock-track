@@ -54,6 +54,14 @@ function RegistrationCard() {
           <span className="block text-xs text-slate-500">Kapalıyken her yeni işletme "Onay bekliyor" olur ve siz onaylayana kadar giremez.</span>
         </span>
       </label>
+      <label className="block">
+        <span className="label">Müşteri hesabı kaydı (sektör dışı müşteriler)</span>
+        <select className="input !w-auto" value={data.customerRegistration} disabled={save.isPending} onChange={(e) => save.mutate({ customerRegistration: e.target.value as 'open' | 'approval' | 'closed' })}>
+          <option value="open">Açık — hemen etkin</option>
+          <option value="approval">Onaylı — siz onaylayana kadar bekler</option>
+          <option value="closed">Kapalı</option>
+        </select>
+      </label>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="label">Deneme süresi (gün; 0 = süresiz)</span>

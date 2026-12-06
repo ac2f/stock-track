@@ -91,6 +91,12 @@ export const SHOP_FEATURES: { key: ShopFeatureKey; label: string; hint: string; 
     hint: 'Başka işletmelere satış teklifi (onay/ret), paylaşılan stok listesi, ortak yetkileri ve başka işletmelerin ürün türlerinden seçme.',
     default: true,
   },
+  {
+    key: 'customerRequests',
+    label: 'Müşteri hesaplarından talep',
+    hint: 'Sisteme kayıtlı müşteriler rehberden teklif talebi gönderir, teklifleri panelinden onaylar; hesap bağlama ile cari/sipariş durumunu görür.',
+    default: true,
+  },
 ];
 
 export function defaultFeatures(): ShopFeatures {

@@ -1,6 +1,7 @@
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import type { AccountKind } from '../../../common/decorators/account-kind.decorator';
 
 /** Personel. Hem giriş yapan kullanıcı hem de iş kayıtlarında aktör. */
 @Entity('users')
@@ -24,6 +25,14 @@ export class User extends BaseEntity {
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
+
+  /**
+   * Hesap türü: 'business' (işletme personeli, sistem sahibi) ya da 'customer' (sektör dışı müşteri hesabı;
+   * bkz. docs/MUSTERI-HESABI.md). Müşteri hesabı hiçbir işletme ucuna giremez (AccountKindGuard), hiçbir
+   * dükkânın üyesi olamaz ve yerel sunuculara eşitlenmez. Var olan kayıtlar 'business' kalır.
+   */
+  @Column({ type: 'varchar', length: 16, default: 'business' })
+  kind: AccountKind;
 
   /**
    * Parola en son ne zaman değişti. Bundan ÖNCE verilmiş oturumlar (access/refresh) geçersizdir:

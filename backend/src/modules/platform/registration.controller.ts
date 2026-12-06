@@ -30,6 +30,8 @@ export class RegistrationController {
       open: cfg.registrationOpen,
       autoApprove: cfg.registrationAutoApprove,
       trialDays: cfg.trialDays,
+      // Müşteri hesabı kaydı (sektör dışı): açık / onaylı / kapalı.
+      customerRegistration: cfg.customerRegistration,
       labels,
     };
   }

@@ -38,6 +38,11 @@ const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 
 const SyncPage = lazyPage(() => import('./features/sync/SyncPage'), 'SyncPage');
 const DirectoryPage = lazyPage(() => import('./features/directory/DirectoryPage'), 'DirectoryPage');
 const BusinessPage = lazyPage(() => import('./features/business/BusinessPage'), 'BusinessPage');
+const CustomerPanelPage = lazyPage(() => import('./features/customer-panel/CustomerPanelPage'), 'CustomerPanelPage');
+const IncomingRequestsPage = lazyPage(
+  () => import('./features/customer-requests/IncomingRequestsPage'),
+  'IncomingRequestsPage',
+);
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
 
 /** Platform yönetimi: yalnız sistem sahibi. */
@@ -114,7 +119,32 @@ function HomeRedirect() {
   return <Navigate to={first} replace />;
 }
 
+/** Gelen talepler: özellik açık ve teklif ya da müşteri alanını görebilen (sunucu da denetler). */
+function IncomingGate({ children }: { children: ReactNode }) {
+  const { can, hasFeature } = useAuth();
+  if (!hasFeature('customerRequests') || !(can('quotes') || can('customers'))) return <NoAccess what="Gelen talepler" />;
+  return <>{children}</>;
+}
+
+/** Müşteri hesabı (sektör dışı): yalnız Müşteri paneli; işletme ekranlarına yönlenmez. */
+function CustomerApp() {
+  return (
+    <Routes>
+      <Route
+        path="*"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <CustomerPanelPage />
+          </Suspense>
+        }
+      />
+    </Routes>
+  );
+}
+
 export default function App() {
+  const { user } = useAuth();
+  if (user?.kind === 'customer') return <CustomerApp />;
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -198,6 +228,14 @@ export default function App() {
             <DirectoryGate>
               <DirectoryPage />
             </DirectoryGate>
+          }
+        />
+        <Route
+          path="/customer-requests"
+          element={
+            <IncomingGate>
+              <IncomingRequestsPage />
+            </IncomingGate>
           }
         />
         <Route

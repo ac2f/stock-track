@@ -1,6 +1,7 @@
 import { useUrlField } from '../../hooks/useUrlState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { BusinessesTab } from './BusinessesTab';
+import { CustomerAccountsTab } from './CustomerAccountsTab';
 import { LabelsTab } from './LabelsTab';
 import { MachineTypesTab } from './MachineTypesTab';
 import { LicenseTab } from './LicenseTab';
@@ -8,10 +9,11 @@ import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
 import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
 
-type Tab = 'businesses' | 'approvals' | 'plans' | 'labels' | 'machines' | 'settings' | 'license';
+type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
+  { id: 'customers', label: '🧑‍💼 Müşteri hesapları' },
   { id: 'approvals', label: '✅ Onay bekleyenler' },
   { id: 'plans', label: '📦 Paketler' },
   { id: 'labels', label: '🏷️ İş kolu etiketleri' },
@@ -27,7 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
  */
 export function PlatformPage() {
   const pendingCount = usePendingRequestCount();
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license']);
   return (
     <div>
       <PageHeader
@@ -54,6 +56,7 @@ export function PlatformPage() {
         ))}
       </div>
       {tab === 'businesses' && <BusinessesTab />}
+      {tab === 'customers' && <CustomerAccountsTab />}
       {tab === 'approvals' && <ChangeRequestsTab />}
       {tab === 'plans' && <PlansTab />}
       {tab === 'labels' && <LabelsTab />}

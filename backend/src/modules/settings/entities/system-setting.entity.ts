@@ -69,4 +69,11 @@ export class SystemSetting extends BaseEntity {
 
   @Column({ name: 'support_url', type: 'varchar', length: 300, default: '' })
   supportUrl: string;
+
+  /**
+   * Sektör dışı müşteri hesabı kaydı (docs/MUSTERI-HESABI.md): 'open' → hemen etkin (varsayılan),
+   * 'approval' → sistem sahibi onaylayana kadar bekler, 'closed' → form çalışmaz.
+   */
+  @Column({ name: 'customer_registration', type: 'varchar', length: 16, default: 'open' })
+  customerRegistration: string;
 }

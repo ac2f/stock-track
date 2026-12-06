@@ -175,6 +175,8 @@ export interface PlatformSettings {
   registrationOpen: boolean;
   registrationAutoApprove: boolean;
   trialDays: number;
+  /** Müşteri hesabı kaydı: open (hemen etkin) | approval (onaylı) | closed. */
+  customerRegistration: 'open' | 'approval' | 'closed';
 }
 
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {
@@ -207,4 +209,43 @@ export async function fetchCacheStatus(): Promise<CacheStatus> {
 
 export async function flushCache(): Promise<{ removed: number }> {
   return (await api.post<{ removed: number }>('/system/cache/flush')).data;
+}
+
+// ── Müşteri hesapları (yalnız sistem sahibi) ────────────────────────
+
+export interface CustomerAccountRow {
+  id: string;
+  userId: string;
+  email: string;
+  accountType: 'individual' | 'corporate';
+  fullName: string;
+  companyName: string | null;
+  phone: string;
+  province: string;
+  district: string;
+  status: 'active' | 'pending' | 'suspended';
+  adminNote: string | null;
+  createdAt: string;
+  requestCount: number;
+  activeLinkCount: number;
+}
+
+export async function fetchCustomerAccounts(params: {
+  status?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{ items: CustomerAccountRow[]; meta: { total: number; page: number; limit: number; pageCount: number } }> {
+  return (await api.get('/platform/customer-accounts', { params })).data;
+}
+
+export async function fetchCustomerAccountStats(): Promise<{ total: number; active: number; pending: number; suspended: number }> {
+  return (await api.get('/platform/customer-accounts/stats')).data;
+}
+
+export async function updateCustomerAccount(
+  id: string,
+  patch: { status?: 'active' | 'suspended'; adminNote?: string | null },
+): Promise<{ id: string; status: string }> {
+  return (await api.patch(`/platform/customer-accounts/${id}`, patch)).data;
 }

@@ -463,6 +463,11 @@ export class UpdatePlatformSettingsDto {
   @Min(0)
   @Max(3650)
   trialDays?: number;
+
+  /** Müşteri hesabı kaydı: open (hemen etkin) | approval (onaylı) | closed. */
+  @IsOptional()
+  @IsIn(['open', 'approval', 'closed'])
+  customerRegistration?: 'open' | 'approval' | 'closed';
 }
 
 // ── Rehber (üyeler için arama) ───────────────────────────────────────

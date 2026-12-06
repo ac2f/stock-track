@@ -301,6 +301,8 @@ export class ShopsService {
       throw new BadRequestException('Eklenecek kullanıcıyı seçin ya da yeni hesap bilgilerini girin.');
     }
     if (!newUser && !user) throw new NotFoundException('Kullanıcı bulunamadı.');
+    // Müşteri hesabı hiçbir dükkânın ekibine giremez; bulunamamış gibi yanıtlanır (hesap taraması olmasın).
+    if (user?.kind === 'customer') throw new NotFoundException('Kullanıcı bulunamadı.');
     if (user?.role === UserRole.OWNER) {
       throw new BadRequestException('Sistem sahibi her dükkâna zaten erişir.');
     }

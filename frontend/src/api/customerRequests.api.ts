@@ -1,0 +1,61 @@
+import { api } from './client';
+import type { Paginated } from '../types';
+
+/** İşletme tarafı: müşteri hesaplarından gelen talepler ve hesap bağlama. */
+
+export interface IncomingRequest {
+  id: string;
+  title: string;
+  description: string;
+  status: 'new' | 'seen' | 'converting' | 'quoted' | 'declined' | 'cancelled';
+  createdAt: string;
+  quantity: number;
+  widthMm: number | null;
+  heightMm: number | null;
+  materialPreference: string | null;
+  declineReason: string | null;
+  contact: { name: string; companyName: string | null; phone: string; email: string; province: string | null; district: string | null };
+  billing: { taxId: string | null; taxOffice: string | null } | null;
+  attachmentCount: number;
+  customerId: string | null;
+  quote: { id: string; quoteNo: string; status: string; total: number; currency: string } | null;
+  attachments?: { id: string; fileName: string; mimeType: string; size: number }[];
+  matches?: { id: string; name: string; companyName: string | null }[];
+}
+
+export interface AccountLink {
+  id: string;
+  status: 'requested' | 'active' | 'invited';
+  note: string | null;
+  inviteExpiresAt: string | null;
+  customer: { id: string; name: string; phone: string | null } | null;
+  account: { fullName: string; companyName: string | null; phone: string | null; phoneVerified: boolean; province: string | null; district: string | null } | null;
+  suggestions: { id: string; name: string; companyName: string | null }[];
+}
+
+export interface QuoteActivity {
+  id: string;
+  action: 'accepted' | 'rejected' | 'revision';
+  note: string | null;
+  at: string;
+  quote: { id: string; quoteNo: string; status: string };
+  customerName: string | null;
+}
+
+const P = '/customer-requests';
+
+export const customerRequests = {
+  list: async (status: string, page = 1) => (await api.get<Paginated<IncomingRequest>>(P, { params: { status, page, limit: 20 } })).data,
+  summary: async () => (await api.get<{ newRequests: number; linkRequests: number; total: number }>(`${P}/summary`)).data,
+  activity: async () => (await api.get<QuoteActivity[]>(`${P}/activity`)).data,
+  get: async (id: string) => (await api.get<IncomingRequest>(`${P}/${id}`)).data,
+  decline: async (id: string, reason?: string) => (await api.post(`${P}/${id}/decline`, { reason: reason || undefined })).data,
+  convert: async (id: string, customerId?: string) =>
+    (await api.post<{ quoteId: string; quoteNo: string; customerId: string; customerCreated: boolean }>(`${P}/${id}/convert`, { customerId })).data,
+  links: async () => (await api.get<AccountLink[]>(`${P}/links`)).data,
+  invite: async (customerId: string) =>
+    (await api.post<{ code: string; expiresAt: string; customer: { name: string } }>(`${P}/links/invite`, { customerId })).data,
+  approve: async (linkId: string, customerId: string) => (await api.post(`${P}/links/${linkId}/approve`, { customerId })).data,
+  declineLink: async (linkId: string) => (await api.post(`${P}/links/${linkId}/decline`)).data,
+  revoke: async (linkId: string) => (await api.post(`${P}/links/${linkId}/revoke`)).data,
+};

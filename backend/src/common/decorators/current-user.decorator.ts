@@ -8,6 +8,8 @@ export interface AuthenticatedUser {
   fullName: string;
   /** Oturum (cihaz) kaydı; yerel sunucu işleminin iç belgesinde yoktur. */
   sessionId?: string;
+  /** Hesap türü (bkz. AccountKindGuard). Eski önbellek girdisinde yoksa 'business' sayılır. */
+  kind?: 'business' | 'customer';
 }
 
 /**

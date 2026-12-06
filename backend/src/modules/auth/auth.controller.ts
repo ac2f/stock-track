@@ -14,6 +14,7 @@ import { RefreshDto } from './dto/refresh.dto';
 import { NoShop } from '../../common/shop/shop-access.decorator';
 import { SyncSkip } from '../sync/sync.decorators';
 import { RateLimit } from '../../common/cache/rate-limit';
+import { AnyAccountKind } from '../../common/decorators/account-kind.decorator';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
@@ -64,11 +65,13 @@ export class AuthController {
     return { ok: true };
   }
 
-  /** Oturumdaki kullanıcı ve girebildiği dükkânlar (izinleriyle). */
+  /** Oturumdaki kullanıcı ve girebildiği dükkânlar (izinleriyle). Müşteri hesabında dükkân listesi boştur. */
   @ApiBearerAuth()
+  @AnyAccountKind()
   @NoShop()
   @Get('me')
   async me(@CurrentUser() user: AuthenticatedUser) {
+    if (user.kind === 'customer') return { ...user, shops: [] };
     return { ...user, shops: await this.shopAccess.listFor(user) };
   }
 }

@@ -5,6 +5,7 @@ import { fetchRegistrationOptions, registerBusiness, type RegisterInput } from '
 import { LabelChips } from '../../components/network/LabelChips';
 import { LocationPicker } from '../../components/network/LocationPicker';
 import { Spinner } from '../../components/ui/Loading';
+import { CustomerRegisterForm } from './CustomerRegisterForm';
 import { apiErrorMessage } from '../../lib/toast';
 
 const EMPTY: RegisterInput = {
@@ -35,6 +36,7 @@ export function RegisterPage() {
   });
   const [form, setForm] = useState<RegisterInput>(EMPTY);
   const [showPassword, setShowPassword] = useState(false);
+  const [kind, setKind] = useState<'business' | 'customer'>('business');
   useEffect(() => {
     document.title = 'İşletme kaydı';
   }, []);
@@ -94,8 +96,42 @@ export function RegisterPage() {
     );
   }
 
+  const toggle = (
+    <div className="mb-4 flex gap-2" role="radiogroup" aria-label="Hesap türü">
+      {(
+        [
+          ['business', 'İşletmeyim'],
+          ['customer', 'Müşteriyim'],
+        ] as const
+      ).map(([k, label]) => (
+        <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={`min-h-[44px] flex-1 rounded-xl border text-sm font-semibold ${kind === k ? 'border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (kind === 'customer') {
+    return (
+      <Shell>
+        <div className="mb-4 text-center">
+          <h1 className="text-2xl font-bold text-slate-900">Müşteri hesabı açın</h1>
+        </div>
+        {toggle}
+        <CustomerRegisterForm mode={options?.customerRegistration} />
+        <p className="mt-4 text-center text-sm text-slate-600">
+          Zaten hesabınız var mı?{' '}
+          <Link to="/login" className="font-medium text-blue-700 hover:underline">
+            Giriş yapın
+          </Link>
+        </p>
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
+      {toggle}
       <div className="mb-5 text-center">
         <h1 className="text-2xl font-bold text-slate-900">İşletmenizi kaydedin</h1>
         <p className="mt-1 text-sm text-slate-500">

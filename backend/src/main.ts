@@ -17,6 +17,7 @@ import { trustProxy } from './common/http/trust-proxy';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { LicenseGuard } from './modules/licensing/license.guard';
+import { AccountKindGuard } from './common/guards/account-kind.guard';
 import { shopContextMiddleware } from './common/shop/shop-context.middleware';
 import { installShopScope } from './common/shop/shop-scope.typeorm';
 import { ShopAccessGuard } from './modules/shops/shop-access.guard';
@@ -169,6 +170,8 @@ async function bootstrap(): Promise<void> {
     // İstek sınırı: giriş/kayıt gibi herkese açık uçlar da dahil (JWT'den sonra, çünkü
     // kullanıcıya göre sınırlanan uçlar oturumu bilmek ister).
     app.get(RateLimitGuard),
+    // Müşteri hesabı (sektör dışı) yalnız müşteri paneli uçlarına girer; işletme uçlarının hepsi ona kapalıdır.
+    new AccountKindGuard(reflector),
     new RolesGuard(reflector),
     new ShopAccessGuard(reflector, app.get(ShopAccessService)),
     // Lisans süresi dolmuş / zorunlu lisans yok: yazma istekleri reddedilir (salt okunur).

@@ -148,6 +148,11 @@ Ayrıntı: `docs/LISANSLAMA.md`. Platform ekranında: **📦 Paketler** (ad, şu
 **🏭 İşletmeler** kartında "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1" kullanımı, limit aşımı uyarısı, işletmeye özel limit ve açık cihaz
 listesi (oturum kapatma), **🔑 Lisans ve marka** (kurulum lisansı durumu/anahtarı, ürün adı, logo, destek iletişimi). İşletme tarafında
 **Ekip** ekranı kalan hakları, şube açmayı ve işletmenin cihazlarını (yönetici) gösterir; herkes `/devices` (Cihazlarım) ile kendi oturumlarını kapatabilir.
+## Müşteri hesapları (sektör dışı)
+Sistem sahibi, işletmelerin yanında sektör dışı müşterilerin (esnaf, şirket, kişi) kendi hesabıyla kayıt olmasına
+izin verir: Platform › Kayıt ve sistem'de **müşteri kaydı** açık / onaylı / kapalı; Platform › Müşteri hesapları'nda
+liste, onay ve askıya alma. Her işletme için `customerRequests` özelliği (Platform › işletme) kapatılabilir.
+Ayrıntı: `docs/MUSTERI-HESABI.md`.
 
 ## Mevcut kurulumu yükseltmek
 
