@@ -23,6 +23,16 @@ export class AppSetting extends ShopScopedEntity {
   @Column({ name: 'business_logo_path', default: '' })
   businessLogoPath: string;
 
+  /**
+   * Onaylı işletme logosu (512×512 PNG; belgelerde kullanılır). Listelerde taşınmaz: yalnız
+   * SettingsService.getLogo okur. Değişiklik sistem sahibi onayından geçer (change_requests).
+   */
+  @Column({ name: 'business_logo', type: 'bytea', nullable: true, select: false })
+  businessLogo?: Buffer | null;
+
+  @Column({ name: 'business_logo_at', type: 'timestamptz', nullable: true })
+  businessLogoAt: Date | null;
+
   @Column({ name: 'portal_base_url', default: '' })
   portalBaseUrl: string;
 

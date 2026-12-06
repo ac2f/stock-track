@@ -1,5 +1,7 @@
 import { RunnerPanel } from '../../components/RunnerStatus';
 import { useAuth } from '../../context/AuthContext';
+import { fetchPendingBusiness } from '../../api/changeRequests.api';
+import { PendingBanner } from '../changeRequests/PendingBanner';
 import {
   createContext,
   useContext,
@@ -330,6 +332,7 @@ export function SettingsPage() {
     queryFn: fetchBusinessSettings,
   });
 
+  const pendingInfo = useQuery({ queryKey: ['change-requests', 'pending-business'], queryFn: fetchPendingBusiness });
   const [form, setForm] = useState<UpdateBusinessInput>({});
   useEffect(() => {
     if (data) {
@@ -348,7 +351,9 @@ export function SettingsPage() {
     mutationFn: () => updateBusinessSettings(form),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings', 'business'] });
-      if (form.businessName) document.title = `${form.businessName} ERP`;
+      qc.invalidateQueries({ queryKey: ['change-requests'] });
+      // Onaya giden ad henüz geçerli değil: site başlığı onaylanınca güncellenir.
+      if (isOwner && form.businessName) document.title = `${form.businessName} ERP`;
     },
   });
 
@@ -422,6 +427,13 @@ export function SettingsPage() {
 
       <VisibleSections.Provider value={shownIds}>
         <SettingsSection id="isletme">
+          <PendingBanner request={pendingInfo.data?.info ?? data?.pendingChange} what="İşletme bilgisi değişikliği" />
+          {!isOwner && (
+            <p className="text-xs text-slate-500">
+              İşletme adı, adres, telefon ve vergi no değişiklikleri sistem yöneticisinin onayından sonra geçerli olur; logo için
+              İşletme profili sayfasını kullanın.
+            </p>
+          )}
           <Field
             label="İşletme / Proje adı"
             value={form.businessName ?? ''}

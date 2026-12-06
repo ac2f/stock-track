@@ -65,6 +65,46 @@ describe('DocumentPdfService', () => {
     expect(pages(pdf)).toBe(1);
   });
 
+  it('onaylı logo başlığa gömülür; bozuk logo belgeyi düşürmez', async () => {
+    const { deflateSync } = await import('zlib');
+    // Gerçek 512×512 şeffaf PNG (RGBA, süzgeç 0).
+    const W = 512;
+    const raw = Buffer.alloc((W * 4 + 1) * W);
+    const crcOf = (b: Buffer) => {
+      let c = 0xffffffff;
+      for (const x of b) {
+        c ^= x;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (t: string, d: Buffer) => {
+      const l = Buffer.alloc(4);
+      l.writeUInt32BE(d.length);
+      const td = Buffer.concat([Buffer.from(t, 'latin1'), d]);
+      const c = Buffer.alloc(4);
+      c.writeUInt32BE(crcOf(td));
+      return Buffer.concat([l, td, c]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(W, 0);
+    ihdr.writeUInt32BE(W, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const logoPng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    const plain = await svc.render(model(3));
+    const withLogo = await svc.render({ ...model(3), business: { ...business, logoPng } });
+    expect(withLogo.toString('latin1')).toContain('/Subtype /Image');
+    expect(plain.toString('latin1')).not.toContain('/Subtype /Image');
+    const broken = await svc.render({ ...model(3), business: { ...business, logoPng: Buffer.from('bozuk') } });
+    expect(broken.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   it('uzun tablo birden çok sayfaya bölünür', async () => {
     const small = await svc.render(model(10));
     const big = await svc.render(model(120));
@@ -214,7 +254,7 @@ describe('Cari ekstre belgesi', () => {
     } as never,
     {} as never,
     {} as never,
-    { getBusiness: jest.fn(() => Promise.resolve(business)) } as never,
+    { getBusinessWithLogo: jest.fn(() => Promise.resolve(business)) } as never,
   );
 
   it('dönem toplamları ve kapanış bakiyesi son satırlarda', async () => {

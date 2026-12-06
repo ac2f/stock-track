@@ -119,6 +119,9 @@ export function describePdfError(e: unknown): string {
  * - Tablo sayfaya sığmazsa yeni sayfada BAŞLIK SATIRI tekrarlanır.
  * - Her sayfanın altında "Sayfa x / y" ve oluşturulma tarihi.
  */
+/** Başlıktaki logonun kenarı (pt). */
+const LOGO_PT = 48;
+
 @Injectable()
 export class DocumentPdfService implements OnModuleInit {
   private readonly logger = new Logger(DocumentPdfService.name);
@@ -262,8 +265,18 @@ export class DocumentPdfService implements OnModuleInit {
     const rightW = 220;
     const leftW = CONTENT_W - rightW - 16;
 
+    // Onaylı logo (varsa) adın üstünde; bozuk görüntü belgeyi düşürmesin.
+    let nameY = top;
+    if (m.business.logoPng?.length) {
+      try {
+        doc.image(m.business.logoPng, M.left, top, { fit: [LOGO_PT, LOGO_PT] });
+        nameY = top + LOGO_PT + 4;
+      } catch {
+        nameY = top;
+      }
+    }
     doc.font('Sans-Bold').fontSize(SIZE.name).fillColor(C.ink);
-    doc.text(m.business.name || 'StockTrack', M.left, top, { width: leftW });
+    doc.text(m.business.name || 'StockTrack', M.left, nameY, { width: leftW });
     let ly = doc.y + 2;
     doc.font('Sans').fontSize(SIZE.small).fillColor(C.muted);
     for (const line of [m.business.phone, m.business.address]) {

@@ -1,3 +1,4 @@
+import { logoImg } from './document-html.service';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Injectable } from '@nestjs/common';
@@ -57,7 +58,7 @@ export class QuoteDocumentService {
 
   /** Teklifin düzenlenebilir şablondan üretilmiş yazdırılabilir HTML'i. */
   async quoteHtml(quoteId: string): Promise<string> {
-    const business = await this.settings.getBusiness();
+    const business = await this.settings.getBusinessWithLogo();
     const q = await this.quotesService.findOne(quoteId);
     const tpl = this.loadTemplate();
     const c = q.buyerCustomer;
@@ -75,6 +76,7 @@ export class QuoteDocumentService {
     ].join('\n');
 
     const map: Record<string, string> = {
+      businessLogo: logoImg(business.logoPng),
       businessName: esc(business.name || 'StockTrack'),
       businessPhone: esc(business.phone || ''),
       businessAddress: esc(business.address || ''),

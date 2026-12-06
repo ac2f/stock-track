@@ -553,3 +553,10 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 - `system_settings`: `license_key`, `product_name`, `product_logo_url`, `support_email`, `support_phone`, `support_url`.
 
 Limit sayımları ham sorguyla yapılır ve ana dükkân satırı `FOR UPDATE` ile kilitlenerek (yarış güvenli) işlenir. Ayrıntı: `docs/LISANSLAMA.md`.
+
+## v11 Genişletme (sistem sahibi onay akışları)
+
+| Değişiklik | Açıklama |
+| ---------- | -------- |
+| `change_requests` (yeni tablo) | Onay bekleyen değişiklik talepleri. Kolonlar: `shop_id`, `type`, `subject_key` (aynı konu tekilleştirme anahtarı), `status` (`pending`/`approved`/`rejected`/`cancelled`), `title`, `proposed` (jsonb), `snapshot` (jsonb; talep anındaki mevcut veri: fark ve çakışma denetimi), `reason`, `attachment` (bytea, bekleyen logo; listelerde seçilmez) + `attachment_type`, `requested_by_id/name`, `decided_by_id/name`, `decision_note`, `decided_at`, `applied_result` (jsonb). Kısmi tekil dizin `uq_change_requests_pending_subject (shop_id, type, subject_key) WHERE status='pending'`: işletme başına tür+konu için tek bekleyen talep. Dükkâna bağlı varlık DEĞİLDİR (sistem sahibi tüm işletmelerinkini listeler; erişimi servis denetler). Yerel sunucuya **eşitlenmez** (`NOT_REPLICATED_TABLES`). |
+| `app_settings` (+kolon) | `business_logo` (bytea, onaylı 512×512 PNG; listelerde seçilmez) ve `business_logo_at` (timestamptz). Boş = logo yok. Var olan satırlar etkilenmez. |

@@ -1,6 +1,11 @@
-import { Body, Controller, Delete, Get, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { assertValidLogoPng, LOGO_MAX_BYTES } from '../../common/logo.util';
+import { ChangeRequestsService } from '../change-requests/change-requests.service';
+import { BusinessApprovalService } from './business-approval.service';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import {
   businessView,
@@ -25,6 +30,8 @@ import { PrimaryOnly } from '../sync/sync.decorators';
 import { Cached } from '../../common/cache/cached.decorator';
 import { CacheGroup } from '../../common/cache/cache.groups';
 
+const actorOf = (u: AuthenticatedUser) => ({ id: u.id, name: u.fullName ?? '' });
+
 /**
  * Dükkân ayarları. İşletme/proje kimliği (ad, adres, telefon, VKN), fiyatlar,
  * bildirim sohbeti ... her dükkânın kendisinindir. Arayüzün ve formların
@@ -41,7 +48,11 @@ import { CacheGroup } from '../../common/cache/cache.groups';
 @ShopScope('settings')
 @Controller({ path: 'settings', version: '1' })
 export class SettingsController {
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly approvals: BusinessApprovalService,
+    private readonly requests: ChangeRequestsService,
+  ) {}
 
   // Yanıt, oturumdaki kullanıcının rolüne göre değişir (portal adresi yalnız sistem sahibine)
   // → önbellek kullanıcı başınadır.
@@ -52,9 +63,77 @@ export class SettingsController {
     return businessView(await this.settings.getBusiness(), shop.isOwner);
   }
 
+  /**
+   * Belgelerde görünen işletme bilgisi (ad, adres, telefon, vergi no): sistem sahibi dışında
+   * ONAYA gider, onaylanana dek eski bilgi geçerlidir (yanıtta `pendingChange`). Portal adresi ve
+   * logo yolu eskisi gibi yalnız sistem sahibinindir.
+   */
   @Put('business')
-  updateBusiness(@Body() dto: UpdateBusinessDto, @CurrentShop() shop: ShopAccessInfo) {
-    return this.settings.update(dto, shop.isOwner);
+  async updateBusiness(
+    @Body() dto: UpdateBusinessDto,
+    @CurrentShop() shop: ShopAccessInfo,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (shop.isOwner) return this.settings.update(dto, true);
+    const { rest } = await this.approvals.submitDocumentInfo(shop.shopId, dto, actorOf(user));
+    const view = await this.settings.update(rest, false);
+    return { ...view, pendingChange: await this.pendingInfo(shop.shopId) };
+  }
+
+  /** Bekleyen işletme bilgisi/logo talepleri (arayüzdeki "Onay bekleyen değişiklik var" bandı). */
+  @AnyShopMember()
+  @Get('business/pending')
+  async pendingBusiness(@CurrentShop() shop: ShopAccessInfo) {
+    const all = await this.requests.pendingForShop(shop.shopId);
+    return {
+      info: all.find((r) => r.type === 'business_info') ?? null,
+      logo: all.find((r) => r.type === 'business_logo') ?? null,
+    };
+  }
+
+  /** Onaylı logo (data: URL) ya da null. */
+  @AnyShopMember()
+  @Get('logo')
+  async getLogo() {
+    const png = await this.settings.getLogo();
+    return { dataUrl: png ? `data:image/png;base64,${png.toString('base64')}` : null };
+  }
+
+  /**
+   * Logo değişikliği talebi (sistem sahibi hemen uygular). Dosya istemcide 512×512 şeffaf PNG'ye
+   * çevrilir; sunucu yine de katı doğrular (imza, IHDR, boyut, ≤2 MB). Onaylanana dek eski logo
+   * geçerlidir; bekleyen logo sahibe önizlenir (change-requests/:id/attachment).
+   */
+  @PrimaryOnly()
+  @Post('logo')
+  @HttpCode(202)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: LOGO_MAX_BYTES + 1, files: 1 } }))
+  async uploadLogo(
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+    @CurrentShop() shop: ShopAccessInfo,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!file) throw new BadRequestException('Logo dosyası (file) gerekli.');
+    if (shop.isOwner) {
+      await this.settings.setLogo(assertValidLogoPng(file.buffer));
+      return { applied: true, request: null };
+    }
+    return { applied: false, request: await this.approvals.submitLogo(shop.shopId, file.buffer, actorOf(user)) };
+  }
+
+  @PrimaryOnly()
+  @Delete('logo')
+  @HttpCode(202)
+  async removeLogo(@CurrentShop() shop: ShopAccessInfo, @CurrentUser() user: AuthenticatedUser) {
+    if (shop.isOwner) {
+      await this.settings.setLogo(null);
+      return { applied: true, request: null };
+    }
+    return { applied: false, request: await this.approvals.submitLogoRemoval(shop.shopId, actorOf(user)) };
+  }
+
+  private async pendingInfo(shopId: string) {
+    return (await this.requests.pendingForShop(shopId)).find((r) => r.type === 'business_info') ?? null;
   }
 
   /**

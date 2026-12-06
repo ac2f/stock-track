@@ -33,6 +33,7 @@ import { CorelModule } from './modules/corel/corel.module';
 import { ShopsModule } from './modules/shops/shops.module';
 import { LicensingModule } from './modules/licensing/licensing.module';
 import { GeoModule } from './modules/geo/geo.module';
+import { ChangeRequestsModule } from './modules/change-requests/change-requests.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { ShopTransfersModule } from './modules/shop-transfers/shop-transfers.module';
 import { SyncModule } from './modules/sync/sync.module';
@@ -65,6 +66,7 @@ import { HealthController } from './health.controller';
     ShopsModule,
     GeoModule,
     PlatformModule,
+    ChangeRequestsModule,
     SyncModule,
     IdempotencyModule,
     AuthModule,

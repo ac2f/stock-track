@@ -158,11 +158,66 @@ ekleme yapar, işletme profili eski *Ayarlar*'daki ad/telefon/adresten doldurulu
 `aktif` ve süresizdir; dizinde görünmez ve ağ paylaşımı kapalıdır (il/ilçeyi girip kendiniz
 açarsınız). Ayrıntı ve geri dönüş: `docs/DEPLOYMENT.md` › *3b) Eski sürümden yükseltme*.
 
+## Onay akışları (değişiklik talepleri)
+
+İşletmenin bazı değişiklikleri **hemen uygulanmaz**: talep olarak sistem sahibine gider; Platform ›
+**Onay bekleyenler** sekmesinde (bekleyen sayısı rozetli; durum ve tür süzgeci) eski/yeni farkıyla
+incelenir. Değişiklik **yalnız onayda uygulanır**; ret (not zorunlu) ve geri çekme hiçbir şey değiştirmez.
+İşletme, *İşletme profili › Taleplerim*'de durumu, karar notunu görür ve bekleyeni geri çeker
+(yönetici hepsini, çalışan yalnız kendi açtığını görür/çeker). Yeni ve karara bağlanan talep için
+mevcut bildirim hattı kullanılır (sistem sahibine ve karar sonrası işletmenin sohbetine). Onay
+**merkezde** işlenir (`@PrimaryOnly`; yerel sunucuda talep açılmaz, `409`). Aynı işletmenin aynı tür ve
+konuda tek bekleyen talebi olur: işletme bilgisi talepleri birleşir, logo talebi yenisiyle değişir,
+aynı katalog kaydı için ikinci talep açılmaz. Sistem sahibi tüm bu değişiklikleri **anında** yapar (muaf).
+
+**Çakışma:** onay anında talebin dayandığı mevcut veri değişmişse (ör. ad bu arada başkasınca
+güncellenmiş, aynı adda tür açılmış) onay `409 CHANGE_REQUEST_CONFLICT` verir; arayüz farkı gösterir,
+"Yine de uygula" (`force`) ya da ret seçilir.
+
+### 1) Ayrıntılı katalog (yalnız `catalog_mode = 'detailed'`; basit kipe dokunulmaz)
+
+| Yol | Davranış |
+| --- | -------- |
+| `POST /material-categories` | `202` + talep (aynı adda tür varsa talep açılmaz, o döner) |
+| `DELETE /material-categories/:id` | `202` + talep; kullanılan tür için talep açılmadan `409` |
+| `POST /material-templates` | doğrulamalar önce yapılır, geçerliyse `202` + talep; marka/renk/ebat/kalınlık adları **ürün türü talebinin parçasıdır** (onayda açılır) |
+| `DELETE /material-templates/:id`, `POST /material-templates/:id/merge` | `202` + talep (silme/birleştirme onaylanana dek tür durur) |
+| `POST /material-catalog/dedupe` | malzeme/ürün türü kopyası varsa `202` + talep (onayda katalog yeniden taranıp birleştirilir); yalnız marka/renk/ebat/kalınlık kopyası olanlar anında birleşir |
+| `POST /plates/ensure-template` ("kaydet ve kullan", "eşleşme yoksa hazır satır") | tür yoksa `202` `{ template: null, pendingApproval, message }`; kullanıcı teklif kalemini **stoksuz (adla)** sürdürebilir, stok girişi onaydan sonra |
+| `POST /plates/batch` (adlarla açma) | tür eksikse **hiçbir kalem yazılmaz**, eksik türler talep olur, `409 CATALOG_APPROVAL_PENDING`; onaylanınca giriş tekrarlanır (yarım giriş olmaz) |
+| İşletmeler arası alım (`shop-transfers`, `resolveTemplateByNames`) | **Veri kaybı olmasın diye** karşı tarafın onayladığı alım yarıda kesilmez: alıcıda tür yine açılır ve `catalog_template_review` ("Otomatik açılan ürün türü") talebi sistem sahibine **sonradan inceleme** olarak düşer. Onaylanırsa kalıcıdır; reddedilirse tür pasife alınır (yeni seçimlerde çıkmaz, bağlı stok kalemleri durur). Bu talep geri çekilemez. |
+
+Marka/renk/ebat/kalınlık sözlüklerine tek başına kayıt eklemek onaysızdır (tek başına seçilebilir ürün
+oluşturmaz; ürün türü olarak kullanılmaları onaydan geçer).
+
+### 2) İşletme bilgisi
+
+| Onaya gider | Anında uygulanır |
+| ----------- | ---------------- |
+| `PATCH /business-profile`: `name` (işletme adı), `legalName` (unvan), `contactPerson`, `phone`, `email`, `website`, `province`, `district`, `addressLine`, `description` | `directoryVisible`, `shareDebtInfo`, `shareCustomerInfo`, `labelIds` (iş kolları), `catalogMode` (yalnız yönetici) |
+| `PUT /settings/business`: `businessName` (belgelerdeki ad), `businessAddress`, `businessPhone`, `businessTaxNo` (vergi no) | `portalBaseUrl` ve `businessLogoPath` zaten yalnız sistem sahibinindir (işletmeden `403`) |
+
+Karışık istekte alanlar ayrılır: tercihler önce uygulanır (geçersizse hiç talep açılmaz), kimlik alanları
+talep olur. Onaylanana dek **eski bilgi** görünür; yanıttaki `pendingChange` ve arayüzde "Onay bekleyen
+değişiklik var" bandı bekleyeni gösterir. İl/ilçe talep anında listedeki yazıma çözülür (geçersizse
+talep açılmaz). Mevcut bilgiyle aynı olan alanlar talebe girmez.
+
+### 3) Logo
+
+İstemci seçilen görseli (PNG/JPEG/WebP) tuvalde **512×512 şeffaf PNG**'ye çevirir; sunucu **katı**
+doğrular (`common/logo.util.ts`): ≤ 2 MB, PNG imzası, ilk parça IHDR (CRC dahil), **tam 512×512**, geçerli
+renk türü/bit derinliği, IDAT var, sonda IEND ve sonrasında fazladan veri yok. **SVG ve diğer biçimler
+reddedilir** (SVG betik taşıyabilir). Yeni bağımlılık yoktur. Logo değişikliği (yükleme ya da kaldırma)
+onaya gider; bekleyen logo sahibe önizlenir. Onaylanan logo `app_settings.business_logo` (bytea) alanına
+yazılır ve **teklif, satış, işleme, ekstre HTML/PDF başlıklarında** kullanılır (PDF'te 48 pt, HTML'de
+64 px; bozuk görüntü belgeyi düşürmez). Sistem sahibi kendi logosunu anında yazar.
+
 ## Veri modeli (özet)
 
 `shops` (durum, plan, kiralama bitişi, `parent_shop_id`, `limits`, profil, ağ tercihleri) · `plans` · `user_sessions` · `business_labels` ·
 `shop_labels` · `machine_types` (ağaç) · `machine_type_sizes` · `machines` (tür, ebat, marka/model, adet,
-rehberde göster) · `customers.phone_normalized` (eşleşme dizini) · `system_settings` (kayıt kuralları).
+rehberde göster) · `customers.phone_normalized` (eşleşme dizini) · `system_settings` (kayıt kuralları) ·
+`change_requests` (onay talepleri; yerel sunucuya eşitlenmez).
 Şema, mevcut kurulumlarda açılışta eklenir; mevcut dükkân, durumu `active` ve rehberde görünmez olarak devam eder.
 
 ## Sınırlar (bilerek)

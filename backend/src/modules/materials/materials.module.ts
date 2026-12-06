@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
+import { ChangeRequestsModule } from '../change-requests/change-requests.module';
+import { CatalogApprovalGate } from './services/catalog-approval.service';
+import { CatalogApprovalAppliers } from './services/catalog-approval.appliers';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SuppliersModule } from '../suppliers/suppliers.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
@@ -50,6 +53,7 @@ import { PlateCostService } from './services/plate-cost.service';
  */
 @Module({
   imports: [
+    ChangeRequestsModule,
     TypeOrmModule.forFeature([
       MaterialTemplate,
       MaterialPlate,
@@ -95,6 +99,9 @@ import { PlateCostService } from './services/plate-cost.service';
     SupplierPricesService,
     PriceRulesService,
     PlateCostService,
+    // Ayrıntılı katalogda ekleme/silme sistem sahibi onayına gider (docs/PLATFORM.md › Onay akışları).
+    CatalogApprovalGate,
+    CatalogApprovalAppliers,
   ],
   // Satın alma & işleme modülleri stok ayarı için PlatesService kullanır.
   exports: [

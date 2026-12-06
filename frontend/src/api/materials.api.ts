@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { ChangeRequest } from './changeRequests.api';
 import type {
   MaterialBrand,
   MeasurementType,
@@ -685,9 +686,25 @@ export interface EnsureTemplateResult {
  * "Bu ürün türü yok, kaydet": katalog kayıtları (tür/marka/renk/kalınlık/ebat)
  * yoksa açılır; aynı özellikte tür varsa o döner.
  */
-export async function ensureTemplate(input: EnsureTemplateInput): Promise<EnsureTemplateResult> {
-  const { data } = await api.post<EnsureTemplateResult>('/plates/ensure-template', input);
+export async function ensureTemplate(input: EnsureTemplateInput): Promise<EnsureTemplateResult | EnsureTemplatePending> {
+  const { data } = await api.post<EnsureTemplateResult | EnsureTemplatePending>('/plates/ensure-template', input);
   return data;
+}
+
+/**
+ * Ayrıntılı katalogda yeni ürün türü sistem sahibi onayına gider: tür henüz yoktur (`template` null).
+ * Kullanıcı kalemi stoksuz (adla) sürdürebilir; onaylanınca katalogda görünür.
+ */
+export interface EnsureTemplatePending {
+  template: null;
+  created: false;
+  pendingApproval: true;
+  message: string;
+  changeRequest: ChangeRequest;
+}
+
+export function isEnsurePending(r: EnsureTemplateResult | EnsureTemplatePending): r is EnsureTemplatePending {
+  return r.template === null;
 }
 
 /** Tek istekte birden çok stok kalemi ekler. */

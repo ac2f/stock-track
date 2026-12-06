@@ -1,5 +1,5 @@
 import { refreshTemplateNames } from '../template-names';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
@@ -17,6 +17,16 @@ import { MaterialColorsService } from './material-colors.service';
 import { MaterialSizesService } from './material-sizes.service';
 import { MaterialThicknessesService } from './material-thicknesses.service';
 import { PlatesService } from './plates.service';
+import { ChangeRequestView } from '../../change-requests/change-requests.service';
+import {
+  CatalogApprovalGate,
+  CatalogApprovalNeeded,
+  namesKey,
+  namesLabel,
+  pendingResponse,
+  PendingApprovalResponse,
+  TemplateNames,
+} from './catalog-approval.service';
 
 /** İşlem boyunca kendiliğinden açılan katalog kayıtlarının kaydı. */
 type AutoLog = BatchCreateResult['autoCreated'];
@@ -47,6 +57,7 @@ export class PlateIntakeService {
     private readonly sizes: MaterialSizesService,
     private readonly thicknesses: MaterialThicknessesService,
     private readonly plates: PlatesService,
+    private readonly approval: CatalogApprovalGate,
   ) {}
 
   async createBatch(dto: BatchCreatePlatesDto): Promise<BatchCreateResult> {
@@ -60,8 +71,31 @@ export class PlateIntakeService {
     };
     const plateIds: string[] = [];
 
+    // Ayrıntılı katalogda (onay gerekiyorsa) önce bütün kalemlerin ürün türü aranır; açılması
+    // gereken varsa HİÇBİR kalem yazılmaz (yarım giriş olmasın), türler onaya gönderilir.
+    if (await this.approval.required()) {
+      const missing = new Map<string, TemplateNames>();
+      for (const item of dto.items) {
+        if (item.templateId) continue;
+        if (!(await this.resolveTemplate(item, autoCreated, false, true))) {
+          const names = this.namesOf(item, false);
+          missing.set(namesKey(names), names);
+        }
+      }
+      if (missing.size) {
+        const requests: ChangeRequestView[] = [];
+        for (const names of missing.values()) requests.push(await this.approval.submitTemplateByNames(names));
+        throw new ConflictException({
+          code: 'CATALOG_APPROVAL_PENDING',
+          message:
+            `Kayıtlı olmayan ürün türleri sistem yöneticisinin onayına gönderildi: ${[...missing.values()].map(namesLabel).join('; ')}. ` +
+            'Onaylanınca stok girişini tekrarlayın (hiçbir kalem kaydedilmedi).',
+        });
+      }
+    }
+
     for (const item of dto.items) {
-      const templateId = await this.resolveTemplate(item, autoCreated);
+      const templateId = (await this.resolveTemplate(item, autoCreated))!;
       const copies = Math.max(1, Math.floor(item.copies ?? 1));
       for (let i = 0; i < copies; i++) {
         plateIds.push(
@@ -88,7 +122,10 @@ export class PlateIntakeService {
    */
   async ensureTemplate(
     dto: EnsureTemplateDto,
-  ): Promise<{ template: MaterialTemplate; created: boolean; autoCreated: AutoLog }> {
+  ): Promise<
+    | { template: MaterialTemplate; created: boolean; autoCreated: AutoLog }
+    | (PendingApprovalResponse & { template: null; created: false })
+  > {
     const autoCreated: AutoLog = {
       categories: [],
       brands: [],
@@ -97,12 +134,26 @@ export class PlateIntakeService {
       thicknesses: [],
       templates: [],
     };
-    const id = await this.resolveTemplate(
-      { ...dto } as unknown as BatchPlateItemDto,
-      autoCreated,
-      true,
-    );
-    const template = await this.templatesRepo.findOneOrFail({ where: { id } });
+    const item = { ...dto } as unknown as BatchPlateItemDto;
+    let id: string | null;
+    try {
+      id = await this.resolveTemplate(item, autoCreated, true);
+    } catch (e) {
+      // Ayrıntılı katalog: yeni ürün türü onaya gider. Teklif yazan kullanıcı kalemi stoksuz (adla)
+      // sürdürebilir; stok girişi onaydan sonra yapılır.
+      if (!(e instanceof CatalogApprovalNeeded)) throw e;
+      const request = await this.approval.submitTemplateByNames(e.names);
+      return {
+        ...pendingResponse(
+          request,
+          `"${namesLabel(e.names)}" ürün türü sistem yöneticisinin onayına gönderildi. Onaylanınca katalogda görünür; ` +
+            'bu arada teklif kalemini stoksuz (adla) yazabilirsiniz.',
+        ),
+        template: null,
+        created: false,
+      };
+    }
+    const template = await this.templatesRepo.findOneOrFail({ where: { id: id! } });
     return { template, created: autoCreated.templates.length > 0, autoCreated };
   }
 
@@ -111,15 +162,44 @@ export class PlateIntakeService {
    * renk, kalınlık, ebat). Dükkânlar arası satışta karşı dükkânın kataloğunda
    * aynı malzemenin karşılığını bulmak için kullanılır.
    */
-  resolveTemplateByNames(item: BatchPlateItemDto): Promise<string> {
-    return this.resolveTemplate(item, {
-      categories: [],
-      brands: [],
-      colors: [],
-      sizes: [],
-      thicknesses: [],
-      templates: [],
-    });
+  async resolveTemplateByNames(
+    item: BatchPlateItemDto,
+    opts: { actorId?: string | null; context?: string } = {},
+  ): Promise<string> {
+    const log: AutoLog = { categories: [], brands: [], colors: [], sizes: [], thicknesses: [], templates: [] };
+    // Ayrıntılı katalog: önce var olan aranır. Yoksa tür YİNE açılır (karşı taraf onaylamış bir alım
+    // yarıda kalmasın, stok kaybolmasın) ve sistem sahibine sonradan inceleme talebi gider.
+    if (await this.approval.required(opts.actorId)) {
+      const found = await this.resolveTemplate(item, log, false, true);
+      if (found) return found;
+      const id = (await CatalogApprovalGate.bypass(() => this.resolveTemplate(item, log)))!;
+      const fresh = await this.templatesRepo.findOne({ where: { id } });
+      await this.approval
+        .submitTemplateReview(
+          { id, name: fresh?.name ?? namesLabel(this.namesOf(item, false)) },
+          this.namesOf(item, false),
+          opts.actorId ?? null,
+          opts.context ?? 'İşletmeler arası alım',
+        )
+        .catch((e) => this.logger.warn(`İnceleme talebi açılamadı: ${(e as Error).message}`));
+      return id;
+    }
+    return (await this.resolveTemplate(item, log))!;
+  }
+
+  /** Kalemin ürün türünü tarif eden adlar (onay talebinde saklanır). */
+  private namesOf(item: BatchPlateItemDto, variantOnTemplate: boolean): TemplateNames {
+    return {
+      categoryName: item.categoryName ?? '',
+      measurementType: item.measurementType,
+      brandName: item.brandName,
+      colorName: item.colorName,
+      colorCode: item.colorCode,
+      thicknessMm: item.thicknessMm,
+      sheetWidthMm: item.sheetWidthMm,
+      sheetHeightMm: item.sheetHeightMm,
+      variant: variantOnTemplate ? item.variant : undefined,
+    };
   }
 
   /** BatchPlateItemDto'dan yalnızca plaka alanlarını ayıklar (ad alanları hariç). */
@@ -143,12 +223,16 @@ export class PlateIntakeService {
    * Kalemin şablonunu bulur ya da oluşturur. Şablon kimliği verilmişse
    * doğrudan kullanılır; verilmemişse tür + marka/renk/kalınlık/ebat
    * birleşiminden aranır, yoksa açılır.
+   *
+   * `dry`: hiçbir şey açmadan yalnız arar; bulunamazsa null döner. `dry` değilken ayrıntılı katalogda
+   * (onay gerekiyorsa) açılması gereken tür için CatalogApprovalNeeded fırlatılır.
    */
   private async resolveTemplate(
     item: BatchPlateItemDto,
     log: AutoLog,
     variantOnTemplate = false,
-  ): Promise<string> {
+    dry = false,
+  ): Promise<string | null> {
     if (item.templateId) return item.templateId;
 
     const categoryName = item.categoryName?.trim();
@@ -157,6 +241,13 @@ export class PlateIntakeService {
         'Stok kalemi için ya şablon (templateId) ya da ürün türü adı (categoryName) gerekir.',
       );
     }
+
+    if (!dry && (await this.approval.required())) {
+      const found = await this.resolveTemplate(item, log, variantOnTemplate, true);
+      if (found) return found;
+      throw new CatalogApprovalNeeded(this.namesOf(item, variantOnTemplate));
+    }
+    if (dry) return this.lookupTemplate(item, categoryName, variantOnTemplate);
 
     const beforeCategories = (await this.categories.findAll()).length;
     const category = await this.categories.findOrCreateByName(
@@ -220,22 +311,7 @@ export class PlateIntakeService {
     // açılmaz, ad farklı yazılmış olsa da). Birden çok aday varsa kalemin alt
     // türüyle aynı olan, yoksa alt türsüz olan, yoksa ilki seçilir; kalem kendi
     // alt türünü yine taşır. (Ad elle verilmez; `templateName` yok sayılır.)
-    const sameAttrs = (
-      await this.templatesRepo.find({ where: { categoryId: category.id } })
-    ).filter(
-      (t) =>
-        (t.defaultBrandId ?? null) === (brand?.id ?? null) &&
-        (t.defaultColorId ?? null) === (color?.id ?? null) &&
-        (t.defaultThicknessId ?? null) === (thickness?.id ?? null) &&
-        (t.defaultSizeId ?? null) === (size?.id ?? null),
-    );
-    const variant = normalizeName(item.variant);
-    // "Türü kaydet" yolunda alt tür türün kendisidir: yalnız aynı alt türlü tür kullanılır.
-    const existing = variantOnTemplate
-      ? sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant)
-      : sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant) ??
-        sameAttrs.find((t) => !normalizeName(t.defaultVariant)) ??
-        sameAttrs[0];
+    const existing = await this.pickExisting(category.id, brand, color, thickness, size, item, variantOnTemplate);
     if (existing) return existing.id;
 
     const created = await this.templatesRepo.save(
@@ -260,6 +336,64 @@ export class PlateIntakeService {
     const fresh = await this.templatesRepo.findOne({ where: { id: created.id } });
     log.templates.push(fresh?.name ?? category.name);
     return created.id;
+  }
+
+  /** resolveTemplate'in eşleştirme kuralıyla, hiçbir şey açmadan arar. */
+  private async lookupTemplate(
+    item: BatchPlateItemDto,
+    categoryName: string,
+    variantOnTemplate: boolean,
+  ): Promise<string | null> {
+    const category = await this.categories.findByName(categoryName);
+    if (!category) return null;
+    let brand: { id: string } | null = null;
+    if (item.brandName?.trim()) {
+      brand = await this.brands.findByName(category.id, item.brandName);
+      if (!brand) return null;
+    }
+    let color: { id: string } | null = null;
+    if (item.colorName?.trim()) {
+      color = await this.colors.findByName(category.id, item.colorName, item.colorCode, brand?.id ?? null);
+      if (!color) return null;
+    }
+    let thickness: { id: string } | null = null;
+    if (item.thicknessMm != null) {
+      thickness = await this.thicknesses.findByValue(category.id, item.thicknessMm);
+      if (!thickness) return null;
+    }
+    let size: { id: string } | null = null;
+    if (item.sheetWidthMm != null && item.sheetHeightMm != null) {
+      size = await this.sizes.findBySize(category.id, item.sheetWidthMm, item.sheetHeightMm);
+      if (!size) return null;
+    }
+    const existing = await this.pickExisting(category.id, brand, color, thickness, size, item, variantOnTemplate);
+    return existing?.id ?? null;
+  }
+
+  /** Aynı tür + özelliklerdeki var olan ürün türü (resolveTemplate ile aynı seçim kuralı). */
+  private async pickExisting(
+    categoryId: string,
+    brand: { id: string } | null,
+    color: { id: string } | null,
+    thickness: { id: string } | null,
+    size: { id: string } | null,
+    item: BatchPlateItemDto,
+    variantOnTemplate: boolean,
+  ): Promise<MaterialTemplate | undefined> {
+    const sameAttrs = (await this.templatesRepo.find({ where: { categoryId } })).filter(
+      (t) =>
+        (t.defaultBrandId ?? null) === (brand?.id ?? null) &&
+        (t.defaultColorId ?? null) === (color?.id ?? null) &&
+        (t.defaultThicknessId ?? null) === (thickness?.id ?? null) &&
+        (t.defaultSizeId ?? null) === (size?.id ?? null),
+    );
+    const variant = normalizeName(item.variant);
+    // "Türü kaydet" yolunda alt tür türün kendisidir: yalnız aynı alt türlü tür kullanılır.
+    return variantOnTemplate
+      ? sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant)
+      : (sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant) ??
+          sameAttrs.find((t) => !normalizeName(t.defaultVariant)) ??
+          sameAttrs[0]);
   }
 
   /**
