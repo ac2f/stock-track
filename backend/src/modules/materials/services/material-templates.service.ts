@@ -17,6 +17,7 @@ import { MaterialSizesService } from './material-sizes.service';
 import { MaterialThicknessesService } from './material-thicknesses.service';
 import { CatalogDedupeService } from './catalog-dedupe.service';
 import { templateKey, TemplateKeyFields } from '../catalog-key.util';
+import { refreshTemplateNames } from '../template-names';
 
 @Injectable()
 export class MaterialTemplatesService {
@@ -105,12 +106,17 @@ export class MaterialTemplatesService {
     await this.validateCatalogRefs(dto.categoryId, dto);
     await this.validateColorBrand(dto.defaultColorId, dto.defaultBrandId);
     await this.assertUnique(dto);
-    return this.templatesRepo.save(
+    // Ad elle verilmez: kaydedildikten sonra özelliklerden üretilir (eager ilişkiler yüklü hâlde).
+    const { name: _name, ...fields } = dto;
+    const saved = await this.templatesRepo.save(
       this.templatesRepo.create({
-        ...dto,
+        ...fields,
+        name: '',
         defaultAttributes: dto.defaultAttributes ?? {},
       }),
     );
+    await refreshTemplateNames(this.templatesRepo.manager, { id: saved.id });
+    return this.findOne(saved.id);
   }
 
   findAll(filters: {
@@ -152,7 +158,6 @@ export class MaterialTemplatesService {
     await this.assertUnique(
       {
         categoryId,
-        name: dto.name ?? template.name,
         defaultBrandId: dto.defaultBrandId !== undefined ? dto.defaultBrandId : template.defaultBrandId,
         defaultColorId: dto.defaultColorId !== undefined ? dto.defaultColorId : template.defaultColorId,
         defaultSizeId: dto.defaultSizeId !== undefined ? dto.defaultSizeId : template.defaultSizeId,
@@ -165,14 +170,17 @@ export class MaterialTemplatesService {
     // Object.assign + save, eager yüklü ilişki nesneleri (defaultSize vb.) FK
     // kolonundaki değişikliği eziyordu (TypeORM ilişki nesnesini önceler) →
     // kolonları doğrudan güncelle, sonra taze halini dön.
-    if (Object.keys(dto).length > 0) {
+    // Ad elle verilmez (eski istemcinin yolladığı yok sayılır); özellikler değişince yeniden üretilir.
+    const { name: _name, ...fields } = dto;
+    if (Object.keys(fields).length > 0) {
       await this.templatesRepo.update(
         id,
         // JSON kolonu (defaultAttributes) TypeORM update tipiyle uyumsuz görünür
         // (bilinen tip kısıtı) — çalışma zamanında sorunsuz.
-        { ...dto } as QueryDeepPartialEntity<MaterialTemplate>,
+        { ...fields } as QueryDeepPartialEntity<MaterialTemplate>,
       );
     }
+    await refreshTemplateNames(this.templatesRepo.manager, { id });
     return this.findOne(id);
   }
 

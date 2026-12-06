@@ -45,7 +45,6 @@ export function cleanName(name: string): string {
 /** Ürün türünün (şablon) kimliğini belirleyen alanlar. */
 export interface TemplateKeyFields {
   categoryId: string;
-  name?: string | null;
   defaultBrandId?: string | null;
   defaultColorId?: string | null;
   defaultSizeId?: string | null;
@@ -56,21 +55,15 @@ export interface TemplateKeyFields {
 /**
  * Ürün türü anahtarı: aynı anahtarlı iki tür AYNI üründür, ikincisi açılmaz.
  *
- * Anahtar kategori + marka + renk + ebat + kalınlık + alt türdür; ad
- * sayılmaz (aynı özellikte "Pleksi Beyaz 3mm" ile "Beyaz Pleksi 3 mm" aynı
- * şeydir). Hiç özelliği seçilmemiş türlerde ayırt edici tek şey ad olduğu
- * için o zaman ad da anahtara girer ("Folyo 641" / "Folyo 651").
+ * Anahtar kategori + marka + renk + ebat + kalınlık + alt türdür. Ad sayılmaz: ad bu alanlardan
+ * üretilir. (Eskiden yalnız adıyla ayrılan özelliksiz türlerin adı açılışta alt türe taşınır:
+ * "Folyo 641" / "Folyo 651" → alt tür "641" / "651"; bkz. catalog-names-migration.ts.)
  */
 export function templateKey(t: TemplateKeyFields): string {
-  const attrs = [t.defaultBrandId, t.defaultColorId, t.defaultSizeId, t.defaultThicknessId].map(
-    (v) => v ?? '',
-  );
-  const hasAttrs = attrs.some(Boolean);
   return [
     t.categoryId,
-    ...attrs,
+    ...[t.defaultBrandId, t.defaultColorId, t.defaultSizeId, t.defaultThicknessId].map((v) => v ?? ''),
     normalizeName(t.defaultVariant),
-    hasAttrs ? '' : normalizeName(t.name),
   ].join('|');
 }
 

@@ -105,3 +105,43 @@ export const PLATE_FACETS: Facet<Plate>[] = [
   },
   { key: 'variant', label: 'Alt tür', value: (p) => p.variant?.trim() || null },
 ];
+
+/** Basit katalog kipinde stok kalemleri yalnız ebatla süzülür (marka/renk/kalınlık/alt tür yok). */
+export const SIMPLE_PLATE_FACETS: Facet<Plate>[] = PLATE_FACETS.filter((f) => f.key === 'size');
+
+/**
+ * Ürün türünün adı: sunucudakiyle (plate-name.util.ts › deriveTemplateName) AYNI biçim. Ad elle yazılmaz;
+ * formda yalnız önizlenir. "Pleksi Akpolimer Beyaz K-1 2,8 mm 1220×2440 Dökme"
+ */
+export function templateNamePreview(t: {
+  category?: { name?: string | null } | null;
+  brand?: { name?: string | null } | null;
+  color?: { name?: string | null; code?: string | null } | null;
+  thickness?: { valueMm: number | string } | null;
+  size?: { widthMm: number | string; heightMm: number | string } | null;
+  variant?: string | null;
+}): string {
+  const clean = (v?: string | null) => (v ?? '').trim().replace(/\s+/g, ' ');
+  const plain = (v: number | string | null | undefined) => {
+    const n = Number(v);
+    return v == null || v === '' || !Number.isFinite(n) || n <= 0 ? null : String(Math.round(n * 100) / 100).replace('.', ',');
+  };
+  const type = clean(t.category?.name);
+  const brand = clean(t.brand?.name);
+  const same = (a: string, b: string) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
+  const thick = plain(t.thickness?.valueMm);
+  const w = plain(t.size?.widthMm);
+  const h = plain(t.size?.heightMm);
+  return (
+    [
+      type,
+      brand && !same(brand, type) ? brand : '',
+      t.color ? [clean(t.color.name), clean(t.color.code)].filter(Boolean).join(' ') : '',
+      thick ? `${thick} mm` : '',
+      w && h ? `${w}×${h}` : '',
+      clean(t.variant),
+    ]
+      .filter(Boolean)
+      .join(' ') || 'Ürün türü'
+  );
+}

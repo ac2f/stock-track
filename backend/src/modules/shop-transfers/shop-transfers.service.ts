@@ -1167,8 +1167,6 @@ export class ShopTransfersService {
             templateId,
             measurementType: src.measurementType,
             unitOfMeasure: src.unitOfMeasure,
-            // Satıcının ELLE yazdığı ad taşınır; türetilmiş ad alıcının kalem alanlarından üretilir.
-            customName: src.customName ?? null,
             sku: skus[pieceIdx],
             brand: src.brand,
             brandId: template?.defaultBrandId ?? null,

@@ -5,7 +5,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  MinLength,
 } from 'class-validator';
 import {
   MeasurementType,
@@ -13,9 +12,10 @@ import {
 } from '../../../common/enums/measurement-type.enum';
 
 export class CreateMaterialTemplateDto {
+  /** Eski istemciler için kabul edilir ama YOK SAYILIR: ad özelliklerden üretilir (deriveTemplateName). */
+  @IsOptional()
   @IsString()
-  @MinLength(2)
-  name: string;
+  name?: string;
 
   @IsUUID()
   categoryId: string;

@@ -1,3 +1,4 @@
+import { refreshTemplateNames } from '../template-names';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import { colorKey, normalizeName, sizeKey, normalizeNumber, templateKey } from '../catalog-key.util';
@@ -85,6 +86,8 @@ export class CatalogDedupeService {
       for (const g of report.categories) {
         merged += await this.mergeCategory(m, g);
       }
+      // Birleşen tür/marka/renk ... ürün türlerinin adını değiştirmiş olabilir.
+      if (merged) await refreshTemplateNames(m, {});
 
       this.logger.log(`Katalog tekilleştirme: ${merged} kopya birleştirildi.`);
       return { ...report, merged };

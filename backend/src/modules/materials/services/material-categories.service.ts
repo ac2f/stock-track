@@ -1,3 +1,4 @@
+import { refreshTemplateNames } from '../template-names';
 import {
   BadRequestException,
   ConflictException,
@@ -100,7 +101,10 @@ export class MaterialCategoriesService {
   ): Promise<MaterialCategoryEntity> {
     const category = await this.findOne(id);
     Object.assign(category, dto);
-    return this.categoriesRepo.save(category);
+    const saved = await this.categoriesRepo.save(category);
+    // Tür adı ürün türlerinin adına girer.
+    await refreshTemplateNames(this.categoriesRepo.manager, { categoryId: id });
+    return saved;
   }
 
   async remove(id: string): Promise<void> {

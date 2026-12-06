@@ -1,3 +1,4 @@
+import { refreshTemplateNames } from '../template-names';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -215,21 +216,10 @@ export class PlateIntakeService {
           )
         : null;
 
-    const name =
-      item.templateName?.trim() ||
-      [
-        category.name,
-        brand?.name,
-        color?.name,
-        thickness ? `${Number(thickness.valueMm)}mm` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-
     // Aynı tür + aynı marka/renk/kalınlık/ebat → var olan şablon (kopya
     // açılmaz, ad farklı yazılmış olsa da). Birden çok aday varsa kalemin alt
     // türüyle aynı olan, yoksa alt türsüz olan, yoksa ilki seçilir; kalem kendi
-    // alt türünü yine taşır. Hiç özellik yoksa ayırt edici olan ad.
+    // alt türünü yine taşır. (Ad elle verilmez; `templateName` yok sayılır.)
     const sameAttrs = (
       await this.templatesRepo.find({ where: { categoryId: category.id } })
     ).filter(
@@ -237,19 +227,20 @@ export class PlateIntakeService {
         (t.defaultBrandId ?? null) === (brand?.id ?? null) &&
         (t.defaultColorId ?? null) === (color?.id ?? null) &&
         (t.defaultThicknessId ?? null) === (thickness?.id ?? null) &&
-        (t.defaultSizeId ?? null) === (size?.id ?? null) &&
-        (brand || color || thickness || size || normalizeName(t.name) === normalizeName(name)),
+        (t.defaultSizeId ?? null) === (size?.id ?? null),
     );
     const variant = normalizeName(item.variant);
-    const existing =
-      sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant) ??
-      sameAttrs.find((t) => !normalizeName(t.defaultVariant)) ??
-      sameAttrs[0];
+    // "Türü kaydet" yolunda alt tür türün kendisidir: yalnız aynı alt türlü tür kullanılır.
+    const existing = variantOnTemplate
+      ? sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant)
+      : sameAttrs.find((t) => normalizeName(t.defaultVariant) === variant) ??
+        sameAttrs.find((t) => !normalizeName(t.defaultVariant)) ??
+        sameAttrs[0];
     if (existing) return existing.id;
 
     const created = await this.templatesRepo.save(
       this.templatesRepo.create({
-        name,
+        name: '',
         categoryId: category.id,
         measurementType:
           item.measurementType ??
@@ -265,7 +256,9 @@ export class PlateIntakeService {
           : {}),
       }),
     );
-    log.templates.push(created.name);
+    await refreshTemplateNames(this.templatesRepo.manager, { id: created.id });
+    const fresh = await this.templatesRepo.findOne({ where: { id: created.id } });
+    log.templates.push(fresh?.name ?? category.name);
     return created.id;
   }
 

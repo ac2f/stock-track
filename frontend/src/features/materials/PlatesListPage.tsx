@@ -231,6 +231,7 @@ function CatalogFilterChips({
     queryKey: ['material-colors', categoryId],
     queryFn: () => fetchMaterialColors(categoryId),
   });
+  const { simpleCatalog } = useAuth();
   const brandId = brands?.find((b) => b.name === filters.brand)?.id;
   const chip = (on: boolean) =>
     `shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${
@@ -291,7 +292,9 @@ function CatalogFilterChips({
           pick: () => onChange({ colorId: filters.colorId === c.id ? undefined : c.id, color: undefined }),
         })),
     },
-  ].filter((r) => r.items.length > 0);
+  ]
+    // Basit katalog kipinde marka/renk/kalınlık yoktur; yalnız ebat süzülür.
+    .filter((r) => r.items.length > 0 && (!simpleCatalog || r.label === 'Ebat'));
   if (!rows.length) return null;
   return (
     <div className="space-y-1.5">
@@ -331,7 +334,6 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
     addedAt: todayISO(),
   }));
   const [skuTouched, setSkuTouched] = useState(false);
-  const [nameTouched, setNameTouched] = useState(false);
   const [owner, setOwner] = useState<'business' | 'customer'>('business');
   const [picking, setPicking] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -346,23 +348,24 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
 
   const { data: templates } = useMaterialTemplates();
   const { data: warehouses } = useWarehouses();
+  const { simpleCatalog } = useAuth();
 
   const tpl = templates?.find((t) => t.id === form.templateId);
   const std = tpl?.defaultSize;
   const isArea = (form.measurementType ?? tpl?.measurementType) === 'area';
   const isLength = (form.measurementType ?? tpl?.measurementType) === 'length';
-  // Otomatik ad: şablonun GÜNCEL özelliklerinden CANLI türetilir (SKU gibi).
-  // Böylece kataloğa yeni marka/renk/ebat eklenip şablon güncellenince ad da
-  // yeniden seçim gerekmeden tazelenir.
-  const suggestedName = tpl
-    ? buildCatalogName(
+  // Ad elle yazılmaz: sunucu kalemin alanlarından üretir (basit kipte yalnız tür). Burada yalnız önizlenir.
+  const suggestedName = !tpl
+    ? ''
+    : simpleCatalog
+      ? tpl.category?.name ?? tpl.name
+      : buildCatalogName(
         tpl.category?.name,
         tpl.defaultBrand,
         tpl.defaultColor,
         tpl.defaultSize,
         tpl.defaultThickness,
-      )
-    : '';
+      );
 
   const overSheet =
     isArea &&
@@ -416,7 +419,6 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   const applyTemplateDefaults = (templateId: string, known?: MaterialTemplate) => {
     const t = known ?? templates?.find((x) => x.id === templateId);
     setSkuTouched(false);
-    setNameTouched(false);
     setForm((f) => ({
       ...f,
       templateId,
@@ -432,12 +434,11 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   const addToDrafts = () => {
     const item: BatchPlateItem = {
       ...form,
-      name: (nameTouched ? form.name : undefined) || undefined,
+      name: undefined,
       sku: skuTouched ? form.sku : undefined,
       copies: Math.max(1, Math.floor(copies) || 1),
     };
-    const label =
-      item.name ?? suggestedName ?? tpl?.name ?? 'Malzeme';
+    const label = suggestedName || tpl?.name || 'Malzeme';
     const parts = [
       tpl?.category?.name,
       isArea && form.widthMm && form.heightMm
@@ -506,7 +507,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
 
       {tpl && (
         <>
-          {/* Türden gelen, okunur özellikler (formda düzenlenmez). */}
+          {/* Türden gelen, okunur özellikler (formda düzenlenmez). Basit kipte ayrıntı yok. */}
+          {!simpleCatalog && (
           <div className="space-y-0.5 rounded-xl bg-slate-50 p-2 text-xs text-slate-500">
             <p className="font-medium text-slate-600">Türden gelen özellikler</p>
             <p>
@@ -519,18 +521,11 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
               Standart tabaka: {std ? `${std.widthMm}×${std.heightMm} mm` : '—'}
             </p>
           </div>
+          )}
 
-          <Field label="Ad (otomatik oluşur, düzenleyebilirsiniz)">
-            <input
-              className="input"
-              placeholder="Otomatik oluşturulur"
-              value={nameTouched ? form.name ?? '' : suggestedName}
-              onChange={(e) => {
-                setNameTouched(true);
-                setForm({ ...form, name: e.target.value || undefined });
-              }}
-            />
-          </Field>
+          <p className="text-xs text-slate-500">
+            Ad (otomatik): <b className="text-slate-700 dark:text-slate-200">{stripNamePlaceholders(suggestedName) || suggestedName}</b>
+          </p>
 
           <Field
             label="Stok kodu / SKU"
@@ -547,13 +542,15 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             />
           </Field>
 
-          <Field label="Tür/Varyant (örn. Dökme / Çekme)">
-            <input
-              className="input"
-              value={form.variant ?? ''}
-              onChange={(e) => setForm({ ...form, variant: e.target.value || undefined })}
-            />
-          </Field>
+          {!simpleCatalog && (
+            <Field label="Tür/Varyant (örn. Dökme / Çekme)">
+              <input
+                className="input"
+                value={form.variant ?? ''}
+                onChange={(e) => setForm({ ...form, variant: e.target.value || undefined })}
+              />
+            </Field>
+          )}
 
           {isArea && (
             <Field
@@ -887,12 +884,11 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
           className="btn-primary"
           disabled={!canSubmit}
           onClick={() =>
-            // Ad ve stok kodu yalnız ELLE yazıldıysa gönderilir. Aksi hâlde sunucu ikisini de üretir:
-            // ad kalemin alanlarından (tür önekli, aşağıdaki önizlemeyle aynı biçimde) okurken türetilir ve
-            // saklanmaz; stok kodu TÜR-000123 biçiminde tek sayaçtan atanır (benzersizlik sunucudadır).
+            // Ad gönderilmez: sunucu kalemin alanlarından üretir. Stok kodu yalnız ELLE yazıldıysa gönderilir;
+            // aksi hâlde TÜR-000123 biçiminde tek sayaçtan atanır (benzersizlik sunucudadır).
             createMut.mutate({
               ...form,
-              name: (nameTouched ? form.name : undefined) || undefined,
+              name: undefined,
               sku: skuTouched ? form.sku : undefined,
             })
           }
@@ -1241,7 +1237,6 @@ function PlatePricesSection({ plate }: { plate: Plate }) {
 function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<UpdatePlateInput>({
-    name: plate.name,
     sku: plate.sku,
     variant: plate.variant,
     widthMm: plate.widthMm,
@@ -1314,13 +1309,9 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
         </p>
       )}
 
-      <Field label="Ad">
-        <input
-          className="input"
-          value={form.name ?? ''}
-          onChange={(e) => setForm({ ...form, name: e.target.value || undefined })}
-        />
-      </Field>
+      <p className="text-xs text-slate-500">
+        Ad (otomatik, kalemin özelliklerinden): <b className="text-slate-700 dark:text-slate-200">{displayPlateName(plate)}</b>
+      </p>
       <Field label="Stok kodu / SKU">
         <input
           className="input"
@@ -1501,8 +1492,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
           className="btn-primary"
           disabled={overSheet || updateMut.isPending}
           onClick={() =>
-            // Görünen ad değişmediyse gönderilmez: türetilmiş ad saklanmasın, kalem alanlarıyla güncel kalsın.
-            updateMut.mutate(form.name === plate.name ? { ...form, name: undefined } : form)
+            // Ad gönderilmez: kalemin alanlarından üretilir.
+            updateMut.mutate(form)
           }
         >
           {updateMut.isPending ? 'Kaydediliyor…' : 'Kaydet'}

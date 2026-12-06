@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
+import { CatalogModeCard } from './CatalogModeCard';
 import { CategoriesPanel } from './CategoriesPanel';
 import { MaterialTemplatesPage } from './MaterialTemplatesPage';
 
@@ -22,6 +23,8 @@ export function CatalogPage() {
         title="Katalog"
         subtitle="Malzeme türleri (Pleksi, Dekota…) ana gruplardır; ürün türleri (marka, renk, ebat, kalınlık) bu türlere bağlanır. Stok kalemleri ürün türlerinden oluşturulur ve özelliklerini miras alır."
       />
+
+      <CatalogModeCard />
 
       {/* Telefon: tür seçici açılır şerit */}
       <div className="lg:hidden">

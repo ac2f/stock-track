@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { ShopStatus } from '../types';
+import type { CatalogMode, ShopStatus } from '../types';
 
 export interface BusinessProfile {
   id: string;
@@ -16,6 +16,8 @@ export interface BusinessProfile {
   directoryVisible: boolean;
   shareDebtInfo: boolean;
   shareCustomerInfo: boolean;
+  /** Katalog kipi; yalnız işletme yöneticisi değiştirir. */
+  catalogMode: CatalogMode;
   labelIds: string[];
   labels: { id: string; name: string }[];
   status: ShopStatus;
@@ -40,6 +42,7 @@ export type BusinessProfilePatch = Partial<
     | 'directoryVisible'
     | 'shareDebtInfo'
     | 'shareCustomerInfo'
+    | 'catalogMode'
   >
 > & { labelIds?: string[] };
 

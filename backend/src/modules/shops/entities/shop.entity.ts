@@ -1,5 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity';
+import type { CatalogMode } from '../../../common/shop/catalog-mode';
 
 /**
  * Hesabın (işletmenin) durumu.
@@ -108,4 +109,12 @@ export class Shop extends BaseEntity {
    */
   @Column({ name: 'share_customer_info', default: false })
   shareCustomerInfo: boolean;
+
+  /**
+   * Katalog kipi (bkz. common/shop/catalog-mode.ts): `simple` (öntanımlı) yalnız ürünün türünü kullanır ve
+   * gösterir; `detailed` marka/renk/kalınlık/ebat ayrıntılarıyla ürün türleri. Yalnız işletme yöneticisi
+   * değiştirir. Sütun eklenince var olan bütün işletmeler basit kipe geçer; veri silinmez.
+   */
+  @Column({ name: 'catalog_mode', type: 'varchar', length: 10, default: 'simple' })
+  catalogMode: CatalogMode;
 }

@@ -1,10 +1,11 @@
 /**
  * Plaka (stok kalemi) görünen adı.
  *
- * Ad kalemin KENDİ alanlarından türetilebilir (tür + marka[renk kod] + kalınlık x ebat); eskiden bu metin
- * her satıra ayrıca yazılırdı (ve ön yüz de aynısını üretip gönderirdi). Artık yalnız elle yazılmış ad
- * saklanır (`customName`); diğerlerinde `name` okunurken burada üretilir — depolamadan ve eskiyen
- * kopyadan kurtulur (marka/renk değişince ad da kendiliğinden güncel kalır).
+ * Ad HER ZAMAN kalemin kendi alanlarından türetilir (tür + marka[renk kod] + kalınlık x ebat); elle ad
+ * yazılmaz, eskiden elle yazılmış adlar da açılışta silinir (catalog-names-migration.ts). Böylece ad
+ * eskimez: marka/renk değişince ad da kendiliğinden güncel kalır.
+ *
+ * Basit katalog kipindeki işletmede görünen ad yalnız türün adıdır (bkz. `MaterialPlate.name`).
  *
  * Biçim ön yüzdeki eski öneriyle BİREBİR aynıdır: "Pleksi Akpolimer[Şeffaf K-1] 3.00x1220.00x2440.00".
  */
@@ -41,21 +42,44 @@ export function derivePlateName(p: PlateNameSource, size?: { widthMm: Num; heigh
   return `${type ? `${type} ` : ''}${brand}[${color}] ${thickness}${sizePart}`;
 }
 
-/** Kategori önekini atar: sunucunun eski ("Marka[Renk] …") ve ön yüzün ("Tür Marka[Renk] …") biçimi aynı sayılır. */
-const withoutType = (name: string, type?: string | null): string =>
-  type && name.startsWith(`${type.trim()} `) ? name.slice(type.trim().length + 1) : name;
+/** Ölçü değeri okunur metne: "3.00" → "3", "2.80" → "2,8" (Türkçe ondalık). Boş/geçersizse null. */
+function plain(v: Num): string | null {
+  const n = Number(v);
+  if (v == null || v === '' || !Number.isFinite(n) || n <= 0) return null;
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+export interface TemplateNameSource {
+  category?: { name?: string | null } | null;
+  defaultBrand?: { name?: string | null } | null;
+  defaultColor?: { name?: string | null; code?: string | null } | null;
+  defaultThickness?: { valueMm: Num } | null;
+  defaultSize?: { widthMm: Num; heightMm: Num } | null;
+  defaultVariant?: string | null;
+}
 
 /**
- * Gelen ad elle yazılmış mı? Boşsa ya da türetilmiş adın aynısıysa (eski ön yüz/çevrimdışı kuyruktan gelen
- * öneri) saklanmaz: `null` döner ve ad okurken üretilir. Aksi hâlde elle yazılan ad aynen saklanır.
+ * Ürün türünün (şablon) adı: elle yazılmaz, HER ZAMAN özelliklerinden üretilir.
+ * "Pleksi Akpolimer Beyaz K-1 3 mm 1220×2440 Dökme" — tür + marka + renk (kodu) + kalınlık + ebat + alt tür;
+ * olmayan özellik atlanır (yalnız tür seçilmişse ad türün adıdır). Tür adıyla aynı marka bir kez yazılır
+ * ("Dekota Dekota" değil "Dekota").
  */
-export function customPlateName(
-  input: string | null | undefined,
-  derived: string,
-  type?: string | null,
-): string | null {
-  const v = input?.trim();
-  if (!v) return null;
-  if (v === derived || withoutType(v, type) === withoutType(derived, type)) return null;
-  return v;
+export function deriveTemplateName(t: TemplateNameSource): string {
+  const clean = (v?: string | null) => (v ?? '').trim().replace(/\s+/g, ' ');
+  const type = clean(t.category?.name);
+  const brand = clean(t.defaultBrand?.name);
+  const color = t.defaultColor ? [clean(t.defaultColor.name), clean(t.defaultColor.code)].filter(Boolean).join(' ') : '';
+  const thick = plain(t.defaultThickness?.valueMm);
+  const w = plain(t.defaultSize?.widthMm);
+  const h = plain(t.defaultSize?.heightMm);
+  const same = (a: string, b: string) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
+  const parts = [
+    type,
+    brand && !same(brand, type) ? brand : '',
+    color,
+    thick ? `${thick} mm` : '',
+    w && h ? `${w}×${h}` : '',
+    clean(t.defaultVariant),
+  ].filter(Boolean);
+  return parts.join(' ') || 'Ürün türü';
 }

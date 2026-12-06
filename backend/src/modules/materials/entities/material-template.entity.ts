@@ -7,6 +7,7 @@ import { MaterialBrand } from './material-brand.entity';
 import { MaterialColor } from './material-color.entity';
 import { MaterialSize } from './material-size.entity';
 import { MaterialThickness } from './material-thickness.entity';
+import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 
 /**
  * Malzeme Şablonu / Profil.
@@ -23,8 +24,12 @@ import { MaterialThickness } from './material-thickness.entity';
 // Tür → ürün türleri araması (katalog süzgeci, aynı özellik denetimi, ortak katalog önerisi) için.
 @Index(['categoryId'])
 export class MaterialTemplate extends ShopScopedEntity {
+  /**
+   * Ad elle yazılmaz: özelliklerden üretilir (plate-name.util.ts › deriveTemplateName) ve arama/sıralama için
+   * saklanır. Tür, özellik ya da katalog kaydı (marka, renk ...) değişince yeniden yazılır (template-names.ts).
+   */
   @Column()
-  name: string; // "Alüminyum Kompozit 3mm"
+  name: string; // "Alüminyum Kompozit Alucobond Antrasit 4 mm 1500×4050"
 
   @Column({ name: 'category_id', type: 'uuid' })
   categoryId: string;
@@ -89,4 +94,10 @@ export class MaterialTemplate extends ShopScopedEntity {
 
   @OneToMany(() => MaterialPlate, (plate) => plate.template)
   plates?: MaterialPlate[];
+
+  /** API çıktısı: basit katalog kipindeki işletmede ad yalnız türün adıdır ("Alüminyum Kompozit"). */
+  toJSON(): Record<string, unknown> {
+    const type = this.category?.name?.trim();
+    return { ...(this as unknown as Record<string, unknown>), name: type && isSimpleCatalog() ? type : this.name };
+  }
 }

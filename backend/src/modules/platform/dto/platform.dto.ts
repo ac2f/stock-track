@@ -23,6 +23,7 @@ import {
 } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { SHOP_FEATURES, ShopFeature } from '../../../common/shop/shop-features';
+import { CATALOG_MODES, CatalogMode } from '../../../common/shop/catalog-mode';
 
 /** `features` yaması: yalnız bilinen özellik adları ve boolean değerler. */
 @ValidatorConstraint({ name: 'featuresPatch', async: false })
@@ -278,6 +279,11 @@ export class UpdateBusinessProfileDto {
   @IsOptional()
   @IsBoolean()
   shareCustomerInfo?: boolean;
+
+  /** Katalog kipi: yalnız işletme yöneticisi (ve sistem sahibi) değiştirir; çalışan değiştiremez. */
+  @IsOptional()
+  @IsIn(CATALOG_MODES)
+  catalogMode?: CatalogMode;
 
   /** Seçilen iş kolu etiketleri (tümü değiştirilir). */
   @IsOptional()

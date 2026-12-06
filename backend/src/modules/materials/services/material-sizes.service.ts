@@ -1,3 +1,4 @@
+import { refreshTemplateNames } from '../template-names';
 import {
   ConflictException,
   Injectable,
@@ -62,7 +63,9 @@ export class MaterialSizesService {
   async update(id: string, dto: UpdateMaterialSizeDto): Promise<MaterialSize> {
     const size = await this.findOne(id);
     Object.assign(size, dto);
-    return this.sizesRepo.save(size);
+    const saved = await this.sizesRepo.save(size);
+    await refreshTemplateNames(this.sizesRepo.manager, { defaultSizeId: id });
+    return saved;
   }
 
   async remove(id: string): Promise<void> {

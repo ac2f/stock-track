@@ -12,6 +12,7 @@ import {
   UnitOfMeasure,
 } from '../../../common/enums/measurement-type.enum';
 import { derivePlateName } from '../plate-name.util';
+import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 import { MaterialTemplate } from './material-template.entity';
 import { SupplierMaterialPrice } from './supplier-material-price.entity';
 
@@ -40,19 +41,24 @@ export class MaterialPlate extends ShopScopedEntity {
   templateId: string;
 
   /**
-   * YALNIZ elle yazılmış ad. Boşsa (çoğunlukla) görünen ad kalemin alanlarından türetilir
-   * (bkz. `name` ve plate-name.util.ts) — türetilebilen metin her satıra yazılmaz.
-   * Sütun adı eskisiyle aynı ("name"); ham SQL'de bu sütun yalnız elle yazılmış adı içerir.
+   * Eski "elle yazılmış ad" sütunu. Artık YAZILMAZ: ad her zaman kalemin alanlarından türetilir; eski
+   * değerler açılışta silinir (catalog-names-migration.ts). Sütun, eski sürümlü yerel sunucularla şema
+   * uyumu için durur; okunmaz.
    */
-  @Column({ name: 'name', type: 'varchar', nullable: true })
+  @Column({ name: 'name', type: 'varchar', nullable: true, select: false })
   customName?: string | null;
 
-  /** Görünen ad: elle yazılmışsa o, değilse türetilmiş (tür + marka[renk kod] + kalınlık x ebat). */
+  /**
+   * Görünen ad: tür + marka[renk kod] + kalınlık x ebat. Basit katalog kipindeki işletmede yalnız türün adı
+   * ("Alüminyum Kompozit"); tür yüklenmemişse türetilmiş ad.
+   */
   get name(): string {
-    return this.customName?.trim() ? this.customName : derivePlateName(this);
+    const type = this.template?.category?.name?.trim();
+    if (type && isSimpleCatalog()) return type;
+    return derivePlateName(this);
   }
 
-  /** API çıktısı: `name` (türetilmiş ya da elle yazılmış) döner; ham sütun (`customName`) sızmaz. */
+  /** API çıktısı: görünen `name` döner; eski sütun (`customName`) sızmaz. */
   toJSON(): Record<string, unknown> {
     const { customName: _custom, ...rest } = this as unknown as Record<string, unknown>;
     return { ...rest, name: this.name };

@@ -39,6 +39,11 @@ interface AuthContextValue {
   isShopAdmin: boolean;
   /** En az bir dükkânın ekibini düzenleyebilir mi? */
   managesAnyShop: boolean;
+  /**
+   * Seçili işletme basit katalog kipinde mi? (Yalnız ürün türü; marka/renk/kalınlık yok.) Eski oturum
+   * bilgisinde kip yoksa basit sayılır (sunucunun öntanımlısı).
+   */
+  simpleCatalog: boolean;
   refreshMe: () => Promise<void>;
 }
 
@@ -193,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isOwner,
       isShopAdmin: isOwner || !!shop?.isAdmin,
       managesAnyShop: isOwner || shops.some((s) => s.isAdmin),
+      simpleCatalog: shop?.catalogMode !== 'detailed',
       refreshMe,
     };
   }, [user, loading, login, logout, hasRole, shopId, setShop, refreshMe]);

@@ -167,3 +167,63 @@ export function parseTemplateQuery(query: string, catalog: DraftCatalog): Templa
   draft.leftover = tokens.filter((_t, i) => !used.has(i));
   return draft;
 }
+
+/** Süzgeçte seçili olanlar (TEMPLATE_FACETS anahtarlarıyla) ve seçili tür. */
+export interface FinderSelection {
+  categoryName?: string;
+  /** Çip değerleri: brand, color ("Beyaz 1001"), thickness ("3 mm"), size ("1220×2440"), variant. */
+  facets: Record<string, string | undefined>;
+}
+
+/** Çip metninden sayı: "2,8 mm" → 2.8. */
+const num = (s: string): number | undefined => {
+  const n = Number(s.replace(/mm/i, '').trim().replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+
+/**
+ * Aranan ürün yoksa SEÇİLİNCE EKLENECEK hazır satırın taslağı: arama metni ve seçili tür/çiplerden
+ * doldurulur. Çipler aramadan önce gelir (kullanıcı açıkça seçmiştir). Renk çipi "Ad Kod" biçimindedir;
+ * adı/kodu ayırmak için `colors` (katalogdaki renkler) verilir. Tür belli değilse taslak yok (null):
+ * yarım yazılmış sözcükten tür açılmaz.
+ */
+export function finderDraft(
+  term: string,
+  selection: FinderSelection,
+  catalog: DraftCatalog & { colorPairs?: { name: string; code?: string | null }[] },
+): TemplateDraft | null {
+  const draft = parseTemplateQuery(term, catalog);
+  if (selection.categoryName) draft.categoryName = selection.categoryName;
+  const f = selection.facets;
+  if (f.brand) draft.brandName = f.brand;
+  if (f.color) {
+    const pair = catalog.colorPairs?.find((c) => (c.code ? `${c.name} ${c.code}` : c.name) === f.color);
+    draft.colorName = pair?.name ?? f.color;
+    draft.colorCode = pair?.code ?? '';
+  }
+  if (f.thickness) draft.thicknessMm = num(f.thickness) ?? draft.thicknessMm;
+  if (f.size) {
+    const m = f.size.match(/([\d.,]+)\s*[x×]\s*([\d.,]+)/);
+    if (m) {
+      draft.sheetWidthMm = num(m[1]);
+      draft.sheetHeightMm = num(m[2]);
+    }
+  }
+  if (f.variant) draft.variant = f.variant;
+  return draft.categoryName ? draft : null;
+}
+
+/** Taslağın tek satırlık özeti: "Pleksi · Akpolimer · Beyaz 1001 · 3 mm · 1220×2440 · Dökme". */
+export function draftLabel(d: TemplateDraft): string {
+  const fmt = (n: number) => String(n).replace('.', ',');
+  return [
+    d.categoryName,
+    d.brandName,
+    [d.colorName, d.colorCode].filter(Boolean).join(' '),
+    d.thicknessMm ? `${fmt(d.thicknessMm)} mm` : '',
+    d.sheetWidthMm && d.sheetHeightMm ? `${d.sheetWidthMm}×${d.sheetHeightMm}` : '',
+    d.variant,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

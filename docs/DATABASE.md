@@ -161,7 +161,7 @@ renkleri genel renk olur.
 | Alan | Tip | Açıklama |
 |------|-----|----------|
 | id | uuid (PK) | |
-| name | varchar | "Alüminyum Kompozit 3mm" |
+| name | varchar | **Elle yazılmaz**: özelliklerden üretilir (`deriveTemplateName`: tür + marka + renk kodu + kalınlık + ebat + alt tür, ör. "Pleksi Akpolimer Beyaz K-1 2,8 mm 1220×2440 Dökme"). Arama/sıralama için saklanır; tür ya da adına giren katalog kaydı değişince yeniden yazılır |
 | category_id | uuid (FK → material_categories) | Malzeme türü |
 | default_brand_id | uuid (FK → material_brands, nullable) | Şablonun kategorisiyle eşleşmeli |
 | default_color_id | uuid (FK → material_colors, nullable) | Şablonun kategorisiyle eşleşmeli |
@@ -220,7 +220,7 @@ referanslarını da korunan kayda taşır.
 |------|-----|----------|
 | id | uuid (PK) | |
 | template_id | uuid (FK → material_templates) | Profilden türer |
-| name | varchar (nullable) | **Yalnız elle yazılmış ad.** Boşsa görünen ad kalemin alanlarından okurken türetilir (bkz. v8). Ham SQL'de bu sütun türetilmiş adı İÇERMEZ |
+| name | varchar (nullable) | **Kullanılmaz** (eski elle yazılmış ad; açılışta silinir, yazılmaz, okunmaz). Görünen ad her zaman kalemin alanlarından türetilir; basit katalog kipinde yalnız türün adıdır |
 | sku | varchar (unique, nullable) | Barkod/stok kodu: `TÜR-000123` (işletme sayacından); elle de girilebilir |
 | brand | varchar (nullable) | Seçilen `material_brands` kaydının adı |
 | brand_id | uuid (FK → material_brands, nullable) | |
@@ -506,7 +506,7 @@ kalemin kendi `brand/color/thickness_mm` sütunları. Üstelik stok kodu benzers
 | Değişiklik | Açıklama |
 | ---------- | -------- |
 | `material_plates.name` boşaltılabilir | Yalnız elle yazılmış ad saklanır; gerisi `MaterialPlate.name` (getter) ile okurken üretilir, biçim eskisiyle birebir aynıdır. Ham sütun API çıktısına sızmaz (`toJSON`). Düzenleme/oluşturma sırasında türetilmiş adın aynısı gelirse (eski ön yüz, çevrimdışı kuyruk) saklanmaz. |
-| Açılışta geçiş | `compactPlateNames`: saklı adı türetilmişle **birebir** aynı olan satırlarda adı NULL yapar (görünen ad değişmez); elle yazılmış ve sunucunun eski, tür önekisiz biçimindeki adlara dokunulmaz. Tekrarı zararsızdır; değişiklik günlüğüne yazılmaz (her sunucu kendi veritabanında yapar). |
+| Açılışta geçiş | `compactPlateNames` (kaldırıldı; yerini v9'daki `normalizeCatalogNames` aldı). |
 | `shop_counters` (yeni) | `(shop_id, key)` → `value`: işletme başına sayaç. `plate_sku` stok kodu sırasını atomik tutar (`INSERT … ON CONFLICT DO UPDATE`). Eşitlenmez, günlüğe yazılmaz. |
 | Stok kodu | `TÜR-000123` (tür kodu + işletme sırası; ~13–17 karakter). N kod tek sayaç güncellemesi + tek çakışma sorgusuyla ayrılır. Eski kodlara dokunulmaz; elle girilen kod yine geçerlidir. Alan dükkân kendi sayacından kod alır. |
 | İndeksler | `material_plates (brand, color)` kaldırıldı (sorgular dükkân süzgeciyle ve katlanmış aramayla gelir, btree kullanılmaz); `material_templates (category_id)` eklendi. |
@@ -534,3 +534,11 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 | `system_settings.instance_id` (+kolon) | Kurulumun kalıcı kimliği (`/sync/hello` → `serverId`). |
 | `system_settings.sync_pruned_seq` (+kolon) | Günlüğün silindiği son sıra; daha gerisini isteyen replikaya 410. |
 
+## v9 Genişletme (adlar özelliklerden üretilir, işletme başına katalog kipi)
+
+| Değişiklik | Açıklama |
+| ---------- | -------- |
+| Adlar elle yazılmaz | Ürün türü ve stok kalemi adı her zaman özelliklerden üretilir. API'deki `name` / `templateName` alanları eski istemciler için kabul edilir ama **yok sayılır**. |
+| Açılışta geçiş (`normalizeCatalogNames`) | 1) `material_plates.name` (eski elle yazılmış ad) silinir. 2) Hiç özelliği olmayan ürün türlerinde ayırt edici tek bilgi addı: adın tür öneki dışındaki kısmı **alt türe** taşınır ("Folyo 641" → alt tür "641"; görünen ad aynı kalır, türler karışmaz). 3) Bütün ürün türlerinin adı yeniden üretilir. Her açılışta, her iki rolde çalışır; tekrarı zararsızdır; günlüğe yazılmaz. Özelliği olan türlerin adındaki fazladan sözcükler (ör. "Vida M4" → "Vida X") düşer: gerekiyorsa alt tür alanına yazılır. |
+| Ürün türü anahtarı | `templateKey` artık adı içermez: kategori + marka + renk + ebat + kalınlık + alt tür. |
+| `shops.catalog_mode` (yeni) | `simple` (öntanımlı) \| `detailed`. Basit kipte stok kalemi ve ürün türü adı yalnız türün adıdır ("Alüminyum Kompozit"): API, teklif/satış belgeleri, stok listesi. Veri silinmez; ayrıntılıya dönülünce her şey görünür. Sütun eklenince var olan bütün işletmeler basit kipe geçer. Yalnız işletme yöneticisi ve sistem sahibi değiştirir (`PATCH /business-profile { catalogMode }`). Kip belleğe alınır (ad üreten kod eşzamanlıdır); kip değişince işletmenin önbelleği silinir. |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTemplateQuery } from './templateDraft';
+import { draftLabel, finderDraft, parseTemplateQuery } from './templateDraft';
 
 const cats = [{ name: 'Pleksi' }, { name: 'Alüminyum Kompozit' }, { name: 'MDF' }, { name: 'Forex' }];
 
@@ -54,5 +54,38 @@ describe('parseTemplateQuery', () => {
     expect(d.sheetWidthMm).toBe(100);
     expect(d.sheetHeightMm).toBe(200);
     expect(d.thicknessMm).toBe(3);
+  });
+});
+
+describe('finderDraft: aranan ürün yoksa seçilince eklenecek hazır satır', () => {
+  const catalog = {
+    categories: [{ name: 'Pleksi' }, { name: 'Alüminyum Kompozit' }],
+    brands: ['Akpolimer'],
+    colors: ['Beyaz'],
+    colorPairs: [{ name: 'Beyaz', code: '1001' }],
+  };
+
+  it('arama metninden ve seçili tür/çiplerden doldurulur; çip aramadan önce gelir', () => {
+    const d = finderDraft('akpolimer 2,8', { categoryName: 'Pleksi', facets: { color: 'Beyaz 1001', size: '1220×2440' } }, catalog);
+    expect(d).toMatchObject({
+      categoryName: 'Pleksi',
+      brandName: 'Akpolimer',
+      colorName: 'Beyaz',
+      colorCode: '1001',
+      thicknessMm: 2.8,
+      sheetWidthMm: 1220,
+      sheetHeightMm: 2440,
+    });
+    expect(draftLabel(d!)).toBe('Pleksi · Akpolimer · Beyaz 1001 · 2,8 mm · 1220×2440');
+  });
+
+  it('tür aramadan bulunur; tür belli değilse taslak yok (yarım sözcükten tür açılmaz)', () => {
+    expect(finderDraft('pleksi akpolimer 3mm', { facets: {} }, catalog)?.categoryName).toBe('Pleksi');
+    expect(finderDraft('akpol', { facets: {} }, catalog)).toBeNull();
+  });
+
+  it('kalınlık çipi "3 mm" ve alt tür çipi taslağa girer', () => {
+    const d = finderDraft('', { categoryName: 'Pleksi', facets: { thickness: '3 mm', variant: 'Dökme', brand: 'Akpolimer' } }, catalog);
+    expect(draftLabel(d!)).toBe('Pleksi · Akpolimer · 3 mm · Dökme');
   });
 });

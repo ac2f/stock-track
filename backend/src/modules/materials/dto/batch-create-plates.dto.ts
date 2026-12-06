@@ -30,7 +30,7 @@ export class BatchPlateItemDto extends CreatePlateDto {
   @IsString()
   categoryName?: string;
 
-  /** Şablonun adı (ör. "Dekota 3mm"); verilmezse özelliklerden türetilir. */
+  /** Eski istemciler için kabul edilir ama YOK SAYILIR: türün adı özelliklerden üretilir. */
   @IsOptional()
   @IsString()
   templateName?: string;

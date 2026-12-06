@@ -24,9 +24,21 @@ describe('MaterialTemplatesService – kopya engeli', () => {
       findOne: jest.fn(async ({ where: { id } }: { where: { id: string } }) =>
         rows.find((r) => r.id === id) ?? null,
       ),
-      save: jest.fn(async (x: unknown) => x),
+      save: jest.fn(async (x: Record<string, unknown>) => {
+        const row = { id: `new-${rows.length}`, ...x };
+        rows.push(row);
+        return row;
+      }),
       create: jest.fn((x: unknown) => x),
       update: jest.fn(),
+      manager: {
+        // Ad, kayıttan sonra özelliklerden yeniden üretilir (template-names.ts).
+        find: jest.fn(async (_e: unknown, { where: { id } }: { where: { id: string } }) => rows.filter((r) => r.id === id)),
+        update: jest.fn(async (_e: unknown, { id }: { id: string }, set: Record<string, unknown>) => {
+          const row = rows.find((r) => r.id === id);
+          if (row) Object.assign(row, set);
+        }),
+      },
     };
     const catalog = { findOne: jest.fn(async () => ({ categoryId: 'pleksi' })) };
     const service = new MaterialTemplatesService(
@@ -71,6 +83,15 @@ describe('MaterialTemplatesService – kopya engeli', () => {
     expect(repo.save).toHaveBeenCalled();
   });
 
+  it('ad elle verilemez: gelen ad yok sayılır, ad özelliklerden üretilir', async () => {
+    const row = { ...existing, category: { name: 'Pleksi' }, defaultBrand: { name: 'Akpolimer' }, defaultColor: null, defaultSize: null, defaultThickness: { valueMm: '2.80' } };
+    const { service, repo } = build([row]);
+    await service.update('t1', { name: 'Elle yazılmış ad', description: 'not' });
+    const [, fields] = repo.update.mock.calls[0] as [string, Record<string, unknown>];
+    expect(fields).not.toHaveProperty('name');
+    expect(row.name).toBe('Pleksi Akpolimer 2,8 mm Dökme');
+  });
+
   it('düzenlerken başka bir türün aynısına dönüştürmeyi reddeder', async () => {
     const other = { ...existing, id: 't2', defaultColorId: 'c2' };
     const { service } = build([existing, other]);
@@ -85,10 +106,10 @@ describe('MaterialTemplatesService – kopya engeli', () => {
     expect(repo.update).toHaveBeenCalled();
   });
 
-  it('özelliği olmayan türlerde adı ayırt eder', () => {
-    const a = templateKey({ categoryId: 'folyo', name: 'Folyo 641' });
-    const b = templateKey({ categoryId: 'folyo', name: 'folyo  641 ' });
-    const c = templateKey({ categoryId: 'folyo', name: 'Folyo 651' });
+  it('özelliği olmayan türleri alt tür ayırt eder (ad sayılmaz; addaki fark alt türe taşınmıştır)', () => {
+    const a = templateKey({ categoryId: 'folyo', defaultVariant: '641' });
+    const b = templateKey({ categoryId: 'folyo', defaultVariant: ' 641 ' });
+    const c = templateKey({ categoryId: 'folyo', defaultVariant: '651' });
     expect(a).toBe(b);
     expect(a).not.toBe(c);
   });

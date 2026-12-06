@@ -104,7 +104,7 @@ Herkese açık (🔓):
 | GET | `/directory/machines` | 👥 | Aynı süzgeçler; uyan makineler + sahibi işletme |
 | GET | `/directory/facets?province=` | 👥 | İl/ilçe/etiket/makine türü sayıları |
 | GET | `/directory/machine-types` | 👥 | Makine türü ağacı, ebatlarıyla |
-| GET / PATCH | `/business-profile` | settings (okuma: üye; yazma: settings yazma) | İşletme profili: iletişim, il/ilçe, `labelIds`, `directoryVisible`, `shareDebtInfo`, `shareCustomerInfo` |
+| GET / PATCH | `/business-profile` | settings (okuma: üye; yazma: settings yazma) | İşletme profili: iletişim, il/ilçe, `labelIds`, `directoryVisible`, `shareDebtInfo`, `shareCustomerInfo`, `catalogMode` (`simple` \| `detailed`; **yalnız işletme yöneticisi / sistem sahibi** değiştirir, çalışana `403`) |
 | CRUD | `/machines` | catalog | Makine: `machineTypeId`, `sizeId`, `workWidthMm/HeightMm`, `brand`, `model`, `quantity`, `isPublic` |
 | GET | `/customer-network/lookup?phone=` | customers yazma | `{ phone, own, suggestion, debtWarnings[], network }`. Dakikada 40 sorgu. **Tutar yoktur**: `debtWarnings: [{ shopName, since, ageDays, bucket, openItems }]` |
 | GET | `/customer-network/customers/:id` | customers | Kayıtlı müşterinin başka işletmelerdeki borç uyarıları |
@@ -207,9 +207,8 @@ kullanılamaz (şablon/plaka oluşturulurken `categoryId` eşleşmesi sunucuda d
 
 **Aynı ürün türü ikinci kez açılmaz** (oluşturma, düzenleme, toplu stok
 girişi): aynı kategori + marka + renk + ebat + kalınlık + alt tür zaten varsa
-`409`. Ad sayılmaz; hiç özelliği seçilmemiş türlerde ise ayırt edici olan ad
-olduğu için aynı ad kopya sayılır. Farklı bir ürünse alt tür (`defaultVariant`)
-ile ayrılır. Toplu stok girişinde (`POST /plates/batch`, `templateId`
+`409`. Ad sayılmaz (ad elle verilmez; gönderilen `name` yok sayılır, ad
+özelliklerden üretilir). Farklı bir ürünse alt tür (`defaultVariant`) ile ayrılır. Toplu stok girişinde (`POST /plates/batch`, `templateId`
 verilmeden adlarla) aynı özellikli tür varsa o kullanılır.
 
 ## Materials — Plakalar (Stok)
@@ -220,7 +219,7 @@ verilmeden adlarla) aynı özellikli tür varsa o kullanılır.
 | GET | `/plates/:id` | 👥 | Plaka + güncel piyasa fiyatları |
 | PATCH | `/plates/:id` | 🧑‍🔧 | Kalan ebat, tarihler (`addedAt/processedAt`), ad, `sku`, `variant` güncellenir; kalan ebat türün standart tabaka ebadını aşamaz |
 | POST | `/plates/:id/transfer-ownership` | 👔 | Sahipliği taraflar arasında serbestçe aktarır (işletme↔müşteri, müşteri↔müşteri) — `{ fromOwnerCustomerId?, toOwnerCustomerId?, warehouseId?, quantity? }`. Boş taraf işletmedir; miktar verilmezse kaynaktaki tümü |
-| POST | `/plates/ensure-template` | 🧑‍🔧 | Ürün türü yoksa **açar**, varsa mevcut olanı döner (kopya açmaz): `{ categoryName, brandName?, colorName?, colorCode?, thicknessMm?, sheetWidthMm?, sheetHeightMm?, variant?, measurementType?, templateName? }` → `{ template, created, autoCreated }`. Tür/marka/renk/kalınlık/ebat katalogda yoksa kendiliğinden açılır. Stok ekleme ve teklif formundaki "ürün türünü kaydet ve kullan" bu uçtan geçer |
+| POST | `/plates/ensure-template` | 🧑‍🔧 | Ürün türü yoksa **açar**, varsa mevcut olanı döner (kopya açmaz): `{ categoryName, brandName?, colorName?, colorCode?, thicknessMm?, sheetWidthMm?, sheetHeightMm?, variant?, measurementType? }` (`templateName` yok sayılır) → `{ template, created, autoCreated }`. Tür/marka/renk/kalınlık/ebat katalogda yoksa kendiliğinden açılır. Stok ekleme ve teklif formundaki "ürün türünü kaydet ve kullan" bu uçtan geçer |
 | POST | `/plates/:id/deplete` | 🧑‍🔧 | "Tamamını sat" / stoktan tamamen çıkar: tüm seviyeleri sıfırlar ve plakayı soft-delete eder (kalan m² 0 olunca düzenlemede otomatik tetiklenir) |
 
 ## Expenses — Giderler (👔 yalnızca İşletme Sahibi)

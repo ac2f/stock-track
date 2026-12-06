@@ -155,7 +155,14 @@ export interface ShopAccess {
   permissions: ShopPermissions;
   /** Eski oturum bilgisinde olmayabilir; yoksa varsayılanlar geçer (lib/shop.ts). */
   features?: ShopFeatures;
+  /**
+   * Katalog kipi (işletmenin; yalnız yöneticisi değiştirir). `simple` (öntanımlı): ürünün yalnız türü
+   * kullanılır ve görünür; marka/renk/kalınlık girilmez. `detailed`: ürün türleri ve bütün özellikler.
+   */
+  catalogMode?: CatalogMode;
 }
+
+export type CatalogMode = 'simple' | 'detailed';
 
 export interface AuthUser {
   id: string;

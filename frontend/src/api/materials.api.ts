@@ -233,7 +233,8 @@ export async function fetchMaterialTemplates(
 }
 
 export interface MaterialTemplateInput {
-  name: string;
+  /** Gönderilmez: ad sunucuda özelliklerden üretilir (formda yalnız önizlenir). */
+  name?: string;
   categoryId: string;
   measurementType?: MaterialTemplate['measurementType'];
   // null → varsayılanı temizle (undefined "değiştirme" demektir; axios undefined'ı düşürür).
@@ -250,7 +251,8 @@ export interface MaterialTemplateInput {
 export async function createMaterialTemplate(
   input: MaterialTemplateInput,
 ): Promise<MaterialTemplate> {
-  const { data } = await api.post<MaterialTemplate>('/material-templates', input);
+  const { name: _name, ...body } = input;
+  const { data } = await api.post<MaterialTemplate>('/material-templates', body);
   return data;
 }
 
@@ -258,10 +260,8 @@ export async function updateMaterialTemplate(
   id: string,
   input: Partial<MaterialTemplateInput>,
 ): Promise<MaterialTemplate> {
-  const { data } = await api.patch<MaterialTemplate>(
-    `/material-templates/${id}`,
-    input,
-  );
+  const { name: _name, ...body } = input;
+  const { data } = await api.patch<MaterialTemplate>(`/material-templates/${id}`, body);
   return data;
 }
 

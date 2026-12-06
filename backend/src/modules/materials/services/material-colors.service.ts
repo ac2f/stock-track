@@ -1,3 +1,4 @@
+import { refreshTemplateNames } from '../template-names';
 import {
   BadRequestException,
   ConflictException,
@@ -125,6 +126,8 @@ export class MaterialColorsService {
     });
     // Kalemlerdeki ad/kod kopyası da güncellensin (listede ve aramada eski görünmesin).
     await this.platesRepo.update({ colorId: id }, { color: next.name, colorCode: (next.code ?? null) as string | undefined });
+    // Renk adı/kodu ürün türlerinin adına girer.
+    await refreshTemplateNames(this.colorsRepo.manager, { defaultColorId: id });
     return this.findOne(id);
   }
 

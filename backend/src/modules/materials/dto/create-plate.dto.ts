@@ -8,7 +8,6 @@ import {
   IsString,
   IsUUID,
   Min,
-  MinLength,
 } from 'class-validator';
 import {
   MeasurementType,
@@ -33,9 +32,9 @@ export class CreatePlateDto {
   @IsEnum(UnitOfMeasure)
   unitOfMeasure?: UnitOfMeasure;
 
+  /** Eski istemciler için kabul edilir ama YOK SAYILIR: ad kalemin alanlarından üretilir. */
   @IsOptional()
   @IsString()
-  @MinLength(2)
   name?: string;
 
   @IsOptional()

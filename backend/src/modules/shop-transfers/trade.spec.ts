@@ -18,6 +18,7 @@ const info = (over: Partial<ShopAccessInfo> = {}): ShopAccessInfo => ({
   subscriptionUntil: null,
   expired: false,
   isOwner: false,
+  catalogMode: 'detailed',
   isAdmin: true,
   permissions: fullPermissions(),
   features: allFeatures(),

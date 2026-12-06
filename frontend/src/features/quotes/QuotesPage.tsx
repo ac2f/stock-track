@@ -70,7 +70,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, formatNumber, relativeDay } from '../../lib/format';
 import { RULE_UNIT_LABEL } from '../../api/price-rules.api';
 import { FacetChips, useFacets } from '../../components/ui/FacetChips';
-import { PLATE_FACETS } from '../../lib/catalogKey';
+import { PLATE_FACETS, SIMPLE_PLATE_FACETS } from '../../lib/catalogKey';
 import type {
   MeasurementType,
   Plate,
@@ -318,7 +318,9 @@ function SalePlatePicker({
 
   const all = data?.items ?? [];
   // Tür içinde marka / kalınlık / ebat / renk çipleriyle daraltma.
-  const facets = useFacets(all, PLATE_FACETS);
+  const { simpleCatalog } = useAuth();
+  const plateFacets = simpleCatalog ? SIMPLE_PLATE_FACETS : PLATE_FACETS;
+  const facets = useFacets(all, plateFacets);
   const groups = groupPlates(facets.filtered);
   // Görünen satırların fiyatları TEK istekte (satır başına ayrı istek değil).
   const priceIds = [...new Set(facets.filtered.map((p) => p.id))].sort().slice(0, 100);
@@ -398,7 +400,7 @@ function SalePlatePicker({
         ))}
       </div>
 
-      {(categoryId || term.trim()) && <FacetChips facets={PLATE_FACETS} state={facets} />}
+      {(categoryId || term.trim()) && <FacetChips facets={plateFacets} state={facets} />}
 
       <div className="max-h-72 space-y-2 overflow-y-auto overscroll-contain">
         {isFetching && !all.length && (

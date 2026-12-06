@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { CatalogMode, normalizeCatalogMode } from '../../common/shop/catalog-mode';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { GeoService } from '../geo/geo.service';
@@ -22,6 +23,8 @@ export interface BusinessProfileView {
   directoryVisible: boolean;
   shareDebtInfo: boolean;
   shareCustomerInfo: boolean;
+  /** Katalog kipi (basit: yalnız ürün türü; ayrıntılı: marka/renk/kalınlık/ebat). */
+  catalogMode: CatalogMode;
   labelIds: string[];
   labels: { id: string; name: string }[];
   status: ShopStatus;
@@ -53,9 +56,20 @@ export class BusinessProfileService {
     return this.view(shop, rows);
   }
 
-  async update(shopId: string, dto: UpdateBusinessProfileDto): Promise<BusinessProfileView> {
+  /**
+   * `canManage`: işletme yöneticisi ya da sistem sahibi. Katalog kipini yalnız o değiştirir; ayar yazma izni
+   * olan çalışan diğer profil alanlarını değiştirebilir ama kipi değiştiremez.
+   */
+  async update(
+    shopId: string,
+    dto: UpdateBusinessProfileDto,
+    canManage = false,
+  ): Promise<BusinessProfileView> {
     const shop = await this.shops.findOne({ where: { id: shopId } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
+    if (dto.catalogMode !== undefined && dto.catalogMode !== shop.catalogMode && !canManage) {
+      throw new ForbiddenException('Katalog kipini yalnız işletme yöneticisi değiştirebilir.');
+    }
 
     // İl/ilçe: listedeki yazıma çözülür; ilçe o ile ait olmalı.
     let province = shop.province ?? null;
@@ -92,6 +106,7 @@ export class BusinessProfileService {
     shop.district = district;
     if (dto.shareDebtInfo !== undefined) shop.shareDebtInfo = dto.shareDebtInfo;
     if (dto.shareCustomerInfo !== undefined) shop.shareCustomerInfo = dto.shareCustomerInfo;
+    if (dto.catalogMode !== undefined) shop.catalogMode = normalizeCatalogMode(dto.catalogMode);
 
     let labelIds: string[] | undefined;
     if (dto.labelIds !== undefined) {
@@ -115,6 +130,8 @@ export class BusinessProfileService {
         for (const labelId of labelIds) await m.save(m.create(ShopLabel, { shopId, labelId }));
       }
     });
+    // (Bellekteki kip ve dükkânın önbelleği, bir sonraki istekte erişim çözülürken tazelenir:
+    // ShopAccessService.resolve.)
     return this.get(shopId);
   }
 
@@ -143,6 +160,7 @@ export class BusinessProfileService {
       directoryVisible: shop.directoryVisible,
       shareDebtInfo: shop.shareDebtInfo,
       shareCustomerInfo: shop.shareCustomerInfo,
+      catalogMode: normalizeCatalogMode(shop.catalogMode),
       labelIds: labels.map((l) => l.id),
       labels,
       status: shop.status,

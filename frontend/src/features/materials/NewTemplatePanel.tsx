@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   ensureTemplate,
   fetchCommunityTemplates,
@@ -101,6 +101,26 @@ function CommunitySuggestions({
       </ul>
     </div>
   );
+}
+
+/**
+ * "Türü kaydet" sonrası: yeni tür listeye HEMEN eklenir (form onu hemen seçebilsin); ardından tür ve
+ * katalog listeleri sunucudan tazelenir (yeni açılan marka/renk/kalınlık/ebat).
+ */
+export function applyEnsuredTemplate(qc: QueryClient, res: EnsureTemplateResult): void {
+  qc.setQueryData<MaterialTemplate[]>(['material-templates'], (old) =>
+    old && !old.some((t) => t.id === res.template.id) ? [...old, res.template] : old,
+  );
+  for (const key of [
+    'material-templates',
+    'material-categories',
+    'material-brands',
+    'material-colors',
+    'material-sizes',
+    'material-thicknesses',
+  ]) {
+    void qc.invalidateQueries({ queryKey: [key] });
+  }
 }
 
 /**
@@ -228,22 +248,7 @@ export function NewTemplatePanel({
         measurementType: category?.defaultMeasurementType,
       }),
     onSuccess: (res) => {
-      // Yeni tür listeye HEMEN eklenir (form onu hemen seçebilsin); ardından
-      // sunucudan tazelenir.
-      qc.setQueryData<MaterialTemplate[]>(['material-templates'], (old) =>
-        old && !old.some((t) => t.id === res.template.id) ? [...old, res.template] : old,
-      );
-      // Yeni açılan katalog kayıtları ve tür listeleri tazelensin.
-      for (const key of [
-        'material-templates',
-        'material-categories',
-        'material-brands',
-        'material-colors',
-        'material-sizes',
-        'material-thicknesses',
-      ]) {
-        qc.invalidateQueries({ queryKey: [key] });
-      }
+      applyEnsuredTemplate(qc, res);
       onCreated(res);
     },
   });

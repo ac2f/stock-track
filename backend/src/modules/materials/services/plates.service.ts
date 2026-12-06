@@ -38,7 +38,6 @@ import { CustomersService } from "../../customers/services/customers.service";
 import { TransferOwnershipDto } from "../dto/transfer-ownership.dto";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { foldTr, sqlFold } from "../../../common/utils/search.util";
-import { customPlateName, derivePlateName } from "../plate-name.util";
 import { allocatePlateSkus } from "../plate-sku.util";
 
 @Injectable()
@@ -166,15 +165,6 @@ export class PlatesService {
     }
 
     const addedAt = dto.addedAt ?? ShopContext.now().toISOString().slice(0, 10);
-    const customName = customPlateName(
-      dto.name,
-      derivePlateName(
-        { brand: brand?.name, color: color?.name, colorCode: color?.code, thicknessMm: thicknessMm, sizeId: size?.id ?? null },
-        size,
-      ),
-      template.category?.name,
-    );
-
     const initialQty = dto.quantityInStock ?? 0;
     // TABAKA (AREA): bir kayıt = bir fiziksel tabaka (kesimler kaydın en/boyunu
     // düşürür). "5 adet" girilirse 5 AYRI tabaka kaydı açılır; yoksa tek satış
@@ -200,8 +190,6 @@ export class PlatesService {
           templateId: template.id,
           measurementType,
           unitOfMeasure,
-          // Ad saklanmaz: yalnız elle yazılmışsa (türetilmiş addan farklıysa) yazılır; gerisi okurken üretilir.
-          customName: customName,
           sku: plateSku,
           brand: brand?.name,
           brandId: brand?.id ?? null,
@@ -369,7 +357,6 @@ export class PlatesService {
       qb.andWhere(
         new Brackets((w) => {
           for (const col of [
-            "name",
             "sku",
             "color_code",
             "brand",
@@ -411,12 +398,11 @@ export class PlatesService {
       );
     });
 
-    // Sıra: tür → marka → renk → kalınlık → elle yazılmış ad (eski sıra, ad bu alanlarla başladığı için aynıdır).
+    // Sıra: tür → marka → renk → kalınlık (ad bu alanlardan üretilir).
     qb.orderBy("category.name", "ASC")
       .addOrderBy("plate.brand", "ASC")
       .addOrderBy("plate.color", "ASC")
       .addOrderBy("plate.thicknessMm", "ASC")
-      .addOrderBy("plate.customName", "ASC")
       .addOrderBy("plate.id", "ASC")
       .skip(query.skip)
       .take(query.limit);
@@ -600,12 +586,9 @@ export class PlatesService {
 
   async update(id: string, dto: UpdatePlateDto): Promise<MaterialPlate> {
     const plate = await this.findOne(id);
-    const { attributes, name, ...rest } = dto;
+    // Ad elle verilmez (kalemin alanlarından üretilir): eski istemcinin yolladığı `name` yok sayılır.
+    const { attributes, name: _name, ...rest } = dto;
     Object.assign(plate, rest);
-    // Ad: türetilmiş adın aynısı geri gelirse (düzenleme formu görünen adı olduğu gibi yollar) saklanmaz.
-    if (name !== undefined) {
-      plate.customName = customPlateName(name, derivePlateName(plate), plate.template?.category?.name);
-    }
     if (attributes) {
       plate.attributes = { ...plate.attributes, ...attributes };
     }

@@ -28,6 +28,7 @@ import { FacetChips, useFacets } from '../../components/ui/FacetChips';
 import {
   duplicateTemplateGroups,
   TEMPLATE_FACETS,
+  templateNamePreview,
   templateKey,
   templateSearchText,
 } from '../../lib/catalogKey';
@@ -77,25 +78,6 @@ function groupByCategory<T extends { category?: { name?: string } }>(
     else map.set(key, [t]);
   }
   return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'));
-}
-
-/**
- * Tür Marka[Renk Kod] Kalınlıkxenxboy kalıbında otomatik ad üretir; eksik
- * kısımlar "—" ile gösterilir. #1 Başa kategori (tür) adı eklenir.
- */
-function buildCatalogName(
-  type: string | undefined,
-  brand: { name: string } | undefined,
-  color: { name: string; code?: string } | undefined,
-  size: { widthMm: number; heightMm: number } | undefined,
-  thickness: { valueMm: number } | undefined,
-): string {
-  const typePart = type?.trim() ? `${type.trim()} ` : '';
-  const brandPart = brand?.name ?? '—';
-  const colorPart = color ? (color.code ? `${color.name} ${color.code}` : color.name) : '—';
-  const thicknessPart = thickness?.valueMm ?? '—';
-  const sizePart = size ? `${size.widthMm}x${size.heightMm}` : '—x—';
-  return `${typePart}${brandPart}[${colorPart}] ${thicknessPart}x${sizePart}`;
 }
 
 /**
@@ -165,7 +147,6 @@ export function MaterialTemplatesPage({
   const [prefillNote, setPrefillNote] = useState<string[]>([]);
   const formRef = useRef<HTMLDivElement>(null);
   const formOpen = !!form;
-  const [nameTouched, setNameTouched] = useState(false);
   const [newBrandName, setNewBrandName] = useState('');
   const [newColorName, setNewColorName] = useState('');
   const [newColorCode, setNewColorCode] = useState('');
@@ -204,34 +185,9 @@ export function MaterialTemplatesPage({
     enabled: !!categoryId,
   });
 
-  /** Marka/renk/ebat/kalınlık seçimlerini forma uygular; isim elle değiştirilmediyse otomatik üretir. */
-  // `known`: az önce eklenen kayıt (liste henüz tazelenmediği için ad
-  // üretiminde ondan okunur; yoksa ad "—" ile kalıyordu).
-  const patchCatalog = (
-    patch: Partial<MaterialTemplateInput>,
-    known: {
-      brand?: { id: string; name: string };
-      color?: { id: string; name: string; code?: string };
-      size?: { id: string; widthMm: number; heightMm: number };
-      thickness?: { id: string; valueMm: number };
-    } = {},
-  ) => {
-    setForm((f) => {
-      if (!f) return f;
-      const next = { ...f, ...patch };
-      if (nameTouched) return next;
-      const pick = <T extends { id: string }>(k: T | undefined, list: T[] | undefined, id?: string | null) =>
-        k && k.id === id ? k : list?.find((x) => x.id === id);
-      const cat = categories?.find((c) => c.id === next.categoryId);
-      const brand = pick(known.brand, brands, next.defaultBrandId);
-      const color = pick(known.color, colors, next.defaultColorId);
-      const size = pick(known.size, sizes, next.defaultSizeId);
-      const thickness = pick(known.thickness, thicknesses, next.defaultThicknessId);
-      return {
-        ...next,
-        name: buildCatalogName(cat?.name, brand, color, size, thickness),
-      };
-    });
+  /** Marka/renk/ebat/kalınlık seçimlerini forma uygular (ad elle yazılmaz; sunucu özelliklerden üretir). */
+  const patchCatalog = (patch: Partial<MaterialTemplateInput>, _known?: unknown) => {
+    setForm((f) => (f ? { ...f, ...patch } : f));
   };
 
   // Stok listesi ve seçiciler kalemin ürün türünü (ad/tür/ebat) gösterir.
@@ -378,7 +334,6 @@ export function MaterialTemplatesPage({
     if (categoryFilter) return openCreateFor(categoryFilter);
     setEditingId(null);
     setForm(EMPTY);
-    setNameTouched(false);
     setPrefill(null);
     setPrefillNote([]);
   };
@@ -388,7 +343,6 @@ export function MaterialTemplatesPage({
   const openCreateFor = (catId: string, query = '') => {
     const cat = categories?.find((c) => c.id === catId);
     setEditingId(null);
-    setNameTouched(false);
     setPrefillNote([]);
     setForm({
       ...EMPTY,
@@ -595,7 +549,6 @@ export function MaterialTemplatesPage({
                 value={form.categoryId}
                 onChange={(e) => {
                   const cat = categories?.find((c) => c.id === e.target.value);
-                  setNameTouched(false);
                   setForm({
                     ...form,
                     categoryId: e.target.value,
@@ -605,8 +558,6 @@ export function MaterialTemplatesPage({
                     defaultColorId: undefined,
                     defaultSizeId: undefined,
                     defaultThicknessId: undefined,
-                    // #1 Ad kategori (tür) adıyla başlasın; kullanıcı elle değiştirebilir.
-                    name: cat?.name ? `${cat.name} ` : '',
                   });
                 }}
               >
@@ -637,23 +588,19 @@ export function MaterialTemplatesPage({
                 ))}
               </select>
             </label>
-            <label className="block min-w-0 sm:col-span-2">
-              <span className="label">
-                Ad <span className="text-red-600">*</span>
-              </span>
-              <input
-                className="input"
-                placeholder="Ad (örn. Alüminyum Kompozit 3mm)"
-                value={form.name}
-                onChange={(e) => {
-                  setNameTouched(true);
-                  setForm({ ...form, name: e.target.value });
-                }}
-              />
-              <span className="mt-1 block text-xs text-slate-400">
-                Marka/renk/ebat/kalınlık seçtikçe otomatik oluşur; elle değiştirebilirsiniz.
-              </span>
-            </label>
+            <p className="text-xs text-slate-500 sm:col-span-2">
+              Ad (otomatik, özelliklerden):{' '}
+              <b className="text-slate-700 dark:text-slate-200">
+                {templateNamePreview({
+                  category: categories?.find((c) => c.id === form.categoryId),
+                  brand: brands?.find((b) => b.id === form.defaultBrandId),
+                  color: colors?.find((c) => c.id === form.defaultColorId),
+                  thickness: thicknesses?.find((t) => t.id === form.defaultThicknessId),
+                  size: sizes?.find((z) => z.id === form.defaultSizeId),
+                  variant: form.defaultVariant,
+                })}
+              </b>
+            </p>
             <label className="block min-w-0 sm:col-span-2">
               <span className="label">Tür/Varyant</span>
               <input
@@ -1092,7 +1039,6 @@ export function MaterialTemplatesPage({
                 onClick={() => {
                   const t = duplicateOf;
                   setEditingId(t.id);
-                  setNameTouched(true);
                   setForm({
                     name: t.name,
                     categoryId: t.categoryId,
@@ -1115,7 +1061,6 @@ export function MaterialTemplatesPage({
             <button
               className="btn-primary"
               disabled={
-                !form.name.trim() ||
                 !form.categoryId ||
                 !!duplicateOf ||
                 createMut.isPending ||
@@ -1364,7 +1309,6 @@ export function MaterialTemplatesPage({
                         aria-label={`${title} düzenle`}
                         onClick={() => {
                           setEditingId(t.id);
-                          setNameTouched(true);
                           setForm({
                             name: t.name,
                             categoryId: t.categoryId,

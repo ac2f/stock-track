@@ -48,7 +48,7 @@ export class EnsureTemplateDto {
   @IsString()
   variant?: string;
 
-  /** Türün adı; verilmezse özelliklerden türetilir. */
+  /** Eski istemciler için kabul edilir ama YOK SAYILIR: türün adı özelliklerden üretilir. */
   @IsOptional()
   @IsString()
   templateName?: string;

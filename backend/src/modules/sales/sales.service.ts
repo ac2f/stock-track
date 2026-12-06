@@ -715,8 +715,9 @@ export class SalesService {
       const saving = discount ? ` · piyasadan %${discount} uygun` : '';
       const baseName = plate?.name ?? (item.itemName?.trim() || 'Malzeme');
       // Malzeme TÜRÜ (Pleksi/Kompozit…) ekstrede görünsün.
-      const type = plate?.template?.category?.name;
-      const name = type ? `${type} ${baseName}` : baseName;
+      const type = plate?.template?.category?.name?.trim();
+      // (Kalemin adı zaten türle başlar; basit katalog kipinde adın kendisi türdür: iki kez yazılmaz.)
+      const name = type && !baseName.startsWith(type) ? `${type} ${baseName}` : baseName;
       const unit =
         plate?.measurementType ?? item.billingUnit ?? MeasurementType.PIECE;
       const widthMm = item.widthMm ?? plate?.widthMm ?? null;

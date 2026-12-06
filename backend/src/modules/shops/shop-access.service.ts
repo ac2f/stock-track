@@ -18,6 +18,7 @@ import { CacheGroup, GLOBAL_SCOPE } from '../../common/cache/cache.groups';
 import { CacheService } from '../../common/cache/cache.service';
 import { ShopMember } from './entities/shop-member.entity';
 import { Shop, ShopStatus } from './entities/shop.entity';
+import { CatalogMode, normalizeCatalogMode, rememberCatalogMode } from '../../common/shop/catalog-mode';
 
 /** Bir kullanıcının bir dükkândaki çözülmüş erişimi. */
 export interface ShopAccessInfo {
@@ -36,6 +37,8 @@ export interface ShopAccessInfo {
   permissions: ShopPermissions;
   /** Sistem sahibinin bu işletmeye açtığı özellikler (sistem sahibi için hepsi açık). */
   features: ShopFeatures;
+  /** Katalog kipi: basit (yalnız tür) ya da ayrıntılı (bkz. common/shop/catalog-mode.ts). */
+  catalogMode: CatalogMode;
 }
 
 /** Kiralama bitiş günü (dahil) geçti mi? Boş = süresiz. */
@@ -62,6 +65,7 @@ export interface ShopSummary {
   isAdmin: boolean;
   permissions: ShopPermissions;
   features: ShopFeatures;
+  catalogMode: CatalogMode;
 }
 
 /**
@@ -99,6 +103,12 @@ export class ShopAccessService {
       300,
       () => this.resolveUncached(actor, shopId),
     );
+    // Ad üreten (eşzamanlı) kod kipi bellekten okur: her istekte tazelenir (kip değişince erişim önbelleği
+    // silinir). Kip değiştiyse dükkânın önbellekteki yanıtları eski adları taşır: hepsi silinir. (Yerel
+    // sunucuda eşitlemeyle gelen kip değişikliği de böyle yakalanır.)
+    if (rememberCatalogMode(info.shopId, info.catalogMode)) {
+      await this.cache.invalidateMany(Object.values(CacheGroup).map((g) => [info.shopId, g] as const));
+    }
     // "Süresi doldu mu" günün saatine bağlıdır: önbellekte değil, her istekte hesaplanır.
     return { ...info, expired: isExpired(info.subscriptionUntil) };
   }
@@ -153,6 +163,7 @@ export class ShopAccessService {
         permissions: fullPermissions(),
         // Sistem sahibi her özelliği kullanabilir; işletmeye ne açıldığını Platform ekranında görür.
         features: allFeatures(),
+        catalogMode: normalizeCatalogMode(s.catalogMode),
       }));
     }
     const rows = await this.members.find({
@@ -173,6 +184,7 @@ export class ShopAccessService {
         isAdmin: m.isAdmin,
         permissions: normalizePermissions(m.permissions),
         features: resolveFeatures(m.shop!.features),
+        catalogMode: normalizeCatalogMode(m.shop!.catalogMode),
       }));
   }
 
@@ -223,6 +235,7 @@ export class ShopAccessService {
       isAdmin,
       permissions,
       features: isOwner ? allFeatures() : resolveFeatures(shop.features),
+      catalogMode: normalizeCatalogMode(shop.catalogMode),
     };
   }
 }

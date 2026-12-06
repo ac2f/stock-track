@@ -25,6 +25,6 @@ export class BusinessProfileController {
 
   @Patch()
   update(@CurrentShop() shop: ShopAccessInfo, @Body() dto: UpdateBusinessProfileDto) {
-    return this.profile.update(shop.shopId, dto);
+    return this.profile.update(shop.shopId, dto, shop.isAdmin || shop.isOwner);
   }
 }
