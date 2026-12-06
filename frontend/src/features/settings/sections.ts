@@ -10,6 +10,7 @@ export type SectionId =
   | 'isletme'
   | 'gorunum'
   | 'fiyatlandirma'
+  | 'mali'
   | 'corel'
   | 'yerel-sunucu'
   | 'katalog'
@@ -62,6 +63,14 @@ export const SECTIONS: SectionMeta[] = [
     description: 'Tek menüden birim fiyatlar: metre, m², süre ve adet; malzeme satış kârı ve komisyon.',
     keywords:
       'fiyat ücret birim metre m2 metrekare süre saatlik dakika adet kâr kar yüzde marj markup konsinye komisyon perakende kesim işçilik asgari',
+  },
+  {
+    id: 'mali',
+    icon: '🧾',
+    title: 'Mali belgeler (KDV ve vade)',
+    short: 'KDV / Vade',
+    description: 'KDV ve tevkifat, varsayılan KDV oranı, fiyatların KDV hariç/dahil girilmesi ve varsayılan ödeme koşulu.',
+    keywords: 'kdv vergi tevkifat oran yüzde hariç dahil fatura vade ödeme koşulu gün matrah',
   },
   {
     id: 'corel',

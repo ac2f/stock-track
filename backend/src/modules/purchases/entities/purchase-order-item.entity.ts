@@ -44,4 +44,20 @@ export class PurchaseOrderItem extends ShopScopedEntity {
 
   @Column({ name: 'height_mm', type: 'numeric', precision: 10, scale: 2, nullable: true })
   heightMm?: number | null;
+
+  // ── KDV (işletmede KDV açıksa dolar; kapalıyken boş/0 kalır) ──
+  /** KDV oranı (yüzde). Boş: KDV uygulanmamış kalem. */
+  @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })
+  vatRate?: number | null;
+
+  /** Tevkifat payı (n/10); 0 = yok. */
+  @Column({ name: 'withholding_tenths', type: 'smallint', default: 0 })
+  withholdingTenths: number;
+
+  /** Matrah (KDV hariç, iskonto düşülmüş) ve KDV tutarı (kalem başına yuvarlanmış). */
+  @Column({ name: 'net_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  netAmount?: number | null;
+
+  @Column({ name: 'vat_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  vatAmount?: number | null;
 }

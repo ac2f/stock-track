@@ -190,6 +190,27 @@ export async function updatePricingSettings(
   return data;
 }
 
+// ── Mali belgeler (KDV, vade) ───────────────────────────────────────────
+export interface FinanceSettings {
+  /** KDV açık mı? Kapalıyken bütün belgeler ve toplamlar eskisi gibidir. */
+  vatEnabled: boolean;
+  /** Kalemde oran verilmezse uygulanan KDV oranı (yüzde). */
+  vatDefaultRate: number;
+  vatPriceMode: 'excluded' | 'included';
+  /** Müşteride ve belgede vade verilmezse varsayılan ödeme koşulu (gün). */
+  defaultPaymentTermDays: number;
+}
+
+export async function fetchFinanceSettings(): Promise<FinanceSettings> {
+  const { data } = await api.get<FinanceSettings>('/settings/finance');
+  return data;
+}
+
+export async function updateFinanceSettings(input: Partial<FinanceSettings>): Promise<FinanceSettings> {
+  const { data } = await api.put<FinanceSettings>('/settings/finance', input);
+  return data;
+}
+
 // ── Görünüm tercihleri ──────────────────────────────────────────────────
 export interface DisplaySettings {
   /**

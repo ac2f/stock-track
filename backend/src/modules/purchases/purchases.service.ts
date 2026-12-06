@@ -15,6 +15,8 @@ import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchaseDto } from './dto/query-purchase.dto';
 import { ShopContext } from '../../common/shop/shop-context';
+import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
+import { DOC_KINDS } from '../fiscal/doc-number';
 
 @Injectable()
 export class PurchasesService {
@@ -26,6 +28,7 @@ export class PurchasesService {
     private readonly platesService: PlatesService,
     private readonly warehousesService: WarehousesService,
     private readonly dataSource: DataSource,
+    private readonly fiscal: FiscalService,
     configService: ConfigService,
   ) {
     this.defaultWarehouseCode =
@@ -98,20 +101,48 @@ export class PurchasesService {
         }),
       );
 
-      const totalAmount = roundMoney(
-        items.reduce((sum, it) => sum + Number(it.lineTotal), 0),
+      // KDV kapalıysa `vat` null: toplam eskisi gibi kalem toplamıdır (docs/MALI.md).
+      const vat = await this.fiscal.computeVat(
+        dto.vatMode,
+        dto.items.map((it, i) => ({
+          amount: Number(items[i].lineTotal),
+          vatRate: it.vatRate,
+          withholdingTenths: it.withholdingTenths,
+        })),
+        0,
+        manager,
       );
+      if (vat) {
+        items.forEach((it, i) => {
+          it.vatRate = vat.lines[i].vatRate;
+          it.withholdingTenths = vat.lines[i].withholdingTenths;
+          it.netAmount = vat.lines[i].net;
+          it.vatAmount = vat.lines[i].vat;
+        });
+      }
+      const totalAmount = vat
+        ? vat.grandTotal
+        : roundMoney(items.reduce((sum, it) => sum + Number(it.lineTotal), 0));
+      const purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : ShopContext.now();
+      const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, undefined, manager);
 
       const order = manager.create(PurchaseOrder, {
         supplierId: dto.supplierId,
         vehicleId: dto.vehicleId,
         warehouseId: warehouse.id,
         purchasedById,
-        purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : ShopContext.now(),
+        purchaseDate,
         currency: dto.currency ?? 'TRY',
         note: dto.note,
         totalAmount,
         items,
+        vatMode: vat ? vat.mode : 'none',
+        netTotal: vat ? vat.netTotal : 0,
+        vatTotal: vat ? vat.vatTotal : 0,
+        withholdingTotal: vat ? vat.withholdingTotal : 0,
+        paymentTermDays: termDays,
+        dueDate: dueDateOf(purchaseDate, termDays),
+        docNo: await this.fiscal.nextDocNo(manager, DOC_KINDS.purchase, purchaseDate),
       });
 
       const saved = await manager.save(order);

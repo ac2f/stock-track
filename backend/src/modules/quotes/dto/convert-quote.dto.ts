@@ -11,4 +11,10 @@ export class ConvertQuoteDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   completeProcessing?: boolean = false;
+
+  /** Müşterinin kredi limiti aşılsa da dönüştür (yalnız işletme yöneticisi/sahibi için geçerli). */
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  creditOverride?: boolean;
 }

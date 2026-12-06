@@ -34,6 +34,10 @@ export interface CreateCustomerInput {
   address?: string;
   taxNumber?: string;
   openingBalance?: number;
+  /** Varsayılan ödeme koşulu (gün); null = işletme varsayılanı. */
+  paymentTermDays?: number | null;
+  /** Kredi limiti; null = sınırsız. */
+  creditLimit?: number | null;
 }
 
 export async function createCustomer(

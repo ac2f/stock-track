@@ -27,6 +27,8 @@ import { ExpensesModule } from './modules/expenses/expenses.module';
 import { ServiceCatalogModule } from './modules/service-catalog/service-catalog.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { FiscalModule } from './modules/fiscal/fiscal.module';
+import { EInvoiceModule } from './modules/einvoice/einvoice.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { BackupsModule } from './modules/backups/backups.module';
@@ -96,6 +98,8 @@ import { HealthController } from './health.controller';
     ExpensesModule,
     DocumentsModule,
     SettingsModule,
+    FiscalModule,
+    EInvoiceModule,
     PortalModule,
     NotificationsModule,
     BackupsModule,

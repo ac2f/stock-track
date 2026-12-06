@@ -8,6 +8,9 @@ import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.e
 import { computeQuantityValue } from '../../processing/processing-calc.util';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { QuoteItem } from '../../quotes/entities/quote-item.entity';
+import { Quote } from '../../quotes/entities/quote.entity';
+import { vatBreakdownOf } from '../../../common/money/vat-doc';
+import { hasVat, vatFootRows } from './vat-rows';
 
 const STATUS_LABELS: Record<QuoteStatus, string> = {
   [QuoteStatus.DRAFT]: 'Taslak',
@@ -88,6 +91,10 @@ export class QuoteDocumentService {
       customerCompany: esc(c?.companyName ?? ''),
       customerPhone: esc(c?.phone ?? ''),
       rows,
+      vatRows: this.vatRows(q),
+      termLine: q.paymentTermDays
+        ? `<div class="muted">Ödeme koşulu: ${q.paymentTermDays} gün vade</div>`
+        : '',
       subtotal: this.money.format(Number(q.subtotal)),
       total: this.money.format(Number(q.total)),
       currency: esc(q.currency),
@@ -125,12 +132,32 @@ export class QuoteDocumentService {
     if (Number(q.discountAmount) > 0) {
       lines.push(['', 'Indirim', q.discountLabel ?? 'Kombinasyon indirimi', '', '', '', -Number(q.discountAmount), q.currency]);
     }
+    if (hasVat(q)) {
+      lines.push(['', 'Matrah', '', '', '', '', Number(q.netTotal), q.currency]);
+      for (const b of vatBreakdownOf(q.items ?? [])) {
+        lines.push(['', 'KDV', `%${b.vatRate}`, '', '', '', b.vat, q.currency]);
+      }
+      if (Number(q.withholdingTotal) > 0) {
+        lines.push(['', 'Tevkifat', '', '', '', '', -Number(q.withholdingTotal), q.currency]);
+      }
+    }
     lines.push(['', '', '', '', '', '', Number(q.total), q.currency]);
     // UTF-8 BOM → Excel Türkçe karakterleri doğru gösterir.
     return (
       '﻿' +
       [header, ...lines].map((r) => r.map(csvCell).join(';')).join('\r\n')
     );
+  }
+
+  /** KDV dökümü satırları (KDV kapalıysa boş: belge eski biçimiyle basılır). */
+  private vatRows(q: Quote): string {
+    const tr = (label: string, value: string) =>
+      `<tr><td colspan="5" class="num muted">${esc(label)}</td><td class="num">${value} ${esc(q.currency)}</td></tr>`;
+    const rows = vatFootRows(q, (n) => this.money.format(n)).map(([l, v]) => tr(l, v));
+    if (rows.length && Number(q.withholdingTotal) > 0) {
+      rows.push(tr('Ödenecek tutar', this.money.format(Number(q.total) - Number(q.withholdingTotal))));
+    }
+    return rows.join('');
   }
 
   private row(it: QuoteItem, index: number): string {

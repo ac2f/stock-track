@@ -172,4 +172,29 @@ export class Quote extends ShopScopedEntity {
     eager: true,
   })
   items: QuoteItem[];
+
+  // ── KDV (docs/MALI.md) ──
+  /** Fiyat biçimi: 'none' (KDV yok, eski davranış) | 'excluded' (KDV hariç) | 'included' (KDV dahil). */
+  @Column({ name: 'vat_mode', type: 'varchar', length: 10, default: 'none' })
+  vatMode: string;
+
+  /** Matrah toplamı (yalnız vatMode != 'none' iken dolu). */
+  @Column({ name: 'net_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  netTotal: number;
+
+  @Column({ name: 'vat_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  vatTotal: number;
+
+  /** Tevkifat toplamı; müşteriden alınacak = genel toplam − tevkifat. */
+  @Column({ name: 'withholding_total', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  withholdingTotal: number;
+
+  // ── Vade / ödeme koşulu ──
+  /** Ödeme koşulu (gün); 0 = peşin. */
+  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
+  paymentTermDays?: number | null;
+
+  /** Vade tarihi = belge tarihi + ödeme koşulu (boşsa vadesiz). */
+  @Column({ name: 'due_date', type: 'date', nullable: true })
+  dueDate?: string | null;
 }

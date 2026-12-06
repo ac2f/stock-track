@@ -44,6 +44,10 @@ export interface CreateQuoteInput {
   skipFolders?: boolean;
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın. */
   discountOff?: boolean;
+  /** Fiyatlar KDV hariç mi dahil mi ('none': bu belgede KDV yok); boşsa işletme ayarı. */
+  vatMode?: 'none' | 'excluded' | 'included';
+  /** Ödeme koşulu (gün); boşsa müşteri/işletme varsayılanı. */
+  paymentTermDays?: number;
   /**
    * Kaydederken tek adımda ilerlet: 'convert' kabul + satış/işlemeye dönüştür,
    * 'complete' bunlara ek olarak işlemeleri kalem tarihleriyle tamamla.
@@ -76,13 +80,14 @@ export async function setQuoteStatus(
 
 export async function convertQuote(
   id: string,
-  opts: { completeProcessing?: boolean } = {},
+  opts: { completeProcessing?: boolean; creditOverride?: boolean } = {},
 ): Promise<{ saleId?: string; processingJobIds: string[] }> {
   const { data } = await api.post<{
     saleId?: string;
     processingJobIds: string[];
   }>(`/quotes/${id}/convert`, {
     completeProcessing: opts.completeProcessing ?? false,
+    creditOverride: opts.creditOverride || undefined,
   });
   return data;
 }

@@ -62,7 +62,7 @@
           <div class="muted">No: {{quoteNo}}</div>
           <div class="muted">Tarih: {{date}}</div>
           <div class="muted">Geçerlilik: {{validUntil}}</div>
-          <div class="muted">Durum: {{statusLabel}}</div>
+          <div class="muted">Durum: {{statusLabel}}</div>{{termLine}}
         </div>
       </div>
 
@@ -93,7 +93,7 @@
           <tr>
             <td colspan="5" class="num muted">Ara Toplam</td>
             <td class="num">{{subtotal}} {{currency}}</td>
-          </tr>
+          </tr>{{vatRows}}
           <tr class="total-row">
             <td colspan="5" class="num">Genel Toplam</td>
             <td class="num">{{total}} {{currency}}</td>

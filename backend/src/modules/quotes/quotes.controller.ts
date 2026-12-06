@@ -17,6 +17,8 @@ import { ConvertQuoteDto } from './dto/convert-quote.dto';
 import { QueryQuoteDto } from './dto/query-quote.dto';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto';
 import { QuotesService } from './services/quotes.service';
+import { CurrentShop } from '../../common/decorators/current-shop.decorator';
+import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.decorator';
 
 @ApiTags('quotes')
@@ -63,9 +65,11 @@ export class QuotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
     @Body() dto: ConvertQuoteDto,
+    @CurrentShop() shop: ShopAccessInfo,
   ) {
     return this.quotesService.convert(id, userId, {
       completeProcessing: dto.completeProcessing ?? false,
+      credit: { canOverride: shop.isOwner || shop.isAdmin, override: dto.creditOverride },
     });
   }
 

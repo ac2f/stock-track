@@ -22,6 +22,8 @@ import {
 } from '../../../common/dto/paginated-result';
 import { roundMoney } from '../../../common/utils/area.util';
 import { lineTotalOf } from '../../sales/sale-calc.util';
+import { FiscalService, dueDateOf } from '../../fiscal/fiscal.service';
+import { allocateDocNo, DOC_KINDS } from '../../fiscal/doc-number';
 import {
   billedMinutes,
   computeQuantityValue,
@@ -95,6 +97,7 @@ export class QuotesService {
     private readonly services: ServiceCatalogService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
+    private readonly fiscal: FiscalService,
     configService: ConfigService,
   ) {
     this.defaultCurrency =
@@ -136,13 +139,16 @@ export class QuotesService {
   async create(dto: CreateQuoteDto, userId?: string): Promise<QuoteWithConversion> {
     // (yeni malzeme stoğa burada DEĞİL, teklif kabul edilince girer: materializePending)
     const built = await this.buildQuoteData(dto);
-    const quote = this.quotesRepo.create({
-      ...built.fields,
-      quoteNo: await this.nextQuoteNo(),
-      status: QuoteStatus.DRAFT,
-      items: built.items,
+    // Numara sayacı kayıtla AYNI transaction'dadır: eşzamanlı iki teklif aynı numarayı alamaz.
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const quote = manager.create(Quote, {
+        ...built.fields,
+        quoteNo: await allocateDocNo(manager, DOC_KINDS.quote, built.fields.quoteDate ?? undefined),
+        status: QuoteStatus.DRAFT,
+        items: built.items,
+      });
+      return manager.save(quote);
     });
-    const saved = await this.quotesRepo.save(quote);
     return this.finalizeIfAsked(saved, dto, userId);
   }
 
@@ -393,7 +399,7 @@ export class QuotesService {
   convert(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean } = {},
+    opts: { completeProcessing?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     // (durum kilit alındıktan sonra okunur: ikinci istek "zaten dönüştürülmüş" görür)
     return this.withQuoteLock(id, () => this.convertLocked(id, soldById, opts));
@@ -402,7 +408,7 @@ export class QuotesService {
   private async convertLocked(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean } = {},
+    opts: { completeProcessing?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     const quote = await this.findOne(id);
     if (quote.status === QuoteStatus.CONVERTED) {
@@ -482,6 +488,10 @@ export class QuotesService {
           ownerCustomerId: quote.ownerCustomerId ?? undefined,
           warehouseId: quote.warehouseId ?? undefined,
           currency: quote.currency,
+          // Teklifteki KDV biçimi satışa aynen taşınır ('none' = KDV yok; ayar sonradan açılsa da eklenmez).
+          vatMode: quote.vatMode === 'included' || quote.vatMode === 'excluded' ? quote.vatMode : 'none',
+          paymentTermDays: quote.paymentTermDays ?? undefined,
+          creditOverride: opts.credit?.override,
           // Kalem tarihi yoksa geriye dönük girilen teklif tarihi geçerlidir.
           saleDate: saleLineDate
             ? new Date(saleLineDate).toISOString()
@@ -499,6 +509,8 @@ export class QuotesService {
             billingUnit: l.plateId ? undefined : l.billingUnit ?? undefined,
             quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice),
+            vatRate: l.vatRate != null ? Number(l.vatRate) : undefined,
+            withholdingTenths: l.withholdingTenths || undefined,
             // Kalem notu → cari ekstrede satış açıklamasına eklenir.
             description: l.description ?? undefined,
             // Tabaka satışında kesilen ebat → kalan boy otomatik düşülsün.
@@ -521,6 +533,7 @@ export class QuotesService {
         // transaction'daki işleme kalemleri de kuyruğa düzgün eklensin.
         const s = await this.salesService.persist(manager, saleDto, soldById, {
           allowNegativeStock: true,
+          credit: opts.credit ? { canOverride: opts.credit.canOverride } : undefined,
         });
         saleId = s.result.sale.id;
         events.push({ name: 'sale.created', payload: s.event });
@@ -681,7 +694,7 @@ export class QuotesService {
     fields: Partial<Quote>;
     items: QuoteItem[];
   }> {
-    await this.customersService.findOne(dto.buyerCustomerId);
+    const buyer = await this.customersService.findOne(dto.buyerCustomerId);
     if (dto.ownerCustomerId) {
       await this.customersService.findOne(dto.ownerCustomerId);
     }
@@ -785,7 +798,35 @@ export class QuotesService {
         ? bestBundle(await this.services.activeBundles(), items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: Number(i.lineTotal) })))
         : null;
     const discountAmount = discount?.amount ?? 0;
-    const total = roundMoney(subtotal - discountAmount);
+    // KDV: işletmede kapalıysa `vat` null ve toplam eskisi gibidir (docs/MALI.md). İndirim yalnız pakete
+    // giren hizmet kalemlerine paylaştırılır (dönüşümdeki paylaştırmayla aynı kural).
+    const bundleIds =
+      discountAmount > 0 && discount?.bundle.id
+        ? await this.services.bundleTypeIds(discount.bundle.id)
+        : null;
+    const vat = await this.fiscal.computeVat(
+      dto.vatMode,
+      items.map((it, i) => ({
+        amount: Number(it.lineTotal),
+        vatRate: dto.items[i].vatRate,
+        withholdingTenths: dto.items[i].withholdingTenths,
+        discountable:
+          discountAmount > 0
+            ? !!it.serviceTypeId && (!bundleIds || bundleIds.includes(it.serviceTypeId))
+            : true,
+      })),
+      discountAmount,
+    );
+    if (vat) {
+      items.forEach((it, i) => {
+        it.vatRate = vat.lines[i].vatRate;
+        it.withholdingTenths = vat.lines[i].withholdingTenths;
+        it.netAmount = vat.lines[i].net;
+        it.vatAmount = vat.lines[i].vat;
+      });
+    }
+    const total = vat ? vat.grandTotal : roundMoney(subtotal - discountAmount);
+    const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, buyer.paymentTermDays);
     const conv = await this.currencyService.convert(
       total,
       currency,
@@ -814,6 +855,12 @@ export class QuotesService {
         discountLabel: discount ? bundleLabel(discount.bundle) : null,
         discountBundleId: discount?.bundle.id ?? null,
         discountOff: !!dto.discountOff,
+        vatMode: vat ? vat.mode : 'none',
+        netTotal: vat ? vat.netTotal : 0,
+        vatTotal: vat ? vat.vatTotal : 0,
+        withholdingTotal: vat ? vat.withholdingTotal : 0,
+        paymentTermDays: termDays,
+        dueDate: dueDateOf(dto.quoteDate ? new Date(dto.quoteDate) : ShopContext.now(), termDays),
       },
       items,
     };
@@ -859,30 +906,5 @@ export class QuotesService {
       lengthMeters: item.lengthMeters,
     });
     return roundMoney(quantityValue * item.unitPrice);
-  }
-
-  /** Yıllık sıralı teklif numarası (TKF-YYYY-NNNN). */
-  private async nextQuoteNo(): Promise<string> {
-    // Yerel sunucuda (çevrimdışı) verilen numara merkezde boşsa korunur:
-    // Corel klasörleri ve müşteriye verilen teklif aynı numarayla kalır.
-    const preferred = ShopContext.preferredDocNo('quotes');
-    if (preferred && /^TKF-\d{4}-\d{4,}$/.test(preferred)) {
-      const taken = await this.quotesRepo.count({ where: { quoteNo: preferred }, withDeleted: true });
-      if (!taken) return preferred;
-    }
-    const year = ShopContext.now().getFullYear();
-    const prefix = `TKF-${year}-`;
-    const last = await this.quotesRepo
-      .createQueryBuilder('q')
-      .withDeleted()
-      .where('q.quote_no LIKE :p', { p: `${prefix}%` })
-      .orderBy('q.quote_no', 'DESC')
-      .getOne();
-    let seq = 1;
-    if (last) {
-      const n = parseInt(last.quoteNo.slice(prefix.length), 10);
-      if (!Number.isNaN(n)) seq = n + 1;
-    }
-    return `${prefix}${String(seq).padStart(4, '0')}`;
   }
 }

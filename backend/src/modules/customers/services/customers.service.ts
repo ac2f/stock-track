@@ -88,6 +88,8 @@ export class CustomersService {
         email: dto.email,
         address: dto.address,
         taxNumber: dto.taxNumber,
+        paymentTermDays: dto.paymentTermDays ?? null,
+        creditLimit: dto.creditLimit ?? null,
         openingBalance: dto.openingBalance ?? 0,
         currentBalance: 0,
       });

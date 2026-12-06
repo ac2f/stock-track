@@ -3,16 +3,33 @@ import {
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 
 export class PurchaseItemDto {
+  // KDV oranı (yüzde); yalnız işletmede KDV açıkken kullanılır, verilmezse varsayılan oran.
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
+
+  // Tevkifat payı (n/10): 0–10.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  withholdingTenths?: number;
+
   @IsUUID()
   plateId: string;
 
@@ -37,6 +54,18 @@ export class PurchaseItemDto {
 }
 
 export class CreatePurchaseDto {
+  // Fiyatlar KDV hariç mi dahil mi (işletmede KDV açıkken; verilmezse işletme ayarı).
+  @IsOptional()
+  @IsIn(['excluded', 'included', 'none'])
+  vatMode?: 'excluded' | 'included' | 'none';
+
+  // Ödeme koşulu (gün); verilmezse işletme varsayılanı.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  paymentTermDays?: number;
+
   @IsUUID()
   supplierId: string;
 

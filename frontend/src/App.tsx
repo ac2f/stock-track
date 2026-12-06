@@ -25,6 +25,7 @@ const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'Porta
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
 const PaymentsPage = lazyPage(() => import('./features/payments/PaymentsPage'), 'PaymentsPage');
+const ChequesPage = lazyPage(() => import('./features/payments/ChequesPage'), 'ChequesPage');
 const BankReconciliationPage = lazyPage(
   () => import('./features/banking/BankReconciliationPage'),
   'BankReconciliationPage',
@@ -296,6 +297,14 @@ export default function App() {
           element={
             <Can module="payments" fallback={<NoAccess what="Ödemeler" />}>
               <PaymentsPage />
+            </Can>
+          }
+        />
+        <Route
+          path="/cheques"
+          element={
+            <Can module="payments" fallback={<NoAccess what="Çek / Senet" />}>
+              <ChequesPage />
             </Can>
           }
         />

@@ -25,6 +25,8 @@ import {
   type TelegramTopic,
   updateBusinessSettings,
   fetchDisplaySettings,
+  fetchFinanceSettings,
+  updateFinanceSettings,
   fetchPricingSettings,
   updateDisplaySettings,
   updatePricingSettings,
@@ -499,6 +501,7 @@ export function SettingsPage() {
 
         <DisplaySettingsCard />
         <PricingCard />
+        <FinanceCard />
         {/* Sistem sahibinin işletmeye açtığı hizmet: kapalıysa bölüm de, adı da görünmez. */}
         {hasFeature('corel') && <CorelIntegrationCard />}
         {isOwner && <ReplicaSection />}
@@ -593,6 +596,104 @@ function DisplaySettingsCard() {
         {mut.isError && (
           <p className="text-xs text-red-600">Ayar kaydedilemedi.</p>
         )}
+      </SubBox>
+    </SettingsSection>
+  );
+}
+
+/**
+ * 🧾 Mali belgeler — KDV varsayılan KAPALIDIR: kapalıyken teklif, satış ve satın alma toplamları ile
+ * belgeler eskisi gibidir. Açıldığında kalemlere KDV oranı (ve isteğe bağlı tevkifat) eklenir.
+ */
+function FinanceCard() {
+  const qc = useQueryClient();
+  const active = useSectionActive('mali');
+  const { data } = useQuery({ queryKey: ['settings', 'finance'], queryFn: fetchFinanceSettings, enabled: active });
+  const mut = useMutation({
+    mutationFn: updateFinanceSettings,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['settings', 'finance'] }),
+  });
+  const [rate, setRate] = useState('');
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    if (data) {
+      setRate(String(data.vatDefaultRate));
+      setTerm(String(data.defaultPaymentTermDays));
+    }
+  }, [data]);
+  const dirty = !!data && (Number(rate) !== data.vatDefaultRate || Number(term) !== data.defaultPaymentTermDays);
+
+  return (
+    <SettingsSection id="mali">
+      <SubBox>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 shrink-0"
+            checked={data?.vatEnabled === true}
+            disabled={!data || mut.isPending}
+            onChange={(e) => mut.mutate({ vatEnabled: e.target.checked })}
+          />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">KDV kullan</span>
+            <span className="mt-1 block text-xs text-slate-500">
+              Kapalıyken hiçbir belge değişmez (KDV satırı yok, toplamlar kalem toplamıdır). Açıkken teklif, satış
+              ve satın almada kalem başına KDV oranı seçilir; belgelerde matrah, KDV dökümü ve genel toplam görünür.
+              Mevcut kayıtlar olduğu gibi kalır.
+            </span>
+          </span>
+        </label>
+        {data?.vatEnabled && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Fiyatlar varsayılan olarak</span>
+              <select
+                className="input"
+                value={data.vatPriceMode}
+                disabled={mut.isPending}
+                onChange={(e) => mut.mutate({ vatPriceMode: e.target.value as 'excluded' | 'included' })}
+              >
+                <option value="excluded">KDV hariç girilir (KDV üstüne eklenir)</option>
+                <option value="included">KDV dahil girilir (KDV içinden ayrılır)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="label">Varsayılan KDV oranı (%)</span>
+              <select className="input" value={rate} onChange={(e) => setRate(e.target.value)}>
+                {[0, 1, 10, 20].map((r) => (
+                  <option key={r} value={r}>
+                    %{r}
+                  </option>
+                ))}
+                {![0, 1, 10, 20].includes(Number(rate)) && <option value={rate}>%{rate}</option>}
+              </select>
+            </label>
+          </div>
+        )}
+        <NumField
+          label="Varsayılan ödeme koşulu (gün)"
+          value={term}
+          onChange={setTerm}
+          step="1"
+          suffix="gün"
+          hint="Müşteride ve belgede vade yazılmamışsa kullanılır; 0 = peşin / vadesiz."
+        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            disabled={!dirty || mut.isPending}
+            onClick={() =>
+              mut.mutate({
+                vatDefaultRate: Number(rate),
+                defaultPaymentTermDays: Math.max(0, Math.round(Number(term) || 0)),
+              })
+            }
+          >
+            Kaydet
+          </button>
+          {mut.isError && <span className="text-xs text-red-600">Ayar kaydedilemedi.</span>}
+        </div>
       </SubBox>
     </SettingsSection>
   );

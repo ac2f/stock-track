@@ -37,6 +37,9 @@ import { SaleItem } from './entities/sale-item.entity';
 import { CreateSaleDto, SaleItemDto } from './dto/create-sale.dto';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { ShopContext } from '../../common/shop/shop-context';
+import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
+import { DOC_KINDS } from '../fiscal/doc-number';
+import { assertCreditLimit } from '../fiscal/credit-limit';
 
 export interface SaleResult {
   sale: Sale;
@@ -69,6 +72,7 @@ export class SalesService {
     private readonly accountService: CustomerAccountService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
+    private readonly fiscal: FiscalService,
     configService: ConfigService,
   ) {
     this.defaultCurrency =
@@ -84,9 +88,15 @@ export class SalesService {
    *  3) alıcıyı borçlandırır (DEBIT), üçüncü kişi sahibini alacaklandırır (CREDIT),
    *  4) baz para birimine çevirip cariye işler. İşletme kârı = satış − sahip payı.
    */
-  async create(dto: CreateSaleDto, soldById: string): Promise<SaleResult> {
+  async create(
+    dto: CreateSaleDto,
+    soldById: string,
+    opts: { canOverrideCredit?: boolean } = {},
+  ): Promise<SaleResult> {
     const { result, event } = await this.dataSource.transaction((manager) =>
-      this.persist(manager, dto, soldById),
+      this.persist(manager, dto, soldById, {
+        credit: { canOverride: !!opts.canOverrideCredit },
+      }),
     );
     this.eventEmitter.emit('sale.created', event);
     return result;
@@ -101,9 +111,10 @@ export class SalesService {
     manager: EntityManager,
     dto: CreateSaleDto,
     soldById: string,
-    opts: { allowNegativeStock?: boolean } = {},
+    // `credit`: kredi limiti denetimi istenirse (doğrudan satış, teklif dönüşümü); verilmezse denetlenmez.
+    opts: { allowNegativeStock?: boolean; credit?: { canOverride: boolean } } = {},
   ): Promise<{ result: SaleResult; event: SaleCreatedEvent }> {
-    await this.customersService.findOne(dto.buyerCustomerId);
+    const buyer = await this.customersService.findOne(dto.buyerCustomerId);
 
     const currency = (dto.currency ?? this.defaultCurrency).toUpperCase();
     const saleDate = dto.saleDate ? new Date(dto.saleDate) : ShopContext.now();
@@ -154,9 +165,22 @@ export class SalesService {
         item.plateId ? plateById.get(item.plateId) : undefined,
       ),
     );
-    const saleTotal = roundMoney(
-      computedItems.reduce((s, i) => s + i.lineTotal, 0),
+    // KDV: işletmede kapalıysa `vat` null ve toplam eskisi gibi kalem toplamıdır (docs/MALI.md).
+    const vat = await this.fiscal.computeVat(
+      dto.vatMode,
+      saleItems.map((it, idx) => ({
+        amount: computedItems[idx].lineTotal,
+        vatRate: it.vatRate,
+        withholdingTenths: it.withholdingTenths,
+      })),
+      0,
+      manager,
     );
+    // KDV açıkken satış toplamı genel toplamdır (matrah + KDV); cariye yazılan tutar tevkifat düşülmüş hâlidir.
+    const saleTotal = vat
+      ? vat.grandTotal
+      : roundMoney(computedItems.reduce((s, i) => s + i.lineTotal, 0));
+    const receivableTotal = vat ? vat.payableTotal : saleTotal;
     const ownerAmount = roundMoney(
       computedItems.reduce((s, i) => s + i.ownerAmount, 0),
     );
@@ -172,6 +196,11 @@ export class SalesService {
     );
     const baseSaleTotal = saleConv.amount;
     const exchangeRate = saleConv.rate;
+    // Alıcının borcuna yazılan baz tutar (tevkifat varsa genel toplamdan küçüktür).
+    const baseReceivable =
+      receivableTotal === saleTotal
+        ? baseSaleTotal
+        : (await this.currencyService.convert(receivableTotal, currency, base, saleDate)).amount;
     const baseOwnerAmount =
       ownerAmount > 0
         ? (await this.currencyService.convert(ownerAmount, currency, base, saleDate)).amount
@@ -185,6 +214,8 @@ export class SalesService {
         i.stockSource === SaleStockSource.BUSINESS ||
         i.stockSource === SaleStockSource.CONSIGNMENT_TRACKED,
     );
+
+    const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, buyer.paymentTermDays, manager);
 
     const warehouse = needsWarehouse
       ? dto.warehouseId
@@ -250,6 +281,10 @@ export class SalesService {
         widthMm: item.widthMm ?? plate?.widthMm ?? null,
         heightMm: item.heightMm ?? plate?.heightMm ?? null,
         lineTotal: computedItems[idx].lineTotal,
+        vatRate: vat ? vat.lines[idx].vatRate : null,
+        withholdingTenths: vat ? vat.lines[idx].withholdingTenths : 0,
+        netAmount: vat ? vat.lines[idx].net : null,
+        vatAmount: vat ? vat.lines[idx].vat : null,
         // Serbest kalemin stok kaynağı yoktur; plaka kaleminde verilmezse kendi stok.
         stockSource: adhoc ? null : item.stockSource ?? SaleStockSource.BUSINESS,
         ownerSettlement: item.ownerSettlement ?? null,
@@ -277,7 +312,21 @@ export class SalesService {
       baseOwnerAmount,
       note: dto.note,
       items,
+      vatMode: vat ? vat.mode : 'none',
+      netTotal: vat ? vat.netTotal : 0,
+      vatTotal: vat ? vat.vatTotal : 0,
+      withholdingTotal: vat ? vat.withholdingTotal : 0,
+      paymentTermDays: termDays,
+      dueDate: dueDateOf(saleDate, termDays),
+      // Numara kilitli sayaçtan, kayıttan hemen önce alınır (kilit en kısa süre tutulur).
+      docNo: await this.fiscal.nextDocNo(manager, DOC_KINDS.sale, saleDate),
     });
+    if (opts.credit) {
+      await assertCreditLimit(manager, dto.buyerCustomerId, baseReceivable, {
+        override: dto.creditOverride,
+        canOverride: opts.credit.canOverride,
+      });
+    }
     const savedSale = await manager.save(sale);
 
 
@@ -285,7 +334,7 @@ export class SalesService {
     // miktar/m², birim fiyat) ekle ki cari ekstrede satış detayı görünsün (#4).
     const buyerBalance = await this.accountService.applyDebit(manager, {
       customerId: dto.buyerCustomerId,
-      amount: baseSaleTotal,
+      amount: baseReceivable,
       sourceType: LedgerSourceType.SALE,
       sourceId: savedSale.id,
       description: this.saleDescription(
