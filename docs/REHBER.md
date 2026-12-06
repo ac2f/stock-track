@@ -25,7 +25,7 @@ gösterilir.
 8. [İşletmeler arası satış, işletme rehberi, müşteri ağı](#isletmeler-agi)
 9. [İnternet kesilince: çevrimdışı çalışma ve yerel sunucu](#cevrimdisi)
 10. [Telegram bildirimleri](#telegram)
-11. [Yakında gelecek özellikler](#yakinda)
+11. [Yeni özellikler ve yakında gelecekler](#yeni)
 12. [Sık sorulan sorular ve sorun giderme](#sss)
 
 ---
@@ -152,7 +152,7 @@ il/ilçe, iletişim, iş kolu ve makineleriniz. Neyin görüneceğini siz belirl
 **Depo:** Kayıtta bir varsayılan depo (*Merkez*) açılır; stok girerken depo seçilmezse buraya girer. Uygulamada
 yeni depo açma ekranı yoktur; birden çok deponuz gerekiyorsa sistem sahibine başvurun.
 
-> **Yakında:** işletme bilgisi ve logo değişikliklerinin sistem sahibinin onayına gitmesi ([Yakında](#yakinda)).
+> **Önemli:** işletme adı, unvan, adres, telefon, vergi no ve logo değişiklikleri hemen uygulanmaz; sistem sahibinin onayına gider ([Onay akışı](#yeni-onay)).
 
 <a id="katalog"></a>
 ### 3.4 Katalog: malzeme türleri ve ürün türleri
@@ -181,7 +181,7 @@ değiştirir.
 
 Kip değişince **veri silinmez**: ayrıntılıya dönünce marka, renk, kalınlık olduğu gibi görünür.
 
-> **Yakında:** ayrıntılı kipte katalog ekleme/silmenin sistem sahibinin onayına gitmesi ([Yakında](#yakinda)).
+> **Önemli:** *Ayrıntılı* kipte ürün/malzeme türü ekleme ve silme sistem sahibinin onayına gider; *Basit* kipte değişmez ([Onay akışı](#yeni-onay)).
 
 <a id="fiyatlandirma"></a>
 ### 3.5 Fiyatlandırma ayarları
@@ -273,7 +273,7 @@ kopyalayabilir) ve **Platform** ekranında işletmeleri onaylar, askıya alır, 
 (Corel, müşteri ağı, işletme rehberi, işletmeler arası satış) işletme işletme açıp kapatır.
 <!-- /göster -->
 
-> **Yakında:** paketler ve limitler (çalışan, cihaz ve şube sayısı) ile cihaz oturumları ([Yakında](#yakinda)).
+> **Paket ve limitler:** çalışan, cihaz ve şube sayınız paketinize bağlıdır; kalan haklar bu ekranda görünür ([Paketler ve limitler](#yeni-paketler)).
 
 ---
 
@@ -578,7 +578,9 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   fiyatı buna göre belirleyin; sistem ayrıca fire yüzdesi eklemez.
 
 <a id="ayni-tabaka"></a>
-> **Aynı tabaka hem satış hem işleme kaleminde:** satış kalemi stoktan seçildiğinde "işleme kalemi olarak da
+#### Aynı tabaka hem satış hem işleme kaleminde
+
+> Satış kalemi stoktan seçildiğinde "işleme kalemi olarak da
 > ekleyelim mi?" diye sorulur. **Evet** derseniz aynı tabaka iki kez düşer: satışta bir kez, iş tamamlanınca bir kez
 > daha. Malzemeyi satıp kesim ücretini ayrıca almak istiyorsanız kesimi **Hizmet kalemi** (ör. "Kesim", m² başına)
 > olarak ekleyin; tabaka yalnız satışta düşer. Müşterinin malını keserken ise yalnız **İşleme kalemi** kullanın.
@@ -797,7 +799,7 @@ salt okunurdur; müşteri bir şey değiştiremez.
 - **Yeni link üret** eskisini geçersiz kılar; **İptal et** erişimi tümüyle kapatır.
 - Teklifler portalda görünmez ([Müşteriye gönderme](#teklif-gonderme)).
 
-> **Yakında:** sektör dışı müşterilerin kendi hesabıyla kaydolup teklif talebi göndermesi ([Yakında](#yakinda)).
+> **Müşteri hesabı:** müşteriniz kendi hesabıyla kaydolup size **teklif talebi** gönderebilir ([Müşteri hesabı ve teklif talebi](#yeni-musteri-kaydi)).
 
 ---
 
@@ -969,32 +971,91 @@ kesilip gelince haber verir.
 
 ---
 
-<a id="yakinda"></a>
-## 11. Yakında gelecek özellikler
+<a id="yeni"></a>
+## 11. Yeni özellikler ve yakında gelecekler
 
-Aşağıdaki özellikler hazırlanıyor; kullanıma açıldıklarında bu bölümler ayrıntılarıyla doldurulacak.
+<a id="yeni-paketler"></a>
+### 11.1 Paketler ve limitler
 
-<a id="yakinda-paketler"></a>
-### 11.1 Paketler ve limitler (yeni)
+Sistem sahibi işletmenize bir **paket** atar. Paket üç hakkı belirler: **çalışan**, **cihaz** ve **şube** sayısı.
+Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı haklar: 1 şube, 1 çalışan, 2 cihazdır.
 
-İşletmenin kiraladığı pakete göre **çalışan sayısı**, **cihaz sayısı** ve **şube sayısı** sınırları. *Yakında.*
+- **Çalışan:** ana dükkân ve şubelerindeki etkin hesaplar sayılır; **hesap sahibi (ilk yönetici) sayılmaz**. Pasife alınan
+  hesap sayılmaz, ama yeniden açmak hak harcar.
+- **Cihaz:** işletmenizin bütün kullanıcılarının **aynı anda açık** oturumları sayılır.
+- **Şube:** ana dükkâna bağlı ek şubeler; ana dükkânın kendisi sayılmaz.
+- Kalan haklarınızı **Ekip** ekranındaki **Haklarınız** kartında (paket adı, kullanım ve "kaç hak kaldı") görürsünüz.
+  Yönetici aynı kartta **Yeni şube (alt işletme)** adını yazıp **Şube aç** der.
+- Hak dolunca yeni çalışan/şube eklenmez ve sistem sebebini yazar. **Var olan kayıtlar silinmez ya da pasifleşmez**;
+  yalnız yeni ekleme engellenir.
 
-<a id="yakinda-cihazlar"></a>
-### 11.2 Cihaz oturumları (yeni)
+<a id="yeni-cihazlar"></a>
+### 11.2 Cihaz oturumları
 
-Hesabınızla hangi cihazlarda oturum açıldığını görme ve bir cihazın oturumunu kapatma. *Yakında.*
+Her girişiniz bir **cihaz oturumu**dur. Açık oturumlarınızı kullanıcı menüsündeki **💻 Cihazlarım** ekranında görürsünüz
+(cihaz adı, IP, son görülme, "bu cihaz" rozeti); bir diğer cihazı **Oturumu kapat** ile düşürebilirsiniz. Yönetici,
+Ekip ekranındaki Haklarınız kartında işletmenin tüm açık oturumlarını görür ve kapatabilir.
 
-<a id="yakinda-onay"></a>
-### 11.3 Sistem sahibi onayı gereken değişiklikler (yeni)
+Cihaz hakkı doluyken giriş yaparsanız sistem durmaz: giriş ekranında **Kapatılacak oturumları seçin** listesi çıkar;
+bir ya da birkaç oturumu işaretleyip **Seçilenleri kapat ve giriş yap**'a basarsınız (parolanız doğru olmalıdır).
+Çıkış yapmadan tarayıcıyı kapatmak oturumu açık bırakır; oturum süresi (öntanımlı 7 gün) dolana ya da siz kapatana
+kadar hakkınızı harcar, o yüzden işiniz bitince **Çıkış** yapın. Birden çok işletmeye üye iseniz her işletmenin cihaz
+hakkı ayrı sayılır.
 
-İşletme bilgisi ve logo değişikliği ile **ayrıntılı katalog kipinde** katalog ekleme/silme işlemlerinin sistem
-sahibinin onayına gitmesi. Onay bekleyen değişikliğin nasıl izleneceği burada anlatılacak. *Yakında.*
+<a id="yeni-onay"></a>
+### 11.3 Sistem sahibi onayı gereken değişiklikler
 
-<a id="yakinda-musteri-kaydi"></a>
-### 11.4 Müşterinin kendi hesabıyla kaydı ve teklif talebi (yeni)
+Bazı değişiklikler **hemen uygulanmaz**; talep olarak sistem sahibine gider. Onaylanana dek **eski bilgi** görünür.
 
-Sektör dışı müşterilerin (ör. tabela yaptırmak isteyen bir kafe) kendi hesabıyla kaydolup işletmeye **teklif talebi**
-göndermesi ve talebin teklife dönüştürülmesi. *Yakında.*
+| Değişiklik | Onay gerekir mi? |
+|------------|------------------|
+| *İşletme Profili*: işletme adı, unvan, yetkili, telefon, e-posta, web sitesi, il, ilçe, adres, açıklama | Evet |
+| *Ayarlar › İşletme bilgileri*: işletme adı, adres, telefon, vergi no | Evet |
+| **Logo** yükleme ya da kaldırma (*İşletme Profili › Logo*) | Evet |
+| **Ayrıntılı** katalog kipinde ürün/malzeme türü ekleme, silme, birleştirme | Evet |
+| Rehberde görünme, paylaşım tercihleri, iş kolu etiketleri, katalog kipi | Hayır, anında |
+| **Basit** katalog kipinde katalog işleri | Hayır, anında |
+
+- Bekleyen değişiklik olan ekranda **Onay bekleyen değişiklik var** bandı çıkar.
+- **İşletme Profili › Taleplerim** kartında taleplerin durumunu, ret nedenini/notunu görür, bekleyeni **Geri çek** ile
+  iptal edersiniz (geri çekilen hiçbir şeyi değiştirmez). Yönetici hepsini, çalışan yalnız kendi açtığını görür.
+- **Logo:** PNG, JPEG ya da WebP seçersiniz; uygulama onu 512×512 şeffaf PNG'ye çevirir (en çok 2 MB; SVG kabul edilmez).
+  Onaylanınca teklif, satış, işleme ve ekstre belgelerinin başlığında görünür; onay bekleyen logoyu yalnız siz önizlersiniz.
+- Ayrıntılı kipte tür eksik olduğu için bir stok girişi durursa kalem onaydan önce **stoksuz (adla)** sürdürülebilir;
+  stok girişini onaydan sonra tekrarlarsınız.
+- Bu işler merkezde yapılır; yerel sunucuda çevrimdışıyken talep açılmaz.
+- Sistem sahibi **Platform › Onay bekleyenler** sekmesinde farkı görür; onaylar ya da (not yazarak) reddeder. Onay
+  anında veri bu arada değişmişse çakışma uyarısı çıkar ve **yine de uygula** ya da ret seçilir. Sistem sahibi kendi
+  değişikliklerini onaysız, anında yapar.
+
+<a id="yeni-musteri-kaydi"></a>
+### 11.4 Müşteri hesabı ve teklif talebi
+
+Tabela sektörü dışından bir müşteri (kafe, esnaf, şirket) **Kayıt** sayfasında **Müşteriyim**'i seçip hesap açar
+(telefon, KVKK aydınlatma ve açık rıza onayı zorunludur). Sistem sahibi kaydı açık, onaylı ya da kapalı tutabilir.
+Müşteri hesabı bir işletme değildir: dükkân açılmaz, işletme ekranlarını görmez.
+
+**Müşteri tarafı (Müşteri paneli):** *Taleplerim* (**+ Teklif iste**: ne istediği, ölçü, adet, malzeme tercihi, en çok
+5 fotoğraf/PDF), *Tekliflerim* (kendisine **gönderilmiş** teklifler; **✓ Onayla**, **✕ Reddet**, **Revizyon iste**),
+*Siparişlerim*, *Hesaplarım* (davet koduyla cari hesaba bağlanma, bakiye ve ekstre), *Profilim*.
+
+**Sizin tarafınız:**
+1. Menüdeki **Gelen talepler** ekranı (rozet yeni talep sayısını gösterir). *Talepler* sekmesinde talebi açın;
+   **Teklif taslağına çevir** müşteri kaydını telefonla eşleştirir (yoksa yeni açar) ve teklif taslağı oluşturur.
+   İstemezseniz **Reddet**; ret notu müşteriye görünür.
+2. Teklifi her zamanki gibi hazırlayıp gönderin ([Teklif](#teklif)). Müşteri onaylar, reddeder ya da revizyon ister;
+   yanıtlar *Teklif yanıtları* sekmesinde görünür. Revizyonda teklifi düzenleyip yeniden gönderirsiniz.
+3. Müşterinin cari/ekstresini görmesi için *Hesap bağlama* sekmesinden cari kaydı için **Davet kodu üret** (8 hane, 7 gün,
+   tek kullanımlık) ya da müşterinin bağlanma isteğini onaylayın. Bağı istediğiniz an kaldırabilirsiniz.
+
+Müşteri **maliyet, alış fiyatı, tedarikçi, kâr ve iç notları asla görmez**; yalnız kendisine yazdığınız tutarları görür.
+Bu ekran işletmenizde *müşteri talepleri* özelliği açıksa görünür; göremiyorsanız sistem sahibine sorun.
+
+<a id="yeni-yakinda"></a>
+### 11.5 Yakında gelecekler
+
+- **Mali paket:** KDV hesabı, resmî belge numarası ve vade takibi. *Yakında.* Şimdilik KDV'yi teklif notuna yazın.
+- **Uyum paketi:** denetim kaydı ve KVKK araçları. *Yakında.*
 
 ---
 
