@@ -1105,7 +1105,7 @@ Listede yalnız bu dükkânın ekibi çıkar; kişi **Ekip** ekranından bu dük
 Tarayıcı açılır pencereyi engellemiş olabilir; adres çubuğundaki uyarıdan izin verin. Ekstre PDF'i alınamazsa
 pencerede nedeni yazar; *Tekrar dene* ya da yazdırılabilir sayfa seçeneğini kullanın.
 
-**"Kiralama süreniz dolmuş" uyarısı.**
+**"Kiralama süreniz … doldu" uyarısı.**
 Hesap salt okunur: veriler duruyor, yeni kayıt girilemiyor. Sistem sahibine süre uzatması için başvurun.
 
 **Bir menüyü göremiyorum.**
