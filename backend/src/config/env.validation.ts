@@ -104,6 +104,8 @@ export const envValidationSchema = Joi.object({
 
   // Zamanlayıcı (cluster'da tek replikada açık tutulur)
   SCHEDULER_ENABLED: Joi.boolean().default(true),
+  // Yakalanmamış sunucu/arayüz hatalarının bildirileceği webhook (Slack/Discord/genel); boş = yalnız günlük.
+  ERROR_WEBHOOK_URL: Joi.string().uri({ scheme: ['http', 'https'] }).allow('').optional(),
 
   // Merkez/yerel sunucu eşitlemesi (docs/SYNC.md)
   SYNC_ROLE: Joi.string().valid('primary', 'replica').default('primary'),

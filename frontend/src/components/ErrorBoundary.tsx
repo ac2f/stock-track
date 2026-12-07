@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportClientError } from '../lib/clientErrors';
 
 /**
  * Bir ekranın çiziminde beklenmeyen bir hata olursa bütün uygulama boş
@@ -13,6 +14,10 @@ export class ErrorBoundary extends Component<
 
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    reportClientError('boundary', error);
   }
 
   componentDidUpdate(prev: { resetKey?: string }) {

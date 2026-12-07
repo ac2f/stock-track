@@ -1321,3 +1321,12 @@ Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** 
 `/shop-setup` (her dükkân üyesi okur; yazma yalnız işletme yöneticisi, `@PrimaryOnly`):
 `GET /shop-setup` → `{ status, suggested, steps[{key,done,skipped}], counts }`; `POST /shop-setup/steps/:step` `{ action: 'done'|'skip' }`
 (`business|catalog|stock|team`); `POST /shop-setup/finish|dismiss|reopen`.
+
+## Hata raporlama ve abonelik hatırlatması (bkz. [ISLETIM.md](ISLETIM.md))
+
+- `POST /client-errors` — tarayıcı hatası bildirimi (oturumsuz da çağrılır; IP başına 10 dakikada 30; `@SyncSkip`).
+  Gövde: `{ kind: 'boundary'|'onerror'|'unhandledrejection', message ≤500, stack? ≤4000, url? ≤300, appVersion? ≤40 }` → 204.
+  Sorgu dizesi ve kimlik atılır; kullanıcı/işletme bilgisi alınmaz.
+- `GET /platform/errors` — son hatalar (yalnız sistem sahibi; bellekte en çok 100 kayıt, aynı hata birleşik: `count`, `firstSeen`, `lastSeen`).
+  `DELETE /platform/errors` listeyi temizler (204).
+- Her 5xx yanıtında `requestId` alanı vardır; her yanıtta `X-Request-Id` başlığı (uygun gelen başlık korunur).

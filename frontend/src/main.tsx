@@ -9,6 +9,7 @@ import { applyTheme, resolveInitialTheme } from './lib/theme';
 import { applyFontScale, getFontScale } from './lib/fontScale';
 import { Toaster } from './components/Toaster';
 import { ConfirmHost } from './components/ConfirmDialog';
+import { installClientErrorReporting } from './lib/clientErrors';
 import { startSync } from './offline/sync';
 import './styles/index.css';
 
@@ -23,6 +24,9 @@ applyFontScale(getFontScale());
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
+
+// Yakalanmamış tarayıcı hataları sunucuya bildirilir (kişisel veri yok).
+installClientErrorReporting();
 
 // Çevrimdışı mod: kuyruğu bağlantı gelince gönderir, sağlığı izler.
 startSync(queryClient);

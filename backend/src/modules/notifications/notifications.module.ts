@@ -6,7 +6,10 @@ import { StockLevel } from '../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { Quote } from '../quotes/entities/quote.entity';
 import { SettingsModule } from '../settings/settings.module';
+import { IdentityModule } from '../identity/identity.module';
 import { Notification } from './entities/notification.entity';
+import { SubscriptionReminder } from './entities/subscription-reminder.entity';
+import { SubscriptionReminderScheduler } from './schedulers/subscription-reminder.scheduler';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { LogChannel } from './channels/log.channel';
@@ -27,6 +30,7 @@ import { MorningSummaryService } from './morning-summary.service';
   imports: [
     TypeOrmModule.forFeature([
       Notification,
+      SubscriptionReminder,
       Customer,
       ProcessingJob,
       MaterialPlate,
@@ -34,6 +38,8 @@ import { MorningSummaryService } from './morning-summary.service';
       Quote,
     ]),
     SettingsModule,
+    // E-posta (abonelik hatırlatması).
+    IdentityModule,
   ],
   controllers: [NotificationsController],
   providers: [
@@ -43,6 +49,7 @@ import { MorningSummaryService } from './morning-summary.service';
     WhatsappChannel,
     NotificationListeners,
     DebtReminderScheduler,
+    SubscriptionReminderScheduler,
     MorningSummaryService,
   ],
   exports: [NotificationsService],
