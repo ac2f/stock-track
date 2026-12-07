@@ -1,5 +1,6 @@
 /**
- * İşletme (hesap) başına ticari limitler: alt işletme (şube), çalışan ve aynı anda açık cihaz.
+ * İşletme (hesap) başına ticari limitler: alt işletme (şube), çalışan, aynı anda açık cihaz ve kullanım
+ * limitleri (stok kalemi, bekleyen teklif, cari müşteri).
  *
  * Değerin kaynağı sırasıyla: işletmeye özel değer (shops.limits, sistem sahibi yazar) → işletmenin paketi
  * (plans) → aşağıdaki DEFAULT_LIMITS. `null` = sınırsız.
@@ -11,15 +12,42 @@
  *                çalışan kişi bir kez sayılır.
  *  - devices   : grubun bütün kullanıcılarının (hesap sahibi dahil) etkin oturum (cihaz) sayısı. Yerel sunucu
  *                (replika) oturumları, Corel anahtarı/runner ve sistem sahibi sayılmaz.
+ *  - stockItems    : aktif stok kalemi = `material_plates` satırı (silinmemiş ve is_active). Tabakada her fiziksel
+ *                    tabaka ayrı kalemdir. SQL tanımı: usage-sql.ts (tek yer).
+ *  - pendingQuotes : bekleyen teklif = durumu taslak ya da gönderildi olan VE süresi (valid_until) geçmemiş teklif
+ *                    (kabul/ret/dönüşmüş/süresi geçmiş sayılmaz). usage-sql.ts.
+ *  - customers     : aktif cari müşteri = silinmemiş, pasif olmayan, anonimleştirilmemiş cari. usage-sql.ts.
  */
-export const LIMIT_KEYS = ['branches', 'employees', 'devices'] as const;
+export const LIMIT_KEYS = ['branches', 'employees', 'devices', 'stockItems', 'pendingQuotes', 'customers'] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 
 /** null = sınırsız. */
 export type Limits = Record<LimitKey, number | null>;
 
 /** Paketi olmayan (ya da tanımsız paketli) işletmenin limitleri. TEK YERDEN değiştirilir. */
-export const DEFAULT_LIMITS: Readonly<Limits> = Object.freeze({ branches: 1, employees: 1, devices: 2 });
+export const DEFAULT_LIMITS: Readonly<Limits> = Object.freeze({
+  branches: 1,
+  employees: 1,
+  devices: 2,
+  stockItems: 50,
+  pendingQuotes: 2,
+  customers: 50,
+});
+
+/** Dolunca YENİ eklemesi engellenen kullanım limitleri (mevcut kayıtlara dokunulmaz) ve kancadaki adları. */
+export const USAGE_KINDS = ['stock', 'customer', 'quote'] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
+export const USAGE_KIND_KEY: Record<UsageKind, LimitKey> = {
+  stock: 'stockItems',
+  customer: 'customers',
+  quote: 'pendingQuotes',
+};
+/** Makinenin okuyacağı 409 kodları. */
+export const USAGE_KIND_CODE: Record<UsageKind, string> = {
+  stock: 'STOCK_LIMIT',
+  customer: 'CUSTOMER_LIMIT',
+  quote: 'QUOTE_LIMIT',
+};
 
 /**
  * "Alt işletme limiti" ana dükkânı da sayar mı? Hayır (false): "alt işletme" ana işletmenin altındaki EK
@@ -32,6 +60,9 @@ export const LIMIT_LABELS: Record<LimitKey, { label: string; unit: string }> = {
   branches: { label: 'Şube', unit: 'şube' },
   employees: { label: 'Çalışan', unit: 'çalışan hesabı' },
   devices: { label: 'Cihaz', unit: 'açık oturum (cihaz)' },
+  stockItems: { label: 'Stok kalemi', unit: 'aktif stok kalemi' },
+  pendingQuotes: { label: 'Bekleyen teklif', unit: 'bekleyen teklif' },
+  customers: { label: 'Cari müşteri', unit: 'aktif cari müşteri' },
 };
 
 /** Üst sınır (DTO ve paket formu): saçma büyük değer yazılmasın. */
@@ -118,17 +149,17 @@ export function summarize(limits: Limits, usage: Usage): LimitSummary {
   return {
     limits,
     usage,
-    remaining: {
-      branches: remaining(limits.branches, usage.branches),
-      employees: remaining(limits.employees, usage.employees),
-      devices: remaining(limits.devices, usage.devices),
-    },
+    remaining: Object.fromEntries(LIMIT_KEYS.map((k) => [k, remaining(limits[k], usage[k])])) as Record<
+      LimitKey,
+      number | null
+    >,
     over: LIMIT_KEYS.filter((k) => isOver(limits[k], usage[k])),
   };
 }
 
 /** Sınır dolunca dönen Türkçe ileti. */
-export function limitReachedMessage(key: LimitKey, limit: number, used: number): string {
+export function limitReachedMessage(key: LimitKey, limit: number, used: number, add = 1): string {
+  const adding = add > 1 ? ` ${add} kayıt eklenmek isteniyor;` : '';
   switch (key) {
     case 'branches':
       return `Şube limitiniz dolu (${used}/${limit}). Yeni şube açmak için paketinizi yükseltin ya da sistem yöneticisiyle iletişime geçin.`;
@@ -136,6 +167,12 @@ export function limitReachedMessage(key: LimitKey, limit: number, used: number):
       return `Çalışan hesabı limitiniz dolu (${used}/${limit}). Yeni kişi eklemek için birini ekipten çıkarın, pasife alın ya da paketinizi yükseltin.`;
     case 'devices':
       return `Aynı anda açık cihaz limiti dolu (${used}/${limit}). Başka bir cihazdaki oturumu kapatıp yeniden deneyin.`;
+    case 'stockItems':
+      return `Stok kalemi limitiniz dolu (${used}/${limit});${adding} yeni stok kalemi eklenemiyor. Kullanmadığınız kalemleri pasife alın/silin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut stokunuz etkilenmez.`;
+    case 'pendingQuotes':
+      return `Bekleyen teklif limitiniz dolu (${used}/${limit});${adding} yeni teklif açılamıyor. Bekleyen tekliflerden birini kabul/ret/iptal edin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
+    case 'customers':
+      return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri pasife alın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
   }
 }
 

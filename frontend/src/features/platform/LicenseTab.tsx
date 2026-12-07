@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchBrandingAdmin, fetchLicense, saveBranding, saveLicense, type Branding } from '../../api/licensing.api';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { IssuedLicensesPanel } from './IssuedLicensesPanel';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
 const MODE: Record<string, { label: string; cls: string }> = {
@@ -16,6 +17,7 @@ export function LicenseTab() {
   return (
     <div className="space-y-4">
       <LicenseCard />
+      <IssuedLicensesPanel />
       <BrandingCard />
     </div>
   );

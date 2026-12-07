@@ -57,6 +57,7 @@ export const GLOBAL_TABLE_GROUPS: Record<string, readonly string[]> = {
   // Erişim önbelleği de silinir: işletme özelliklerinin platform varsayılanı (advancedFinance) buradan gelir.
   system_settings: [CacheGroup.PLATFORM, CacheGroup.ACCESS],
   plans: [CacheGroup.PLATFORM],
+  issued_licenses: [CacheGroup.PLATFORM],
   user_sessions: [CacheGroup.SESSIONS],
 };
 

@@ -145,8 +145,8 @@ izni olan sorgulayabilir ve sonuçlar cihazda saklanmaz.
 ## Paketler, limitler, cihazlar ve lisans
 
 Ayrıntı: `docs/LISANSLAMA.md`. Platform ekranında: **📦 Paketler** (ad, şube/çalışan/cihaz limiti, açık özellikler, süre, fiyat metni),
-**🏭 İşletmeler** kartında "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1" kullanımı, limit aşımı uyarısı, işletmeye özel limit ve açık cihaz
-listesi (oturum kapatma), **🔑 Lisans ve marka** (kurulum lisansı durumu/anahtarı, ürün adı, logo, destek iletişimi). İşletme tarafında
+**🏭 İşletmeler** kartında "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1 · Stok 12/50 · Bekleyen teklif 1/2 · Cari 30/50" kullanımı, limit aşımı uyarısı, işletmeye özel limit ve açık cihaz
+listesi (oturum kapatma), **🔑 Lisans ve marka** (ayrıca **panelden lisans yönetimi**: işletme lisansı oluştur/düzenle/iptal, "süresi bitmek üzere" listesi, kurulum lisansı üret; yalnız sistem sahibi, bkz. LISANSLAMA.md) (kurulum lisansı durumu/anahtarı, ürün adı, logo, destek iletişimi). İşletme tarafında
 **Ekip** ekranı kalan hakları, şube açmayı ve işletmenin cihazlarını (yönetici) gösterir; herkes `/devices` (Cihazlarım) ile kendi oturumlarını kapatabilir.
 ## Müşteri hesapları (sektör dışı)
 Sistem sahibi, işletmelerin yanında sektör dışı müşterilerin (esnaf, şirket, kişi) kendi hesabıyla kayıt olmasına

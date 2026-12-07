@@ -36,6 +36,7 @@ import { CustomerAccountService } from '../../customers/services/customer-accoun
 import { SalesService } from '../../sales/sales.service';
 import { ProcessingService } from '../../processing/services/processing.service';
 import { SettingsService } from '../../settings/settings.service';
+import { LimitsService } from '../../licensing/limits.service';
 import { CreateSaleDto } from '../../sales/dto/create-sale.dto';
 import { CreateProcessingJobDto } from '../../processing/dto/create-processing-job.dto';
 import { Quote } from '../entities/quote.entity';
@@ -99,6 +100,7 @@ export class QuotesService {
     private readonly dataSource: DataSource,
     private readonly fiscal: FiscalService,
     configService: ConfigService,
+    private readonly limits: LimitsService,
   ) {
     this.defaultCurrency =
       configService.get<string>('business.defaultCurrency') ?? 'TRY';
@@ -141,6 +143,8 @@ export class QuotesService {
     const built = await this.buildQuoteData(dto);
     // Numara sayacı kayıtla AYNI transaction'dadır: eşzamanlı iki teklif aynı numarayı alamaz.
     const saved = await this.dataSource.transaction(async (manager) => {
+      // Bekleyen teklif limiti (ana dükkân kilitlenir; numara sayacından önce, ret numara harcamasın).
+      await this.limits.assertCanAdd(ShopContext.requireShopId(), 'quote', 1, manager);
       const quote = manager.create(Quote, {
         ...built.fields,
         quoteNo: await allocateDocNo(manager, DOC_KINDS.quote, built.fields.quoteDate ?? undefined),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchBusinessSessions,
+  LIMIT_KEYS,
   LIMIT_LABELS,
   revokeAllBusinessSessions,
   revokeBusinessSession,
@@ -15,14 +16,14 @@ import { Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { SessionList } from './SessionList';
 
-const KEYS: LimitKey[] = ['branches', 'employees', 'devices'];
+const KEYS: LimitKey[] = LIMIT_KEYS;
 
 /** İşletme kartındaki kısa özet: "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1" ve limit aşımı uyarısı. */
 export function LimitBadges({ row }: { row: BusinessLimitRow | undefined }) {
   if (!row) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {(['employees', 'devices', 'branches'] as LimitKey[]).map((k) => (
+      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers'] as LimitKey[]).map((k) => (
         <span
           key={k}
           className={`badge ${row.over.includes(k) ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}
@@ -42,11 +43,12 @@ export function LimitBadges({ row }: { row: BusinessLimitRow | undefined }) {
 /** Limit düzenleme (işletmeye özel değer) ve etkin cihaz listesi. */
 export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<Record<LimitKey, string>>(() => ({
-    branches: row.override.branches === undefined ? '' : row.override.branches === null ? '∞' : String(row.override.branches),
-    employees: row.override.employees === undefined ? '' : row.override.employees === null ? '∞' : String(row.override.employees),
-    devices: row.override.devices === undefined ? '' : row.override.devices === null ? '∞' : String(row.override.devices),
-  }));
+  const [draft, setDraft] = useState<Record<LimitKey, string>>(
+    () =>
+      Object.fromEntries(
+        KEYS.map((k) => [k, row.override[k] === undefined ? '' : row.override[k] === null ? '∞' : String(row.override[k])]),
+      ) as Record<LimitKey, string>,
+  );
   const sessions = useQuery({ queryKey: ['platform', 'sessions', row.shopId], queryFn: () => fetchBusinessSessions(row.shopId) });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['platform', 'limits'] });

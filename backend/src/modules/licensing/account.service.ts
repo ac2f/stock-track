@@ -40,6 +40,18 @@ export class AccountService {
     return acc;
   }
 
+  /**
+   * Ekleme ekranları için kullanım özeti (stok/cari/bekleyen teklif): işletmenin HERHANGİ bir üyesi görür (çalışan
+   * da yeni kayıt açabildiği için "limit doldu" açıklamasını görmeli). Paket/ücret/diğer limitler dönmez.
+   */
+  async usageOf(actor: ShopActor, shopId: string): Promise<Record<'stockItems' | 'pendingQuotes' | 'customers', { limit: number | null; used: number; remaining: number | null }>> {
+    await this.access.resolve(actor, shopId); // üye değilse 403
+    const acc = await this.limits.account(shopId);
+    if (!acc) throw new NotFoundException('Dükkân bulunamadı.');
+    const pick = (k: 'stockItems' | 'pendingQuotes' | 'customers') => ({ limit: acc.limits[k], used: acc.usage[k], remaining: acc.remaining[k] });
+    return { stockItems: pick('stockItems'), pendingQuotes: pick('pendingQuotes'), customers: pick('customers') };
+  }
+
   /** İşletmenin (ana dükkânın) yöneticisi mi, sistem sahibi mi? Değilse 403; ana dükkân kimliğini verir. */
   private async requireRootAdmin(actor: ShopActor, shopId: string): Promise<{ rootId: string; isOwner: boolean }> {
     const root = await this.limits.rootOf(shopId);

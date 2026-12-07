@@ -114,6 +114,8 @@ export const envValidationSchema = Joi.object({
   LICENSE_REQUIRED: Joi.boolean().default(false),
   LICENSE_KEY: Joi.string().allow('').optional(),
   LICENSE_PUBLIC_KEY: Joi.string().allow('').optional(),
+  // Panelden lisans üretiminin Ed25519 ÖZEL anahtarı (PEM / base64 PKCS8 / dosya yolu). Yoksa lisans üretilemez.
+  LICENSE_SIGNING_KEY: Joi.string().allow('').optional(),
 
   // Veritabanı yedekleme
   BACKUP_DIR: Joi.string().default('backups'),

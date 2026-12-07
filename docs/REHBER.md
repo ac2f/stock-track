@@ -996,6 +996,11 @@ Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı 
 - **Şube:** ana dükkâna bağlı ek şubeler; ana dükkânın kendisi sayılmaz.
 - Kalan haklarınızı **Ekip** ekranındaki **Haklarınız** kartında (paket adı, kullanım ve "kaç hak kaldı") görürsünüz.
   Yönetici aynı kartta **Yeni şube (alt işletme)** adını yazıp **Şube aç** der.
+- **Stok, bekleyen teklif ve cari** hakları da vardır (öntanımlı: 50 aktif stok kalemi, 2 bekleyen teklif, 50 aktif cari). Haklarınız kartında
+  "Stok 12/50 · Bekleyen teklif 1/2 · Cari 30/50" görünür. Bekleyen teklif = taslak ya da gönderilmiş ve süresi geçmemiş teklif
+  (kabul/ret edilen sayılmaz); aktif cari = pasife alınmamış, anonimleştirilmemiş müşteri. Hak dolunca ilgili ekleme ekranında
+  sebep ve çözüm yazar (kalem pasife alın/silin, teklifi sonuçlandırın, cariyi pasife alın ya da paket yükseltin).
+- Bu hakları yalnız **sistem sahibi** değiştirir (Platform › Lisans); işletme yöneticisi de değiştiremez.
 - Hak dolunca yeni çalışan/şube eklenmez ve sistem sebebini yazar. **Var olan kayıtlar silinmez ya da pasifleşmez**;
   yalnız yeni ekleme engellenir.
 

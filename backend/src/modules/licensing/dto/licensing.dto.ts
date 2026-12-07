@@ -92,6 +92,15 @@ export class CreatePlanDto {
   @LimitField()
   maxDevices?: number | null;
 
+  @LimitField()
+  maxStockItems?: number | null;
+
+  @LimitField()
+  maxPendingQuotes?: number | null;
+
+  @LimitField()
+  maxCustomers?: number | null;
+
   @IsOptional()
   @IsObject()
   @Validate(FeaturesConstraint)
@@ -142,6 +151,15 @@ export class UpdatePlanDto {
 
   @LimitField()
   maxDevices?: number | null;
+
+  @LimitField()
+  maxStockItems?: number | null;
+
+  @LimitField()
+  maxPendingQuotes?: number | null;
+
+  @LimitField()
+  maxCustomers?: number | null;
 
   @IsOptional()
   @IsObject()

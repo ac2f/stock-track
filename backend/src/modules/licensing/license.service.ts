@@ -120,6 +120,13 @@ export class LicenseService implements OnModuleInit, OnModuleDestroy {
     return list;
   }
 
+  /** Bu sunucunun doğrulama anahtarları arasında verilen açık anahtar var mı? (panelden üretilen kurulum lisansı geçer mi) */
+  trustsPublicKey(pub: KeyObject | null): boolean {
+    if (!pub) return false;
+    const der = pub.export({ type: 'spki', format: 'der' });
+    return this.keys.some((k) => Buffer.compare(k.export({ type: 'spki', format: 'der' }), der) === 0);
+  }
+
   async onModuleInit(): Promise<void> {
     await this.reload().catch((err) => this.logger.warn(`Lisans okunamadı: ${(err as Error).message}`));
     const s = this.state;
