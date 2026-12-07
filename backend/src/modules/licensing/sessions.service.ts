@@ -241,12 +241,15 @@ export class SessionsService {
     return (Array.isArray(rows[0]) ? (rows[0] as unknown[]) : rows).length > 0;
   }
 
-  /** Kendi diğer oturumları (bu cihaz hariç). Kapatılan sayı. */
-  async revokeOwnOthers(userId: string, keepSessionId: string | null): Promise<number> {
+  /**
+   * Kendi diğer oturumları (bu cihaz hariç; `keepSessionId` null ise hepsi). Kapatılan sayı.
+   * `reason`: 'self' (varsayılan) ya da 'password' (şifre sıfırlandı/değişti).
+   */
+  async revokeOwnOthers(userId: string, keepSessionId: string | null, reason: 'self' | 'password' = 'self'): Promise<number> {
     const rows: unknown[] = await this.dataSource.query(
-      `UPDATE user_sessions SET revoked_at = now(), revoked_reason = 'self', updated_at = now()
+      `UPDATE user_sessions SET revoked_at = now(), revoked_reason = $3, updated_at = now()
         WHERE user_id = $1 AND revoked_at IS NULL AND ($2::uuid IS NULL OR id <> $2::uuid) RETURNING id`,
-      [userId, keepSessionId],
+      [userId, keepSessionId, reason],
     );
     await this.bust();
     return (Array.isArray(rows[0]) ? (rows[0] as unknown[]) : rows).length;

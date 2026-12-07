@@ -22,6 +22,7 @@ import { CommandPalette, ShortcutsHelp, useGlobalShortcuts } from '../components
 import { NAV_ITEMS, visibleNav, type NavItem } from './nav';
 import { SyncStatusBar } from '../components/SyncStatusBar';
 import { ExpiredBar } from '../components/network/AccountGate';
+import { EmailVerifyBanner } from '../features/security/EmailVerifyBanner';
 
 const COLLAPSE_KEY = 'st_sidebar_collapsed';
 
@@ -217,6 +218,7 @@ export function ResponsiveLayout() {
         <div className="flex min-h-0 flex-1 flex-col">
           <ShopColorBar />
           <ExpiredBar />
+          <EmailVerifyBanner />
           <OfflineBar />
           <SyncStatusBar />
           <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 md:hidden">
@@ -571,7 +573,10 @@ function UserMenu({
               ) : (
                 <span />
               )}
-              <Link to="/devices" className="btn-secondary btn-sm col-span-2 text-center" onClick={() => setOpen(false)}>
+              <Link to="/security" className="btn-secondary btn-sm text-center" onClick={() => setOpen(false)}>
+                🔐 Güvenlik
+              </Link>
+              <Link to="/devices" className="btn-secondary btn-sm text-center" onClick={() => setOpen(false)}>
                 💻 Cihazlarım
               </Link>
               <button className="btn-danger-soft btn-sm col-span-2" onClick={logout}>
@@ -670,6 +675,12 @@ function MobileMenu({
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
+          <Link to="/security" className="btn-secondary text-center" onClick={onClose}>
+            🔐 Güvenlik
+          </Link>
+          <Link to="/devices" className="btn-secondary text-center" onClick={onClose}>
+            💻 Cihazlarım
+          </Link>
           {ready && (
             <button className="btn-secondary" onClick={lock}>
               🔒 Kilitle

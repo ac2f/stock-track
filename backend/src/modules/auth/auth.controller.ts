@@ -16,6 +16,9 @@ import { SyncSkip } from '../sync/sync.decorators';
 import { RateLimit } from '../../common/cache/rate-limit';
 import { AnyAccountKind } from '../../common/decorators/account-kind.decorator';
 import { AuditService } from '../audit/audit.service';
+import { IdentityService } from '../identity/identity.service';
+import { TwoFactorLoginDto } from './dto/two-factor-login.dto';
+import { TwoFactorLimitedException } from '../identity/two-factor.service';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
@@ -24,6 +27,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly shopAccess: ShopAccessService,
     private readonly audit: AuditService,
+    private readonly identity: IdentityService,
   ) {}
 
   // Kaba kuvvet denemesine karşı: başarısız denemeler hesap+adres, adres ve hesap başına sayılır (LoginThrottle;
@@ -41,15 +45,9 @@ export class AuthController {
   ) {
     try {
       const result = await this.authService.login(dto, ip, userAgent);
-      // Denetim: giriş (kayıt başarısız olsa da giriş bozulmaz).
-      await this.audit.record({
-        action: 'login',
-        entity: 'auth',
-        entityId: result.user.id,
-        shopId: null,
-        summary: 'Oturum açıldı',
-        actor: { userId: result.user.id, name: result.user.fullName, role: result.user.role === 'owner' ? 'owner' : 'member' },
-      });
+      // İkinci adım bekleniyor: oturum henüz yok, "giriş" kaydı ikinci adım bitince yazılır.
+      if ('twoFactorRequired' in result) return result;
+      await this.recordLogin(result);
       return result;
     } catch (err) {
       if (err instanceof LoginLimitedException) res.setHeader('Retry-After', String(err.retryAfter));
@@ -63,6 +61,43 @@ export class AuthController {
       });
       throw err;
     }
+  }
+
+  /**
+   * Girişin ikinci adımı (iki adımlı doğrulama açık hesaplar): ara belirteç + kod. Hız sınırı: adres başına burada,
+   * hesap başına yanlış kod sınırı ve belirteç başına 5 deneme serviste.
+   */
+  @RateLimit({ name: 'login-2fa-ip', by: 'ip', limit: 60, windowSeconds: 900 })
+  @Public()
+  @SyncSkip()
+  @Post('2fa/login')
+  @HttpCode(200)
+  async loginSecondStep(
+    @Body() dto: TwoFactorLoginDto,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    try {
+      const result = await this.authService.completeTwoFactor(dto, ip, userAgent);
+      await this.recordLogin(result);
+      return result;
+    } catch (err) {
+      if (err instanceof TwoFactorLimitedException) res.setHeader('Retry-After', '900');
+      throw err;
+    }
+  }
+
+  private async recordLogin(result: { user: { id: string; fullName: string; role: string } }): Promise<void> {
+    // Denetim: giriş (kayıt başarısız olsa da giriş bozulmaz).
+    await this.audit.record({
+      action: 'login',
+      entity: 'auth',
+      entityId: result.user.id,
+      shopId: null,
+      summary: 'Oturum açıldı',
+      actor: { userId: result.user.id, name: result.user.fullName, role: result.user.role === 'owner' ? 'owner' : 'member' },
+    });
   }
 
   @RateLimit({ name: 'refresh-ip', by: 'ip', limit: 300, windowSeconds: 900 })
@@ -91,7 +126,10 @@ export class AuthController {
   @NoShop()
   @Get('me')
   async me(@CurrentUser() user: AuthenticatedUser) {
-    if (user.kind === 'customer') return { ...user, shops: [] };
-    return { ...user, shops: await this.shopAccess.listFor(user) };
+    // Doğrulama bandı ve güvenlik ekranı için: e-posta doğrulandı mı, iki adımlı doğrulama açık mı.
+    const sec = await this.identity.statusOf(user);
+    const security = { emailVerified: sec.emailVerified, twoFactorEnabled: sec.twoFactorEnabled };
+    if (user.kind === 'customer') return { ...user, ...security, shops: [] };
+    return { ...user, ...security, shops: await this.shopAccess.listFor(user) };
   }
 }

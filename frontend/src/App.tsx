@@ -9,6 +9,9 @@ import { useAuth } from './context/AuthContext';
 import { PageFallback } from './components/ui/Loading';
 import { lazyPage } from './lib/lazyPage';
 import { LegalGate } from './features/legal/LegalGate';
+import { ForgotPasswordPage } from './features/security/ForgotPasswordPage';
+import { ResetPasswordPage } from './features/security/ResetPasswordPage';
+import { VerifyEmailPage } from './features/security/VerifyEmailPage';
 
 const PlatesListPage = lazyPage(() => import('./features/materials/PlatesListPage'), 'PlatesListPage');
 const CatalogPage = lazyPage(() => import('./features/materials/CatalogPage'), 'CatalogPage');
@@ -48,6 +51,7 @@ const IncomingRequestsPage = lazyPage(
 const AuditPage = lazyPage(() => import('./features/audit/AuditPage'), 'AuditPage');
 const PrivacyPage = lazyPage(() => import('./features/privacy/PrivacyPage'), 'PrivacyPage');
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
+const AccountSecurityPage = lazyPage(() => import('./features/security/AccountSecurityPage'), 'AccountSecurityPage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 
 /** Platform yönetimi: yalnız sistem sahibi. */
@@ -141,6 +145,8 @@ function IncomingGate({ children }: { children: ReactNode }) {
 function CustomerApp() {
   return (
     <Routes>
+      {/* E-postadaki doğrulama bağlantısı oturum açıkken de çalışır. */}
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route
         path="*"
         element={
@@ -162,6 +168,10 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* Hesap kurtarma ve e-posta doğrulama bağlantıları — oturumsuz çalışır. */}
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
 
       {/* Müşteri portalı — PUBLIC (Protected dışında, giriş gerektirmez). */}
       <Route
@@ -333,6 +343,15 @@ export default function App() {
           }
         />
         <Route path="/devices" element={<DevicesPage />} />
+        {/* Hesabım › Güvenlik: her oturum açan kendi parolasını ve iki adımlı doğrulamasını yönetir. */}
+        <Route
+          path="/security"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <AccountSecurityPage />
+            </Suspense>
+          }
+        />
         <Route path="/employees" element={<Navigate to="/team" replace />} />
         <Route
           path="/audit"

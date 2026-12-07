@@ -1216,3 +1216,27 @@ canOverride }`; yönetici/sahip `creditOverride: true` ile yeniden gönderir, ba
 | GET | `/einvoice/provider` | `{ name: "null", configured: false }` |
 | GET | `/einvoice/sales/:saleId/xml` | UBL-TR 2.1 XML taslağı (`application/xml`). KDV'siz satış için 400 |
 | POST | `/einvoice/sales/:saleId/send` | Merkez. Entegratör yoksa `{ status: "not_configured" }`; hiçbir şey gönderilmez |
+
+
+## Kimlik ve hesap güvenliği (bkz. [GUVENLIK.md](GUVENLIK.md))
+
+Hepsi `/api/v1/auth/...` altında; yalnız merkezde (`PrimaryOnly`). Herkese açık: `forgot-password`, `reset-password`, `verify-email`, `2fa/login`. Oturumlu (işletme **ve** müşteri hesabı): `security`, `change-password`, `email/resend`, `2fa/setup|enable|disable|recovery-codes`.
+
+| Uç | Gövde / yanıt |
+|---|---|
+| `POST /auth/login` | 2FA açık hesapta `{twoFactorRequired:true, twoFactorToken}` (oturum yok); aksi hâlde eskisi gibi |
+| `POST /auth/2fa/login` | `{twoFactorToken, code?, revokeOwnOthers?, revokeSessionIds?}` → giriş yanıtı |
+| `POST /auth/forgot-password` | `{email}` → her zaman aynı `{ok:true,message}` |
+| `POST /auth/reset-password` | `{token, newPassword}`; tüm oturumları kapatır |
+| `POST /auth/verify-email` | `{token}` |
+| `POST /auth/email/resend` | `{ok, alreadyVerified}` |
+| `GET /auth/security` | `{email, emailVerified, twoFactorEnabled, recoveryCodesLeft}` |
+| `POST /auth/change-password` | `{currentPassword, newPassword, revokeOthers?=true}` → `{ok, revokedSessions}` |
+| `POST /auth/2fa/setup` | `{password}` → `{secret, otpauthUri, issuer}` |
+| `POST /auth/2fa/enable` | `{code}` → `{recoveryCodes[10]}` (bir kez) |
+| `POST /auth/2fa/disable` · `/2fa/recovery-codes` | `{password, code}` |
+| `GET /auth/me` | + `emailVerified`, `twoFactorEnabled` |
+| `GET /platform/security` | sahip: `{mail:{configured,provider}, owners[], totalAccounts, unverifiedAccounts, twoFactorAccounts}` |
+| `POST /platform/security/users/:id/reset-2fa` | sahip |
+
+Yeni parola kuralı (en az 10 karakter, harf+rakam, yaygın parola reddi) kayıt, kullanıcı/ekip üyesi, müşteri hesabı, sıfırlama ve değiştirme uçlarında geçerlidir; ihlal 400.

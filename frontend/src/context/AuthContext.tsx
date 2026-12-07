@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { fetchMe, login as loginApi, logout as logoutApi, type LoginOptions } from '../api/auth.api';
+import { fetchMe, login as loginApi, loginSecondStep, logout as logoutApi, type LoginOptions } from '../api/auth.api';
 import { isOfflineError, tokenStore } from '../api/client';
 import { getActiveShopId, resolveFeatures, setActiveShopId } from '../lib/shop';
 import { clearUserCache } from '../offline/cache';
@@ -19,7 +19,10 @@ import type { AuthUser, ShopAccess, ShopFeatureKey, ShopModule, UserRole } from 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string, options?: LoginOptions) => Promise<void>;
+  /** İki adımlı doğrulama açıksa oturum açılmaz: `{ twoFactorToken }` döner ve `completeTwoFactor` çağrılır. */
+  login: (email: string, password: string, options?: LoginOptions) => Promise<{ twoFactorToken?: string }>;
+  /** Girişin ikinci adımı (TOTP ya da kurtarma kodu). */
+  completeTwoFactor: (twoFactorToken: string, code: string | undefined, options?: LoginOptions) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: UserRole[]) => boolean;
   /** Girebildiği dükkânlar (sistem sahibi: hepsi). */
@@ -140,9 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [user, refreshMe]);
 
-  const login = useCallback(
-    async (email: string, password: string, options?: LoginOptions) => {
-      const basic = await loginApi(email, password, options);
+  const adoptLogin = useCallback(
+    async (basic: AuthUser) => {
       setSessionUser(basic.id);
       try {
         adopt(await fetchMe());
@@ -151,6 +153,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     [adopt],
+  );
+
+  const login = useCallback(
+    async (email: string, password: string, options?: LoginOptions) => {
+      const outcome = await loginApi(email, password, options);
+      if (outcome.kind === 'twoFactor') return { twoFactorToken: outcome.token };
+      await adoptLogin(outcome.user);
+      return {};
+    },
+    [adoptLogin],
+  );
+
+  const completeTwoFactor = useCallback(
+    async (twoFactorToken: string, code: string | undefined, options?: LoginOptions) => {
+      await adoptLogin(await loginSecondStep(twoFactorToken, code, options));
+    },
+    [adoptLogin],
   );
 
   const logout = useCallback(() => {
@@ -188,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       login,
+      completeTwoFactor,
       logout,
       hasRole,
       shops,
@@ -203,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       simpleCatalog: shop?.catalogMode !== 'detailed',
       refreshMe,
     };
-  }, [user, loading, login, logout, hasRole, shopId, setShop, refreshMe]);
+  }, [user, loading, login, completeTwoFactor, logout, hasRole, shopId, setShop, refreshMe]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -17,6 +17,8 @@ import { useUrlField } from '../../hooks/useUrlState';
 import { formatDate, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, validPhone } from './customerLabels';
+import { SecurityPanel } from '../security/SecurityPanel';
+import { EmailVerifyBanner } from '../security/EmailVerifyBanner';
 
 type Tab = 'requests' | 'quotes' | 'orders' | 'accounts' | 'profile';
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -57,6 +59,7 @@ export function CustomerPanelPage() {
           Çıkış
         </button>
       </header>
+      <EmailVerifyBanner />
       <main className="flex-1 px-4">
         {tab === 'requests' && <RequestsTab />}
         {tab === 'quotes' && <QuotesTab />}
@@ -644,7 +647,6 @@ function ProfileTab() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['cp', 'profile'], queryFn: customerPanel.profile });
   const [f, setF] = useState({ fullName: '', companyName: '', phone: '', taxId: '', taxOffice: '', province: '', district: '' });
-  const [pwd, setPwd] = useState({ cur: '', next: '' });
   useEffect(() => {
     if (data) setF({ fullName: data.fullName, companyName: data.companyName ?? '', phone: data.phone, taxId: data.taxId ?? '', taxOffice: data.taxOffice ?? '', province: data.province, district: data.district });
   }, [data]);
@@ -656,14 +658,6 @@ function ProfileTab() {
       toast.success('Profil kaydedildi');
     },
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
-  });
-  const change = useMutation({
-    mutationFn: () => customerPanel.changePassword(pwd.cur, pwd.next),
-    onSuccess: () => {
-      setPwd({ cur: '', next: '' });
-      toast.success('Parola değişti', 'Diğer cihazlardaki oturumlar kapandı.');
-    },
-    onError: (e) => toast.error('Parola değişmedi', apiErrorMessage(e)),
   });
   if (!data) return <LoadingBlock rows={4} />;
   return (
@@ -706,20 +700,8 @@ function ProfileTab() {
           {save.isPending && <Spinner />} Kaydet
         </button>
       </form>
-      <form
-        className="card space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (pwd.cur && pwd.next.length >= 8) change.mutate();
-        }}
-      >
-        <h3 className="text-sm font-semibold">Parola değiştir</h3>
-        <input className="input" type="password" autoComplete="current-password" placeholder="Mevcut parola" value={pwd.cur} onChange={(e) => setPwd({ ...pwd, cur: e.target.value })} />
-        <input className="input" type="password" autoComplete="new-password" placeholder="Yeni parola (en az 8 karakter)" value={pwd.next} onChange={(e) => setPwd({ ...pwd, next: e.target.value })} />
-        <button className="btn-secondary w-full" disabled={change.isPending || pwd.next.length < 8 || !pwd.cur}>
-          Parolayı değiştir
-        </button>
-      </form>
+      {/* Parola, iki adımlı doğrulama ve e-posta doğrulaması: işletme hesaplarıyla aynı bileşen ve kural. */}
+      <SecurityPanel />
     </section>
   );
 }

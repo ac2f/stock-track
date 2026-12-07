@@ -5,6 +5,7 @@ import { registerCustomer, type RegisterCustomerInput } from '../../api/registra
 import { LocationPicker } from '../../components/network/LocationPicker';
 import { Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage } from '../../lib/toast';
+import { passwordProblem } from '../../lib/passwordPolicy';
 
 const EMPTY: RegisterCustomerInput = {
   accountType: 'individual',
@@ -37,7 +38,7 @@ export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'cl
     (!corporate || (f.companyName ?? '').trim().length >= 2) &&
     /\S+@\S+\.\S+/.test(f.email) &&
     f.phone.replace(/\D/g, '').length >= 10 &&
-    f.password.length >= 8 &&
+    !passwordProblem(f.password) &&
     !!f.province &&
     !!f.district &&
     f.acceptKvkk;
@@ -98,7 +99,7 @@ export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'cl
         </label>
       </div>
       <label className="block">
-        <span className="label">Parola * (en az 8 karakter)</span>
+        <span className="label">Parola * (en az 10 karakter, harf ve rakam)</span>
         <input className="input" type="password" autoComplete="new-password" maxLength={100} value={f.password} onChange={(e) => set('password', e.target.value)} />
       </label>
       <LocationPicker province={f.province} district={f.district} required idPrefix="creg" onChange={(province, district) => setF((x) => ({ ...x, province, district }))} />

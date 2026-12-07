@@ -173,6 +173,10 @@ export interface AuthUser {
   kind?: 'business' | 'customer';
   /** `/auth/me` doldurur; girişte boş gelir, hemen ardından yüklenir. */
   shops?: ShopAccess[];
+  /** E-posta adresi doğrulandı mı (`/auth/me`)? Doğrulanmamış hesap çalışır, arayüzde bant gösterilir. */
+  emailVerified?: boolean;
+  /** İki adımlı doğrulama açık mı (`/auth/me`)? */
+  twoFactorEnabled?: boolean;
 }
 
 export interface ApiEnvelope<T> {

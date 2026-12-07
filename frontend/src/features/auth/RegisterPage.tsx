@@ -9,6 +9,7 @@ import { LocationPicker } from '../../components/network/LocationPicker';
 import { Spinner } from '../../components/ui/Loading';
 import { CustomerRegisterForm } from './CustomerRegisterForm';
 import { apiErrorMessage } from '../../lib/toast';
+import { passwordProblem } from '../../lib/passwordPolicy';
 
 const EMPTY: RegisterInput = {
   businessName: '',
@@ -70,7 +71,7 @@ export function RegisterPage() {
     form.ownerName.trim().length >= 2 &&
     /\S+@\S+\.\S+/.test(form.email) &&
     form.phone.replace(/\D/g, '').length >= 7 &&
-    form.password.length >= 8 &&
+    !passwordProblem(form.password) &&
     !!form.province &&
     !!form.district &&
     form.labelIds.length > 0 &&
@@ -266,7 +267,7 @@ export function RegisterPage() {
               </label>
               <label className="block">
                 <span className="label">
-                  Parola (en az 8 karakter) <span className="text-red-600">*</span>
+                  Parola (en az 10 karakter, harf ve rakam) <span className="text-red-600">*</span>
                 </span>
                 <div className="relative">
                   <input

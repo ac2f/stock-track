@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { JwtConfig } from '../../config/configuration';
@@ -7,7 +8,13 @@ import { User } from '../users/entities/user.entity';
 import { issuedBeforePasswordChange, JwtPayload } from './strategies/jwt.strategy';
 import { LoginDto } from './dto/login.dto';
 import { LoginThrottle } from './login-throttle';
-import { SessionMeta, SessionsService } from '../licensing/sessions.service';
+import { deviceLabel, DeviceLimitException, SessionMeta, SessionsService } from '../licensing/sessions.service';
+import { IdentityService, rowsOf, TWO_FACTOR_LOGIN_TTL_MS } from '../identity/identity.service';
+import { TwoFactorService, TWO_FACTOR_TOKEN_MAX_ATTEMPTS } from '../identity/two-factor.service';
+import { AuditService } from '../audit/audit.service';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { TwoFactorLoginDto } from './dto/two-factor-login.dto';
 
 export interface AuthTokens {
   accessToken: string;
@@ -24,8 +31,16 @@ export interface AuthResult extends AuthTokens {
   };
 }
 
+/** Parola doğru ama hesapta iki adımlı doğrulama açık: ikinci adım (POST /auth/2fa/login) gerekir. */
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  /** Kısa ömürlü (5 dk), tek kullanımlık ara belirteç. Oturum değildir; hiçbir uca girmez. */
+  twoFactorToken: string;
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly jwtConfig: JwtConfig;
 
   constructor(
@@ -34,12 +49,16 @@ export class AuthService {
     configService: ConfigService,
     private readonly throttle: LoginThrottle,
     private readonly sessions: SessionsService,
+    private readonly identity: IdentityService,
+    private readonly twoFactor: TwoFactorService,
+    private readonly audit: AuditService,
+    @InjectDataSource() private readonly ds: DataSource,
   ) {
     this.jwtConfig = configService.get<JwtConfig>('jwt')!;
   }
 
   /** `ip`: istemci adresi (başarısız deneme sınırı için; bkz. LoginThrottle). */
-  async login(dto: LoginDto, ip = '?', userAgent?: string): Promise<AuthResult> {
+  async login(dto: LoginDto, ip = '?', userAgent?: string): Promise<AuthResult | TwoFactorChallenge> {
     await this.throttle.assertAllowed(dto.email, ip);
     const user = await this.usersService.findByEmailWithPassword(dto.email);
     if (!user || !user.isActive) {
@@ -55,13 +74,91 @@ export class AuthService {
       await this.throttle.failed(dto.email, ip);
       throw new UnauthorizedException('E-posta veya parola hatalı.');
     }
-    // Parola doğru: oturum (cihaz) kaydı açılır. Cihaz limiti doluysa 409 DEVICE_LIMIT (başarısız deneme
-    // sayılmaz); istekte kapatma seçimi varsa önce o oturumlar kapatılır.
+    // İki adımlı doğrulama açıksa oturum/cihaz kaydı AÇILMAZ: yalnız kısa ömürlü ara belirteç verilir.
+    if (await this.twoFactor.isEnabled(user.id)) {
+      const twoFactorToken = await this.identity.issueToken(user.id, 'two_factor_login', TWO_FACTOR_LOGIN_TTL_MS, ip);
+      return { twoFactorRequired: true, twoFactorToken };
+    }
+    return this.openSessionFor(user, ip, userAgent, dto);
+  }
+
+  /**
+   * Parola (ve varsa 2. adım) doğru: oturum (cihaz) kaydı açılır. Cihaz limiti doluysa 409 DEVICE_LIMIT
+   * (başarısız deneme sayılmaz); istekte kapatma seçimi varsa önce o oturumlar kapatılır. Daha önce
+   * görülmemiş cihaz etiketi için kullanıcıya e-posta uyarısı gider.
+   */
+  private async openSessionFor(
+    user: User,
+    ip: string,
+    userAgent: string | undefined,
+    pick: { revokeOwnOthers?: boolean; revokeSessionIds?: string[] },
+  ): Promise<AuthResult> {
+    const label = deviceLabel(userAgent);
+    const novel = await this.identity.isNewDevice(user.id, label).catch(() => false);
     const session = await this.sessions.open(user, { ip, userAgent }, {
-      revokeOwnOthers: dto.revokeOwnOthers,
-      revokeSessionIds: dto.revokeSessionIds,
+      revokeOwnOthers: pick.revokeOwnOthers,
+      revokeSessionIds: pick.revokeSessionIds,
     });
+    if (novel) this.identity.notifyNewDevice(user, label, ip);
     return this.buildAuthResult(user, session.id);
+  }
+
+  /**
+   * İkinci adım: ara belirteç + TOTP ya da kurtarma kodu. Belirteç TEK KULLANIMLIDIR (atomik tüketilir), 5 dakika
+   * yaşar ve en çok 5 yanlış kod kabul eder. Cihaz limiti dolu (409) çıkarsa belirteç ve kabul edilmiş kod
+   * korunur: kişi kapatılacak oturumu seçip yeniden dener, yeni kod gerekmez.
+   */
+  async completeTwoFactor(dto: TwoFactorLoginDto, ip = '?', userAgent?: string): Promise<AuthResult> {
+    const dead = () => new UnauthorizedException('Doğrulama süresi doldu. Lütfen yeniden giriş yapın.');
+    const tokenHash = createHash('sha256').update(dto.twoFactorToken).digest('hex');
+    const row = rowsOf<{ id: string; user_id: string; verified_at: Date | null }>(
+      await this.ds.query(
+        `SELECT id, user_id, verified_at FROM auth_tokens
+          WHERE token_hash = $1 AND purpose = 'two_factor_login' AND used_at IS NULL AND expires_at > now() AND deleted_at IS NULL`,
+        [tokenHash],
+      ),
+    )[0];
+    if (!row) throw dead();
+    const user = await this.usersService.findById(row.user_id);
+    if (!user || !user.isActive) throw dead();
+
+    if (!row.verified_at) {
+      if (!dto.code) throw new BadRequestException('Doğrulama kodunu girin.');
+      const kind = await this.twoFactor.verifyCode(user.id, dto.code);
+      if (!kind) {
+        // Yanlış kod: sayaç artar, sınırda belirteç ölür (yeni parola girişi gerekir).
+        await this.ds.query(
+          `UPDATE auth_tokens SET attempts = attempts + 1, updated_at = now(),
+                  used_at = CASE WHEN attempts + 1 >= $2 THEN now() ELSE used_at END
+            WHERE id = $1 AND used_at IS NULL`,
+          [row.id, TWO_FACTOR_TOKEN_MAX_ATTEMPTS],
+        );
+        await this.audit.record({
+          action: 'login.failed',
+          entity: 'auth',
+          entityId: user.id,
+          shopId: null,
+          summary: `İkinci adım kodu hatalı: ${user.email.slice(0, 120)}`,
+          actor: { userId: user.id, name: user.fullName, role: 'member' },
+        });
+        throw new UnauthorizedException('Doğrulama kodu hatalı.');
+      }
+      await this.ds.query(`UPDATE auth_tokens SET verified_at = now() WHERE id = $1`, [row.id]);
+    }
+
+    // Atomik tüketim: aynı belirteçle iki istek birden oturum açamaz.
+    const claimed = rowsOf(
+      await this.ds.query(`UPDATE auth_tokens SET used_at = now(), updated_at = now() WHERE id = $1 AND used_at IS NULL RETURNING id`, [row.id]),
+    );
+    if (!claimed.length) throw dead();
+    try {
+      return await this.openSessionFor(user, ip, userAgent, dto);
+    } catch (err) {
+      // Cihaz limiti / seçim reddi: belirteç yeniden kullanılabilir kalsın (kod zaten kabul edildi).
+      await this.ds.query(`UPDATE auth_tokens SET used_at = NULL WHERE id = $1`, [row.id]);
+      if (!(err instanceof DeviceLimitException)) this.logger.debug(`İkinci adım sonrası oturum açılamadı: ${(err as Error).message}`);
+      throw err;
+    }
   }
 
   /**

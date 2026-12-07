@@ -7,6 +7,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import { IsAppPassword } from '../../../common/utils/password-policy';
 
 export class CreateUserDto {
   @IsString()
@@ -21,7 +22,7 @@ export class CreateUserDto {
   phone?: string;
 
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   password: string;
 
   @IsEnum(UserRole)

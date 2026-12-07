@@ -58,7 +58,12 @@ describe('giriş denemesi sınırı (yalnız başarısız denemeler)', () => {
     const jwt = { signAsync: jest.fn(async () => 'token') };
     const config = { get: () => ({ accessSecret: 'a', refreshSecret: 'r', accessExpiresIn: '15m', refreshExpiresIn: '7d' }) };
     const sessions = { open: jest.fn(async () => ({ id: 's1' })) };
-    return new AuthService(users as never, jwt as never, config as never, new LoginThrottle(cache), sessions as never);
+    const identity = { isNewDevice: jest.fn(async () => false), notifyNewDevice: jest.fn() };
+    const twoFactor = { isEnabled: jest.fn(async () => false) };
+    return new AuthService(
+      users as never, jwt as never, config as never, new LoginThrottle(cache), sessions as never,
+      identity as never, twoFactor as never, { record: jest.fn() } as never, {} as never,
+    );
   }
 
   it('başkasının hatalı denemeleri kullanıcıyı kendi adresinden kilitlemez', async () => {

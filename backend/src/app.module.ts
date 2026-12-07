@@ -7,6 +7,7 @@ import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { typeOrmAsyncConfig } from './config/typeorm.config';
 import { AuthModule } from './modules/auth/auth.module';
+import { IdentityModule } from './modules/identity/identity.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { BankReconciliationModule } from './modules/bank-reconciliation/bank-reconciliation.module';
 import { UsersModule } from './modules/users/users.module';
@@ -78,6 +79,7 @@ import { HealthController } from './health.controller';
     ChangeRequestsModule,
     SyncModule,
     IdempotencyModule,
+    IdentityModule,
     AuthModule,
     UsersModule,
     SuppliersModule,

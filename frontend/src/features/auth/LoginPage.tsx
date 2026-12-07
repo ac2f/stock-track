@@ -21,7 +21,7 @@ function EyeIcon({ off = false }: { off?: boolean }) {
 
 export function LoginPage() {
   const { data: info } = useSystemInfo();
-  const { login } = useAuth();
+  const { login, completeTwoFactor } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,6 +32,11 @@ export function LoginPage() {
   const branding = useBranding();
   const [choices, setChoices] = useState<SessionView[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  // İki adımlı doğrulama: parola doğruysa ara belirteç tutulur, kod istenir.
+  const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  // Kod cihaz limiti öncesi kabul edildiyse (409) yeniden denemede tekrar istenmez.
+  const [codeAccepted, setCodeAccepted] = useState(false);
   // Son bilinen işletme adı; yoksa kurulumun ürün adı (beyaz etiket).
   const stored = getBrand();
   const brand = stored === 'ERP' ? branding.productName : stored;
@@ -51,7 +56,18 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email, password, revokeIds?.length ? { revokeSessionIds: revokeIds } : undefined);
+      const opts = revokeIds?.length ? { revokeSessionIds: revokeIds } : undefined;
+      if (twoFactorToken) {
+        await completeTwoFactor(twoFactorToken, codeAccepted ? undefined : code.trim(), opts);
+      } else {
+        const r = await login(email, password, opts);
+        if (r.twoFactorToken) {
+          setTwoFactorToken(r.twoFactorToken);
+          setPassword('');
+          setBusy(false);
+          return;
+        }
+      }
       navigate('/plates');
     } catch (err) {
       const e = err as { response?: { status?: number; data?: { code?: string; message?: string; details?: { sessions?: SessionView[] } } } };
@@ -60,6 +76,7 @@ export function LoginPage() {
         const list = e.response.data.details?.sessions ?? [];
         setChoices(list);
         setPicked([]);
+        if (twoFactorToken) setCodeAccepted(true); // kod kabul edildi; yalnız kapatılacak oturum seçilecek
         setError(e.response.data.message ?? 'Açık cihaz limiti dolu.');
         setBusy(false);
         return;
@@ -69,6 +86,16 @@ export function LoginPage() {
         setError(
           'Sunucuya (API) ulaşılamıyor. Backend çalışıyor mu / adres doğru mu kontrol edin.',
         );
+      } else if (e.response.status === 401 && twoFactorToken) {
+        // Yanlış kod ya da ara belirtecin süresi doldu: belirteç ölmüşse parola adımına dönülür.
+        const msg = e.response.data?.message ?? '';
+        if (/süresi doldu/i.test(msg)) {
+          setTwoFactorToken(null);
+          setCode('');
+          setError('Doğrulama süresi doldu. Lütfen yeniden giriş yapın.');
+        } else {
+          setError('Doğrulama kodu hatalı. Güncel kodu ya da bir kurtarma kodunu girin.');
+        }
       } else if (e.response.status === 401) {
         setError('E-posta veya parola hatalı.');
       } else if (e.response.status === 429) {
@@ -114,7 +141,35 @@ export function LoginPage() {
         )}
 
         <form onSubmit={onSubmit} className="card space-y-4 p-5 shadow-lg sm:p-6">
-          <div>
+          {twoFactorToken && (
+            <div>
+              <label htmlFor="login-code" className="label">
+                Doğrulama kodu
+              </label>
+              <input
+                id="login-code"
+                className="input text-center font-mono text-lg tracking-widest"
+                autoComplete="one-time-code"
+                inputMode="text"
+                autoFocus
+                placeholder="6 haneli kod"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required={!codeAccepted}
+              />
+              <p className="mt-1.5 text-xs text-slate-500">
+                Kimlik doğrulayıcı uygulamanızdaki kodu girin. Telefonunuza erişemiyorsanız bir <b>kurtarma kodu</b> (xxxxx-xxxxx) yazın.
+              </p>
+              <button
+                type="button"
+                className="mt-1 text-xs text-blue-700 hover:underline"
+                onClick={() => (setTwoFactorToken(null), setCode(''), setCodeAccepted(false), setChoices(null), setError(null))}
+              >
+                ← Başka hesapla giriş yap
+              </button>
+            </div>
+          )}
+          <div className={twoFactorToken ? 'hidden' : undefined}>
             <label htmlFor="login-email" className="label">
               E-posta
             </label>
@@ -127,14 +182,14 @@ export function LoginPage() {
               inputMode="email"
               autoCapitalize="none"
               spellCheck={false}
-              autoFocus
+              autoFocus={!twoFactorToken}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
+              required={!twoFactorToken}
             />
           </div>
 
-          <div>
+          <div className={twoFactorToken ? 'hidden' : undefined}>
             <label htmlFor="login-password" className="label">
               Parola
             </label>
@@ -151,7 +206,7 @@ export function LoginPage() {
                 onKeyUp={checkCaps}
                 onBlur={() => setCapsLock(false)}
                 aria-describedby={capsLock ? 'login-caps' : undefined}
-                required
+                required={!twoFactorToken}
               />
               <button
                 type="button"
@@ -218,15 +273,22 @@ export function LoginPage() {
           <button type="submit" className="btn-primary w-full" disabled={busy}>
             {busy ? (
               <>
-                <Spinner /> Giriş yapılıyor…
+                <Spinner /> {twoFactorToken ? 'Doğrulanıyor…' : 'Giriş yapılıyor…'}
               </>
+            ) : twoFactorToken ? (
+              'Doğrula ve giriş yap'
             ) : (
               'Giriş Yap'
             )}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-slate-600">
+        <p className="mt-4 text-center text-sm">
+          <Link to="/forgot-password" className="font-medium text-blue-700 hover:underline">
+            Şifremi unuttum
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-sm text-slate-600">
           Yeni misiniz?{' '}
           <Link to="/register" className="font-medium text-blue-700 hover:underline">
             İşletmenizi kaydedin

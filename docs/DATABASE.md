@@ -549,7 +549,7 @@ Ayrıntı: [`SYNC.md`](SYNC.md).
 
 - `shops.parent_shop_id` (uuid, boş = ana dükkân, indeksli) — şube/alt işletme. `shops.limits` (jsonb, `{}`): işletmeye özel şube/çalışan/cihaz limiti (paketi ezer; `null` sınırsız).
 - `plans`: `key` (tekil), `name`, `description`, `max_branches`, `max_employees`, `max_devices` (null = sınırsız; öntanımlı 1/1/2), `features` jsonb, `duration_days`, `price_text`, `is_active`, `sort_order`. Açılışta `deneme` ve `standard` ile işletmelerde geçen plan adları eklenir (tekrarı zararsız).
-- `user_sessions`: `user_id`, `device_label`, `user_agent`, `ip`, `issued_at` (son yenileme), `expires_at`, `revoked_at`, `revoked_reason` (`self|admin|owner|limit|logout`), `revoked_by`. Eşitleme günlüğüne yazılmaz (`NO_CAPTURE_TABLES`); önbellek grubu `sessions`.
+- `user_sessions`: `user_id`, `device_label`, `user_agent`, `ip`, `issued_at` (son yenileme), `expires_at`, `revoked_at`, `revoked_reason` (`self|admin|owner|limit|logout|password`), `revoked_by`. Eşitleme günlüğüne yazılmaz (`NO_CAPTURE_TABLES`); önbellek grubu `sessions`.
 - `system_settings`: `license_key`, `product_name`, `product_logo_url`, `support_email`, `support_phone`, `support_url`.
 
 Limit sayımları ham sorguyla yapılır ve ana dükkân satırı `FOR UPDATE` ile kilitlenerek (yarış güvenli) işlenir. Ayrıntı: `docs/LISANSLAMA.md`.
@@ -600,3 +600,10 @@ Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var ol
 
 Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş) kalır. Yerel sunucu eşitlemesinde
 `sales.doc_no` ve `purchase_orders.doc_no` teklif numarası gibi yeniden oynatmada korunur.
+
+
+## v15 Genişletme (kimlik ve hesap güvenliği)
+
+- `auth_tokens`: tek kullanımlık belirteçler — `user_id`, `purpose` (`password_reset|email_verify|two_factor_login`), `token_hash` (SHA-256, benzersiz; ham belirteç saklanmaz), `expires_at`, `used_at`, `attempts`, `verified_at` (2. adım kodu kabul edildi), `ip`. Eşitlenmez (`NO_CAPTURE_TABLES`); süresi geçenler zaman zaman silinir.
+- `user_security` (kullanıcı başına bir satır): `email_verified_at`, `verified_email`, `totp_secret` (AES-256-GCM şifreli), `totp_pending_secret`, `totp_enabled_at`, `totp_last_step` (tekrar kullanım koruması), `recovery_hashes` (jsonb, kullanılmamış kurtarma kodlarının SHA-256 özetleri). Eşitlenmez; `users` tablosuna kolon eklenmedi. Satır yoksa hesap "doğrulanmamış, 2FA kapalı" sayılır.
+- `user_sessions.revoked_reason` değerlerine `password` eklendi (şifre sıfırlama/değiştirme).
