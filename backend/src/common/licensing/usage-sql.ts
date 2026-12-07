@@ -27,3 +27,12 @@ export const ACTIVE_CUSTOMER_SQL = {
   table: 'customers',
   where: `t.deleted_at IS NULL AND t.is_active AND t.anonymized_at IS NULL`,
 } as const;
+
+/**
+ * Vitrinde öne çıkarılan öğe: silinmemiş, etkin ve süresi dolmamış (bitiş tarihi yoksa süresiz). Limit ŞUBE BAŞINA
+ * uygulandığı için sayım dükkân bazında yapılır (limits.service.ts); tablo ham SQL ile okunur (dükkân süzgeci yok).
+ */
+export const SHOWCASE_FEATURED_SQL = {
+  table: 'shop_showcase_items',
+  where: `t.deleted_at IS NULL AND t.is_active AND (t.ends_at IS NULL OR t.ends_at > now())`,
+} as const;

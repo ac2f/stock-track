@@ -45,6 +45,7 @@ import { PlatformModule } from './modules/platform/platform.module';
 import { ShopTransfersModule } from './modules/shop-transfers/shop-transfers.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { ShowcaseModule } from './modules/showcase/showcase.module';
 import { LegalModule } from './modules/legal/legal.module';
 import { ComplianceModule } from './modules/compliance/compliance.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
@@ -80,6 +81,7 @@ import { HealthController } from './health.controller';
     ComplianceModule,
     GeoModule,
     PlatformModule,
+    ShowcaseModule,
     ChangeRequestsModule,
     SyncModule,
     IdempotencyModule,

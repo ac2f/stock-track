@@ -5,6 +5,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import {
   branchUsage,
   canAdd,
+  DEFAULT_LIMITS,
   LimitKey,
   limitReachedMessage,
   LimitSummary,
@@ -17,7 +18,7 @@ import {
   USAGE_KIND_CODE,
   USAGE_KIND_KEY,
 } from '../../common/licensing/limits';
-import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
+import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, SHOWCASE_FEATURED_SQL, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
 import { ShopContext } from '../../common/shop/shop-context';
 import type { SyncConfig } from '../../config/configuration';
 
@@ -76,6 +77,22 @@ export class UsageLimitException extends HttpException {
   }
 }
 
+/**
+ * Vitrinde öne çıkarma hakkı dolunca: 409 + `SHOWCASE_LIMIT`. Limit şube başınadır (`used` o dükkânın öğe sayısı).
+ */
+export class ShowcaseLimitException extends HttpException {
+  constructor(limit: number, used: number) {
+    super(
+      {
+        message: limitReachedMessage('showcaseFeatured', limit, used),
+        code: 'SHOWCASE_LIMIT',
+        details: { key: 'showcaseFeatured', limit, used },
+      },
+      HttpStatus.CONFLICT,
+    );
+  }
+}
+
 /** Grup (ana dükkân + şubeleri) koşulu: `$n` ana dükkânın kimliği. */
 const GROUP = (p: string) => `(s.id = ${p} OR s.parent_shop_id = ${p}) AND s.deleted_at IS NULL`;
 
@@ -126,7 +143,7 @@ export class LimitsService {
 
   async limitsOf(root: Pick<RootShop, 'plan' | 'limits'>, q: Q = this.dataSource): Promise<Limits> {
     const rows: Record<string, number | null>[] = await q.query(
-      `SELECT max_branches, max_employees, max_devices, max_stock_items, max_pending_quotes, max_customers
+      `SELECT max_branches, max_employees, max_devices, max_stock_items, max_pending_quotes, max_customers, max_showcase_featured
          FROM plans WHERE key = $1 AND deleted_at IS NULL`,
       [root.plan],
     );
@@ -140,6 +157,7 @@ export class LimitsService {
             stockItems: p.max_stock_items,
             pendingQuotes: p.max_pending_quotes,
             customers: p.max_customers,
+            showcaseFeatured: p.max_showcase_featured,
           }
         : null,
       root.limits,
@@ -173,7 +191,7 @@ export class LimitsService {
           WHERE t.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')}) AND ${def.where}`,
         [rootId],
       ) as Promise<{ n: string }[]>;
-    const [b, e, d, st, pq, cu]: { n: string }[][] = await Promise.all([
+    const [b, e, d, st, pq, cu, sf]: { n: string }[][] = await Promise.all([
       want.has('branches')
         ? q.query(`SELECT COUNT(*) AS n FROM shops WHERE parent_shop_id = $1 AND deleted_at IS NULL AND is_active`, [rootId])
         : zero(),
@@ -200,6 +218,16 @@ export class LimitsService {
       want.has('stockItems') ? grouped(STOCK_ITEM_SQL) : zero(),
       want.has('pendingQuotes') ? grouped(PENDING_QUOTE_SQL) : zero(),
       want.has('customers') ? grouped(ACTIVE_CUSTOMER_SQL) : zero(),
+      // Şube başına limit: kullanım, gruptaki dükkânlar arasında en çok öne çıkarılanın sayısıdır.
+      want.has('showcaseFeatured')
+        ? (q.query(
+            `SELECT COALESCE(MAX(c.n), 0) AS n FROM (
+               SELECT t.shop_id, COUNT(*) AS n FROM ${SHOWCASE_FEATURED_SQL.table} t
+                WHERE t.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')}) AND ${SHOWCASE_FEATURED_SQL.where}
+                GROUP BY t.shop_id) c`,
+            [rootId],
+          ) as Promise<{ n: string }[]>)
+        : zero(),
     ]);
     return {
       branches: branchUsage(Number(b[0].n)),
@@ -208,6 +236,7 @@ export class LimitsService {
       stockItems: Number(st[0].n),
       pendingQuotes: Number(pq[0].n),
       customers: Number(cu[0].n),
+      showcaseFeatured: Number(sf[0].n),
     };
   }
 
@@ -300,6 +329,40 @@ export class LimitsService {
     if (!canAdd(limits[key], usage[key], count)) {
       throw new UsageLimitException(kind, limits[key]!, usage[key], count);
     }
+  }
+
+  /**
+   * Vitrin öne çıkarma kancası: BU dükkân (şube) bir öğe daha öne çıkarabilir mi? Limit işletmenin paketinden/özel
+   * değerinden okunur, ama sayım yalnız bu dükkânındır (şube başına). Ana dükkân kilitlenir: aynı anda iki istek
+   * son hakkı alamaz. Sistem sahibi muaf değildir (kendi vitrini yok; yetki hizmette). Yerelde denetlenmez
+   * (vitrin yalnız merkezde yazılır).
+   */
+  async assertShowcaseSlot(m: EntityManager, shopId: string, exceptItemId?: string): Promise<void> {
+    if (this.replica) return;
+    const root = await this.rootOf(shopId, m);
+    if (!root) return;
+    await this.lockRoot(m, root.id);
+    const limits = await this.limitsOf(root, m);
+    const limit = limits.showcaseFeatured;
+    if (limit === null) return;
+    const [{ n }]: { n: string }[] = await m.query(
+      `SELECT COUNT(*) AS n FROM ${SHOWCASE_FEATURED_SQL.table} t
+        WHERE t.shop_id = $1 AND ${SHOWCASE_FEATURED_SQL.where} AND ($2::uuid IS NULL OR t.id <> $2::uuid)`,
+      [shopId, exceptItemId ?? null],
+    );
+    if (!canAdd(limit, Number(n))) throw new ShowcaseLimitException(limit, Number(n));
+  }
+
+  /** Dükkânın vitrin hakkı: { limit, used, remaining } (Profil ve vitrin ekranı). */
+  async showcaseSlots(shopId: string): Promise<{ limit: number | null; used: number; remaining: number | null }> {
+    const root = await this.rootOf(shopId);
+    const limit = root ? (await this.limitsOf(root)).showcaseFeatured : DEFAULT_LIMITS.showcaseFeatured;
+    const [{ n }]: { n: string }[] = await this.dataSource.query(
+      `SELECT COUNT(*) AS n FROM ${SHOWCASE_FEATURED_SQL.table} t WHERE t.shop_id = $1 AND ${SHOWCASE_FEATURED_SQL.where}`,
+      [shopId],
+    );
+    const used = Number(n);
+    return { limit, used, remaining: limit === null ? null : Math.max(0, limit - used) };
   }
 
   /** İşlemi yapan kullanıcı sistem sahibi mi? (muaf) Bağlamda kullanıcı yoksa (görev/sistem) değil. */

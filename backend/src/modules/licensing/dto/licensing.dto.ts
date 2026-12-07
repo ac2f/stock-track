@@ -101,6 +101,9 @@ export class CreatePlanDto {
   @LimitField()
   maxCustomers?: number | null;
 
+  @LimitField()
+  maxShowcaseFeatured?: number | null;
+
   @IsOptional()
   @IsObject()
   @Validate(FeaturesConstraint)
@@ -160,6 +163,9 @@ export class UpdatePlanDto {
 
   @LimitField()
   maxCustomers?: number | null;
+
+  @LimitField()
+  maxShowcaseFeatured?: number | null;
 
   @IsOptional()
   @IsObject()

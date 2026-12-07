@@ -84,4 +84,14 @@ export class SystemSetting extends BaseEntity {
    */
   @Column({ name: 'advanced_finance', default: false })
   advancedFinance: boolean;
+
+  // ── Vitrin ve yorumlar (docs/API.md › Vitrin) ──────────────────────────────
+
+  /** Vitrin ana anahtarı: kapalıyken herkese açık işletme sayfaları ve vitrin yanıt vermez. */
+  @Column({ name: 'showcase_enabled', default: true })
+  showcaseEnabled: boolean;
+
+  /** Yorum ana anahtarı: kapalıyken yorum yazılamaz ve yorumlar/puanlar herkese açık sayfalarda gizlenir. */
+  @Column({ name: 'reviews_enabled', default: true })
+  reviewsEnabled: boolean;
 }

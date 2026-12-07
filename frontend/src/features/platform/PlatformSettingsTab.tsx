@@ -73,6 +73,22 @@ function RegistrationCard() {
           </span>
         </span>
       </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={data.showcaseEnabled} disabled={save.isPending} onChange={(e) => save.mutate({ showcaseEnabled: e.target.checked })} />
+        <span>
+          <span className="block text-sm font-medium">Vitrin (herkese açık işletme sayfaları) açık</span>
+          <span className="block text-xs text-slate-500">
+            Kapalıyken /vitrin ve /i/kısa-ad sayfaları içerik göstermez; işletmeler profillerini yine düzenleyebilir.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={data.reviewsEnabled} disabled={save.isPending} onChange={(e) => save.mutate({ reviewsEnabled: e.target.checked })} />
+        <span>
+          <span className="block text-sm font-medium">Yorum ve puanlar açık</span>
+          <span className="block text-xs text-slate-500">Kapalıyken yeni yorum yazılamaz ve mevcut yorumlar/puanlar herkese açık sayfalarda gösterilmez.</span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="label">Deneme süresi (gün; 0 = süresiz)</span>

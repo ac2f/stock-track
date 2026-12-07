@@ -25,6 +25,8 @@ import { LogoCard } from '../changeRequests/LogoCard';
 import { MyRequestsCard } from '../changeRequests/MyRequestsCard';
 import { PendingBanner } from '../changeRequests/PendingBanner';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { useUrlField } from '../../hooks/useUrlState';
+import { ShowcaseTab } from './ShowcaseTab';
 
 function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   return (
@@ -42,7 +44,10 @@ function Field({ label, children, hint, className = '' }: { label: string; child
  * sizi buradaki bilgilerle bulur.
  */
 export function BusinessPage() {
-  const { can } = useAuth();
+  const { can, isShopAdmin } = useAuth();
+  const [tab, setTab] = useUrlField<'profile' | 'showcase'>('tab', 'profile', ['profile', 'showcase']);
+  // "Profil ve vitrin" yalnız işletme yöneticisinindir (sunucu da yöneticiye sınırlar).
+  const showcaseTab = isShopAdmin && tab === 'showcase';
   return (
     <div className="space-y-6">
       <PageHeader
@@ -50,10 +55,38 @@ export function BusinessPage() {
         title="İşletme profili ve makineler"
         subtitle="Diğer işletmeler sizi il/ilçe, iş kolu ve makinelerinize göre bulabilir. Neyin görüneceğini siz belirlersiniz."
       />
-      {can('settings') && <ProfileCard />}
-      {can('settings') && <LogoCard />}
-      <MyRequestsCard />
-      {can('catalog') && <MachinesCard />}
+      {isShopAdmin && (
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+          {(
+            [
+              ['profile', '🪪 Profil ve makineler'],
+              ['showcase', '🌐 Profil ve vitrin'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={(id === 'showcase') === showcaseTab}
+              onClick={() => setTab(id)}
+              className={`min-h-[40px] shrink-0 rounded-lg px-4 text-sm font-medium transition ${
+                (id === 'showcase') === showcaseTab ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {showcaseTab ? (
+        <ShowcaseTab />
+      ) : (
+        <>
+          {can('settings') && <ProfileCard />}
+          {can('settings') && <LogoCard />}
+          <MyRequestsCard />
+          {can('catalog') && <MachinesCard />}
+        </>
+      )}
     </div>
   );
 }

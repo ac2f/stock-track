@@ -17,8 +17,19 @@
  *  - pendingQuotes : bekleyen teklif = durumu taslak ya da gönderildi olan VE süresi (valid_until) geçmemiş teklif
  *                    (kabul/ret/dönüşmüş/süresi geçmiş sayılmaz). usage-sql.ts.
  *  - customers     : aktif cari müşteri = silinmemiş, pasif olmayan, anonimleştirilmemiş cari. usage-sql.ts.
+ *  - showcaseFeatured : vitrinde aynı anda öne çıkarılabilen öğe. Diğerlerinin tersine grup toplamına DEĞİL, ŞUBE
+ *                    BAŞINA uygulanır (her dükkân/şube kendi hakkını kullanır); kullanım = gruptaki dükkânlar
+ *                    arasında en çok öne çıkarılanın sayısı. usage-sql.ts.
  */
-export const LIMIT_KEYS = ['branches', 'employees', 'devices', 'stockItems', 'pendingQuotes', 'customers'] as const;
+export const LIMIT_KEYS = [
+  'branches',
+  'employees',
+  'devices',
+  'stockItems',
+  'pendingQuotes',
+  'customers',
+  'showcaseFeatured',
+] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 
 /** null = sınırsız. */
@@ -32,6 +43,7 @@ export const DEFAULT_LIMITS: Readonly<Limits> = Object.freeze({
   stockItems: 50,
   pendingQuotes: 2,
   customers: 50,
+  showcaseFeatured: 1,
 });
 
 /** Dolunca YENİ eklemesi engellenen kullanım limitleri (mevcut kayıtlara dokunulmaz) ve kancadaki adları. */
@@ -63,7 +75,14 @@ export const LIMIT_LABELS: Record<LimitKey, { label: string; unit: string }> = {
   stockItems: { label: 'Stok kalemi', unit: 'aktif stok kalemi' },
   pendingQuotes: { label: 'Bekleyen teklif', unit: 'bekleyen teklif' },
   customers: { label: 'Cari müşteri', unit: 'aktif cari müşteri' },
+  showcaseFeatured: { label: 'Vitrin öne çıkarma', unit: 'öne çıkarılan öğe (şube başına)' },
 };
+
+/**
+ * Eski imzalı lisans anahtarlarında bulunmayan (sonradan eklenen) limit anahtarları: yükte yoksa geçerli sayılır
+ * (işletmenin paketinden gelir). Yeni anahtar eklenince eski lisanslar bozulmasın.
+ */
+export const OPTIONAL_LICENSE_LIMIT_KEYS: readonly LimitKey[] = ['showcaseFeatured'];
 
 /** Üst sınır (DTO ve paket formu): saçma büyük değer yazılmasın. */
 export const LIMIT_MAX = 100_000;
@@ -173,6 +192,8 @@ export function limitReachedMessage(key: LimitKey, limit: number, used: number, 
       return `Bekleyen teklif limitiniz dolu (${used}/${limit});${adding} yeni teklif açılamıyor. Bekleyen tekliflerden birini kabul/ret/iptal edin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
     case 'customers':
       return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri pasife alın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
+    case 'showcaseFeatured':
+      return `Bu şube için vitrinde öne çıkarma hakkınız dolu (${used}/${limit}). Yeni bir öğeyi öne çıkarmak için mevcut olanı kaldırın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
   }
 }
 

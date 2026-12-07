@@ -81,8 +81,8 @@ export class PlansService implements OnModuleInit {
     for (const p of wanted) {
       const rows: unknown[] = await this.dataSource.query(
         `INSERT INTO plans (key, name, description, max_branches, max_employees, max_devices, max_stock_items,
-                            max_pending_quotes, max_customers, duration_days, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (key) DO NOTHING RETURNING id`,
+                            max_pending_quotes, max_customers, max_showcase_featured, duration_days, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (key) DO NOTHING RETURNING id`,
         [
           p.key,
           p.name,
@@ -93,6 +93,7 @@ export class PlansService implements OnModuleInit {
           DEFAULT_LIMITS.stockItems,
           DEFAULT_LIMITS.pendingQuotes,
           DEFAULT_LIMITS.customers,
+          DEFAULT_LIMITS.showcaseFeatured,
           p.durationDays,
           p.sortOrder,
         ],
@@ -131,6 +132,7 @@ export class PlansService implements OnModuleInit {
       maxStockItems: dto.maxStockItems === undefined ? DEFAULT_LIMITS.stockItems : dto.maxStockItems,
       maxPendingQuotes: dto.maxPendingQuotes === undefined ? DEFAULT_LIMITS.pendingQuotes : dto.maxPendingQuotes,
       maxCustomers: dto.maxCustomers === undefined ? DEFAULT_LIMITS.customers : dto.maxCustomers,
+      maxShowcaseFeatured: dto.maxShowcaseFeatured === undefined ? DEFAULT_LIMITS.showcaseFeatured : dto.maxShowcaseFeatured,
       features: mergeFeatures({}, dto.features ?? {}),
       durationDays: dto.durationDays ?? null,
       priceText: dto.priceText?.trim() || null,
@@ -151,6 +153,7 @@ export class PlansService implements OnModuleInit {
     if (dto.maxStockItems !== undefined) p.maxStockItems = dto.maxStockItems;
     if (dto.maxPendingQuotes !== undefined) p.maxPendingQuotes = dto.maxPendingQuotes;
     if (dto.maxCustomers !== undefined) p.maxCustomers = dto.maxCustomers;
+    if (dto.maxShowcaseFeatured !== undefined) p.maxShowcaseFeatured = dto.maxShowcaseFeatured;
     if (dto.features !== undefined) p.features = mergeFeatures(p.features, dto.features);
     if (dto.durationDays !== undefined) p.durationDays = dto.durationDays;
     if (dto.priceText !== undefined) p.priceText = dto.priceText?.trim() || null;
@@ -189,6 +192,7 @@ export class PlansService implements OnModuleInit {
         stockItems: p.maxStockItems,
         pendingQuotes: p.maxPendingQuotes,
         customers: p.maxCustomers,
+        showcaseFeatured: p.maxShowcaseFeatured,
       },
       features: resolveFeatures(p.features),
       durationDays: p.durationDays ?? null,

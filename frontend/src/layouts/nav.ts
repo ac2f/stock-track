@@ -58,12 +58,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'İşletmeler ağı',
     items: [
       { to: '/directory', label: 'Rehber', title: 'İşletme Rehberi', icon: '🧭', feature: 'directory', keywords: 'işletme firma rehber il ilçe makine lazer cnc ebat etiket iş kolu ara bul telefon' },
+      { to: '/vitrin', label: 'Vitrin', title: 'Vitrin (herkese açık işletme sayfaları)', icon: '🪪', keywords: 'vitrin yorum puan değerlendirme herkese açık profil öne çıkan işletme sayfası' },
     ],
   },
   {
     label: 'Yönetim',
     items: [
-      { to: '/business', label: 'İşletme Profili', title: 'İşletme profili ve makineler', icon: '🪪', anyOf: ['settings', 'catalog'], keywords: 'profil adres il ilçe iletişim etiket makine envanter ebat rehber paylaşım borç uyarı' },
+      { to: '/business', label: 'İşletme Profili', title: 'İşletme profili ve makineler', icon: '🪪', anyOf: ['settings', 'catalog'], keywords: 'profil adres il ilçe iletişim etiket makine envanter ebat rehber paylaşım borç uyarı vitrin yorum öne çıkarma' },
       { to: '/platform', label: 'Platform', title: 'Platform yönetimi', icon: '🛰️', owner: true, keywords: 'kiralama işletme onay kayıt etiket makine türü abonelik süre askıya redis önbellek' },
       { to: '/price-rules', label: 'Fiyat Çatıları', title: 'Fiyat Çatıları', icon: '💰', module: 'catalog', keywords: 'fiyat çatı malzemeci tedarikçi referans döviz dolar satış önerisi' },
       { to: '/services', label: 'Hizmetler', title: 'Hizmet listesi', icon: '🛠️', module: 'catalog', keywords: 'hizmet grup tür harf büküm yapıştırma montaj kademe kombinasyon indirim paket' },

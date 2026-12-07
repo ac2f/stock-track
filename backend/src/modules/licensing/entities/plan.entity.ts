@@ -43,6 +43,10 @@ export class Plan extends BaseEntity {
   @Column({ name: 'max_customers', type: 'int', nullable: true, default: 50 })
   maxCustomers: number | null;
 
+  /** Şube başına vitrinde öne çıkarılabilen öğe sayısı; null = sınırsız. */
+  @Column({ name: 'max_showcase_featured', type: 'int', nullable: true, default: 1 })
+  maxShowcaseFeatured: number | null;
+
   /** Pakette açık/kapalı özellikler (corel, network, directory, trade); yazılmayan varsayılanına düşer. */
   @Column({ type: 'jsonb', default: () => "'{}'" })
   features: Partial<Record<string, boolean>>;

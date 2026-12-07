@@ -20,6 +20,11 @@ describe('menü', () => {
     expect(items((f) => f !== 'advancedFinance', true)).not.toContain('/cheques');
   });
 
+  it('Vitrin bağlantısı her işletme kullanıcısında görünür (izin ya da özellik istemez)', () => {
+    const none = visibleNav(() => false, false, 1, false, () => false).flatMap((g) => g.items.map((i) => i.to));
+    expect(none).toContain('/vitrin');
+  });
+
   it('işletmeler arası satış yalnız ticaret özelliği açıksa; tek dükkânlı işletmede de görünür', () => {
     expect(items((f) => f !== 'trade')).not.toContain('/shop-transfers');
     expect(items(() => true)).toContain('/shop-transfers');
@@ -53,9 +58,9 @@ describe('menü', () => {
     expect(items(() => true, true)).toContain('/platform');
   });
 
-  it('Yardım ve Veri ve gizlilik hiçbir izni olmayana da görünür', () => {
+  it('Vitrin, Yardım ve Veri ve gizlilik hiçbir izni olmayana da görünür', () => {
     const none = visibleNav(() => false, false, 1, false, () => false).flatMap((g) => g.items.map((i) => i.to));
-    expect(none).toEqual(['/privacy', '/help']);
+    expect(none).toEqual(['/vitrin', '/privacy', '/help']);
   });
 });
 

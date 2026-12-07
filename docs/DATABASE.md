@@ -644,3 +644,21 @@ Hepsi dükkâna bağlıdır ve eşitlenir. Boot geçişi: `backfillStockOpening`
 `subscription_reminders`: gönderilmiş hatırlatmaların kaydı. `key` TEKİL (`<işletme>:<d14|d7|d1|expired>:<bitiş tarihi>` ya da
 `owner:digest:<gün>`), `shop_id` (özetlerde boş), `kind`, `subscription_until`, `mails_sent`. Bitiş tarihi anahtarda olduğundan
 süre uzatılınca yeni dönemin hatırlatmaları yeniden başlar. Dükkâna bağlı (`ShopScopedEntity`) değildir: zamanlayıcı tüm işletmeleri gezer.
+
+## Vitrin: profil, yorum, öne çıkarma (v18)
+
+Şema `DB_SYNCHRONIZE` ile eklenir; yeni kolonlar varsayılanlıdır. Yeni tablolar dükkâna bağlı (`ShopScopedEntity`) DEĞİLDİR: herkese açık uçlar
+dükkân bağlamı olmadan okur, her sorgu `shop_id` koşulunu açıkça yazar. Hepsi yalnız merkezde yaşar (`NO_CAPTURE_TABLES`; fotoğraflar bytea olduğundan günlüğe de yazılmaz).
+
+| Tablo | Açıklama |
+| ----- | -------- |
+| `shop_profiles` (yeni) | İşletme başına bir satır (`shop_id` TEKİL → `shops` CASCADE): `slug` (TEKİL, ≤60), `is_public` (öntanımlı false), `intro` (≤1000), `hours` (jsonb, 7 gün), `whatsapp`, `contact_show` (jsonb: phone/whatsapp/website), `reviews_enabled` (true), `can_review` (true), `moderation_hidden`/`moderation_note`/`moderated_at` |
+| `shop_profile_photos` (yeni) | `shop_id`, `mime_type`, `file_name`, `size`, `data` (bytea, `select:false`), `sort_order`; soft-delete |
+| `shop_reviews` (yeni) | `shop_id` (yorum alan), `author_kind` (`account`\|`shop`), `author_account_id` / `author_shop_id`, `author_user_id`, `author_name` (yazılırken kısaltılmış ad), `rating` (smallint 1-5), `body` (≤1000), `verified`, `status` (`visible`\|`hidden`), `hidden_note/at`, `reply_text/at/by_id`, `open_reports`. Kısmi TEKİL dizinler: `(shop_id, author_account_id)` ve `(shop_id, author_shop_id)` (`deleted_at` boşken) |
+| `shop_review_reports` (yeni) | `review_id`, `reporter_user_id`, `reporter_shop_id`, `reason` (`abuse\|false\|spam\|other`), `note`, `status` (`open\|resolved`), `resolved_at/by_id`; TEKİL `(review_id, reporter_user_id)` |
+| `shop_showcase_items` (yeni) | Öne çıkarılan öğe: `shop_id`, `kind` (`profile`\|`card`), `title`, `body`, `image`(bytea,`select:false`)/`image_mime`, `is_active`, `ends_at`, `created_by_id`, `removed_note`; soft-delete |
+| `plans` | `max_showcase_featured` (öntanımlı 1; `null` sınırsız) |
+| `system_settings` | `showcase_enabled` (true), `reviews_enabled` (true) |
+
+`shops.limits` jsonb `showcaseFeatured` anahtarını da taşıyabilir. Sayım tanımı: `common/licensing/usage-sql.ts › SHOWCASE_FEATURED_SQL` (silinmemiş, `is_active`, `ends_at` boş ya da gelecekte); limit şube başınadır.
+Boot geçişi yoktur: profil satırı işletmenin ilk "Profil ve vitrin" açılışında (kısa ad üretilerek) oluşur.
