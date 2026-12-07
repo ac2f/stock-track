@@ -50,6 +50,7 @@ import {
 } from '../../lib/queueGroups';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { FieldButton } from '../field/FieldButton';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
 
 /** Geçmiş işini "Müşteri · Kategori" ile gruplar (kuyruk kendi gruplamasını kullanır). */
@@ -784,6 +785,9 @@ function HistoryJobCard({
             <p className="mt-0.5 line-clamp-2 text-xs italic text-slate-500">“{job.note}”</p>
           )}
           <RemainingTag plate={job.plate} />
+          <div className="mt-1">
+            <FieldButton kind="jobs" id={job.id} title={`${jobName(job)} — saha`} />
+          </div>
         </div>
         <div className="shrink-0 text-right">
           <StatusBadge status={job.status} />

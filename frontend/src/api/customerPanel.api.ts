@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { Paginated } from '../types';
+import type { CustomerJobFile, CustomerProof } from './field.api';
 
 /** Müşteri paneli (yalnız müşteri hesabı): işletmeye ait yalnız müşteriye açık alanlar gelir. */
 
@@ -88,7 +89,7 @@ export interface PanelStatement {
 }
 
 export interface PanelOrders {
-  jobs: { id: string; name: string; status: string; quantity: number; date: string; completedAt: string | null; total: number; currency: string; quoteNo: string | null; shop: PanelShop }[];
+  jobs: { id: string; name: string; status: string; stage: string | null; quantity: number; date: string; completedAt: string | null; total: number; currency: string; quoteNo: string | null; shop: PanelShop }[];
   sales: { id: string; date: string; total: number; currency: string; items: string; shop: PanelShop }[];
 }
 
@@ -112,7 +113,7 @@ export interface NewRequestInput {
 const P = '/customer-panel';
 
 export const customerPanel = {
-  summary: async () => (await api.get<{ quotesAwaiting: number; openRequests: number }>(`${P}/summary`)).data,
+  summary: async () => (await api.get<{ quotesAwaiting: number; openRequests: number; proofsAwaiting: number }>(`${P}/summary`)).data,
   profile: async () => (await api.get<CustomerProfile>(`${P}/profile`)).data,
   updateProfile: async (patch: Partial<CustomerProfile>) => (await api.patch<CustomerProfile>(`${P}/profile`, patch)).data,
   changePassword: async (currentPassword: string, newPassword: string) =>
@@ -138,7 +139,19 @@ export const customerPanel = {
   removeLink: async (id: string) => (await api.delete(`${P}/links/${id}`)).data,
   statement: async (linkId: string) => (await api.get<PanelStatement>(`${P}/links/${linkId}/statement`)).data,
   orders: async () => (await api.get<PanelOrders>(`${P}/orders`)).data,
+  proofs: async () => (await api.get<CustomerProof[]>(`${P}/proofs`)).data,
+  respondProof: async (id: string, decision: 'approve' | 'revision', note?: string) =>
+    (await api.post<CustomerProof>(`${P}/proofs/${id}/${decision}`, { note: note || undefined })).data,
+  jobFiles: async () => (await api.get<CustomerJobFile[]>(`${P}/job-files`)).data,
 };
+
+/** Prova ya da müşteriye açık iş dosyasını oturum anahtarıyla indirip yeni sekmede açar. */
+export async function openPanelFile(kind: 'proof' | 'job', id: string): Promise<void> {
+  const res = await api.get<Blob>(kind === 'proof' ? `${P}/proofs/${id}/file` : `${P}/job-files/${id}`, { responseType: 'blob' });
+  const href = URL.createObjectURL(res.data);
+  window.open(href, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+}
 
 /** Ek dosyayı oturum anahtarıyla indirip yeni sekmede açar (adres çubuğunda anahtar taşınmaz). */
 export async function openRequestAttachment(requestId: string, attachmentId: string, shopSide = false): Promise<void> {

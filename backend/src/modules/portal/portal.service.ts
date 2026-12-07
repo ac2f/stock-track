@@ -9,6 +9,7 @@ import { CustomersService } from '../customers/services/customers.service';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { SettingsService } from '../settings/settings.service';
 import { ShopContext } from '../../common/shop/shop-context';
+import { CustomerScope, FieldCustomerService, ProofDecision } from '../field/services/field-customer.service';
 
 /**
  * Müşteri self-servis portalı — salt-okunur, token doğrulamalı.
@@ -26,6 +27,7 @@ export class PortalService {
     private readonly customersService: CustomersService,
     private readonly accountService: CustomerAccountService,
     private readonly settingsService: SettingsService,
+    private readonly field: FieldCustomerService,
     configService: ConfigService,
   ) {
     this.baseCurrency =
@@ -75,6 +77,12 @@ export class PortalService {
         take: 20,
       }),
     ]);
+    // Müşteriye yalnız aşamanın adı gider (iç not ve geçmiş yok).
+    const stages: { id: string; name: string }[] = await this.salesRepo.manager.query(
+      `SELECT id, name FROM job_stages WHERE shop_id = $1 AND deleted_at IS NULL`,
+      [customer.shopId],
+    );
+    const stageName = new Map(stages.map((s) => [s.id, s.name]));
     return {
       sales: sales.map((s) => ({
         id: s.id,
@@ -85,12 +93,40 @@ export class PortalService {
       processing: processing.map((j) => ({
         id: j.id,
         date: j.processedAt,
-        item: j.plate?.name ?? null,
+        item: j.plate?.name ?? j.title ?? null,
         total: Number(j.totalCost),
         currency: j.currency,
         status: j.status,
+        stage: j.stageId ? (stageName.get(j.stageId) ?? null) : null,
       })),
     };
+  }
+
+  // ── Prova onayı ve müşteriye açılmış iş dosyaları ──────────────────
+
+  private async scope(token: string): Promise<CustomerScope> {
+    const c = await this.resolve(token);
+    return { kind: 'portal', customerId: c.id, shopId: c.shopId, name: (c.companyName || c.name).slice(0, 160) };
+  }
+
+  async proofs(token: string) {
+    return this.field.listProofs(await this.scope(token));
+  }
+
+  async proofFile(token: string, id: string) {
+    return this.field.proofFile(await this.scope(token), id);
+  }
+
+  async respondProof(token: string, id: string, decision: ProofDecision, note: string | undefined, ip: string | null) {
+    return this.field.respond(await this.scope(token), id, decision, note, ip);
+  }
+
+  async files(token: string) {
+    return this.field.listFiles(await this.scope(token));
+  }
+
+  async file(token: string, id: string) {
+    return this.field.file(await this.scope(token), id);
   }
 
   /**

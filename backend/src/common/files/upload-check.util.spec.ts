@@ -1,4 +1,4 @@
-import { ATTACHMENT_MAX_BYTES, checkAttachment, contentDisposition, safeFileName, sniffAttachment } from './attachment.util';
+import { ATTACHMENT_MAX_BYTES, checkAttachment, contentDisposition, downloadHeaders, safeFileName, sniffAttachment } from './upload-check.util';
 
 const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 const pdf = () => Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(32)]);
@@ -35,5 +35,15 @@ describe('talep eki doğrulaması', () => {
 
   it('Content-Disposition her zaman attachment', () => {
     expect(contentDisposition('çizim.png')).toMatch(/^attachment; filename="_+izim\.png"; filename\*=UTF-8''/);
+  });
+});
+
+describe('indirme başlıkları', () => {
+  it('her zaman attachment, nosniff ve sandbox CSP içerir', () => {
+    const h = downloadHeaders('image/png', 'tasarım.png');
+    expect(h['Content-Type']).toBe('image/png');
+    expect(h['Content-Disposition']).toMatch(/^attachment;/);
+    expect(h['X-Content-Type-Options']).toBe('nosniff');
+    expect(h['Content-Security-Policy']).toContain('sandbox');
   });
 });

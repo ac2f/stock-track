@@ -80,6 +80,14 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ name: 'machine_id', type: 'uuid', nullable: true })
   machineId?: string | null;
 
+  // ── İş emri aşaması (modules/field): tasarım → onay → üretim → montaj → teslim ──
+  // Üretim durumundan (status; stok/cari etkiler) bağımsızdır: yalnız atölyedeki ilerlemeyi gösterir.
+  @Column({ name: 'stage_id', type: 'uuid', nullable: true })
+  stageId?: string | null;
+
+  @Column({ name: 'stage_changed_at', type: 'timestamptz', nullable: true })
+  stageChangedAt?: Date | null;
+
   /** Üretim/atölye durumu (kuyruk). */
   @Column({
     type: 'enum',

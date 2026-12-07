@@ -169,7 +169,12 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
     service_type_id: 'service_types',
     service_tier_id: 'service_tiers',
   },
-  processing_jobs: { quote_id: 'quotes', service_type_id: 'service_types' },
+  processing_jobs: { quote_id: 'quotes', service_type_id: 'service_types', stage_id: 'job_stages' },
+  // Saha ve üretim (modules/field): teklife/işe/aşamaya düz başvurular
+  field_attachments: { quote_id: 'quotes', job_id: 'processing_jobs' },
+  field_proofs: { quote_id: 'quotes', job_id: 'processing_jobs' },
+  field_appointments: { quote_id: 'quotes', job_id: 'processing_jobs' },
+  job_stage_history: { job_id: 'processing_jobs', to_stage_id: 'job_stages' },
   corel_cut_reports: { quote_id: 'quotes' },
   price_rules: { reference_entry_id: 'price_rule_entries' },
   quote_requests: { customer_id: 'customers', quote_id: 'quotes' },

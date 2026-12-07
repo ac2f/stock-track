@@ -1,9 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CustomerFileList, CustomerProofList } from '../field/CustomerProofs';
+import { apiErrorMessage, toast } from '../../lib/toast';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useParams } from 'react-router-dom';
 import {
   fetchPortalDocuments,
+  fetchPortalFiles,
   fetchPortalLedger,
+  fetchPortalProofs,
+  openPortalFile,
+  respondPortalProof,
   fetchPortalSummary,
   PortalError,
 } from '../../api/portal.api';
@@ -27,6 +33,27 @@ export function PortalPage() {
     queryFn: () => fetchPortalLedger(token),
     enabled: summaryQ.isSuccess,
     retry: false,
+  });
+  const qc = useQueryClient();
+  const proofsQ = useQuery({
+    queryKey: ['portal', token, 'proofs'],
+    queryFn: () => fetchPortalProofs(token),
+    enabled: summaryQ.isSuccess,
+    retry: false,
+  });
+  const filesQ = useQuery({
+    queryKey: ['portal', token, 'files'],
+    queryFn: () => fetchPortalFiles(token),
+    enabled: summaryQ.isSuccess,
+    retry: false,
+  });
+  const respond = useMutation({
+    mutationFn: (v: { id: string; decision: 'approve' | 'revision'; note: string }) => respondPortalProof(token, v.id, v.decision, v.note),
+    onSuccess: (_r, v) => {
+      void qc.invalidateQueries({ queryKey: ['portal', token, 'proofs'] });
+      toast.success(v.decision === 'approve' ? 'Prova onaylandı' : 'Düzeltme isteğiniz iletildi');
+    },
+    onError: (e) => toast.error('İşlem tamamlanamadı', apiErrorMessage(e)),
   });
   const docsQ = useQuery({
     queryKey: ['portal', token, 'docs'],
@@ -201,6 +228,24 @@ export function PortalPage() {
         )}
       </div>
 
+      {!!proofsQ.data?.length && (
+        <div className="card space-y-2">
+          <h2 className="font-semibold">Tasarım / prova onayı</h2>
+          <CustomerProofList
+            proofs={proofsQ.data}
+            busy={respond.isPending}
+            onOpen={(p) => void openPortalFile(token, 'proof', p.id).catch((e) => toast.error('Açılamadı', apiErrorMessage(e)))}
+            onRespond={(p, decision, note) => respond.mutate({ id: p.id, decision, note })}
+          />
+        </div>
+      )}
+      {!!filesQ.data?.length && (
+        <div className="card space-y-2">
+          <h2 className="font-semibold">Paylaşılan dosyalar</h2>
+          <CustomerFileList files={filesQ.data} onOpen={(f) => void openPortalFile(token, 'job', f.id).catch((e) => toast.error('Açılamadı', apiErrorMessage(e)))} />
+        </div>
+      )}
+
       {docs && hasDocs && (
         <div className="card">
           <h2 className="mb-2 font-semibold">Belgeler</h2>
@@ -222,6 +267,7 @@ export function PortalPage() {
                     <span className="text-slate-600 tabular-nums">{formatDate(d.date)}</span>
                   </span>
                   {d.item && <span className="mt-0.5 block break-words text-xs text-slate-500">{d.item}</span>}
+                  {d.stage && <span className="mt-0.5 block text-xs text-slate-600">Aşama: <strong>{d.stage}</strong></span>}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">{money.format(d.total)}</span>
               </li>
@@ -235,7 +281,7 @@ export function PortalPage() {
           🖨 Yazdır / PDF olarak kaydet
         </button>
         <p className="text-xs text-slate-500">
-          Bu sayfa salt okunurdur. Sorularınız için{' '}
+          Bu sayfa, prova onayı dışında salt okunurdur. Sorularınız için{' '}
           {s.businessName?.trim() ? s.businessName.trim() : 'işletme'} ile iletişime geçebilirsiniz.
         </p>
       </div>

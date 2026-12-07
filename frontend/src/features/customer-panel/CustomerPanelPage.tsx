@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import {
   customerPanel,
+  openPanelFile,
   openRequestAttachment,
   type DirectoryShop,
   type PanelQuote,
   type PanelShop,
 } from '../../api/customerPanel.api';
+import { CustomerFileList, CustomerProofList } from '../field/CustomerProofs';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { LocationPicker } from '../../components/network/LocationPicker';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -44,7 +46,7 @@ export function CustomerPanelPage() {
   useEffect(() => {
     document.title = 'Müşteri paneli';
   }, []);
-  const badge = (t: Tab) => (t === 'quotes' ? summary?.quotesAwaiting : t === 'requests' ? summary?.openRequests : 0);
+  const badge = (t: Tab) => (t === 'quotes' ? summary?.quotesAwaiting : t === 'requests' ? summary?.openRequests : t === 'orders' ? summary?.proofsAwaiting : 0);
 
   return (
     <div className="mx-auto flex min-h-full max-w-3xl flex-col pb-20">
@@ -481,6 +483,43 @@ function QuoteBody({ q }: { q: PanelQuote }) {
 
 // ── Siparişler ───────────────────────────────────────────────────────
 
+/** Onayınızı bekleyen tasarım provaları ve işletmenin sizinle paylaştığı dosyalar. */
+function ProofsBlock() {
+  const qc = useQueryClient();
+  const { data: proofs } = useQuery({ queryKey: ['cp', 'proofs'], queryFn: customerPanel.proofs, refetchInterval: 60_000 });
+  const { data: files } = useQuery({ queryKey: ['cp', 'job-files'], queryFn: customerPanel.jobFiles });
+  const respond = useMutation({
+    mutationFn: (v: { id: string; decision: 'approve' | 'revision'; note: string }) => customerPanel.respondProof(v.id, v.decision, v.note),
+    onSuccess: (_r, v) => {
+      void qc.invalidateQueries({ queryKey: ['cp'] });
+      toast.success(v.decision === 'approve' ? 'Prova onaylandı' : 'Düzeltme isteğiniz iletildi');
+    },
+    onError: (e) => toast.error('İşlem tamamlanamadı', apiErrorMessage(e)),
+  });
+  if (!proofs?.length && !files?.length) return null;
+  return (
+    <div className="space-y-3">
+      {!!proofs?.length && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Tasarım / prova onayı</h3>
+          <CustomerProofList
+            proofs={proofs}
+            busy={respond.isPending}
+            onOpen={(p) => void openPanelFile('proof', p.id).catch((e) => toast.error('Açılamadı', apiErrorMessage(e)))}
+            onRespond={(p, decision, note) => respond.mutate({ id: p.id, decision, note })}
+          />
+        </div>
+      )}
+      {!!files?.length && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Paylaşılan dosyalar</h3>
+          <CustomerFileList files={files} onOpen={(f) => void openPanelFile('job', f.id).catch((e) => toast.error('Açılamadı', apiErrorMessage(e)))} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrdersTab() {
   const { data, isLoading } = useQuery({ queryKey: ['cp', 'orders'], queryFn: customerPanel.orders });
   if (isLoading || !data) return <LoadingBlock rows={3} />;
@@ -488,6 +527,7 @@ function OrdersTab() {
   return (
     <section className="space-y-3">
       <h2 className="text-base font-semibold">Siparişlerim</h2>
+      <ProofsBlock />
       {empty && <EmptyState icon="📦" title="Henüz sipariş yok" hint="Onayladığınız tekliflerin üretim ve satış durumu burada görünür." />}
       <ul className="space-y-2">
         {data.jobs.map((j) => (
@@ -500,6 +540,7 @@ function OrdersTab() {
               {shopLine(j.shop)} · {j.quantity} adet · {formatDate(j.date)}
               {j.quoteNo ? ` · ${j.quoteNo}` : ''}
             </p>
+            {j.stage && <p className="mt-1 text-xs">Aşama: <strong>{j.stage}</strong></p>}
           </li>
         ))}
         {data.sales.map((s) => (

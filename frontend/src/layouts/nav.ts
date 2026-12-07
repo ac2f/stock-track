@@ -36,6 +36,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/quotes', label: 'Teklif', title: 'Teklifler', icon: '📝', module: 'quotes', keywords: 'fiyat teklifi' },
       { to: '/queue', label: 'Kuyruk', title: 'Üretim Kuyruğu', icon: '🛠️', module: 'processing', keywords: 'iş kesim işleme üretim' },
       { to: '/payments', label: 'Tahsilat', title: 'Ödemeler / Tahsilat', icon: '💵', module: 'payments', keywords: 'ödeme kasa nakit' },
+      { to: '/field-board', label: 'Pano', title: 'İş Panosu (aşamalar)', icon: '🧭', module: 'processing', keywords: 'aşama tasarım onay üretim montaj teslim kanban saha iş emri' },
+      { to: '/schedule', label: 'Takvim', title: 'Keşif / Montaj Takvimi', icon: '📅', module: 'processing', keywords: 'randevu keşif montaj teslim takvim bugünkü işlerim saha' },
     ],
   },
   {

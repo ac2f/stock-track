@@ -600,3 +600,15 @@ Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var ol
 
 Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş) kalır. Yerel sunucu eşitlemesinde
 `sales.doc_no` ve `purchase_orders.doc_no` teklif numarası gibi yeniden oynatmada korunur.
+
+## Saha ve üretim (bkz. [SAHA.md](SAHA.md))
+| Tablo | Değişiklik |
+| ----- | ---------- |
+| `field_attachments` (yeni) | Teklif/iş eki: `quote_id` ya da `job_id`, `file_name`, `mime_type`, `size_bytes`, `customer_visible` (**false**), `created_by_id`, `data` (bytea, `select: false`). **NO_CAPTURE**: yerel sunucuya eşitlenmez |
+| `field_proofs` (yeni) | Müşteri onayına sunulan prova: `quote_id`/`job_id`, `version`, `title`, `note`, `status` (`pending`\|`approved`\|`revision`\|`withdrawn`), dosya alanları + `data`, `responded_at`, `response_note`, `response_ip`, `responded_via` (`panel`\|`portal`), `responded_by`. **NO_CAPTURE** |
+| `field_appointments` (yeni) | Randevu: `job_id`, `quote_id`, `kind`, `title`, `starts_at`, `duration_minutes` (60), `address`, `assignee_ids` (uuid[]), `note`, `status` (`planned`) |
+| `job_stages` (yeni) | İş aşaması: `name`, `position`. Dükkân başına; yoksa ilk okumada varsayılan beşi yazılır |
+| `job_stage_history` (yeni) | Aşama değişimi geçmişi: `job_id`, `from_stage_name`, `to_stage_id`, `to_stage_name`, `changed_by_id`, `changed_by_name`, `note` |
+| `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş) |
+
+Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "Aşamasız" sütununda görünür.
