@@ -24,6 +24,8 @@ import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { MaterialSize } from '../materials/entities/material-size.entity';
 import { MaterialTemplate } from '../materials/entities/material-template.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
+import { StockMovement } from '../stock/entities/stock-movement.entity';
+import { linkMovements } from '../stock/stock-ledger';
 import { allocatePlateSkus } from '../materials/plate-sku.util';
 import { PlateIntakeService } from '../materials/services/plate-intake.service';
 import { PlatesService } from '../materials/services/plates.service';
@@ -543,6 +545,7 @@ export class ShopTransfersService {
       );
 
       // 2) Alan dükkânda alış: her kalem yeni stok kalemi olarak girer.
+      const inMovementIds: string[] = [];
       const received = await ShopContext.forShop(toShopId, () =>
         this.receive(manager, {
           lines,
@@ -552,6 +555,7 @@ export class ShopTransfersService {
           transferDate: a.transferDate,
           currency: a.currency,
           note: [`${transferNo} · ${a.fromName} dükkânından`, a.note].filter(Boolean).join(' — '),
+          movementIds: inMovementIds,
         }),
       );
 
@@ -576,6 +580,7 @@ export class ShopTransfersService {
         await manager.save(
           received.items.map((it) => manager.create(ShopTransferItem, { ...it, transferId: existing!.id })),
         );
+        await this.linkTransferMovements(manager, { transferId: existing.id, saleId: result.sale.id, fromShopId, toShopId, inIds: inMovementIds });
         return { transferId: existing.id, saleEvent: event };
       }
       const transfer = await manager.save(
@@ -591,6 +596,7 @@ export class ShopTransfersService {
           items: received.items.map((it) => manager.create(ShopTransferItem, it)),
         }),
       );
+      await this.linkTransferMovements(manager, { transferId: transfer.id, saleId: result.sale.id, fromShopId, toShopId, inIds: inMovementIds });
       return { transferId: transfer.id, saleEvent: event };
     });
 
@@ -1139,6 +1145,23 @@ export class ShopTransfersService {
    * Alan dükkânda (bağlam: alan dükkân) stok kalemlerini açar, stoğa girer ve
    * alış kaydını yazar. Tabakada her parça ayrı kalemdir.
    */
+  /** Satan taraftaki satış hareketlerini "işletmeler arası çıkış", alan taraftakileri belgeye bağlı giriş yapar. */
+  private async linkTransferMovements(
+    manager: EntityManager,
+    ids: { transferId: string; saleId: string; fromShopId: string; toShopId: string; inIds: string[] },
+  ): Promise<void> {
+    await ShopContext.forShop(ids.fromShopId, () =>
+      manager.update(
+        StockMovement,
+        { refType: 'sale', refId: ids.saleId },
+        { type: 'transfer_out', refType: 'shop_transfer', refId: ids.transferId, note: 'İşletmeler arası satış' },
+      ),
+    );
+    await ShopContext.forShop(ids.toShopId, () =>
+      linkMovements(manager, ids.inIds, 'shop_transfer', ids.transferId),
+    );
+  }
+
   private async receive(
     manager: EntityManager,
     opts: {
@@ -1149,6 +1172,8 @@ export class ShopTransfersService {
       transferDate: Date;
       currency: string;
       note: string;
+      /** Yazılan stok hareketlerinin kimlikleri (belge sonra oluştuğundan bağlamak için). */
+      movementIds: string[];
     },
   ): Promise<{ purchaseOrderId: string; items: Partial<ShopTransferItem>[] }> {
     const warehouse = await this.warehousesService.resolveDefault(
@@ -1200,7 +1225,12 @@ export class ShopTransfersService {
             isActive: true,
           }),
         );
-        await this.platesService.adjustStock(plate.id, warehouse.id, qty, null, manager);
+        await this.platesService.adjustStock(plate.id, warehouse.id, qty, null, manager, false, {
+          type: 'transfer_in',
+          refType: 'shop_transfer',
+          collectIds: opts.movementIds,
+          note: 'İşletmeler arası alış',
+        });
         orderItems.push(
           manager.create(PurchaseOrderItem, {
             plateId: plate.id,

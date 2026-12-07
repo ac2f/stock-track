@@ -1598,6 +1598,20 @@ function OriginChip({ plate }: { plate: Plate }) {
   );
 }
 
+/** Kalemin stok hareket geçmişi (hareket defteri; docs/STOK.md). */
+function HistoryLink({ plate }: { plate: Plate }) {
+  return (
+    <Link
+      className="btn-secondary btn-sm"
+      to={`/stock-tools?tab=movements&plate=${plate.id}`}
+      title="Bu kalemin stok hareket geçmişi"
+      aria-label="Hareket geçmişi"
+    >
+      📒
+    </Link>
+  );
+}
+
 /** Başka işletmeye satış bağlantısı (ticaret özelliği açık işletmede, satış yazma izni olana). */
 function SellToShopLink({ plate, compact = false }: { plate: Plate; compact?: boolean }) {
   const { can, hasFeature } = useAuth();
@@ -1715,6 +1729,7 @@ function PlateCard({ plate }: { plate: Plate }) {
         >
           {editing ? 'Kapat' : 'Düzenle'}
         </button>
+        <HistoryLink plate={plate} />
         <SellToShopLink plate={plate} />
       </div>
       {editing && <EditPlateForm plate={plate} onClose={() => setEditing(false)} />}
@@ -1744,6 +1759,7 @@ function PlateMiniRow({ plate }: { plate: Plate }) {
           <OriginChip plate={plate} />
         </div>
         <QtyBadge plate={plate} />
+        <HistoryLink plate={plate} />
         <SellToShopLink plate={plate} compact />
         <button
           className="btn-secondary btn-sm shrink-0"

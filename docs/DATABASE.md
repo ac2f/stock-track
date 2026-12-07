@@ -619,3 +619,14 @@ Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş)
 | `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş) |
 
 Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "Aşamasız" sütununda görünür.
+
+
+## Stok defteri, sayım, kurulum sihirbazı (bkz. [STOK.md](STOK.md))
+| Tablo | Açıklama |
+| ----- | -------- |
+| `stock_movements` (yeni) | Hareket defteri, yalnız eklenir: `plate_id` (CASCADE), `warehouse_id`, `owner_customer_id` (boş = işletme stoğu), `type`, `quantity` (numeric(14,2), işaretli), `balance_after`, `unit`, `ref_type`/`ref_id` (kaynak belge), `user_id`, `note`. İndeks: `(plate_id, created_at)`, `(ref_type, ref_id)`, `type`. Bakiye = (kalem, depo, sahip) hareket toplamı |
+| `stock_counts` (yeni) | Sayım oturumu: `title`, `status` (`open`\|`approved`\|`cancelled`), `warehouse_id`/`category_id` (kapsam), `note`, `created_by_id`, `decided_by_id`, `decided_at` |
+| `stock_count_lines` (yeni) | Sayım satırı: `count_id` (CASCADE), `plate_id` (CASCADE), `warehouse_id`, `expected_qty` (0), `counted_qty` (boş), `applied_delta`, `counted_by_id`, `note` |
+| `shop_setups` (yeni) | Kurulum sihirbazı ilerlemesi (işletme başına bir satır): `status` (`pending`), `done_steps`, `skipped_steps` (jsonb), `finished_at` |
+
+Hepsi dükkâna bağlıdır ve eşitlenir. Boot geçişi: `backfillStockOpening` (defter öncesi stoklar için `initial` açılış devri, tekrarı zararsız).

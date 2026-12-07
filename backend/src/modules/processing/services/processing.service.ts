@@ -220,6 +220,7 @@ export class ProcessingService {
         consumedHeightMm: byDims ? heightMm : null,
         areaM2: billingUnit === MeasurementType.AREA ? quantityValue : null,
         manager,
+        movement: { type: "processing", refType: "processing_job", refId: saved.id },
       });
       if (cut.widthReducedMm > 0 || cut.heightReducedMm > 0) {
         saved.consumedWidthMm = cut.widthReducedMm || null;
@@ -362,6 +363,7 @@ export class ProcessingService {
                 job.quantityValue != null
                   ? Number(job.quantityValue)
                   : null,
+              movement: { type: "processing", refType: "processing_job", refId: job.id },
               manager,
               // İş fiilen tamamlandı: kalan stok talep edilenden az olsa bile
               // (örn. tabaka teklifte ayrıca satılıp tükenmişse) tamamlamayı
@@ -385,6 +387,8 @@ export class ProcessingService {
                 -consume,
                 null,
                 manager,
+                false,
+                { type: "processing", refType: "processing_job", refId: job.id },
               );
             }
             job.consumedQuantity = consume;
@@ -429,6 +433,7 @@ export class ProcessingService {
               {
                 warehouseId: job.warehouseId,
               },
+              { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },
             );
             job.consumedWidthMm = null;
             job.consumedHeightMm = null;
@@ -441,6 +446,8 @@ export class ProcessingService {
                 refund,
                 null,
                 manager,
+                false,
+                { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },
               );
             }
           }
@@ -800,7 +807,7 @@ export class ProcessingService {
         // Tabaka işi: düşülen ekseni (en/boy) tabakaya geri ekle.
         await this.platesService.restoreSheet(job.plateId!, cw, ch, manager, {
           warehouseId: job.warehouseId,
-        });
+        }, { type: "return", refType: "processing_job", refId: job.id, note: "İş silindi" });
       } else {
         // Adet/metre işi: fiilen düşülen miktarı işletme stoğuna geri ekle.
         const refund = Number(job.consumedQuantity) || Number(job.quantity);
@@ -811,6 +818,8 @@ export class ProcessingService {
             refund,
             null,
             manager,
+            false,
+            { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },
           );
         }
       }

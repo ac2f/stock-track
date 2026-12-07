@@ -82,6 +82,7 @@ describe('PlatesService sheet lifecycle', () => {
       const manager = {
         findOne: jest.fn(async () => p),
         save: jest.fn(async (_e: unknown, x: unknown) => x),
+        create: jest.fn((_e: unknown, x: unknown) => x),
         update: jest.fn(async () => undefined),
         getRepository: jest.fn(() => levels),
       };

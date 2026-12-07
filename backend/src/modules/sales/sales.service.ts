@@ -40,6 +40,7 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
 import { DOC_KINDS } from '../fiscal/doc-number';
 import { assertCreditLimit } from '../fiscal/credit-limit';
+import { linkMovements } from '../stock/stock-ledger';
 
 export interface SaleResult {
   sale: Sale;
@@ -230,6 +231,7 @@ export class SalesService {
     // fiilen düşülen miktar (eksen/adet) kaleme yazılıp tek kayıtla saklanabilsin
     // (satış geri alınınca stok tam iade edilir). Tabaka (AREA) malzemede satılan
     // parçanın boyu kadar kalan ebat düşülür; diğerlerinde adet.
+    const movementIds: string[] = [];
     const consumed = saleItems.map(() => ({
       widthMm: null as number | null,
       heightMm: null as number | null,
@@ -257,6 +259,7 @@ export class SalesService {
         ownerCustomerId: owner,
         manager,
         allowNegative: opts.allowNegativeStock ?? false,
+        movement: { type: 'sale', refType: 'sale', collectIds: movementIds },
       });
       consumed[idx] = {
         widthMm: cut.widthReducedMm || null,
@@ -329,7 +332,7 @@ export class SalesService {
       });
     }
     const savedSale = await manager.save(sale);
-
+    await linkMovements(manager, movementIds, 'sale', savedSale.id);
 
     // Alıcı borçlanır (DEBIT, baz tutarda). Açıklamaya kalem özetini (ürün,
     // miktar/m², birim fiyat) ekle ki cari ekstrede satış detayı görünsün (#4).
@@ -494,7 +497,7 @@ export class SalesService {
           await this.platesService.restoreSheet(it.plateId, cw, ch, manager, {
             warehouseId: sale.warehouseId,
             ownerCustomerId: owner,
-          });
+          }, { type: 'return', refType: 'sale', refId: sale.id, note: 'Satış iptali' });
         } else {
           await this.platesService.restoreSheet(
             it.plateId,
@@ -502,6 +505,7 @@ export class SalesService {
             Number(it.heightMm) || 0,
             manager,
             { warehouseId: sale.warehouseId, ownerCustomerId: owner },
+            { type: 'return', refType: 'sale', refId: sale.id, note: 'Satış iptali' },
           );
         }
       } else if (sale.warehouseId) {
@@ -516,6 +520,7 @@ export class SalesService {
             owner,
             manager,
             true,
+            { type: 'return', refType: 'sale', refId: sale.id, note: 'Satış iptali' },
           );
         }
       }

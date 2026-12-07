@@ -162,6 +162,9 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
     thickness_id: 'material_thicknesses',
   },
   stock_levels: { owner_customer_id: 'customers' },
+  stock_movements: { owner_customer_id: 'customers', warehouse_id: 'warehouses' },
+  stock_counts: { warehouse_id: 'warehouses', category_id: 'material_categories' },
+  stock_count_lines: { warehouse_id: 'warehouses' },
   quotes: { warehouse_id: 'warehouses', converted_sale_id: 'sales', discount_bundle_id: 'service_bundles' },
   quote_items: {
     material_owner_id: 'customers',

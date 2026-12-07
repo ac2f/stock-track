@@ -1,0 +1,105 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ShopContext } from '../../common/shop/shop-context';
+import { StockCount, StockCountLine } from './entities/stock-count.entity';
+import { StockCountsService } from './stock-counts.service';
+
+const SHOP = '11111111-1111-4111-8111-111111111111';
+const admin = { userId: 'u1', isAdmin: true };
+const member = { userId: 'u2', isAdmin: false };
+
+function setup(opts: { count?: Partial<StockCount>; lines?: Partial<StockCountLine>[]; deletedPlates?: string[] } = {}) {
+  const count = { id: 'c1', title: 'Yıl sonu', status: 'open', ...opts.count } as StockCount;
+  const lines = (opts.lines ?? []) as StockCountLine[];
+  const updates: { entity: unknown; where: unknown; patch: unknown }[] = [];
+  const saved: unknown[] = [];
+  const levelQb = {
+    innerJoin: () => levelQb,
+    where: () => levelQb,
+    select: () => levelQb,
+    andWhere: () => levelQb,
+    getMany: async () => [
+      { plateId: 'p1', warehouseId: 'w1', quantity: '10' },
+      { plateId: 'p2', warehouseId: 'w1', quantity: '4' },
+    ],
+  };
+  const manager = {
+    getRepository: () => ({ createQueryBuilder: () => levelQb }),
+    create: (_e: unknown, x: unknown) => ({ ...(x as object) }),
+    save: jest.fn(async (...a: unknown[]) => {
+      saved.push(a);
+      return { id: 'c1', ...(a[0] as object) };
+    }),
+    findOne: jest.fn(async (e: unknown, o: { where: { id: string } }) => {
+      if (e === StockCount) return count;
+      return opts.deletedPlates?.includes(o.where.id) ? null : { id: o.where.id };
+    }),
+    find: jest.fn(async () => lines),
+    update: jest.fn(async (entity: unknown, where: unknown, patch: unknown) => {
+      updates.push({ entity, where, patch });
+    }),
+  };
+  const dataSource = { transaction: (cb: (m: unknown) => unknown) => cb(manager), manager };
+  const plates = { adjustStock: jest.fn(async () => undefined) };
+  const audit = { record: jest.fn(async () => undefined) };
+  const service = new StockCountsService(dataSource as never, plates as never, {} as never, audit as never, { get: () => undefined } as never);
+  return { service, plates, audit, updates, manager, saved };
+}
+
+describe('stok sayımı', () => {
+  it('oturum açmak stoğa dokunmaz; satırlar beklenen miktarla yazılır', async () => {
+    const { service, plates, saved } = setup();
+    await ShopContext.forShop(SHOP, () => service.create({ title: 'Raf A' }, admin));
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+    const lineSave = saved.find((a) => Array.isArray((a as unknown[])[1])) as unknown[];
+    expect((lineSave[1] as { expectedQty: number }[]).map((l) => l.expectedQty)).toEqual([10, 4]);
+  });
+
+  it('yönetici olmayan onaylayamaz ve hiçbir şey yazılmaz', async () => {
+    const { service, plates } = setup();
+    await expect(service.approve('c1', member)).rejects.toThrow(ForbiddenException);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('onayda yalnız farkı (sayılan − beklenen) "sayım" hareketi olarak uygular', async () => {
+    const { service, plates, audit, updates } = setup({
+      lines: [
+        { id: 'l1', plateId: 'p1', warehouseId: 'w1', expectedQty: 10, countedQty: 7 },
+        { id: 'l2', plateId: 'p2', warehouseId: 'w1', expectedQty: 4, countedQty: 4 },
+        { id: 'l3', plateId: 'p3', warehouseId: 'w1', expectedQty: 2, countedQty: null },
+        { id: 'l4', plateId: 'p4', warehouseId: 'w1', expectedQty: 0, countedQty: 3 },
+      ],
+    });
+    const r = await ShopContext.forShop(SHOP, () => service.approve('c1', admin));
+    expect(r).toEqual({ applied: 2, unchanged: 1, skipped: 1 });
+    expect(plates.adjustStock).toHaveBeenCalledTimes(2);
+    expect(plates.adjustStock).toHaveBeenCalledWith('p1', 'w1', -3, null, expect.anything(), true, expect.objectContaining({ type: 'count', refType: 'stock_count', refId: 'c1' }));
+    expect(plates.adjustStock).toHaveBeenCalledWith('p4', 'w1', 3, null, expect.anything(), true, expect.anything());
+    expect(updates.some((u) => (u.patch as { status?: string }).status === 'approved')).toBe(true);
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'approve', entity: 'stock_counts' }));
+  });
+
+  it('arada tükenen/silinen kalemi sayım onayında canlandırmaz', async () => {
+    const { service, plates } = setup({
+      deletedPlates: ['p1'],
+      lines: [{ id: 'l1', plateId: 'p1', warehouseId: 'w1', expectedQty: 1, countedQty: 1.5 }],
+    });
+    const r = await ShopContext.forShop(SHOP, () => service.approve('c1', admin));
+    expect(r.skipped).toBe(1);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('kapanmış (onaylı/iptal) sayım yeniden onaylanamaz ya da değiştirilemez', async () => {
+    const { service, plates } = setup({ count: { status: 'approved' } });
+    await expect(service.approve('c1', admin)).rejects.toThrow(BadRequestException);
+    await expect(service.cancel('c1')).rejects.toThrow(BadRequestException);
+    await expect(service.saveLines('c1', { lines: [] }, admin)).rejects.toThrow(BadRequestException);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('iptal stoğa dokunmaz', async () => {
+    const { service, plates, updates } = setup();
+    await ShopContext.forShop(SHOP, () => service.cancel('c1'));
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+    expect((updates[0].patch as { status: string }).status).toBe('cancelled');
+  });
+});

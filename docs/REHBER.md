@@ -282,6 +282,15 @@ kopyalayabilir) ve **Platform** ekranında işletmeleri onaylar, askıya alır, 
 
 > **Paket ve limitler:** çalışan, cihaz ve şube sayınız paketinize bağlıdır; kalan haklar bu ekranda görünür ([Paketler ve limitler](#yeni-paketler)).
 
+<a id="kurulum-sihirbazi"></a>
+### 3.10 Kurulum sihirbazı
+
+Yeni bir işletmenin yöneticisi ilk girişte **İlk kurulum** sihirbazını görür: *İşletme bilgileri → Katalog kipi →
+Depo ve ilk malzemeler (Excel ile aktarma ya da tek tek) → Ekip → Bitti*. Her adım **atlanabilir**; ilerlemeniz
+sunucuda saklanır, başka cihazdan da kaldığınız yerden devam edersiniz. **Şimdilik kapat** derseniz kendiliğinden
+bir daha açılmaz; **Ayarlar › Kurulum sihirbazı › Sihirbazı aç** ile istediğiniz zaman yeniden açarsınız.
+Zaten stoğu ya da müşterisi olan işletmelerde sihirbaz kendiliğinden gösterilmez.
+
 ---
 
 <a id="stok"></a>
@@ -363,6 +372,25 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   500). Alttaki çubuktan: **Fiyat** (% artır/azalt, sabit fiyat, kendi fiyatını kaldır — uygulamadan önce örnekli
   özet gösterilir), **Tarih / uyarı seviyesi** (eklenme, işlenme, düşük stok uyarısı), **Sahiplik aktar**,
   **Stoktan çıkar**.
+
+<a id="stok-hareketleri"></a>
+### 4.5 Stok hareketleri, sayım ve toplu içe aktarma
+
+**Stok › 🧮 Sayım / Geçmiş** ekranında üç sekme vardır.
+
+- **Hareketler:** stoğu değiştiren her işlem (alış, satış, işleme, işletmeler arası giriş/çıkış, sahiplik devri,
+  düzeltme, sayım farkı, iade, tükenme) tek defterde kayıtlıdır; kim, ne zaman, ne kadar ve hangi belgeden
+  geldiği görünür. Türe, depoya ve tarihe göre süzer, **CSV indir** ile dışa aktarırsınız. Bir kalemin geçmişi
+  için stok listesinde kartın **📒** düğmesine dokunun. Defter yalnız eklenir; silinmez ya da değiştirilmez.
+- **Sayım:** *Yeni sayım* ile tüm stoğu ya da bir depo/kategoriyi seçin. Raf başında (telefonda da) sayılan miktarı
+  yazıp **Girişleri kaydet**'e basın. Sayım girmek **stoğu değiştirmez**; fark yalnız **işletme yöneticisi**
+  *Onayla ve stoğa işle* deyince "sayım farkı" hareketi olarak yazılır. İptal edilen ya da onaylanmayan sayım
+  stoğa dokunmaz. Onay ve iptal Hareket Geçmişi'nde (denetim kaydı) görünür.
+- **İçe aktar:** Excel (.xlsx) ya da CSV ile **malzeme/stok**, **müşteri (cari)** ve **tedarikçi** toplu eklenir.
+  Önce **şablonu indirin**, doldurun, dosyayı seçin; satır satır önizleme (yeni / güncellenecek / atlanacak / hata)
+  görürsünüz. **Hata varsa hiçbir kayıt yazılmaz**; düzeltip yeniden seçin. *Kayıt zaten varsa:* **Atla** ya da
+  **Güncelle** (yalnız dosyada dolu alanlar). Yinelenen kontrolü: müşteri/tedarikçide vergi no, telefon (ikisi de
+  yoksa ad); malzemede stok kodu. En çok 2000 satır ve 5 MB; formüller ve makrolar yok sayılır.
 
 ---
 
