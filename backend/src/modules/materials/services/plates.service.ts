@@ -27,6 +27,7 @@ import {
 import { WarehousesService } from "../../warehouses/warehouses.service";
 import { MaterialPlate } from "../entities/material-plate.entity";
 import { StockLevel } from "../entities/stock-level.entity";
+import { MovementMeta, recordMovement } from "../../stock/stock-ledger";
 import { CreatePlateDto } from "../dto/create-plate.dto";
 import { UpdatePlateDto } from "../dto/update-plate.dto";
 import { QueryPlateDto } from "../dto/query-plate.dto";
@@ -76,8 +77,10 @@ export class PlatesService {
   async create(
     dto: CreatePlateDto,
     outer?: EntityManager,
+    /** İlk girişin hareket nedeni (verilmezse "ilk giriş"). */
+    meta?: MovementMeta,
   ): Promise<MaterialPlate> {
-    const ids = await this.createSheets(dto, outer);
+    const ids = await this.createSheets(dto, outer, meta);
     return (outer ?? this.dataSource.manager).findOneOrFail(MaterialPlate, {
       where: { id: ids[0] },
     });
@@ -90,6 +93,7 @@ export class PlatesService {
   async createSheets(
     dto: CreatePlateDto,
     outer?: EntityManager,
+    meta?: MovementMeta,
   ): Promise<string[]> {
     const template = await this.templatesService.findOne(dto.templateId);
     const measurementType =
@@ -240,6 +244,8 @@ export class PlatesService {
             sheets > 1 ? 1 : initialQty,
             ownerCustomerId,
             manager,
+            false,
+            meta ?? { type: "initial" },
           );
         }
       }
@@ -646,13 +652,15 @@ export class PlatesService {
     ownerCustomerId: string | null = null,
     manager?: EntityManager,
     allowNegative = false,
+    /** Hareket defterine yazılacak neden (verilmezse "düzeltme"). */
+    meta?: MovementMeta,
   ): Promise<StockLevel> {
     // İşlem dışında çağrılırsa kendi işlemini açar: kilitsiz oku-değiştir-yaz, eşzamanlı iki düşüşte
     // biri diğerinin sonucunu ezerdi (kayıp güncelleme → fazla satış). Bugün tüm çağıranlar işlem içinde;
     // bu, yarın eklenecek bir çağıranın sessizce güvensiz olmasını engeller.
     if (!manager?.queryRunner?.isTransactionActive) {
       return this.dataSource.transaction((m) =>
-        this.adjustStock(plateId, warehouseId, delta, ownerCustomerId, m, allowNegative),
+        this.adjustStock(plateId, warehouseId, delta, ownerCustomerId, m, allowNegative, meta),
       );
     }
     const slRepo = manager.getRepository(StockLevel);
@@ -700,6 +708,22 @@ export class PlatesService {
     // kalemleri de geri alınmaz, dönüşüm tamamlanır.
     level.quantity = next;
     const savedLevel = await slRepo.save(level);
+    // Hareket defteri: seviye ile aynı transaction'da yazılır (bakiye = hareket toplamı).
+    const unitRow = await plateRepo.findOne({
+      where: { id: plateId },
+      select: { id: true, unitOfMeasure: true },
+      loadEagerRelations: false,
+      withDeleted: true,
+    });
+    await recordMovement(manager, {
+      plateId,
+      warehouseId,
+      ownerCustomerId,
+      delta,
+      balanceAfter: next,
+      unit: unitRow?.unitOfMeasure ?? null,
+      meta,
+    });
 
     // İşletme stoğu (sahipsiz) ise toplam cache'i de güncelle.
     if (ownerCustomerId == null) {
@@ -751,6 +775,8 @@ export class PlatesService {
     ownerCustomerId?: string | null;
     manager: EntityManager;
     allowNegative?: boolean;
+    /** Hareket defterine yazılacak neden (satış/iş kimliğiyle). */
+    movement?: MovementMeta;
   }): Promise<{ widthReducedMm: number; heightReducedMm: number }> {
     const {
       plateId,
@@ -802,7 +828,7 @@ export class PlatesService {
       cutW = Math.min(cutW, W || cutW);
       if (cutH <= 0 && cutW <= 0)
         return { widthReducedMm: 0, heightReducedMm: 0 };
-      return this.reduceSheet(plate, cutW, cutH, qty, manager, allowNegative);
+      return this.reduceSheet(plate, cutW, cutH, qty, manager, allowNegative, opts.movement);
     }
 
     // AREA dışı: klasik adet düşüşü. Şerit/rulo (LENGTH) malzeme "sınırsız
@@ -818,6 +844,7 @@ export class PlatesService {
       ownerCustomerId,
       manager,
       unlimited,
+      opts.movement,
     );
     return { widthReducedMm: 0, heightReducedMm: 0 };
   }
@@ -837,6 +864,7 @@ export class PlatesService {
     qty: number,
     manager: EntityManager,
     allowNegative: boolean,
+    movement?: MovementMeta,
   ): Promise<{ widthReducedMm: number; heightReducedMm: number }> {
     const W = Number(plate.widthMm) || 0;
     const H = Number(plate.heightMm) || 0;
@@ -872,7 +900,7 @@ export class PlatesService {
       }
       // Tabaka tümüyle tükendi: stok seviyelerini sıfırla + listeden kaldır.
       // Seviyeler SOFT-delete: iptalde tabaka aynı depo/sahiple geri gelebilsin.
-      await manager.getRepository(StockLevel).softDelete({ plateId: plate.id });
+      await this.clearLevels(manager, plate.id, movement ?? { type: "depletion" });
       plate.quantityInStock = 0;
       if (reduceWidth) plate.widthMm = 0;
       else plate.heightMm = 0;
@@ -887,6 +915,26 @@ export class PlatesService {
     if (reduceWidth) plate.widthMm = next;
     else plate.heightMm = next;
     await manager.save(MaterialPlate, plate);
+    // Kısmi kesim stok adedini değiştirmez; geçmişte görünsün diye 0 miktarlı bilgi satırı yazılır.
+    const lvl = await manager.getRepository(StockLevel).findOne({
+      where: { plateId: plate.id },
+      loadEagerRelations: false,
+    });
+    if (lvl) {
+      await recordMovement(manager, {
+        plateId: plate.id,
+        warehouseId: lvl.warehouseId,
+        ownerCustomerId: lvl.ownerCustomerId,
+        delta: 0,
+        info: true,
+        balanceAfter: Number(lvl.quantity),
+        unit: plate.unitOfMeasure,
+        meta: {
+          ...(movement ?? { type: "processing" as const }),
+          note: `Kesim: ${reduceWidth ? "en" : "boy"} ${reduceBy} mm düştü`,
+        },
+      });
+    }
     return reduceWidth
       ? { widthReducedMm: reduceBy, heightReducedMm: 0 }
       : { widthReducedMm: 0, heightReducedMm: reduceBy };
@@ -903,6 +951,7 @@ export class PlatesService {
     manager: EntityManager,
     /** Tükenmiş tabakanın stok seviyesi kayıp/silinmişse açılacağı depo ve sahip. */
     fallback?: { warehouseId?: string | null; ownerCustomerId?: string | null },
+    movement?: MovementMeta,
   ): Promise<void> {
     if (!widthMm && !heightMm) return;
     const plate = await manager.findOne(MaterialPlate, {
@@ -930,6 +979,15 @@ export class PlatesService {
         for (const l of restored) {
           l.quantity = 1;
           await levels.save(l);
+          await recordMovement(manager, {
+            plateId,
+            warehouseId: l.warehouseId,
+            ownerCustomerId: l.ownerCustomerId,
+            delta: 1,
+            balanceAfter: 1,
+            unit: plate.unitOfMeasure,
+            meta: movement ?? { type: "return" },
+          });
         }
       } else if (fallback?.warehouseId) {
         await levels.save(
@@ -940,6 +998,15 @@ export class PlatesService {
             quantity: 1,
           }),
         );
+        await recordMovement(manager, {
+          plateId,
+          warehouseId: fallback.warehouseId,
+          ownerCustomerId: fallback.ownerCustomerId ?? null,
+          delta: 1,
+          balanceAfter: 1,
+          unit: plate.unitOfMeasure,
+          meta: movement ?? { type: "return" },
+        });
       }
       const business = await levels.find({
         where: { plateId, ownerCustomerId: IsNull() },
@@ -950,6 +1017,33 @@ export class PlatesService {
     }
   }
 
+
+  /**
+   * Kalemin tüm stok seviyelerini (soft-delete ile) sıfırlar; her seviyenin kalan miktarı için
+   * hareket defterine çıkış satırı yazar ki bakiye = hareket toplamı kalsın.
+   */
+  private async clearLevels(
+    manager: EntityManager,
+    plateId: string,
+    meta: MovementMeta,
+  ): Promise<void> {
+    const repo = manager.getRepository(StockLevel);
+    const levels = await repo.find({ where: { plateId }, loadEagerRelations: false });
+    for (const l of levels) {
+      const q = Number(l.quantity);
+      if (!q) continue;
+      await recordMovement(manager, {
+        plateId,
+        warehouseId: l.warehouseId,
+        ownerCustomerId: l.ownerCustomerId,
+        delta: -q,
+        balanceAfter: 0,
+        meta,
+      });
+    }
+    await repo.update({ plateId }, { quantity: 0 });
+    await repo.softDelete({ plateId });
+  }
 
   /** Kalan (kesilmiş) ebat, standart tabaka ebadını aşarsa hata fırlatır. */
   private assertRemainingWithinSheet(
@@ -1014,8 +1108,9 @@ export class PlatesService {
       }
 
       // Kaynaktan düş, hedefe ekle (adjustStock işletme tarafında cache'i günceller).
-      await this.adjustStock(plateId, warehouse.id, -qty, fromOwner, manager);
-      return this.adjustStock(plateId, warehouse.id, qty, toOwner, manager);
+      const meta: MovementMeta = { type: "ownership", note: "Sahiplik devri" };
+      await this.adjustStock(plateId, warehouse.id, -qty, fromOwner, manager, false, meta);
+      return this.adjustStock(plateId, warehouse.id, qty, toOwner, manager, false, meta);
     });
   }
 
@@ -1032,7 +1127,7 @@ export class PlatesService {
         throw new NotFoundException("Stok kalemi bulunamadı.");
       }
       // Tüm stok seviyelerini sıfırla (konsinye dahil) ve toplam cache'i temizle.
-      await manager.getRepository(StockLevel).softDelete({ plateId });
+      await this.clearLevels(manager, plateId, { type: "depletion", note: "Tamamı stoktan çıkarıldı" });
       plate.quantityInStock = 0;
       plate.isActive = false;
       await manager.save(plate);

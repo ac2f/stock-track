@@ -18,6 +18,7 @@ import { CurrencyTicker } from '../components/CurrencyTicker';
 import { LockProvider, useLock } from '../context/LockContext';
 import { ShopChip, ShopColorBar, ShopSwitcher, useShopShortcuts } from '../components/ShopSwitcher';
 import { OfflineBar } from '../components/OfflineBar';
+import { SetupGate } from '../features/setup/SetupGate';
 import { CommandPalette, ShortcutsHelp, useGlobalShortcuts } from '../components/CommandPalette';
 import { NAV_ITEMS, visibleNav, type NavItem } from './nav';
 import { SyncStatusBar } from '../components/SyncStatusBar';
@@ -221,6 +222,7 @@ export function ResponsiveLayout() {
           <EmailVerifyBanner />
           <OfflineBar />
           <SyncStatusBar />
+          <SetupGate />
           <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 md:hidden">
             <BrandMark name={brandName} small />
             <div className="min-w-0 flex-1">

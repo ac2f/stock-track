@@ -17,6 +17,7 @@ import { BankAccountsModule } from './modules/bank-accounts/bank-accounts.module
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { CurrencyModule } from './modules/currency/currency.module';
 import { MaterialsModule } from './modules/materials/materials.module';
+import { StockModule } from './modules/stock/stock.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ProcessingModule } from './modules/processing/processing.module';
 import { FieldModule } from './modules/field/field.module';
@@ -89,6 +90,7 @@ import { HealthController } from './health.controller';
     WarehousesModule,
     CurrencyModule,
     MaterialsModule,
+    StockModule,
     PurchasesModule,
     ProcessingModule,
     FieldModule,

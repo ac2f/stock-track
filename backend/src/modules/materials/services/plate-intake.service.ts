@@ -3,7 +3,8 @@ import { LimitsService } from '../../licensing/limits.service';
 import { refreshTemplateNames } from '../template-names';
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { MovementMeta } from '../../stock/stock-ledger';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { normalizeName } from '../catalog-key.util';
 import {
@@ -63,7 +64,7 @@ export class PlateIntakeService {
     private readonly limits: LimitsService,
   ) {}
 
-  async createBatch(dto: BatchCreatePlatesDto): Promise<BatchCreateResult> {
+  async createBatch(dto: BatchCreatePlatesDto, outer?: EntityManager, meta?: MovementMeta): Promise<BatchCreateResult> {
     const autoCreated: AutoLog = {
       categories: [],
       brands: [],
@@ -111,10 +112,14 @@ export class PlateIntakeService {
       const copies = Math.max(1, Math.floor(item.copies ?? 1));
       for (let i = 0; i < copies; i++) {
         plateIds.push(
-          ...(await this.plates.createSheets({
-            ...this.plateFields(item),
-            templateId,
-          })),
+          ...(await this.plates.createSheets(
+            {
+              ...this.plateFields(item),
+              templateId,
+            },
+            outer,
+            meta,
+          )),
         );
       }
     }

@@ -25,6 +25,10 @@ const NOT_SHOP_RECORDS: Record<string, string[]> = {
   replica_outbox: ['resolved_by_id', 'user_id'],
   shop_stock_shares: ['ref_id'],
   sync_changes: ['row_id'],
+  // stok defteri/sayım: işlemi yapan kullanıcı ve çok biçimli kaynak belge başvurusu
+  stock_movements: ['ref_id', 'user_id'],
+  stock_counts: ['created_by_id', 'decided_by_id'],
+  stock_count_lines: ['counted_by_id'],
 };
 
 describe('dükkân başvuruları', () => {

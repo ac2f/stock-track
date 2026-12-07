@@ -73,6 +73,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format';
+import { SetupReopenCard } from '../setup/SetupReopenCard';
 import { SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
 import {
   createReplica,
@@ -413,6 +414,7 @@ export function SettingsPage() {
       )}
 
       <SectionNav sections={shown} readOnly={!canWrite} />
+      <SetupReopenCard />
 
       {shown.length === 0 && (
         <EmptyState

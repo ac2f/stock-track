@@ -24,6 +24,7 @@ import { ShopAccessGuard } from './modules/shops/shop-access.guard';
 import { ShopAccessService } from './modules/shops/shop-access.service';
 import { migrateToShops } from './modules/shops/shop-migration';
 import { splitAreaLots } from './modules/materials/area-lots-migration';
+import { backfillStockOpening } from './modules/stock/stock-opening-migration';
 import { normalizeCatalogNames } from './modules/materials/catalog-names-migration';
 import { loadCatalogModes } from './modules/shops/catalog-mode-loader';
 import { backfillCustomerPhones } from './modules/customers/customer-phone-backfill';
@@ -94,6 +95,10 @@ async function bootstrap(): Promise<void> {
     // açılır (bir sonraki açılışta yeniden denenir).
     await splitAreaLots(dataSource).catch((err) =>
       console.error('Tabaka partileri bölünemedi:', (err as Error).message),
+    );
+    // Stok hareket defteri: defter öncesi stoklar için açılış devri (bakiye = hareket toplamı).
+    await backfillStockOpening(dataSource).catch((err) =>
+      console.error('Stok açılış devri yazılamadı:', (err as Error).message),
     );
   }
   // Katalog adları elle yazılmaz: eski adlar kaldırılır, ürün türü adları özelliklerden üretilir

@@ -1295,3 +1295,29 @@ Hepsi **yalnız sistem sahibi**, yalnız merkezde (`@Roles(OWNER) @NoShop @Prima
 `GET /platform/limits`, `PATCH /platform/businesses/:id/limits` ve paket uçları artık altı limit anahtarını (`branches, employees, devices, stockItems, pendingQuotes, customers`; paketlerde `maxStockItems, maxPendingQuotes, maxCustomers`) taşır.
 
 Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** (stok kalemi: `POST /plates`, `/plates/batch`, alış, teklif kabulü, işletmeler arası alım), **`CUSTOMER_LIMIT`** (`POST /customers`, talepten çevirme) ya da **`QUOTE_LIMIT`** (`POST /quotes`); gövdede Türkçe `message` ve `details: { key, limit, used, add }`.
+
+
+## Stok defteri, sayım, toplu içe aktarma, kurulum sihirbazı (bkz. [STOK.md](STOK.md))
+
+`stock` alanı izni (GET → okuma, diğerleri → yazma). Sayfalı yanıt: `{ items, meta }`.
+
+| Yöntem | Yol | Açıklama |
+| ------ | --- | -------- |
+| GET | `/stock/movements` | `?plateId&warehouseId&type&refType&refId&userId&from&to&page&limit` — hareket defteri (en yeni önce) |
+| GET | `/stock/movements/export` | Aynı süzgeçler; CSV (UTF-8 BOM, `;`, formül kaçışlı, en çok 50 000 satır) |
+| GET | `/stock/counts` | Sayım oturumları (satır/sayılan/farklı sayısıyla) |
+| POST | `/stock/counts` | `{ title?, warehouseId?, categoryId?, note? }` — oturum açar, beklenen miktarlar yazılır; stok değişmez |
+| GET | `/stock/counts/:id` | Oturum + satırlar (`expectedQty`, `countedQty`, `diff`, `appliedDelta`) |
+| PUT | `/stock/counts/:id/lines` | `{ lines: [{ lineId, countedQty \| null, note? }] }` (en çok 500); açık sayımda |
+| POST | `/stock/counts/:id/lines` | `{ plateId, warehouseId?, countedQty }` — listede olmayan kalemi ekler |
+| POST | `/stock/counts/:id/approve` | **Yalnız işletme yöneticisi/sahip.** Farkları `count` hareketi olarak yazar → `{ applied, unchanged, skipped }` |
+| POST | `/stock/counts/:id/cancel` | İptal; stoğa dokunmaz |
+| GET | `/stock/import/:kind/template` | `?format=xlsx\|csv`; `kind` = `materials\|customers\|suppliers` |
+| POST | `/stock/import/:kind/preview` | multipart `file`, `mode=skip\|update` → `{ counts, rows[{row,status,messages,label}], warnings, unknownColumns }` (`@PrimaryOnly`) |
+| POST | `/stock/import/:kind/apply` | Aynı gövde → `{ created, updated, skipped }`; hata varsa 400 `IMPORT_HAS_ERRORS`, hiçbir şey yazılmaz (`@PrimaryOnly`) |
+
+İçe aktarma izni türe göredir: malzeme `stock`, müşteri `customers`, tedarikçi `purchases` (yazma). 2000 satır / 5 MB; `.xlsx` ve `.csv`.
+
+`/shop-setup` (her dükkân üyesi okur; yazma yalnız işletme yöneticisi, `@PrimaryOnly`):
+`GET /shop-setup` → `{ status, suggested, steps[{key,done,skipped}], counts }`; `POST /shop-setup/steps/:step` `{ action: 'done'|'skip' }`
+(`business|catalog|stock|team`); `POST /shop-setup/finish|dismiss|reopen`.

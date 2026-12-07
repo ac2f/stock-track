@@ -1,3 +1,4 @@
+import { linkMovements } from '../stock/stock-ledger';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { ConfigService } from '@nestjs/config';
@@ -58,6 +59,7 @@ export class PurchasesService {
       // tek kayıtta adet tutulamaz). Seçilen kalem yalnız ne alındığını (tür,
       // marka, renk, kalınlık, ebat) söyler; tabakalar tam ebatlı açılır, alışta
       // parça ölçüsü yazıldıysa o ölçüde. Alış kaleminin plakası ilk yeni tabakadır.
+      const movementIds: string[] = [];
       const purchased: { plateId: string; sheets: boolean }[] = [];
       const platesById = await this.platesService.findMany(dto.items.map((it) => it.plateId));
       for (const it of dto.items) {
@@ -86,6 +88,7 @@ export class PurchasesService {
             addedAt: dto.purchaseDate?.slice(0, 10),
           },
           manager,
+          { type: 'purchase', refType: 'purchase', collectIds: movementIds },
         );
         purchased.push({ plateId: first.id, sheets: true });
       }
@@ -146,6 +149,7 @@ export class PurchasesService {
       });
 
       const saved = await manager.save(order);
+      await linkMovements(manager, movementIds, 'purchase', saved.id);
 
       // Stoğa giriş (tabaka dışı kalemler) — seçilen depoya, işletme stoğu
       // olarak, aynı transaction'da. Tabakalar yukarıda kayıtla birlikte girdi.
@@ -157,6 +161,8 @@ export class PurchasesService {
           dto.items[i].quantity,
           null,
           manager,
+          false,
+          { type: 'purchase', refType: 'purchase', collectIds: movementIds },
         );
       }
 

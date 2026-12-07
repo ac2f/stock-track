@@ -41,6 +41,8 @@ const ShopTransfersPage = lazyPage(
   () => import('./features/shop-transfers/ShopTransfersPage'),
   'ShopTransfersPage',
 );
+const StockToolsPage = lazyPage(() => import('./features/stock/StockToolsPage'), 'StockToolsPage');
+const SetupWizardPage = lazyPage(() => import('./features/setup/SetupWizardPage'), 'SetupWizardPage');
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
 const SyncPage = lazyPage(() => import('./features/sync/SyncPage'), 'SyncPage');
 const DirectoryPage = lazyPage(() => import('./features/directory/DirectoryPage'), 'DirectoryPage');
@@ -283,6 +285,16 @@ export default function App() {
         />
         {/* Kullanım rehberi: her oturum açan görür (kapalı özelliklerin bölümleri sayfada gizlenir). */}
         <Route path="/help" element={<HelpPage />} />
+        {/* Stok hareketleri, sayım, toplu içe aktarma; ilk kurulum sihirbazı (sunucu da yetkiyi denetler). */}
+        <Route
+          path="/stock-tools"
+          element={
+            <Can module="stock" fallback={<NoAccess what="Stok hareketleri" />}>
+              <StockToolsPage />
+            </Can>
+          }
+        />
+        <Route path="/setup" element={<SetupWizardPage />} />
         {/* Yerel sunucu (replika) eşitleme durumu ve kararlar — her oturum açan görür. */}
         <Route path="/sync" element={<SyncPage />} />
         <Route path="/processing" element={<Placeholder title="İşleme" />} />
