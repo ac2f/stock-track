@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { customerRequests } from '../api/customerRequests.api';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
+import { APP_DISCLAIMER } from '../lib/disclaimer';
 import { useDensity } from '../context/DensityContext';
 import { useBusinessSettings } from '../hooks/useReferenceData';
 import { fetchQueueCount } from '../api/processing.api';
@@ -243,6 +244,7 @@ export function ResponsiveLayout() {
                   <Outlet />
                 </Suspense>
               </ErrorBoundary>
+              <p className="mt-8 pb-2 text-center text-[11px] leading-snug text-slate-400 print:hidden">{APP_DISCLAIMER}</p>
             </div>
           </main>
         </div>

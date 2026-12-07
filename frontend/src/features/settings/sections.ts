@@ -67,10 +67,12 @@ export const SECTIONS: SectionMeta[] = [
   {
     id: 'mali',
     icon: '🧾',
-    title: 'Mali belgeler (KDV ve vade)',
+    title: 'Gelişmiş mali ayarlar (KDV ve vade)',
     short: 'KDV / Vade',
     description: 'KDV ve tevkifat, varsayılan KDV oranı, fiyatların KDV hariç/dahil girilmesi ve varsayılan ödeme koşulu.',
     keywords: 'kdv vergi tevkifat oran yüzde hariç dahil fatura vade ödeme koşulu gün matrah',
+    // Gelişmiş mali özellik: sistem sahibi açmadıkça ayar ekranında da görünmez.
+    feature: 'advancedFinance',
   },
   {
     id: 'corel',

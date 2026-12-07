@@ -321,7 +321,8 @@ export class SalesService {
       // Numara kilitli sayaçtan, kayıttan hemen önce alınır (kilit en kısa süre tutulur).
       docNo: await this.fiscal.nextDocNo(manager, DOC_KINDS.sale, saleDate),
     });
-    if (opts.credit) {
+    // Kredi limiti gelişmiş mali özelliktir: kapalıyken (varsayılan) denetlenmez.
+    if (opts.credit && (await this.fiscal.advancedFinance(manager))) {
       await assertCreditLimit(manager, dto.buyerCustomerId, baseReceivable, {
         override: dto.creditOverride,
         canOverride: opts.credit.canOverride,

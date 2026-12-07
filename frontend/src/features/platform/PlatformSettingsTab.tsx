@@ -62,6 +62,17 @@ function RegistrationCard() {
           <option value="closed">Kapalı</option>
         </select>
       </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={data.advancedFinance} disabled={save.isPending} onChange={(e) => save.mutate({ advancedFinance: e.target.checked })} />
+        <span>
+          <span className="block text-sm font-medium">Gelişmiş mali özellikler (tüm işletmeler için varsayılan)</span>
+          <span className="block text-xs text-slate-500">
+            KDV/tevkifat, resmî biçimli belge numarası, kredi limiti, çek/senet, taksit planı ve e-Fatura taslağı. Öntanımlı KAPALI:
+            ürün yalnız stok takip aracıdır, ödeme tutarları işletmenin kendi notlarıdır. İşletme satırından işletme işletme
+            açıp kapatabilirsiniz (işletmeye özel değer bu varsayılanı geçer).
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="label">Deneme süresi (gün; 0 = süresiz)</span>

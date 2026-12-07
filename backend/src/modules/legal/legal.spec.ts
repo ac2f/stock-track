@@ -72,4 +72,20 @@ describe('LegalService', () => {
     const { service } = build([doc({ id: 'a' })]);
     await expect(service.setConsent('u', 'terms', false)).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('örnek şablonlar yalnız ikidir: Kullanım Koşulları ve KVKK Aydınlatma Metni (açık rıza/çerez/pazarlama yok)', () => {
+    expect(LEGAL_TEMPLATES.map((t) => t.kind).sort()).toEqual(['privacy', 'terms']);
+    const terms = LEGAL_TEMPLATES.find((t) => t.kind === 'terms')!;
+    expect(terms.title).toBe('Kullanım Koşulları');
+    expect(terms.body).toMatch(/muhasebe, fatura/);
+    expect(terms.body).toMatch(/veri işleyen/);
+    expect(terms.body).toMatch(/olduğu gibi/);
+    for (const t of LEGAL_TEMPLATES) expect(t.body).toMatch(/hukuki danışmanlık değildir/);
+  });
+
+  it('yayımlanmış zorunlu metin yoksa kayıtta kabul istenmez (kapı yalnız sistem sahibi yayımlayınca çalışır)', async () => {
+    const { service } = build([doc({ id: 'd', status: 'draft' })]);
+    await expect(service.assertRegistrationAccepted([])).resolves.toBeUndefined();
+    expect((await service.statusFor('u')).pending).toEqual([]);
+  });
 });

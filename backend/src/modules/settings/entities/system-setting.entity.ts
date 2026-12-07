@@ -76,4 +76,12 @@ export class SystemSetting extends BaseEntity {
    */
   @Column({ name: 'customer_registration', type: 'varchar', length: 16, default: 'open' })
   customerRegistration: string;
+
+  /**
+   * Gelişmiş mali özellikler (KDV, belge numarası, kredi limiti, çek/senet, taksit, e-Fatura) için
+   * platform düzeyi varsayılan. false (öntanımlı): işletmeye ayrıca açılmadıkça kapalı.
+   * İşletmenin kendi `features.advancedFinance` değeri varsa o geçer.
+   */
+  @Column({ name: 'advanced_finance', default: false })
+  advancedFinance: boolean;
 }

@@ -13,6 +13,8 @@ export interface PlatformSettingsView {
   trialDays: number;
   /** Müşteri hesabı kaydı: açık (hemen etkin) / onaylı / kapalı. */
   customerRegistration: CustomerRegistrationMode;
+  /** Gelişmiş mali özellikler: işletmeye özel değer yoksa geçerli platform varsayılanı. */
+  advancedFinance: boolean;
 }
 
 function customerMode(value: unknown): CustomerRegistrationMode {
@@ -36,6 +38,7 @@ export class PlatformSettingsService {
       registrationAutoApprove: s.registrationAutoApprove,
       trialDays: s.trialDays,
       customerRegistration: customerMode(s.customerRegistration),
+      advancedFinance: !!s.advancedFinance,
     };
   }
 
@@ -45,6 +48,7 @@ export class PlatformSettingsService {
     if (dto.registrationAutoApprove !== undefined) s.registrationAutoApprove = dto.registrationAutoApprove;
     if (dto.trialDays !== undefined) s.trialDays = dto.trialDays;
     if (dto.customerRegistration !== undefined) s.customerRegistration = dto.customerRegistration;
+    if (dto.advancedFinance !== undefined) s.advancedFinance = dto.advancedFinance;
     await this.repo.save(s);
     return this.get();
   }

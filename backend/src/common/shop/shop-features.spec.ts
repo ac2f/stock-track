@@ -10,7 +10,14 @@ import {
 
 describe('işletme özellikleri', () => {
   it('Corel varsayılan KAPALI; rehber, ağ, işletmeler arası ticaret ve müşteri talepleri açık', () => {
-    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true, customerRequests: true });
+    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true, customerRequests: true, advancedFinance: false });
+  });
+
+  it('gelişmiş mali özellikler varsayılan KAPALI; platform varsayılanı açarsa açılır, işletme değeri önceliklidir', () => {
+    expect(resolveFeatures({}).advancedFinance).toBe(false);
+    expect(resolveFeatures({}, { advancedFinance: true }).advancedFinance).toBe(true);
+    expect(resolveFeatures({ advancedFinance: false }, { advancedFinance: true }).advancedFinance).toBe(false);
+    expect(resolveFeatures({ advancedFinance: true }).advancedFinance).toBe(true);
   });
 
   it('yazılmamış özellik varsayılanına düşer, bilinmeyen anahtar ve boolean olmayan değer atılır', () => {
@@ -23,6 +30,7 @@ describe('işletme özellikleri', () => {
       directory: true,
       trade: true,
       customerRequests: true,
+      advancedFinance: false,
     });
     expect(resolveFeatures({ network: false })).toEqual({
       corel: false,
@@ -30,6 +38,7 @@ describe('işletme özellikleri', () => {
       directory: true,
       trade: true,
       customerRequests: true,
+      advancedFinance: false,
     });
   });
 

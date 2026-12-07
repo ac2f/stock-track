@@ -6,6 +6,7 @@ import { CustomerPicker } from '../../components/CustomerPicker';
 import { Can } from '../../components/Can';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
@@ -268,7 +269,7 @@ export function PaymentsPage() {
       <PageHeader
         title="Ödemeler / Tahsilat"
         icon="💰"
-        subtitle="1) Müşteriyi seçin, 2) tutarı, yöntemi ve parayı alan çalışanı girip kaydedin."
+        subtitle={`1) Müşteriyi seçin, 2) tutarı, yöntemi ve parayı alan çalışanı girip kaydedin. ${PAYMENT_NOTE_HINT}`}
       />
 
       {/* #4/#5 Çalışan kasası — dükkân yöneticisi (ödeme yazma izniyle) */}

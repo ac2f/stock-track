@@ -44,6 +44,8 @@ describe('SalesService — konsinye satışta sahip payı', () => {
     businessQty?: Record<string, number>;
     /** İşletmenin mali ayarı (verilmezse KDV kapalı: varsayılan). */
     finance?: Partial<FinanceSettings>;
+    /** Gelişmiş mali özellikler (kredi limiti vb.) açık mı; varsayılan açık: eski testler aynen geçer. */
+    advancedFinance?: boolean;
   }) {
     const credits: Credit[] = [];
     const debits: Credit[] = [];
@@ -88,9 +90,10 @@ describe('SalesService — konsinye satışta sahip payı', () => {
       defaultPaymentTermDays: 0,
       ...opts.finance,
     });
-    const fiscal = new FiscalService({ getFinance: finance } as never);
+    const fiscal = new FiscalService({ getFinance: finance } as never, {} as never);
     // Transaction içinde ayar aynı bağlantıdan okunur (sahte yönetici sorgu bilmez).
     jest.spyOn(fiscal, 'finance').mockImplementation(finance);
+    jest.spyOn(fiscal, 'advancedFinance').mockResolvedValue(opts.advancedFinance ?? true);
     jest.spyOn(fiscal, 'nextDocNo').mockResolvedValue('SAT-2026-000001');
 
     const service = new SalesService(

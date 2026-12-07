@@ -177,6 +177,8 @@ export interface PlatformSettings {
   trialDays: number;
   /** Müşteri hesabı kaydı: open (hemen etkin) | approval (onaylı) | closed. */
   customerRegistration: 'open' | 'approval' | 'closed';
+  /** Gelişmiş mali özellikler: işletmeye özel değer yoksa geçerli platform varsayılanı (öntanımlı kapalı). */
+  advancedFinance: boolean;
 }
 
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {

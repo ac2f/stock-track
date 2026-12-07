@@ -42,13 +42,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Cari ve finans',
     items: [
       { to: '/customers', label: 'Cari', title: 'Müşteriler / Cari', icon: '💳', module: 'customers', keywords: 'müşteri borç ekstre' },
-      { to: '/cheques', label: 'Çek/Senet', title: 'Çek / Senet', icon: '🧾', module: 'payments', keywords: 'çek senet portföy vade ciro tahsil karşılıksız' },
+      { to: '/cheques', label: 'Çek/Senet', title: 'Çek / Senet', icon: '🧾', module: 'payments', feature: 'advancedFinance', keywords: 'çek senet portföy vade ciro tahsil karşılıksız' },
       { to: '/purchases', label: 'Satın Alma', title: 'Satın Alma', icon: '🛒', module: 'purchases', keywords: 'tedarikçi alış' },
       { to: '/shop-transfers', label: 'İşletmeler Arası', title: 'İşletmeler Arası Satış', icon: '🔁', anyOf: ['sales', 'purchases', 'stock', 'settings'], feature: 'trade', keywords: 'işletme dükkân şube transfer aktarım satış alış onay bende var stok paylaşım pazar yetki otomatik onay' },
       { to: '/customer-requests', label: 'Gelen talepler', title: 'Gelen talepler (müşteri hesapları)', icon: '📥', anyOf: ['quotes', 'customers'], feature: 'customerRequests', keywords: 'müşteri talep teklif isteği hesap bağlama davet kodu' },
       { to: '/expenses', label: 'Gider', title: 'Giderler', icon: '🧾', module: 'expenses', keywords: 'masraf' },
       { to: '/bank-reconciliation', label: 'Mutabakat', title: 'Banka Mutabakatı', icon: '🏦', module: 'banking', keywords: 'banka ekstre' },
-      { to: '/reports', label: 'Rapor', title: 'Mali Dashboard', icon: '📊', module: 'reports', keywords: 'rapor kâr zarar dashboard' },
+      { to: '/reports', label: 'Rapor', title: 'İşletme Özeti', icon: '📊', module: 'reports', keywords: 'rapor kâr zarar dashboard' },
     ],
   },
   {

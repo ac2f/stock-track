@@ -32,10 +32,17 @@ korunur. Yazılım satılmaz; aşağıdaki koşullarla kullanım hakkı verilir.
    belirli bir amaca uygunluk dâhil hiçbir açık veya zımni garanti vermez. Lisans alan, verilerinin düzenli
    yedeğini almaktan sorumludur.
 
+   Yazılım bir stok takip ve iş yönetimi aracıdır. Muhasebe programı, fatura/e-Fatura düzenleyicisi, ödeme aracısı ya
+   da finansal hizmet DEĞİLDİR; finansal, vergisel veya hukuki danışmanlık vermez. Yazılımın ürettiği belgeler bilgi
+   amaçlıdır, mali değeri yoktur ve fatura yerine geçmez. Yazılıma girilen ödeme notları, tutarlar ve diğer verilerin
+   doğruluğundan ve Lisans alanın kendi müşterilerine ve üçüncü kişilere karşı yükümlülüklerinden Lisans alan sorumludur.
+
 6. Sorumluluğun sınırı
    Mevzuatın izin verdiği ölçüde Lisans verenin toplam sorumluluğu, ilgili lisans için ödenen bedelle sınırlıdır;
    dolaylı zararlar, kâr ya da veri kaybından sorumluluk kabul edilmez. Bu madde kasıt ve ağır kusur hâllerini
    kapsamaz.
+   Lisans veren, Yazılımın çıktılarına dayanılarak alınan ticari, mali, vergisel ya da hukuki kararlardan ve bunların
+   sonuçlarından sorumlu tutulamaz.
 
 7. Gizlilik ve veri koruma
    Lisans alan, kendi kullanıcılarının kişisel verilerinin sorumlusudur; Yazılım bu verileri Lisans verene

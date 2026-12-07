@@ -17,6 +17,7 @@ import { CustomerPicker } from '../../components/CustomerPicker';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
 import { formatDate, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
@@ -78,7 +79,7 @@ export function ChequesPage() {
       <PageHeader
         icon="🧾"
         title="Çek / Senet"
-        subtitle="Müşteriden alınan çek ve senetler. Evrak alınınca müşterinin borcu düşer; karşılıksız çıkarsa geri yazılır."
+        subtitle={`Müşteriden alınan çek ve senetler. Evrak alınınca müşterinin borcu düşer; karşılıksız çıkarsa geri yazılır. ${PAYMENT_NOTE_HINT}`}
         actions={
           <Can module="payments" level="write">
             <button className="btn-primary btn-sm" onClick={() => setAdding((v) => !v)}>

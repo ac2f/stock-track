@@ -1,9 +1,16 @@
 # StockTrack Kullanım Rehberi
 
-Bu rehber tabela ve reklam atölyeleri, malzemeciler ve baskıcılar için yazıldı. Teknik bilgi gerektirmez: her bölüm
+StockTrack bir **stok takip ve iş yönetimi aracıdır**. Bu rehber tabela ve reklam atölyeleri, malzemeciler ve baskıcılar için yazıldı. Teknik bilgi gerektirmez: her bölüm
 "hangi menüye girilir, hangi düğmeye basılır, ekranda ne olur" sırasıyla anlatır. En ayrıntılı bölüm
 [İş teklifi](#teklif) bölümüdür; orada bir dükkân tabelasının teklifinden tahsilatına kadar bütün yol rakamlarla
 gösterilir.
+
+> **Neyi yapar, neyi yapmaz?** StockTrack stok, teklif, satış ve iş takibi içindir. Ödeme tutarlarını ve notlarını da
+> girebilirsiniz; bunlar **işletmenizin kendi takip notlarıdır**. Sistem muhasebe programı, fatura/e-Fatura düzenleyicisi,
+> ödeme aracısı ya da finansal hizmet **değildir**; ürettiği belgelerin mali değeri yoktur. KDV, çek/senet, taksit gibi
+> gelişmiş mali özellikler **isteğe bağlıdır**, varsayılan olarak kapalıdır ([Gelişmiş mali özellikler](#gelismis-mali)).
+> Girdiğiniz verilerin doğruluğundan ve kendi müşterilerinize karşı yükümlülüklerinizden siz sorumlusunuz; verilerinizi
+> düzenli aralıklarla dışa aktarıp yedeklemenizi öneririz.
 
 > **Rehbere nereden ulaşılır?** Uygulamada sol menüde (telefonda **Menü**'de) **❓ Yardım**. Ekranların başlığındaki
 > **?** düğmesi rehberin o ekranla ilgili bölümünü açar. Rehberin üstündeki arama kutusuna "kapora", "fire", "m²"
@@ -561,8 +568,9 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   bu teklifte kapatılır). Malzemeye ya da işe indirim yapmak için birim fiyatı düşürün; kalem notuna nedenini
   yazabilirsiniz ("iskonto"). İş bittikten sonra pazarlıkla tutar değişirse kuyrukta **Nihai fiyat** girilir
   ([İş takibi](#is-takibi)). Hesabı yuvarlamak için **Borç kapatma** ([Ekstre](#ekstre)).
-- **KDV:** sistem KDV hesaplamaz ve teklif/fatura belgelerinde KDV satırı yoktur. Fiyatların KDV dahil mi hariç mi
-  olduğunu **teklif notuna** yazın.
+- **KDV:** varsayılan olarak sistem KDV hesaplamaz ve teklif/satış belgelerinde KDV satırı yoktur. Fiyatların KDV dahil
+  mi hariç mi olduğunu **teklif notuna** yazın. İsterseniz sistem sahibi işletmenize KDV hesabını da açabilir
+  ([Gelişmiş mali özellikler](#gelismis-mali)).
 - **Döviz:** teklif ve cari **TL** ile tutulur. Malzemenin perakende fiyatı ya da fiyat çatısındaki malzemeci fiyatı
   USD/EUR girilebilir; teklifte son kurla TL'ye çevrilerek önerilir.
 - **Geçerlilik tarihi:** teklif formunda geçerlilik alanı yoktur (belgede "Geçerlilik: —" yazar); süreyi teklif
@@ -705,12 +713,13 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
   yazdırılır.
 
 <a id="teslim-ekstre"></a>
-### 5.17 Teslim, fatura ve ekstre
+### 5.17 Teslim, satış fişi ve ekstre
 
-- **Satış faturası:** *Kuyruk › Malzeme satışları* listesinde satışın yazdır düğmesi. **İş fişi:** kuyrukta ya da
+- **Satış fişi:** *Kuyruk › Malzeme satışları* listesinde satışın yazdır düğmesi. **İş fişi:** kuyrukta ya da
   geçmiş işlerde işin yazdır düğmesi. Belgeler yeni sekmede açılır, `Ctrl+P` ile PDF alınır.
-- Bu belgeler **resmî e-Fatura / e-Arşiv değildir**; sistemde e-Fatura gönderimi yoktur. Resmî faturanızı
-  muhasebe programınızdan kesin.
+- Bu belgeler **fatura değildir**: altlarında "Bilgi amaçlıdır; mali değeri yoktur, fatura yerine geçmez." yazar;
+  sistemde e-Fatura gönderimi yoktur. Resmî faturanızı muhasebe programınızdan kesin. Teklif belgesinde "Bu bir fiyat
+  teklifidir" yazar.
 - **Cari ekstre:** *Cari › müşteri › Ekstre* — dönem seçilir, **📄 PDF** ya da **CSV** alınır ([Ekstre](#ekstre)).
 - Müşteri hesabını kendisi izlesin isterseniz **🔗 Portal** bağlantısı gönderin ([Portal](#portal)).
 
@@ -757,7 +766,8 @@ oradan yazdırılır. Satışı geri almak için kaynak teklif silinir ([Teklifi
 ### 6.2 Tahsilat ve ödeme
 
 **Tahsilat** ekranı: 1) müşteriyi seçin (ad / firma / telefon), 2) tutarı, yöntemi ve parayı alan çalışanı girip
-kaydedin.
+kaydedin. Girdikleriniz **ödeme kaydı / nottur**: işletmenizin kendi takip notlarıdır; muhasebe kaydı veya resmî belge
+yerine geçmez.
 
 - **Ödeme yöntemi:** *Nakit* → **Parayı alan çalışan** zorunlu; *Havale/EFT* → **Banka hesabı** zorunlu (yoksa
   formdan banka adı ve IBAN ile eklenir); *Kart* → **İşletme / POS adı**.
@@ -1032,7 +1042,8 @@ Bazı değişiklikler **hemen uygulanmaz**; talep olarak sistem sahibine gider. 
 ### 11.4 Müşteri hesabı ve teklif talebi
 
 Tabela sektörü dışından bir müşteri (kafe, esnaf, şirket) **Kayıt** sayfasında **Müşteriyim**'i seçip hesap açar
-(telefon, KVKK aydınlatma ve açık rıza onayı zorunludur). Sistem sahibi kaydı açık, onaylı ya da kapalı tutabilir.
+(telefon ve aydınlatma metnini okuduğunu onaylaması gerekir; talebin seçtiği işletmeye iletilmesi hizmetin gereğidir,
+ayrıca açık rıza istenmez). Sistem sahibi kaydı açık, onaylı ya da kapalı tutabilir.
 Müşteri hesabı bir işletme değildir: dükkân açılmaz, işletme ekranlarını görmez.
 
 **Müşteri tarafı (Müşteri paneli):** *Taleplerim* (**+ Teklif iste**: ne istediği, ölçü, adet, malzeme tercihi, en çok
@@ -1051,11 +1062,34 @@ Müşteri hesabı bir işletme değildir: dükkân açılmaz, işletme ekranlar�
 Müşteri **maliyet, alış fiyatı, tedarikçi, kâr ve iç notları asla görmez**; yalnız kendisine yazdığınız tutarları görür.
 Bu ekran işletmenizde *müşteri talepleri* özelliği açıksa görünür; göremiyorsanız sistem sahibine sorun.
 
-<a id="yeni-yakinda"></a>
-### 11.5 Yakında gelecekler
+<a id="gelismis-mali"></a>
+### 11.5 Gelişmiş mali özellikler (isteğe bağlı)
 
-- **Mali paket:** KDV hesabı, resmî belge numarası ve vade takibi. *Yakında.* Şimdilik KDV'yi teklif notuna yazın.
-- **Uyum paketi:** denetim kaydı ve KVKK araçları. *Yakında.*
+KDV/tevkifat, resmî biçimli belge numarası (SAT-2026-000123, ALS-…), kredi limiti, çek/senet portföyü, taksit planı ve
+e-Fatura taslağı **varsayılan olarak kapalıdır** ve ekranlarda görünmez; kapalıyken sistem eskisi gibi, yalnız stok ve
+ödeme notu aracı olarak çalışır. Sistem sahibi bunları **Platform** ekranından tüm işletmeler için ya da işletme
+işletme açabilir. Açılınca: *Ayarlar › Gelişmiş mali ayarlar* (KDV, varsayılan vade), müşteri kartında *Kredi limiti*,
+menüde *Çek/Senet* ve belgelerde numara görünür. Kapatınca girilmiş veriler **silinmez**; yalnız görünürlük ve
+kullanım kapanır, yeniden açınca kaldığı yerden sürer. Bu özellikler de muhasebe ya da fatura değildir; ayrıntı için
+sistem sahibine sorun.
+
+<a id="yeni-uyum"></a>
+### 11.6 Uyum: denetim kaydı, veri dışa aktarma, müşteri anonimleştirme
+
+- **Hareket geçmişi** (menü, yönetici): giriş, silme, ayar, yetki ve tahsilat gibi kritik işlemlerin kimin tarafından
+  ne zaman yapıldığını gösterir. Kayıtlar değiştirilemez, iki yıl saklanır.
+- **Veri ve Gizlilik** (menü): kendi hesap verinizi dışa aktarırsınız; yöneticiler işletmenin tüm verisini JSON olarak
+  (ya da tablo tablo CSV) indirir. Düzenli yedek için bunu kullanın.
+- **Müşteri anonimleştirme** (*Cari › müşteri › Sil*): hareketi olmayan müşteri silinir; satış, tahsilat ya da teklifi
+  olan müşterinin kişisel bilgileri (telefon, e-posta, adres, vergi no) temizlenir, tutarlar ve defter kalır.
+  Müşterinin kendi verisini isteyen talebi için *müşteri verisini dışa aktar* seçeneği vardır.
+- **Yasal metinler:** Kullanım Koşulları ve KVKK Aydınlatma Metni'ni yalnız sistem sahibi yayımlar; yayımlanmamışsa
+  kimseden onay istenmez. Metinler örnektir ve hukuki danışmanlık değildir.
+
+<a id="yeni-yakinda"></a>
+### 11.7 Yakında gelecekler
+
+- Henüz planlanmış ek bir özellik duyurusu yok; gelişmeler burada yazılır.
 
 ---
 

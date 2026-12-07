@@ -90,13 +90,14 @@ export class RegisterCustomerDto extends CustomerProfileFields {
   @MaxLength(100)
   password: string;
 
-  /** KVKK aydınlatma metnini okudum. */
-  @Equals(true, { message: 'KVKK aydınlatma metnini onaylamalısınız.' })
+  /** Aydınlatma metnini okudum. Talebin işletmeye iletilmesi hizmetin gereğidir: ayrıca açık rıza istenmez. */
+  @Equals(true, { message: 'Aydınlatma metnini okuduğunuzu onaylamalısınız.' })
   acceptKvkk: boolean;
 
-  /** Talep bilgilerimin seçtiğim işletmelere aktarılmasına açık rıza. */
-  @Equals(true, { message: 'Talep bilgilerinizin seçtiğiniz işletmeye iletilmesi için açık rıza gerekir.' })
-  acceptConsent: boolean;
+  /** Eski istemciler için kabul edilir, yok sayılır (açık rıza artık şart değil). */
+  @IsOptional()
+  @IsBoolean()
+  acceptConsent?: boolean;
 }
 
 export class UpdateCustomerProfileDto {

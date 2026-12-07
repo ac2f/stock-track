@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { DocumentPdfService, describePdfError } from './document-pdf.service';
-import { DocModel } from './document-model';
+import { DOC_DISCLAIMER, DocModel } from './document-model';
 import { DocumentHtmlService } from './document-html.service';
 import { DocumentsController } from '../documents.controller';
 
@@ -269,6 +269,12 @@ describe('Cari ekstre belgesi', () => {
     expect(foot[1][1]).toBe('400,00 TRY');
     expect(foot[2][1]).toBe('650,50 TRY');
     expect(doc.sections[0].rows).toHaveLength(3);
+  });
+
+  it('cari ekstre HTML belgesinde "mali değeri yoktur" altbilgisi var', async () => {
+    const h = await html.customerStatementHtml('c1', { scope: 'all' });
+    expect(h).toContain(DOC_DISCLAIMER);
+    expect(h).toContain('fatura yerine geçmez');
   });
 
   it('HTML ve PDF aynı modelden üretilir', async () => {

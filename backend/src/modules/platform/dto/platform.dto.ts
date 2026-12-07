@@ -478,6 +478,11 @@ export class UpdatePlatformSettingsDto {
   @IsOptional()
   @IsIn(['open', 'approval', 'closed'])
   customerRegistration?: 'open' | 'approval' | 'closed';
+
+  /** Gelişmiş mali özellikler için platform varsayılanı (işletme değeri yoksa geçerli). */
+  @IsOptional()
+  @IsBoolean()
+  advancedFinance?: boolean;
 }
 
 // ── Rehber (üyeler için arama) ───────────────────────────────────────

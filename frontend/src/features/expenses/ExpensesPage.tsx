@@ -547,7 +547,7 @@ function PendingRecurring() {
         ))}
       </ul>
       <p className="text-xs text-amber-700 dark:text-amber-300">
-        Bu tutarlar mali dashboard'da "ödenecek/borç" toplamına dahildir.
+        Bu tutarlar işletme özetinde "ödenecek/borç" toplamına dahildir.
       </p>
     </div>
   );

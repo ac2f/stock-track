@@ -74,6 +74,12 @@ function DirectoryGate({ children }: { children: ReactNode }) {
   return <>{hasFeature('directory') ? children : <NoAccess what="İşletme rehberi" />}</>;
 }
 
+/** Gelişmiş mali özellikler (çek/senet vb.): sistem sahibi açmadıkça sayfa yok (sunucu da 403 döner). */
+function AdvancedFinanceOnly({ children, what }: { children: ReactNode; what: string }) {
+  const { hasFeature } = useAuth();
+  return <>{hasFeature('advancedFinance') ? children : <NoAccess what={what} />}</>;
+}
+
 /** Eski /material-templates ve /material-categories adresleri → /catalog (?new=1 yeni tür formunu açar). */
 function CatalogRedirect({ categories = false }: { categories?: boolean }) {
   const { search } = useLocation();
@@ -304,7 +310,9 @@ export default function App() {
           path="/cheques"
           element={
             <Can module="payments" fallback={<NoAccess what="Çek / Senet" />}>
-              <ChequesPage />
+              <AdvancedFinanceOnly what="Çek / Senet">
+                <ChequesPage />
+              </AdvancedFinanceOnly>
             </Can>
           }
         />

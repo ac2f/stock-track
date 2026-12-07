@@ -194,7 +194,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       shop,
       setShop,
       can: (module, level = 'read') => isOwner || !!shop?.permissions?.[module]?.[level],
-      hasFeature: (feature) => isOwner || resolveFeatures(shop?.features)[feature],
+      // Gelişmiş mali özellikler sistem sahibi için de işletmedeki gerçek değerine bağlıdır (kapalıyken görünmez).
+      hasFeature: (feature) =>
+        (isOwner && feature !== 'advancedFinance') || resolveFeatures(shop?.features)[feature],
       isOwner,
       isShopAdmin: isOwner || !!shop?.isAdmin,
       managesAnyShop: isOwner || shops.some((s) => s.isAdmin),

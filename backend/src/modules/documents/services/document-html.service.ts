@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { ShopAccessService } from '../../shops/shop-access.service';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { SalesService } from '../../sales/sales.service';
@@ -12,7 +14,7 @@ import { ExpensesService } from '../../expenses/expenses.service';
 import { FinancialReportsService } from '../../reports/services/financial-reports.service';
 import { QueryExpenseDto } from '../../expenses/dto/expense.dto';
 import { SettingsService } from '../../settings/settings.service';
-import { DocModel, Party, Section } from './document-model';
+import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
 import { hasVat, vatFootRows } from './vat-rows';
 
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
@@ -33,7 +35,7 @@ const UNIT_LABELS: Record<string, string> = {
 };
 
 /**
- * Tüm belgeleri (satış faturası, işleme fişi, cari ekstre, gider/mali rapor)
+ * Tüm belgeleri (satış fişi, işleme fişi, cari ekstre, gider/işletme raporu)
  * TEK TİP, düzenlenebilir HTML olarak üretir. Tarayıcıda açılır; sağ üstteki
  * "Yazdır / PDF" düğmesi (Ctrl+P) ile PDF olarak kaydedilir. UTF-8 olduğundan
  * Türkçe karakter/yazı tipi sorunu yaşanmaz (pdfkit'in yerini alır).
@@ -49,6 +51,7 @@ export class DocumentHtmlService {
     private readonly expensesService: ExpensesService,
     private readonly financialReports: FinancialReportsService,
     private readonly settings: SettingsService,
+    @Optional() private readonly access?: ShopAccessService,
   ) {
     this.money = new Intl.NumberFormat('tr-TR', {
       minimumFractionDigits: 2,
@@ -56,10 +59,11 @@ export class DocumentHtmlService {
     });
   }
 
-  // ── Satış faturası ──────────────────────────────────────────────────
+  // ── Satış fişi ──────────────────────────────────────────────────────
   async saleHtml(saleId: string): Promise<string> {
     const business = await this.settings.getBusinessWithLogo();
     const sale = await this.salesService.findOne(saleId);
+    const showDocNo = this.access ? await this.access.advancedFinanceOf(ShopContext.requireShopId()) : true;
     const rows = (sale.items ?? []).map((it) => [
       it.plate?.name ?? it.itemName ?? it.plateId?.slice(0, 8) ?? '—',
       this.num(it.quantity),
@@ -97,7 +101,8 @@ export class DocumentHtmlService {
       docTitle: 'SATIŞ FİŞİ — mali değeri yoktur',
       pageTitle: `Satış ${sale.id.slice(0, 8)}`,
       meta: [
-        ['Belge No', sale.docNo ?? `#${sale.id.slice(0, 8)}`],
+        // Resmî biçimli numara (SAT-…) yalnız gelişmiş mali özellikler açıkken gösterilir.
+        ['Belge No', showDocNo && sale.docNo ? sale.docNo : `#${sale.id.slice(0, 8)}`],
         ['Tarih', this.date(sale.saleDate)],
         ...(sale.dueDate ? ([['Vade', this.date(sale.dueDate)]] as [string, string][]) : []),
       ],
@@ -350,7 +355,7 @@ export class DocumentHtmlService {
 
     return this.layout({
       business,
-      docTitle: 'MALİ RAPOR',
+      docTitle: 'İŞLETME ÖZET RAPORU',
       pageTitle: 'Mali Rapor',
       meta: [['Dönem', this.period(from, to)]],
       parties: [],
@@ -411,6 +416,7 @@ export class DocumentHtmlService {
       td.num, th.num { text-align: right; }
       tfoot td { border: 0; padding-top: 6px; }
       .total-row td { font-weight: 700; font-size: 15px; border-top: 2px solid #1e293b; }
+      .disclaimer { margin-top: 28px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; }
       .note { margin-top: 18px; color: #475569; white-space: pre-wrap; }
       .print-btn { position: fixed; top: 16px; right: 16px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
       @media print { .print-btn { display: none; } body { padding: 0; } }
@@ -434,6 +440,7 @@ export class DocumentHtmlService {
       ${partiesHtml}
       ${sectionsHtml}
       ${noteHtml}
+      <div class="disclaimer">${esc(DOC_DISCLAIMER)}</div>
     </div>
   </body>
 </html>`;

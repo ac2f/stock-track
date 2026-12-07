@@ -564,6 +564,8 @@ Limit sayımları ham sorguyla yapılır ve ana dükkân satırı `FOR UPDATE` i
 ## v12 Genişletme (sektör dışı müşteri hesapları)
 - `users.kind` varchar(16) öntanımlı `business` (`business|customer`).
 - `system_settings.customer_registration` varchar(16) öntanımlı `open`.
+- `system_settings.advanced_finance` boolean öntanımlı `false`: gelişmiş mali özellikler için platform varsayılanı (işletmenin `shops.features.advancedFinance` değeri varsa o geçer).
+- `customer_accounts.explicit_consent_at` artık boş olabilir (açık rıza istenmiyor; yeni kayıtlarda null, eski kayıtlarda dolu kalır).
 - `customer_accounts` (user_id benzersiz; ad/unvan, hesap türü, vergi/TC no, telefon, il/ilçe, KVKK/rıza zamanı ve sürümü, durum, yönetici notu). Dükkâna bağlı DEĞİL.
 - `quote_requests` (dükkâna bağlı; `account_id` müşteri hesabı, `customer_id` cari kaydı, `quote_id` açılan teklif, durum `new|seen|converting|quoted|declined|cancelled`, iletişim kopyası).
 - `quote_request_attachments` (dosya içeriği `bytea`; günlüğe yazılmaz).

@@ -6,7 +6,7 @@ Müşteri hesabı bir işletme DEĞİLDİR: dükkân açılmaz, işletme ekranla
 
 ## Hesap türü ve erişim
 - `users.kind` = `business` (öntanımlı; personel, sistem sahibi) | `customer`. Tür sonradan değiştirilemez; JWT'de değil veritabanında (`JwtStrategy`, 5 dk önbellek) okunur.
-- Müşteri hesabı için `customer_accounts` satırı (ad/unvan, bireysel/kurumsal, isteğe bağlı vergi/TC no, zorunlu telefon, il/ilçe, KVKK aydınlatma + açık rıza zamanı/sürümü, durum `active|pending|suspended`).
+- Müşteri hesabı için `customer_accounts` satırı (ad/unvan, bireysel/kurumsal, isteğe bağlı vergi/TC no, zorunlu telefon, il/ilçe, KVKK aydınlatma zamanı/sürümü (açık rıza istenmez; `explicit_consent_at` yalnız eski kayıtlarda dolu), durum `active|pending|suspended`).
 - **Genel guard: `AccountKindGuard`** (JWT ve hız sınırından sonra, `RolesGuard`/`ShopAccessGuard`'dan önce). Müşteri jetonu YALNIZ `@CustomerAccountOnly` (müşteri paneli) ve `@AnyAccountKind` (`/auth/me`) rotalarına girer; işaretsiz her rota 403 döner (varsayılan: ret — yeni eklenen işletme ucu müşteriye kendiliğinden kapalıdır). Tersine müşteri paneline işletme hesabı (sistem sahibi dahil) giremez.
 - Müşteri hiçbir dükkânın ekibine eklenemez (`ShopsService.addMember` 404), personel listesinde (`UsersService.findAll`) görünmez, yerel sunuculara eşitlenmez (`users` için `kind <> 'customer'`; diğer müşteri tabloları `NOT_REPLICATED_TABLES`).
 - Test: `common/guards/account-kind.guard.spec.ts` tüm `*.controller.ts` uçlarını tarar; müşteri jetonuyla girilebilen tek uç dışı `CustomerPanelController.*` ve `AuthController.me` olmalıdır.
@@ -14,7 +14,7 @@ Müşteri hesabı bir işletme DEĞİLDİR: dükkân açılmaz, işletme ekranla
 ## Kayıt
 - `/register` sayfasında "İşletmeyim / Müşteriyim". Müşteri formu: `POST /customer-registration` (herkese açık, merkezde).
 - Platform ayarı `customerRegistration`: `open` (varsayılan, hemen etkin + oturum), `approval` (sistem sahibi onaylayana kadar `pending`), `closed`.
-- Hız sınırı: IP başına saatte 15, e-posta başına saatte 8. KVKK aydınlatma ve açık rıza onayı zorunlu (`CONSENT_VERSION`).
+- Hız sınırı: IP başına saatte 15, e-posta başına saatte 8. Kayıtta yalnız "Aydınlatma metnini okudum" onayı zorunlu (`CONSENT_VERSION`): talebin seçilen işletmeye iletilmesi hizmetin gereğidir, ayrıca açık rıza istenmez (eski istemcinin gönderdiği `acceptConsent` yok sayılır).
 
 ## Teklif talebi (müşteri → işletme)
 - `GET /customer-panel/directory`: talep alan işletmeler (rehberde görünür ve `customerRequests` özelliği açık). Yalnız rehber profilinde yayımlanan bilgiler.

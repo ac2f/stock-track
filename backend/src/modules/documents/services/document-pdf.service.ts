@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { statSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
-import { DocModel, Party, Section } from './document-model';
+import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
 
 // Yazı tipi: Liberation Sans (SIL OFL). Standart PDF yazı tipleri ş/ğ/ı/İ
 // harflerini içermediğinden Türkçe için gömülü TTF gerekir.
@@ -56,7 +56,7 @@ const PAD_X = 6;
 const PAD_Y = 5;
 
 /**
- * Belge modelinden (cari ekstre, fatura, rapor…) A4 PDF üretir.
+ * Belge modelinden (cari ekstre, satış fişi, rapor…) A4 PDF üretir.
  *
  * - Türkçe karakterler için gömülü yazı tipi.
  * - Tablo sütun genişlikleri içeriğe göre hesaplanır; uzun açıklamalar sarılır.
@@ -109,7 +109,7 @@ export function describePdfError(e: unknown): string {
 }
 
 /**
- * Belge modelinden (cari ekstre, fatura, rapor…) A4 PDF üretir.
+ * Belge modelinden (cari ekstre, satış fişi, rapor…) A4 PDF üretir.
  *
  * - Türkçe karakterler için gömülü yazı tipi; bulunamaz ya da yüklenemezse
  *   PDF yine üretilir (Helvetica, Türkçe harfler sadeleşir) ve uyarı yazılır.
@@ -531,6 +531,7 @@ export class DocumentPdfService implements OnModuleInit {
         width: CONTENT_W - 80,
         lineBreak: false,
       });
+      doc.text(DOC_DISCLAIMER, M.left, y + 11, { width: CONTENT_W, lineBreak: false });
       doc.text(`Sayfa ${i - range.start + 1} / ${range.count}`, A4.w - M.right - 80, y, {
         width: 80,
         align: 'right',

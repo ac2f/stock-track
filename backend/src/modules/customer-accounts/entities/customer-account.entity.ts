@@ -67,9 +67,12 @@ export class CustomerAccount extends BaseEntity {
   @Column({ name: 'kvkk_notice_at', type: 'timestamptz' })
   kvkkNoticeAt: Date;
 
-  /** Açık rıza (talep bilgilerinin seçilen işletmeye aktarılması) verildiği an. */
-  @Column({ name: 'explicit_consent_at', type: 'timestamptz' })
-  explicitConsentAt: Date;
+  /**
+   * Eski kayıtlarda açık rıza anı. Artık istenmez (talebin işletmeye iletilmesi hizmetin gereğidir,
+   * aydınlatma yeterli: kvkkNoticeAt); yeni kayıtlarda null.
+   */
+  @Column({ name: 'explicit_consent_at', type: 'timestamptz', nullable: true })
+  explicitConsentAt: Date | null;
 
   @Column({ name: 'consent_version', type: 'varchar', length: 20 })
   consentVersion: string;

@@ -2123,11 +2123,14 @@ function NewQuoteForm({
       : null;
   const discount = bundleHit && !discountOff ? bundleHit.amount : 0;
   // KDV ve vade (docs/MALI.md). KDV kapalı işletmede toplam eskisi gibi kalem toplamıdır.
-  const { data: finance } = useQuery({
+  const { hasFeature: hasFinanceFeature } = useAuth();
+  const { data: storedFinance } = useQuery({
     queryKey: ['settings', 'finance'],
     queryFn: fetchFinanceSettings,
     staleTime: 60_000,
   });
+  // Gelişmiş mali özellikler kapalıyken KDV hiç sunulmaz (docs/MALI.md); yalnız vade alanı kalır.
+  const finance = hasFinanceFeature('advancedFinance') ? storedFinance : undefined;
   const [vatEdit, setVatEdit] = useState<Partial<VatChoice>>(() => {
     if (!editQuote) return {};
     const first = editQuote.items.find((i) => i.vatRate != null);
@@ -3041,7 +3044,7 @@ function NewQuoteForm({
           {item.lineKind === 'processing' && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Field
-                label="Faturalama birimi"
+                label="Ücret birimi"
                 className={
                   item.billingUnit === 'area' || item.billingUnit === 'piece'
                     ? 'col-span-2 sm:col-span-1'
@@ -3132,7 +3135,7 @@ function NewQuoteForm({
           {item.lineKind === 'processing' && item.billingUnit === 'time' && (
             <p className="text-xs text-slate-500">
               Birim fiyat saatliktir.
-              {minMinutes > 0 && ` İş en az ${minMinutes} dk'dan faturalanır.`} En/boy,
+              {minMinutes > 0 && ` İş en az ${minMinutes} dk üzerinden ücretlendirilir.`} En/boy,
               tabakanın kullanılan parçası: stoktan o kadarı düşülür
               {corel && ' ve takım yolu klasörüne parça dosyası (u1350x1000) yazılır'}. Tamamı
               kullanıldıysa tabakanın ölçüsü kalsın.

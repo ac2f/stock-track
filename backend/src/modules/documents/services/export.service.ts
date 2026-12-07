@@ -4,6 +4,7 @@ import { FinancialReportsService } from '../../reports/services/financial-report
 import { InventoryReportsService } from '../../reports/services/inventory-reports.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { QueryStatementDto } from '../../customers/dto/query-statement.dto';
+import { DOC_DISCLAIMER } from './document-model';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 
 /** Cari hareket kaynağının Türkçe etiketleri (ekstre çıktılarında). */
@@ -139,6 +140,7 @@ export class ExportService {
       description: `${customer.name} — Dönem sonu bakiye`,
       balance: statement.closingBalance,
     });
+    ws.addRow({ description: DOC_DISCLAIMER });
     this.styleHeader(ws);
     return this.toBuffer(wb);
   }
@@ -184,6 +186,7 @@ export class ExportService {
       '',
       statement.closingBalance,
     ]);
+    rows.push(['', DOC_DISCLAIMER, '', '', '']);
     return (
       '﻿' +
       [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n')
