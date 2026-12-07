@@ -598,7 +598,8 @@ export class PlatesService {
   async update(id: string, dto: UpdatePlateDto): Promise<MaterialPlate> {
     const plate = await this.findOne(id);
     // Ad elle verilmez (kalemin alanlarından üretilir): eski istemcinin yolladığı `name` yok sayılır.
-    const { attributes, name: _name, ...rest } = dto;
+    // Depo yalnız oluştururken anlamlı (ilk stok); güncellemede varlığa yazılmaz (başka işletmenin kimliği bulaşmasın).
+    const { attributes, name: _name, warehouseId: _warehouseId, ...rest } = dto;
     Object.assign(plate, rest);
     if (attributes) {
       plate.attributes = { ...plate.attributes, ...attributes };

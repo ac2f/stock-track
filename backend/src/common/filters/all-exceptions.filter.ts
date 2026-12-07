@@ -4,10 +4,11 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
-  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { QueryFailedError } from 'typeorm';
+import { errorReporter } from '../errors/error-reporter';
+import { ShopContext } from '../shop/shop-context';
 
 /**
  * Veritabanı kısıt ihlalleri istemcinin düzeltebileceği hatalardır (ör. aynı
@@ -64,8 +65,6 @@ function constraintMessage(exception: unknown): string | null {
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  private readonly logger = new Logger(AllExceptionsFilter.name);
-
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -111,11 +110,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (code && d && typeof d === 'object') details = d;
     }
 
+    const requestId = (request as Request & { id?: string }).id;
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR && !dbDown) {
-      this.logger.error(
-        `${request.method} ${request.url}`,
-        (exception as Error)?.stack,
-      );
+      // Yapılandırılmış günlük + son hatalar + webhook (gövde/başlık/jeton yok; rota şablonu kimliksiz).
+      const store = ShopContext.current();
+      const err = exception as Error;
+      errorReporter.report({
+        source: 'server',
+        name: err?.name,
+        message: err?.message,
+        stack: err?.stack,
+        method: request.method,
+        route: (request.route as { path?: string } | undefined)?.path
+          ? `${request.baseUrl ?? ''}${(request.route as { path: string }).path}`
+          : request.originalUrl ?? request.url,
+        status,
+        requestId,
+        userId: store?.userId ?? (request as Request & { user?: { id?: string } }).user?.id,
+        shopId: store?.shopId,
+      });
     }
 
     response.status(status).json({
@@ -124,6 +137,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ...(code ? { code } : {}),
       ...(details ? { details } : {}),
       message,
+      ...(requestId && status >= HttpStatus.INTERNAL_SERVER_ERROR ? { requestId } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     });

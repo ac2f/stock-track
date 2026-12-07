@@ -22,7 +22,7 @@ import { SetupGate } from '../features/setup/SetupGate';
 import { CommandPalette, ShortcutsHelp, useGlobalShortcuts } from '../components/CommandPalette';
 import { NAV_ITEMS, visibleNav, type NavItem } from './nav';
 import { SyncStatusBar } from '../components/SyncStatusBar';
-import { ExpiredBar } from '../components/network/AccountGate';
+import { ExpiredBar, ExpiringBar } from '../components/network/AccountGate';
 import { EmailVerifyBanner } from '../features/security/EmailVerifyBanner';
 
 const COLLAPSE_KEY = 'st_sidebar_collapsed';
@@ -219,6 +219,7 @@ export function ResponsiveLayout() {
         <div className="flex min-h-0 flex-1 flex-col">
           <ShopColorBar />
           <ExpiredBar />
+          <ExpiringBar />
           <EmailVerifyBanner />
           <OfflineBar />
           <SyncStatusBar />

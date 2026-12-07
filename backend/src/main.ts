@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { runSeed } from './database/seed';
 import { AppConfig, JwtConfig, SyncConfig } from './config/configuration';
+import { requestIdMiddleware } from './common/errors/error-reporter';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
@@ -124,6 +125,7 @@ async function bootstrap(): Promise<void> {
   }
 
   // Her istek kendi dükkân bağlamında çalışır (guard dükkânı yazar).
+  app.use(requestIdMiddleware);
   app.use(shopContextMiddleware);
   // Merkezde, replikadan gelen işlemin iç yeniden oynatması (gizli başlıkla).
   app.use(syncReplayMiddleware(replaySecret(configService.get<JwtConfig>('jwt')!.accessSecret)));

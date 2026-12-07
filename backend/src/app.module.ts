@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import configuration from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { typeOrmAsyncConfig } from './config/typeorm.config';
+import { ErrorsModule } from './common/errors/errors.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
@@ -52,6 +53,7 @@ import { HealthController } from './health.controller';
 
 @Module({
   imports: [
+    ErrorsModule,
     // Konfigürasyon: global, .env doğrulamalı, tipli.
     ConfigModule.forRoot({
       isGlobal: true,

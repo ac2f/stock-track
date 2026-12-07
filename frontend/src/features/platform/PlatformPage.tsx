@@ -9,9 +9,10 @@ import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
 import { LegalTab } from './LegalTab';
 import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
+import { ErrorsTab } from './ErrorsTab';
 import { PlatformSecurityBanners, SecurityTab } from './SecurityTab';
 
-type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license' | 'legal' | 'security';
+type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license' | 'legal' | 'security' | 'errors';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
@@ -24,6 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'license', label: '🔑 Lisans ve marka' },
   { id: 'legal', label: '⚖️ Yasal metinler' },
   { id: 'security', label: '🔐 Hesap güvenliği' },
+  { id: 'errors', label: '🐞 Son hatalar' },
 ];
 
 /**
@@ -33,7 +35,7 @@ const TABS: { id: Tab; label: string }[] = [
  */
 export function PlatformPage() {
   const pendingCount = usePendingRequestCount();
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license', 'legal', 'security']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license', 'legal', 'security', 'errors']);
   return (
     <div>
       <PageHeader
@@ -70,6 +72,7 @@ export function PlatformPage() {
       {tab === 'license' && <LicenseTab />}
       {tab === 'legal' && <LegalTab />}
       {tab === 'security' && <SecurityTab />}
+      {tab === 'errors' && <ErrorsTab />}
     </div>
   );
 }

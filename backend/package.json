@@ -17,6 +17,8 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:isolation": "node ../scripts/e2e-isolation.mjs",
+    "test:ui": "node ../scripts/e2e-ui.mjs",
     "seed": "ts-node src/database/seed.ts",
     "typeorm": "typeorm-ts-node-commonjs -d src/config/typeorm.config.ts",
     "migration:generate": "npm run typeorm -- migration:generate",

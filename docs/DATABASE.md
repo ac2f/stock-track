@@ -638,3 +638,9 @@ Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "A
 | `shop_setups` (yeni) | Kurulum sihirbazı ilerlemesi (işletme başına bir satır): `status` (`pending`), `done_steps`, `skipped_steps` (jsonb), `finished_at` |
 
 Hepsi dükkâna bağlıdır ve eşitlenir. Boot geçişi: `backfillStockOpening` (defter öncesi stoklar için `initial` açılış devri, tekrarı zararsız).
+
+## Abonelik hatırlatmaları (v17)
+
+`subscription_reminders`: gönderilmiş hatırlatmaların kaydı. `key` TEKİL (`<işletme>:<d14|d7|d1|expired>:<bitiş tarihi>` ya da
+`owner:digest:<gün>`), `shop_id` (özetlerde boş), `kind`, `subscription_until`, `mails_sent`. Bitiş tarihi anahtarda olduğundan
+süre uzatılınca yeni dönemin hatırlatmaları yeniden başlar. Dükkâna bağlı (`ShopScopedEntity`) değildir: zamanlayıcı tüm işletmeleri gezer.
