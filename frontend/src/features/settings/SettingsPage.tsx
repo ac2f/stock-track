@@ -389,7 +389,7 @@ export function SettingsPage() {
       <PageHeader
         icon="⚙️"
         title={`Dükkân ayarları${shop ? ` — ${shop.name}` : ''}`}
-        subtitle="Buradaki ad ve bilgiler bu dükkânın PDF/yazdırma belgelerinde (teklif, fatura, fiş, ekstre, raporlar) ve uygulama başlığında kullanılır. Her dükkânın ayarları ayrıdır."
+        subtitle="Buradaki ad ve bilgiler bu dükkânın PDF/yazdırma belgelerinde (teklif, fiş, ekstre, raporlar) ve uygulama başlığında kullanılır. Her dükkânın ayarları ayrıdır."
         actions={
           <SearchInput
             value={query}
@@ -860,7 +860,7 @@ function PricingCard() {
           value={f.minMinutes}
           onChange={set('minMinutes')}
           suffix="dk"
-          hint="Daha kısa iş bu süreden faturalanır (teklifte de uygulanır)."
+          hint="Daha kısa iş bu süre üzerinden ücretlendirilir (teklifte de uygulanır)."
         />
         <p className="text-xs text-slate-400">
           Örnek: 12 dk'lık iş → {formatNumber(Math.max(12, minMin))} dk × {formatMoney(hourly, cur)}/saat ={' '}

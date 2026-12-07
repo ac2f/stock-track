@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -307,7 +308,7 @@ function NewRequest({ onDone }: { onDone: () => void }) {
           {profile?.taxId && (
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 h-4 w-4" checked={f.shareBilling} onChange={(e) => setF({ ...f, shareBilling: e.target.checked })} />
-              Fatura bilgilerimi (vergi/TC no) bu işletmeyle paylaş
+              Vergi bilgilerimi (vergi/TC no) bu işletmeyle paylaş
             </label>
           )}
           <p className="text-xs text-slate-500">Adınız, telefonunuz ve e-postanız bu işletmeye iletilir.</p>
@@ -631,6 +632,7 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
           </table>
         </div>
         {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
+        <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
       </div>
     </section>
   );
@@ -692,7 +694,7 @@ function ProfileTab() {
         <LocationPicker province={f.province} district={f.district} idPrefix="pf" onChange={(province, district) => setF((x) => ({ ...x, province, district }))} />
         <div className="grid grid-cols-2 gap-2">
           <label className="block">
-            <span className="label">Vergi / T.C. no (yalnız fatura için)</span>
+            <span className="label">Vergi / T.C. no (isteğe bağlı)</span>
             <input className="input" inputMode="numeric" maxLength={11} value={f.taxId} onChange={(e) => setF({ ...f, taxId: e.target.value.replace(/\D/g, '') })} />
           </label>
           <label className="block">

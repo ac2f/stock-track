@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useParams } from 'react-router-dom';
 import {
   fetchPortalDocuments,
@@ -195,6 +196,7 @@ export function PortalPage() {
                 </tbody>
               </table>
             </div>
+            <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
           </>
         )}
       </div>

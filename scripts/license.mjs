@@ -14,7 +14,7 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, si
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const FEATURES = ['corel', 'network', 'directory', 'trade'];
+const FEATURES = ['corel', 'network', 'directory', 'trade', 'customerRequests', 'advancedFinance'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function args(argv) {

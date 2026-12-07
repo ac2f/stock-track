@@ -67,7 +67,6 @@ export interface RegisterCustomerInput {
   district: string;
   addressLine?: string;
   acceptKvkk: boolean;
-  acceptConsent: boolean;
 }
 
 export interface CustomerRegistrationResult {

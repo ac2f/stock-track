@@ -1,6 +1,6 @@
 import { Controller, Get, Header, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ShopScope } from '../../common/shop/shop-access.decorator';
+import { ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.decorator';
 import { PrimaryOnly } from '../sync/sync.decorators';
 import { EInvoiceService } from './einvoice.service';
 
@@ -8,6 +8,7 @@ import { EInvoiceService } from './einvoice.service';
 @ApiTags('einvoice')
 @ApiBearerAuth()
 @ShopScope('sales')
+@ShopFeatureRequired('advancedFinance')
 @Controller({ path: 'einvoice', version: '1' })
 export class EInvoiceController {
   constructor(private readonly einvoice: EInvoiceService) {}

@@ -1,5 +1,12 @@
 import { ResolvedBusiness } from '../../settings/settings.service';
 
+/**
+ * Yazdırılan/indirilen her bilgi belgesinin altbilgisi (ürün konumlandırması: stok takip aracı,
+ * muhasebe/fatura değil). Teklifte ayrıca QUOTE_DISCLAIMER kullanılır.
+ */
+export const DOC_DISCLAIMER = 'Bilgi amaçlıdır; mali değeri yoktur, fatura yerine geçmez.';
+export const QUOTE_DISCLAIMER = 'Bu bir fiyat teklifidir; fatura ya da mali belge değildir.';
+
 /** Belgenin tarafı (müşteri, cari…): ilk satır ad, kalanı ayrıntı. */
 export interface Party {
   label: string;

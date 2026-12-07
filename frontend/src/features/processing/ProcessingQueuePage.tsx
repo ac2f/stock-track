@@ -997,7 +997,7 @@ export function ProcessingQueuePage() {
   const completeAll = async () => {
     const ok = await confirmDialog({
       title: 'Tümü tamamlansın mı?',
-      message: `Kuyrukta görünen ${allJobs.length} işin tümü tamamlanacak (stok düşer, faturalanır). Onaylıyor musunuz?`,
+      message: `Kuyrukta görünen ${allJobs.length} işin tümü tamamlanacak (stok düşer, tutar cariye yazılır). Onaylıyor musunuz?`,
       confirmText: 'Tümünü tamamla',
       danger: false,
     });

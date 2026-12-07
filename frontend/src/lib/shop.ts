@@ -97,6 +97,12 @@ export const SHOP_FEATURES: { key: ShopFeatureKey; label: string; hint: string; 
     hint: 'Sisteme kayıtlı müşteriler rehberden teklif talebi gönderir, teklifleri panelinden onaylar; hesap bağlama ile cari/sipariş durumunu görür.',
     default: true,
   },
+  {
+    key: 'advancedFinance',
+    label: 'Gelişmiş mali özellikler',
+    hint: 'KDV/tevkifat, resmî biçimli belge numarası (SAT-/ALS-), kredi limiti, çek/senet, taksit planı ve e-Fatura taslağı. Kapalıyken ürün yalnız stok takip ve ödeme notu aracıdır.',
+    default: false,
+  },
 ];
 
 export function defaultFeatures(): ShopFeatures {

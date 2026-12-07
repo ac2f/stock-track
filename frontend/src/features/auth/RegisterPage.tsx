@@ -143,7 +143,7 @@ export function RegisterPage() {
       <div className="mb-5 text-center">
         <h1 className="text-2xl font-bold text-slate-900">İşletmenizi kaydedin</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Stok, cari, teklif ve üretim takibi için kendinize ait, boş bir sistem açılır.
+          Stok takip ve iş yönetimi aracı: stok, cari, teklif ve üretim takibi için kendinize ait, boş bir sistem açılır.
           {options && options.trialDays > 0 && ` İlk ${options.trialDays} gün deneme süresidir.`}
         </p>
       </div>

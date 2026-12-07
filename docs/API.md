@@ -1139,7 +1139,8 @@ Hepsi yalnız merkezde (`@PrimaryOnly`). Müşteri jetonu işletme uçlarına gi
 | `POST /customer-requests/:id/convert`, `/:id/decline` | işletme (`quotes` yazma) | Teklif taslağına çevir / reddet |
 | `GET /customer-requests/links`, `POST /links/invite`, `/links/:id/approve\|decline\|revoke` | işletme (`customers`) | Hesap bağlama |
 | `GET /platform/customer-accounts`, `/stats`, `PATCH /:id` | sistem sahibi | Liste, onay/askıya alma, not |
-| `PATCH /platform/settings` | sistem sahibi | `customerRegistration: open\|approval\|closed` |
+| `PATCH /platform/settings` | sistem sahibi | `customerRegistration: open\|approval\|closed`, `advancedFinance: boolean` (gelişmiş mali özellikler için platform varsayılanı, öntanımlı false; işletme `features.advancedFinance` değeri geçer) |
+| `/cheques`, `/installment-plans`, `/einvoice` | işletme özelliği `advancedFinance` | Özellik kapalıyken 403 ("Gelişmiş mali özellikler bu hesapta etkin değil…") |
 
 ## Uyum: denetim kaydı, yasal metinler, KVKK (bkz. [UYUM.md](UYUM.md))
 

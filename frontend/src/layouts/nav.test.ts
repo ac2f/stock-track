@@ -13,6 +13,13 @@ describe('menü', () => {
     expect(items(() => true)).toContain('/directory');
   });
 
+  it('Çek/Senet yalnız gelişmiş mali özellikler açıksa görünür (varsayılan kapalı)', () => {
+    expect(items((f) => f !== 'advancedFinance')).not.toContain('/cheques');
+    expect(items(() => true)).toContain('/cheques');
+    // Kapalıysa sistem sahibi de menüde görmez (özellik işletmedeki gerçek değere bağlı).
+    expect(items((f) => f !== 'advancedFinance', true)).not.toContain('/cheques');
+  });
+
   it('işletmeler arası satış yalnız ticaret özelliği açıksa; tek dükkânlı işletmede de görünür', () => {
     expect(items((f) => f !== 'trade')).not.toContain('/shop-transfers');
     expect(items(() => true)).toContain('/shop-transfers');

@@ -119,7 +119,8 @@ export class BusinessesService {
     }
     if (q.feature) {
       // Yazılmamış özellik varsayılanına düşer: açık olanlar = yazılı true ya da varsayılanı açık ve false yazılmamış.
-      const def = defaultsOn(q.feature);
+      const def =
+        q.feature === 'advancedFinance' ? (await this.settings.get()).advancedFinance : defaultsOn(q.feature);
       where.push(
         def
           ? `COALESCE((s.features ->> ${add(q.feature)})::boolean, true) = true`
@@ -215,6 +216,7 @@ export class BusinessesService {
         [ids],
       ) as Promise<{ shop_id: string; full_name: string; email: string; phone: string | null }[]>,
     ]);
+    const platform = await this.settings.get();
     const group = <T extends { shop_id: string }>(rows: T[]) => {
       const m = new Map<string, T[]>();
       for (const r of rows) m.set(r.shop_id, [...(m.get(r.shop_id) ?? []), r]);
@@ -250,7 +252,7 @@ export class BusinessesService {
           machineCount: mac.get(String(s.id)) ?? 0,
           labels: (lab.get(String(s.id)) ?? []).map((l) => l.name),
           labelIds: (lab.get(String(s.id)) ?? []).map((l) => l.id),
-          features: resolveFeatures(s.features),
+          features: resolveFeatures(s.features, { advancedFinance: platform.advancedFinance }),
           adminNote: (s.admin_note as string) ?? null,
           admins: (adm.get(String(s.id)) ?? []).map((a) => ({ fullName: a.full_name, email: a.email, phone: a.phone })),
         };

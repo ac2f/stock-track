@@ -11,6 +11,7 @@ import { QuoteItem } from '../../quotes/entities/quote-item.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
 import { vatBreakdownOf } from '../../../common/money/vat-doc';
 import { hasVat, vatFootRows } from './vat-rows';
+import { QUOTE_DISCLAIMER } from './document-model';
 
 const STATUS_LABELS: Record<QuoteStatus, string> = {
   [QuoteStatus.DRAFT]: 'Taslak',
@@ -99,6 +100,7 @@ export class QuoteDocumentService {
       total: this.money.format(Number(q.total)),
       currency: esc(q.currency),
       note: esc(q.note ?? ''),
+      disclaimer: esc(QUOTE_DISCLAIMER),
     };
     return tpl.replace(/{{(\w+)}}/g, (_, key: string) => map[key] ?? '');
   }
@@ -142,6 +144,7 @@ export class QuoteDocumentService {
       }
     }
     lines.push(['', '', '', '', '', '', Number(q.total), q.currency]);
+    lines.push(['', QUOTE_DISCLAIMER, '', '', '', '', '', '']);
     // UTF-8 BOM → Excel Türkçe karakterleri doğru gösterir.
     return (
       '﻿' +

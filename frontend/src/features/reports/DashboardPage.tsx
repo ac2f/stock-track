@@ -47,7 +47,7 @@ const COLS: Record<number, string> = {
 };
 
 /**
- * Mali Dashboard (yalnızca İşletme Sahibi). KPI kartları + cari yaşlandırma.
+ * İşletme Özeti (yalnızca İşletme Sahibi). KPI kartları + cari yaşlandırma.
  * Dönem metrikleri tarih aralığına göre; aralık verilmezse içinde bulunulan ay.
  * Mobil: tek/iki sütun kartlar; masaüstü: gruplar yan yana.
  */
@@ -109,7 +109,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Mali Dashboard"
+        title="İşletme Özeti"
         icon="📊"
         subtitle="Alacak, borç, tahsilat ve ciro bir bakışta. Dönem metrikleri seçtiğiniz tarih aralığına göre hesaplanır."
         actions={exportButtons}

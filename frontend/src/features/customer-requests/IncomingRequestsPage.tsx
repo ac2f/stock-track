@@ -154,7 +154,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
           · {data.contact.email} · {[data.contact.district, data.contact.province].filter(Boolean).join('/')}
           {data.billing && (
             <span className="block text-xs text-slate-500">
-              Fatura: {data.billing.taxId ?? '—'} {data.billing.taxOffice ? `/ ${data.billing.taxOffice}` : ''}
+              Vergi bilgisi: {data.billing.taxId ?? '—'} {data.billing.taxOffice ? `/ ${data.billing.taxOffice}` : ''}
             </span>
           )}
         </div>

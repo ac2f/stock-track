@@ -170,7 +170,7 @@ export function ServiceLineCard({
           </label>
         </div>
       )}
-      <p className="text-xs text-slate-500">Teklif onaylanınca iş olarak kuyruğa düşer; tamamlanınca faturalanır.</p>
+      <p className="text-xs text-slate-500">Teklif onaylanınca iş olarak kuyruğa düşer; tamamlanınca tutarı müşterinin carisine yazılır.</p>
     </div>
   );
 }

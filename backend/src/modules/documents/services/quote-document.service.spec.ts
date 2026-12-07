@@ -1,5 +1,6 @@
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { QUOTE_DISCLAIMER } from './document-model';
 import { QuoteDocumentService } from './quote-document.service';
 
 /** Teklif belgesi: KDV kapalıyken çıktı eskisi gibidir, açıkken döküm satırları eklenir (docs/MALI.md). */
@@ -88,5 +89,12 @@ describe('QuoteDocumentService — KDV dökümü', () => {
       'q1',
     );
     expect(on).toMatch(/Matrah/);
+  });
+
+  it('teklif HTML ve CSV altbilgisi: "Bu bir fiyat teklifidir"', async () => {
+    const html = await build(quote()).quoteHtml('q1');
+    expect(html).toContain('Bu bir fiyat teklifidir');
+    expect(html).toContain(QUOTE_DISCLAIMER);
+    expect(await build(quote()).quoteCsv('q1')).toContain(QUOTE_DISCLAIMER);
   });
 });

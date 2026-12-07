@@ -1,4 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useState } from 'react';
+import { PRODUCT_TAGLINE } from '../../lib/disclaimer';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getBrand } from '../../lib/brand';
@@ -94,7 +95,7 @@ export function LoginPage() {
             <img src={branding.logoUrl} alt="" className="mt-4 max-h-14 max-w-[12rem] object-contain" />
           ) : null}
           <h1 className="mt-4 break-words text-2xl font-bold text-slate-900">{brand}</h1>
-          <p className="mt-1 text-sm text-slate-500">Devam etmek için giriş yapın.</p>
+          <p className="mt-1 text-sm text-slate-500">{PRODUCT_TAGLINE}. Devam etmek için giriş yapın.</p>
         </div>
 
         {info?.role === 'replica' && (

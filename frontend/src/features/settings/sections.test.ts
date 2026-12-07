@@ -45,11 +45,17 @@ describe('Ayarlar bölümleri', () => {
 
 describe('İşletme özellikleri', () => {
   it('Corel varsayılan kapalı; rehber ve ağ açık', () => {
-    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true, customerRequests: true });
+    expect(defaultFeatures()).toEqual({ corel: false, network: true, directory: true, trade: true, customerRequests: true, advancedFinance: false });
+  });
+
+  it('gelişmiş mali özellikler varsayılan KAPALI: Mali ayarlar bölümü görünmez, açılınca görünür', () => {
+    expect(defaultFeatures().advancedFinance).toBe(false);
+    expect(visibleSections(false, has([])).map((s) => s.id)).not.toContain('mali');
+    expect(visibleSections(false, has(['advancedFinance'])).map((s) => s.id)).toContain('mali');
   });
 
   it('eski oturum bilgisinde özellik yoksa varsayılanlar geçer; yazılan değer ezer', () => {
     expect(resolveFeatures(undefined)).toEqual(defaultFeatures());
-    expect(resolveFeatures({ corel: true, directory: false })).toEqual({ corel: true, network: true, directory: false, trade: true, customerRequests: true });
+    expect(resolveFeatures({ corel: true, directory: false })).toEqual({ corel: true, network: true, directory: false, trade: true, customerRequests: true, advancedFinance: false });
   });
 });

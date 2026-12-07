@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,6 +17,7 @@ import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../../common/dto/paginated-result';
+import { ShopAccessService } from '../../shops/shop-access.service';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { Payment } from '../entities/payment.entity';
@@ -73,7 +75,13 @@ export class CustomersService {
     private readonly accountService: CustomerAccountService,
     private readonly paymentsService: PaymentsService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly access?: ShopAccessService,
   ) {}
+
+  /** Gelişmiş mali özellikler kapalıyken kredi limiti alanı yok sayılır (docs/MALI.md). */
+  private async creditLimitAllowed(): Promise<boolean> {
+    return this.access ? this.access.advancedFinanceOf(ShopContext.requireShopId()) : true;
+  }
 
   /**
    * Müşteri oluşturur. Açılış borcu verilmişse, deftere OPENING (DEBIT)
@@ -89,7 +97,7 @@ export class CustomersService {
         address: dto.address,
         taxNumber: dto.taxNumber,
         paymentTermDays: dto.paymentTermDays ?? null,
-        creditLimit: dto.creditLimit ?? null,
+        creditLimit: (await this.creditLimitAllowed()) ? (dto.creditLimit ?? null) : null,
         openingBalance: dto.openingBalance ?? 0,
         currentBalance: 0,
       });
@@ -166,7 +174,9 @@ export class CustomersService {
 
   async update(id: string, dto: UpdateCustomerDto): Promise<Customer> {
     const customer = await this.findOne(id);
-    Object.assign(customer, dto);
+    const { creditLimit, ...rest } = dto;
+    Object.assign(customer, rest);
+    if (creditLimit !== undefined && (await this.creditLimitAllowed())) customer.creditLimit = creditLimit;
     return this.customersRepo.save(customer);
   }
 

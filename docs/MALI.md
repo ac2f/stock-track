@@ -3,6 +3,14 @@
 KDV ve tevkifat, belge numarası, vade ve kredi limiti, çek/senet, taksit planı ve e-Fatura hazırlığı.
 Uç noktalar: [API.md § Mali belgeler](API.md), tablolar: [DATABASE.md § v10](DATABASE.md).
 
+> **Konumlandırma (varsayılan kapalı):** Bu belgedeki her şey **gelişmiş mali özelliktir ve varsayılan KAPALIDIR**
+> (`system_settings.advanced_finance=false`, işletme özelliği `advancedFinance`). StockTrack bir stok takip hizmetidir; muhasebe,
+> fatura, ödeme aracılığı ya da finansal hizmet değildir. Sistem sahibi Platform'dan tüm işletmeler için ya da işletme
+> işletme açabilir. Kapalıyken: KDV/tevkifat yok sayılır (`vatEnabled=false` yolu birebir sürer), kredi limiti denetlenmez ve
+> alanı gizlidir, `/cheques`, `/installment-plans`, `/einvoice` uçları 403 döner, menü/sekme/alanlar görünmez, belgelerde
+> resmî biçimli numara (SAT-/ALS-) basılmaz (numara arka planda üretilmeye devam eder; yeniden açınca kayıtlar hazırdır).
+> Teklif numarası (TKF-) teklifi tanımlayan eski numara olduğundan listede/belgede kalır. Kapatılınca hiçbir veri silinmez.
+
 ## Temel ilke: KDV kapalıyken hiçbir şey değişmez
 
 `app_settings.vat_enabled` **varsayılan `false`**. Kapalıyken:

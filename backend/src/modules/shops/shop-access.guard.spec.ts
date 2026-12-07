@@ -9,6 +9,8 @@ import { fullPermissions, noPermissions } from '../../common/shop/shop-permissio
 import { SHOP_FEATURE_KEY, ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.decorator';
 import { CustomerNetworkController } from '../customers/controllers/customer-network.controller';
 import { CorelRunnerController } from '../corel/corel-runner.controller';
+import { ChequesController, InstallmentsController } from '../fiscal/fiscal.controller';
+import { EInvoiceController } from '../einvoice/einvoice.controller';
 import { DirectoryController } from '../platform/directory.controller';
 import { SettingsController } from '../settings/settings.controller';
 import { ShopAccessGuard } from './shop-access.guard';
@@ -203,6 +205,31 @@ describe('ShopAccessGuard', () => {
       for (const key of ['lookup', 'forCustomer']) {
         expect([key, featureOf(CustomerNetworkController as never, key)]).toEqual([key, 'network']);
       }
+    });
+
+    it('çek/senet, taksit planı ve e-Fatura uçlarının hepsi gelişmiş mali özelliğe bağlı (kapalıyken 403)', async () => {
+      const featureOf = (cls: { prototype: Record<string, unknown> }, key: string): unknown =>
+        reflector.getAllAndOverride(SHOP_FEATURE_KEY, [cls.prototype[key] as never, cls as never]);
+      for (const cls of [ChequesController, InstallmentsController, EInvoiceController]) {
+        const keys = Object.getOwnPropertyNames(cls.prototype).filter(
+          (k) => k !== 'constructor' && Reflect.getMetadata(METHOD_METADATA, (cls.prototype as unknown as Record<string, unknown>)[k] as never) !== undefined,
+        );
+        expect(keys.length).toBeGreaterThan(0);
+        for (const k of keys) expect([cls.name, k, featureOf(cls as never, k)]).toEqual([cls.name, k, 'advancedFinance']);
+      }
+      // Kapalıyken anlaşılır Türkçe ret.
+      const access = {
+        resolve: jest.fn(async () => ({
+          shopId: SHOP, shopName: 'Test', shopActive: true, isOwner: false, isAdmin: true,
+          permissions: fullPermissions(), features: defaultFeatures(),
+        })),
+        implicitShopId: jest.fn(async () => SHOP),
+      };
+      const guard = new ShopAccessGuard(reflector, access as never);
+      const req = { method: 'GET', user: { id: 'u1', role: 'employee' }, headers: { 'x-shop-id': SHOP } };
+      await expect(
+        ShopContext.run({}, () => guard.canActivate(contextFor(ChequesController, ChequesController.prototype.summary, req))),
+      ).rejects.toThrow(/Gelişmiş mali özellikler.*etkin değil/);
     });
   });
 });

@@ -1,4 +1,5 @@
 import { Can } from '../../components/Can';
+import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUrlState } from '../../hooks/useUrlState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -587,7 +588,7 @@ function EditCustomerForm({
       onDone();
     },
   });
-  const { isShopAdmin } = useAuth();
+  const { isShopAdmin, hasFeature } = useAuth();
   const delMut = useMutation({
     mutationFn: () => deleteCustomer(customer.id),
     onSuccess: () => {
@@ -654,22 +655,24 @@ function EditCustomerForm({
         {field('E-posta', 'email', { type: 'email', inputMode: 'email' })}
         {field('Vergi No', 'taxNumber', { inputMode: 'numeric' })}
         {field('Adres', 'address')}
-        <label className="block">
-          <span className="label">Kredi limiti (boş = sınırsız)</span>
-          <input
-            className="input"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            placeholder="Sınırsız"
-            value={form.creditLimit ?? ''}
-            onChange={(e) => setForm({ ...form, creditLimit: e.target.value === '' ? null : Number(e.target.value) })}
-          />
-          <span className="mt-1 block text-xs text-slate-400">
-            Satış bu tutarı aşacaksa uyarılır; yalnız işletme yöneticisi aşabilir.
-          </span>
-        </label>
+        {hasFeature('advancedFinance') && (
+          <label className="block">
+            <span className="label">Kredi limiti (boş = sınırsız)</span>
+            <input
+              className="input"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.01"
+              placeholder="Sınırsız"
+              value={form.creditLimit ?? ''}
+              onChange={(e) => setForm({ ...form, creditLimit: e.target.value === '' ? null : Number(e.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-slate-400">
+              Satış bu tutarı aşacaksa uyarılır; yalnız işletme yöneticisi aşabilir.
+            </span>
+          </label>
+        )}
         <label className="block">
           <span className="label">Varsayılan vade (gün; boş = işletme varsayılanı)</span>
           <input
@@ -1722,6 +1725,7 @@ function CustomerStatement({
           )}
         </div>
       )}
+      <p className="text-xs text-slate-400">{DOC_DISCLAIMER}</p>
     </div>
   );
 }

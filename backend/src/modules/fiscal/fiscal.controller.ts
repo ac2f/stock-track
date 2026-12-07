@@ -11,7 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ShopScope } from '../../common/shop/shop-access.decorator';
+import { ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.decorator';
 import { ChequesService } from './cheques.service';
 import { InstallmentsService } from './installments.service';
 import { CreateChequeDto, QueryChequeDto, UpdateChequeStatusDto } from './dto/cheque.dto';
@@ -26,6 +26,7 @@ import {
 @ApiTags('cheques')
 @ApiBearerAuth()
 @ShopScope('payments')
+@ShopFeatureRequired('advancedFinance')
 @Controller({ path: 'cheques', version: '1' })
 export class ChequesController {
   constructor(private readonly cheques: ChequesService) {}
@@ -67,6 +68,7 @@ export class ChequesController {
 @ApiTags('installments')
 @ApiBearerAuth()
 @ShopScope('payments')
+@ShopFeatureRequired('advancedFinance')
 @Controller({ path: 'installment-plans', version: '1' })
 export class InstallmentsController {
   constructor(private readonly installments: InstallmentsService) {}

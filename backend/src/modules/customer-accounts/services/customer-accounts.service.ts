@@ -142,7 +142,6 @@ export class CustomerAccountsService {
             district,
             addressLine: dto.addressLine ?? null,
             kvkkNoticeAt: now,
-            explicitConsentAt: now,
             consentVersion: CONSENT_VERSION,
             status,
             statusChangedAt: now,

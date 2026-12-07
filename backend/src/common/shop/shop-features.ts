@@ -7,7 +7,7 @@
  * hiç kullanabilir"i, yalnız sistem sahibi belirler. İşletme yöneticisi bir
  * özelliği kendisi açamaz; kapalı özellik hem arayüzden hem API'den kalkar.
  */
-export const SHOP_FEATURES = ['corel', 'network', 'directory', 'trade', 'customerRequests'] as const;
+export const SHOP_FEATURES = ['corel', 'network', 'directory', 'trade', 'customerRequests', 'advancedFinance'] as const;
 
 export type ShopFeature = (typeof SHOP_FEATURES)[number];
 
@@ -41,6 +41,13 @@ export const SHOP_FEATURE_INFO: Record<ShopFeature, { label: string; hint: strin
     hint: 'Sisteme kayıtlı müşteriler (esnaf, şirket, kişi) rehberden teklif talebi gönderir; teklifleri panelinden onaylar; hesap bağlama ile cari/sipariş durumunu görür.',
     default: true,
   },
+  advancedFinance: {
+    label: 'Gelişmiş mali özellikler',
+    hint: 'KDV/tevkifat, resmî biçimli belge numarası (SAT-/ALS-), kredi limiti, çek/senet, taksit planı ve e-Fatura taslağı. Kapalıyken ürün yalnız stok takip ve ödeme notu aracıdır (docs/MALI.md).',
+    // Kapalı başlar (ürün konumlandırması): platform ayarındaki `advancedFinance` anahtarı açılmadıkça
+    // yalnız sistem sahibinin seçtiği işletmelerde açılır.
+    default: false,
+  },
 };
 
 /** Her özellik kapalı (dükkân yok/silinmiş/etkin değil). */
@@ -64,10 +71,11 @@ export function allFeatures(): ShopFeatures {
 
 /**
  * Saklanan değeri (JSON sütunu / DTO) eksiksiz, yalnız bilinen anahtarlarla ve
- * boolean değerlerle çözer. Yazılmamış özellik varsayılanına düşer.
+ * boolean değerlerle çözer. Yazılmamış özellik varsayılanına düşer; `defaults` platform düzeyinde
+ * değiştirilmiş varsayılanlardır (ör. gelişmiş mali özellikler platformda açıldıysa).
  */
-export function resolveFeatures(stored: unknown): ShopFeatures {
-  const out = defaultFeatures();
+export function resolveFeatures(stored: unknown, defaults: Partial<ShopFeatures> = {}): ShopFeatures {
+  const out = { ...defaultFeatures(), ...defaults };
   if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
     for (const f of SHOP_FEATURES) {
       const v = (stored as Record<string, unknown>)[f];

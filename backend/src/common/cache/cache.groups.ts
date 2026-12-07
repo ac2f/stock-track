@@ -54,7 +54,8 @@ export const GLOBAL_TABLE_GROUPS: Record<string, readonly string[]> = {
   shop_labels: [CacheGroup.DIRECTORY],
   machine_types: [CacheGroup.DIRECTORY, CacheGroup.PLATFORM],
   machine_type_sizes: [CacheGroup.DIRECTORY, CacheGroup.PLATFORM],
-  system_settings: [CacheGroup.PLATFORM],
+  // Erişim önbelleği de silinir: işletme özelliklerinin platform varsayılanı (advancedFinance) buradan gelir.
+  system_settings: [CacheGroup.PLATFORM, CacheGroup.ACCESS],
   plans: [CacheGroup.PLATFORM],
   user_sessions: [CacheGroup.SESSIONS],
 };

@@ -4,6 +4,7 @@ import { resolveDocumentVat, VatConfig } from '../../common/money/vat-doc';
 import { VatDocResult, VatLineInput } from '../../common/money/vat-calc';
 import { ShopContext } from '../../common/shop/shop-context';
 import { FinanceSettings, SettingsService } from '../settings/settings.service';
+import { ShopAccessService } from '../shops/shop-access.service';
 import { allocateDocNo, DocNoKind } from './doc-number';
 
 /** Vade tarihi = belge günü + ödeme koşulu (gün); YYYY-AA-GG. Koşul yoksa/0 ise vadesiz (null). */
@@ -22,7 +23,18 @@ export function dueDateOf(docDate: Date, termDays: number | null | undefined): s
  */
 @Injectable()
 export class FiscalService {
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly access: ShopAccessService,
+  ) {}
+
+  /**
+   * Gelişmiş mali özellikler bu işletmede açık mı (platform ayarı + işletme özelliği)? Kapalıyken KDV,
+   * kredi limiti ve belge numarası gösterimi devre dışıdır; mevcut eski davranış birebir sürer.
+   */
+  advancedFinance(manager?: EntityManager): Promise<boolean> {
+    return this.access.advancedFinanceOf(ShopContext.requireShopId(), manager);
+  }
 
   /**
    * Mali ayarlar. Çağıran bir transaction içindeyse `manager` verilmelidir: ayar AYNI bağlantıdan okunur
@@ -30,6 +42,13 @@ export class FiscalService {
    * aşımına düşürür). Ayar satırı hiç yazılmamışsa varsayılanlar (KDV kapalı) döner.
    */
   async finance(manager?: EntityManager): Promise<FinanceSettings> {
+    const stored = await this.storedFinance(manager);
+    // Gelişmiş mali özellikler kapalıysa KDV de kapalıdır (işletme ayarındaki değer saklanır, geri açılabilir).
+    if (stored.vatEnabled && !(await this.advancedFinance(manager))) return { ...stored, vatEnabled: false };
+    return stored;
+  }
+
+  private async storedFinance(manager?: EntityManager): Promise<FinanceSettings> {
     if (!manager) return this.settings.getFinance();
     const rows: {
       vat_enabled: boolean;

@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { ShopContext } from '../../common/shop/shop-context';
 import {
@@ -91,6 +91,23 @@ export class ShopAccessService {
     return this.license ? this.license.maskFeatures(features) : features;
   }
 
+  /**
+   * Platformda değiştirilmiş özellik varsayılanları (system_settings.advanced_finance). İşletmenin kendi
+   * değeri varsa o geçer (resolveFeatures). 'access' grubunda önbelleğe alınır; system_settings yazılınca silinir.
+   */
+  private async platformDefaults(): Promise<Partial<ShopFeatures>> {
+    return this.cache.wrap(GLOBAL_SCOPE, CacheGroup.ACCESS, 'platform-defaults', 300, async () => {
+      try {
+        const rows: { advanced_finance: boolean }[] = await this.shops.manager.query(
+          `SELECT advanced_finance FROM system_settings WHERE deleted_at IS NULL ORDER BY created_at ASC LIMIT 1`,
+        );
+        return { advancedFinance: !!rows[0]?.advanced_finance };
+      } catch {
+        return { advancedFinance: false };
+      }
+    });
+  }
+
   static isOwner(actor: ShopActor): boolean {
     return actor.role === UserRole.OWNER;
   }
@@ -126,7 +143,7 @@ export class ShopAccessService {
     if (!shop) throw new ForbiddenException('Dükkân bulunamadı.');
 
     if (ShopAccessService.isOwner(actor)) {
-      return this.info(shop, true, true, fullPermissions());
+      return this.info(shop, true, true, fullPermissions(), await this.platformDefaults());
     }
     if (!shop.isActive) throw new ForbiddenException('Bu dükkân kapatılmış.');
     if (shop.status === 'pending') {
@@ -137,7 +154,7 @@ export class ShopAccessService {
     }
     const member = await this.members.findOne({ where: { shopId, userId: actor.id } });
     if (!member) throw new ForbiddenException('Bu dükkâna erişiminiz yok.');
-    return this.info(shop, false, member.isAdmin, normalizePermissions(member.permissions));
+    return this.info(shop, false, member.isAdmin, normalizePermissions(member.permissions), await this.platformDefaults());
   }
 
   /**
@@ -150,15 +167,34 @@ export class ShopAccessService {
     const features = await this.cache.wrap(GLOBAL_SCOPE, CacheGroup.ACCESS, `features:${shopId}`, 300, async () => {
       const shop = await this.shops.findOne({ where: { id: shopId } });
       return shop && shop.isActive && shop.status === 'active'
-        ? resolveFeatures(shop.features)
+        ? resolveFeatures(shop.features, await this.platformDefaults())
         : noFeatures();
     });
     return this.mask(features);
   }
 
+  /**
+   * Gelişmiş mali özellikler (KDV, belge numarası, kredi limiti…) bu işletmede açık mı?
+   * `manager` verilirse (çağıran transaction içinde) değer AYNI bağlantıdan okunur: transaction açıkken
+   * havuzdan ikinci bağlantı beklemek yoğun anda havuzu kilitler (bkz. FiscalService.finance).
+   */
+  async advancedFinanceOf(shopId: string, manager?: EntityManager): Promise<boolean> {
+    if (!manager) return (await this.featuresOf(shopId)).advancedFinance;
+    const rows: { own: string | null; platform: boolean | null }[] = await manager.query(
+      `SELECT s.features ->> 'advancedFinance' AS own,
+              (SELECT advanced_finance FROM system_settings WHERE deleted_at IS NULL ORDER BY created_at ASC LIMIT 1) AS platform
+         FROM shops s WHERE s.id = $1 AND s.is_active = true AND s.status = 'active'`,
+      [shopId],
+    );
+    if (!rows[0]) return false;
+    const on = rows[0].own != null ? rows[0].own === 'true' : !!rows[0].platform;
+    return this.mask({ ...noFeatures(), advancedFinance: on }).advancedFinance;
+  }
+
   /** Kullanıcının girebildiği dükkânlar (sistem sahibi: hepsi). */
   async listFor(actor: ShopActor): Promise<ShopSummary[]> {
     if (ShopAccessService.isOwner(actor)) {
+      const defaults = await this.platformDefaults();
       const all = await this.shops.find({ order: { createdAt: 'ASC' } });
       return all.map((s) => ({
         id: s.id,
@@ -171,10 +207,15 @@ export class ShopAccessService {
         isAdmin: true,
         permissions: fullPermissions(),
         // Sistem sahibi her özelliği kullanabilir; işletmeye ne açıldığını Platform ekranında görür.
-        features: this.mask(allFeatures()),
+        // İstisna: gelişmiş mali özellikler işletmede kapalıysa sahibe de kapalı görünür (belge/arayüz tutarlı olsun).
+        features: this.mask({
+          ...allFeatures(),
+          advancedFinance: resolveFeatures(s.features, defaults).advancedFinance,
+        }),
         catalogMode: normalizeCatalogMode(s.catalogMode),
       }));
     }
+    const defaults = await this.platformDefaults();
     const rows = await this.members.find({
       where: { userId: actor.id },
       relations: { shop: true },
@@ -192,7 +233,7 @@ export class ShopAccessService {
         expired: isExpired(m.shop!.subscriptionUntil),
         isAdmin: m.isAdmin,
         permissions: normalizePermissions(m.permissions),
-        features: this.mask(resolveFeatures(m.shop!.features)),
+        features: this.mask(resolveFeatures(m.shop!.features, defaults)),
         catalogMode: normalizeCatalogMode(m.shop!.catalogMode),
       }));
   }
@@ -232,6 +273,7 @@ export class ShopAccessService {
     isOwner: boolean,
     isAdmin: boolean,
     permissions: ShopPermissions,
+    defaults: Partial<ShopFeatures> = {},
   ): ShopAccessInfo {
     return {
       shopId: shop.id,
@@ -243,7 +285,9 @@ export class ShopAccessService {
       isOwner,
       isAdmin,
       permissions,
-      features: isOwner ? allFeatures() : resolveFeatures(shop.features),
+      features: isOwner
+        ? { ...allFeatures(), advancedFinance: resolveFeatures(shop.features, defaults).advancedFinance }
+        : resolveFeatures(shop.features, defaults),
       catalogMode: normalizeCatalogMode(shop.catalogMode),
     };
   }

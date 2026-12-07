@@ -51,6 +51,8 @@ node scripts/license.mjs sign --key license-keys/license-private.pem \
 node scripts/license.mjs verify --public license-keys/license-public.pem "STL1...."
 ```
 
+Lisanstaki `--features` listesi işletmelere açılabilecek özellikleri sınırlar; **gelişmiş mali özellikler** (KDV, çek/senet, kredi limiti, taksit, e-Fatura taslağı — varsayılan kapalı, bkz. [MALI.md](MALI.md)) için listeye `advancedFinance` eklenmelidir.
+
 Açık anahtarı `backend/src/modules/licensing/license-public-key.ts` listesine gömün (üretimde gömülü anahtar varsa `LICENSE_PUBLIC_KEY` ortam değişkeni yok sayılır; kurulumu yöneten biri kendi anahtarıyla lisans üretemesin) ya da geliştirmede `LICENSE_PUBLIC_KEY` verin.
 
 ### Kipler
