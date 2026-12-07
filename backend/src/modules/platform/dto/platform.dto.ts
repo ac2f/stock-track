@@ -484,6 +484,16 @@ export class UpdatePlatformSettingsDto {
   @IsOptional()
   @IsBoolean()
   advancedFinance?: boolean;
+
+  /** Vitrin ana anahtarı: kapalıyken herkese açık işletme sayfaları yanıt vermez. */
+  @IsOptional()
+  @IsBoolean()
+  showcaseEnabled?: boolean;
+
+  /** Yorum ana anahtarı: kapalıyken yorum yazılamaz, yorumlar ve puanlar gizlenir. */
+  @IsOptional()
+  @IsBoolean()
+  reviewsEnabled?: boolean;
 }
 
 // ── Rehber (üyeler için arama) ───────────────────────────────────────

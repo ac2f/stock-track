@@ -56,6 +56,8 @@ const AuditPage = lazyPage(() => import('./features/audit/AuditPage'), 'AuditPag
 const PrivacyPage = lazyPage(() => import('./features/privacy/PrivacyPage'), 'PrivacyPage');
 const PlatformPage = lazyPage(() => import('./features/platform/PlatformPage'), 'PlatformPage');
 const AccountSecurityPage = lazyPage(() => import('./features/security/AccountSecurityPage'), 'AccountSecurityPage');
+const VitrinPage = lazyPage(() => import('./features/showcase/VitrinPage'), 'VitrinPage');
+const ShopProfilePage = lazyPage(() => import('./features/showcase/ShopProfilePage'), 'ShopProfilePage');
 const HelpPage = lazyPage(() => import('./features/help/HelpPage'), 'HelpPage');
 
 /** Platform yönetimi: yalnız sistem sahibi. */
@@ -145,12 +147,20 @@ function IncomingGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Herkese açık vitrin sayfaları: tembel yükleme iskeleti. */
+function PublicPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageFallback />}>{children}</Suspense>;
+}
+
 /** Müşteri hesabı (sektör dışı): yalnız Müşteri paneli; işletme ekranlarına yönlenmez. */
 function CustomerApp() {
   return (
     <Routes>
       {/* E-postadaki doğrulama bağlantısı oturum açıkken de çalışır. */}
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      {/* Vitrin — PUBLIC: oturum gerekmez (müşteri hesabı ve işletme için de aynı sayfalar). */}
+      <Route path="/vitrin" element={<PublicPage><VitrinPage /></PublicPage>} />
+      <Route path="/i/:slug" element={<PublicPage><ShopProfilePage /></PublicPage>} />
       <Route
         path="*"
         element={
@@ -176,6 +186,9 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      {/* Vitrin — PUBLIC: oturum gerekmez (müşteri hesabı ve işletme için de aynı sayfalar). */}
+      <Route path="/vitrin" element={<PublicPage><VitrinPage /></PublicPage>} />
+      <Route path="/i/:slug" element={<PublicPage><ShopProfilePage /></PublicPage>} />
 
       {/* Müşteri portalı — PUBLIC (Protected dışında, giriş gerektirmez). */}
       <Route

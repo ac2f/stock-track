@@ -16,6 +16,7 @@ Tanım tek yerde: `backend/src/common/licensing/limits.ts` (`DEFAULT_LIMITS`, `C
 | Cihaz | 2 | İşletmenin bütün kullanıcılarının (hesap sahibi dahil) aynı anda açık oturumu. |
 | Stok kalemi (`stockItems`) | 50 | Aktif stok kalemi = `material_plates` satırı, **silinmemiş ve `is_active`**. Tabakada her fiziksel tabaka ayrı kalemdir (5 tabaka = 5). |
 | Bekleyen teklif (`pendingQuotes`) | 2 | Durumu **taslak ya da gönderildi** olan VE `valid_until` süresi geçmemiş teklif. Kabul/ret/dönüşmüş/süresi geçmiş (`expired`) sayılmaz. |
+| Vitrin öne çıkarma (`showcaseFeatured`) | 1 | Vitrinde aynı anda öne çıkarılabilen öğe (profil ya da kart; süresi dolmamış, kaldırılmamış). **Şube başınadır**: diğer limitlerin tersine grup toplamına değil her dükkânın kendi sayısına uygulanır; usage'da gruptaki en çok öne çıkarılan dükkânın sayısı görünür. Dolunca 409 **`SHOWCASE_LIMIT`**. Eski imzalı işletme lisanslarında bu anahtar yoktur: eksikse geçerli sayılır, değer paketten gelir. |
 | Cari müşteri (`customers`) | 50 | Aktif cari = silinmemiş, `is_active`, **anonimleştirilmemiş** (`anonymized_at` boş). İşletmeler arası satışta açılan "dükkân carisi" de sayılır. |
 
 Değer önceliği: **işletmeye özel değer** (`shops.limits`, yalnız sistem sahibi) → **paket** (`plans`) → `DEFAULT_LIMITS`. `null` = sınırsız. "İşletme" = ana dükkân + şubeleri; limitler grubun toplamına uygulanır, şubede ana dükkânınki geçer.

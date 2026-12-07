@@ -12,7 +12,7 @@ import {
 
 describe('işletme limitleri', () => {
   it('öntanımlılar: 1 şube, 1 çalışan, 2 cihaz', () => {
-    expect(DEFAULT_LIMITS).toEqual({ branches: 1, employees: 1, devices: 2, stockItems: 50, pendingQuotes: 2, customers: 50, notificationsPerDay: 200 });
+    expect(DEFAULT_LIMITS).toEqual({ branches: 1, employees: 1, devices: 2, stockItems: 50, pendingQuotes: 2, customers: 50, showcaseFeatured: 1, notificationsPerDay: 200 });
   });
 
   it('sınırda eklenebilir, bir fazlası eklenemez', () => {
@@ -35,10 +35,10 @@ describe('işletme limitleri', () => {
     expect(isOver(null, 100)).toBe(false);
     const s = summarize(
       { ...DEFAULT_LIMITS, branches: 1, employees: 1, devices: 2 },
-      { branches: 0, employees: 3, devices: 2, stockItems: 12, pendingQuotes: 1, customers: 30, notificationsPerDay: 10 },
+      { branches: 0, employees: 3, devices: 2, stockItems: 12, pendingQuotes: 1, customers: 30, showcaseFeatured: 1, notificationsPerDay: 10 },
     );
     expect(s.over).toEqual(['employees']);
-    expect(s.remaining).toEqual({ branches: 1, employees: 0, devices: 0, stockItems: 38, pendingQuotes: 1, customers: 20, notificationsPerDay: 190 });
+    expect(s.remaining).toEqual({ branches: 1, employees: 0, devices: 0, stockItems: 38, pendingQuotes: 1, customers: 20, showcaseFeatured: 0, notificationsPerDay: 190 });
   });
 
   it('öncelik: işletmeye özel > paket > varsayılan; null sınırsızdır', () => {

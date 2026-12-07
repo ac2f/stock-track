@@ -1,5 +1,5 @@
 import { KeyObject, sign, verify } from 'crypto';
-import { DEFAULT_LIMITS, LIMIT_KEYS, Limits, LIMIT_MAX } from '../../common/licensing/limits';
+import { DEFAULT_LIMITS, LIMIT_KEYS, Limits, LIMIT_MAX, OPTIONAL_LICENSE_LIMIT_KEYS } from '../../common/licensing/limits';
 import { SHOP_FEATURES } from '../../common/shop/shop-features';
 
 /**
@@ -54,8 +54,8 @@ export function businessPayloadProblem(p: unknown): string | null {
   if (!lim || typeof lim !== 'object') return 'Limitler eksik.';
   for (const k of LIMIT_KEYS) {
     const v = lim[k];
-    // Bildirim sınırı sonradan eklendi: eski imzalı lisanslarda yoktur (geçerli sayılır, varsayılan uygulanır).
-    if (k === 'notificationsPerDay' && v === undefined) continue;
+    // Sonradan eklenen limit anahtarı eski imzalı anahtarlarda yoktur: eksikse paketten gelir, lisans geçerli kalır.
+    if (v === undefined && OPTIONAL_LICENSE_LIMIT_KEYS.includes(k)) continue;
     if (!(v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LIMIT_MAX))) {
       return `Limit geçersiz: ${k}.`;
     }

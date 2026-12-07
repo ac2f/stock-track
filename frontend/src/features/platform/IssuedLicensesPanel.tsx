@@ -136,7 +136,7 @@ function ExpiringList({ canSign, onCreate, onEdit }: { canSign: boolean; onCreat
                   {b.license ? ` · ${b.license.licenseCode} v${b.license.version}` : ' · lisans kaydı yok'}
                 </div>
                 <div className="mt-0.5 flex flex-wrap gap-1 text-xs">
-                  {(['stockItems', 'pendingQuotes', 'customers'] as LimitKey[]).map((k) => (
+                  {(['stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured'] as LimitKey[]).map((k) => (
                     <span key={k} className={`badge ${b.over.includes(k) ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>
                       {LIMIT_LABELS[k]} {usageText(b.usage[k], b.limits[k])}
                     </span>

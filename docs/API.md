@@ -1292,7 +1292,7 @@ Hepsi **yalnız sistem sahibi**, yalnız merkezde (`@Roles(OWNER) @NoShop @Prima
 | POST | `/platform/licenses/installation` | `{ licensee, maxBusinesses\|null, expiresAt\|null, features\|null, apply?, note? }` kurulum lisansı (STL1) |
 | GET | `/shops/:id/usage` | İşletmenin HER üyesi: `{ stockItems, pendingQuotes, customers }` → `{ limit, used, remaining }` (ekleme ekranı bildirimi) |
 
-`GET /platform/limits`, `PATCH /platform/businesses/:id/limits` ve paket uçları artık altı limit anahtarını (`branches, employees, devices, stockItems, pendingQuotes, customers`; paketlerde `maxStockItems, maxPendingQuotes, maxCustomers`) taşır.
+`GET /platform/limits`, `PATCH /platform/businesses/:id/limits` ve paket uçları yedi limit anahtarını (`branches, employees, devices, stockItems, pendingQuotes, customers, showcaseFeatured`; paketlerde `maxStockItems, maxPendingQuotes, maxCustomers, maxShowcaseFeatured`) taşır. `showcaseFeatured` ŞUBE BAŞINA uygulanır (bkz. Vitrin); dolunca 409 **`SHOWCASE_LIMIT`**.
 
 Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** (stok kalemi: `POST /plates`, `/plates/batch`, alış, teklif kabulü, işletmeler arası alım), **`CUSTOMER_LIMIT`** (`POST /customers`, talepten çevirme) ya da **`QUOTE_LIMIT`** (`POST /quotes`); gövdede Türkçe `message` ve `details: { key, limit, used, add }`.
 
@@ -1341,3 +1341,70 @@ Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** 
 - `GET /platform/notification-channels` (yalnız sistem sahibi): SMTP/WhatsApp yapılandırılmış mı.
 - Müşteri: `notifyEmail`/`notifyWhatsapp` alanları `POST|PATCH /customers` ve müşteri hesabı profilinde (`PATCH /customer-panel/profile`).
 - Limit: `notificationsPerDay` lisans/limit uçlarında (öntanım 200).
+
+## Vitrin: işletme profili, yorum ve öne çıkarma
+
+Herkese açık işletme sayfaları, yorum/puan ve öne çıkarma. Tablolar yalnız merkezde yaşar (`NO_CAPTURE_TABLES`, yerel sunucuya
+eşitlenmez); yazma uçları ve işletme/müşteri/moderasyon uçları `@PrimaryOnly` (yerelde 409). Sistem ayarında iki ana anahtar:
+`PATCH /platform/settings { showcaseEnabled, reviewsEnabled }` (öntanımlı ikisi de açık). Kapalıyken: vitrin → herkese açık uçlar
+boş/404; yorumlar → yazılamaz (403), sayfalarda yorum ve puan gizlenir.
+
+**Karar notları.** Tanıtım metni ve fotoğraflar mevcut onay akışına (change-requests) GİRMEZ: logo zaten onaylı (`app_settings`); metin/fotoğraf
+için sistem sahibi moderasyonu (profili yayından kaldırma, fotoğraf silme) yeterli sayıldı. Yorumlar yayın öncesi onaya girmez
+("kaldırma bildirimi usulü"); şikâyet edilince sistem sahibi gizler/geri açar. "Açık işletme" = silinmemiş, etkin, `status = active`,
+kiralaması bitmemiş (`subscription_until`), profili açık ve moderasyonla kaldırılmamış (`PUBLIC_SHOP_SQL`).
+
+### Herkese açık (oturumsuz, IP başına hız sınırlı, yalnız GET)
+
+| Yöntem | Yol | Açıklama |
+|--------|-----|----------|
+| GET | `/public/shops` | Sayfalı liste. Sorgu: `il`, `ilce` (Türkçe harfsiz), `label` (etiket kimliği ya da adı), `q` (ad/tanıtım/il/ilçe/iş kolu), `sort` = `featured` (öntanımlı: öne çıkanlar → Bayes puanı) \| `rating` \| `reviews` \| `name` \| `new`, `page`, `limit`. Kart: `slug, name, intro, province, district, labels, hasLogo, coverPhotoId, featured, rating{average,count,score}` |
+| GET | `/public/shops/facets?il=` | Açık profillerin il / (seçili ildeki) ilçe / iş kolu dağılımı |
+| GET | `/public/shops/:slug` | Profil: `name, intro, province, district, hours, contact{phone, whatsapp{number,link}, website}, labels, hasLogo, photoIds, reviews{enabled,count,average,score,distribution}, featured`. İletişim yalnız işletmenin görünür dediği kadar |
+| GET | `/public/shops/:slug/reviews` | Yayındaki yorumlar (sayfalı): `id, authorKind, authorName, rating, body, verified, reply, createdAt, edited` |
+| GET | `/public/shops/:slug/logo` · `/photos/:photoId` | Görsel (`nosniff`, sandbox'lı CSP) |
+| GET | `/public/showcase` · `/public/showcase/items/:itemId/image` | "Öne çıkanlar" şeridi (en çok 12) ve kart görseli |
+
+Kimlik olarak dahili uuid değil `slug` kullanılır; yanıtlarda e-posta, kullanıcı/dükkân uuid'i, cari, fiyat, stok yoktur.
+
+### İşletme yönetimi (`X-Shop-Id`; yalnız işletme yöneticisi / sistem sahibi, çalışan 403)
+
+| Yöntem | Yol | Açıklama |
+|--------|-----|----------|
+| GET | `/showcase/profile` | "Profil ve vitrin" ekranının tüm verisi: ayarlar, slug, saatler, iletişim seçimi, fotoğraflar, puan, öne çıkarma + kalan hak (`featuredSlots`), `platform` anahtarları. İlk çağrıda profil (kapalı) oluşur |
+| PATCH | `/showcase/profile` | `{ isPublic?, slug?, intro?, hours?[7], whatsapp?, contactShow?{phone,whatsapp,website}, reviewsEnabled?, canReview? }`. Slug çakışması 409; sistem sahibi kaldırdıysa `isPublic:true` 403 |
+| POST | `/showcase/photos` | multipart `file` (JPG/PNG/WebP, ≤3 MB, en çok 6; içerik imzadan doğrulanır, PDF/SVG 400, sınır 409) |
+| GET / DELETE | `/showcase/photos/:id` | Kendi fotoğrafı (önizleme) / sil |
+| GET | `/showcase/featured` | `{ items, slots{limit,used,remaining} }` |
+| POST | `/showcase/featured` | `{ kind: profile\|card, title?, body?, endsAt? }` — hak yoksa 409 `SHOWCASE_LIMIT` (ana dükkân kilitli, ekleme aynı işlemde) |
+| PATCH / DELETE | `/showcase/featured/:id` | Düzenle (`isActive`, `endsAt` dahil; yeniden etkinleştirme hak harcar) / kaldır |
+| POST / DELETE | `/showcase/featured/:id/image` | Kart görseli (≤2 MB) |
+| GET | `/showcase/reviews` | Gelen yorumlar (sayfalı; gizlenenler `status: hidden`) |
+| POST / DELETE | `/showcase/reviews/:id/reply` | Tek yanıt yaz/değiştir (yalnız bu işletmenin yayındaki yorumuna) / sil |
+| POST | `/showcase/reviews/:id/report` | `{ reason: abuse\|false\|spam\|other, note? }` şikâyet (kendi yorumu 400, ikinci kez 409) |
+| GET / PUT / DELETE | `/showcase/reviews/of/:slug[/mine]` | İşletme adına başka işletmeye yorum: `mine` → `{ review, allowed, reason }`; `PUT { rating 1-5, body 3-1000 }` yaz/düzenle; `DELETE` kendi yorumunu sil |
+
+### Müşteri hesabı (`@CustomerAccountOnly`, dükkânsız)
+
+`GET /customer-reviews/shops/:slug/mine`, `PUT /customer-reviews/shops/:slug`, `DELETE /customer-reviews/shops/:slug`, `POST /customer-reviews/:id/report`
+— yorum kuralları işletmeyle aynıdır; müşteri hesabı başka hiçbir vitrin ucuna giremez (account-kind taraması).
+
+**Yorum kuralları** (`showcase.util.ts › reviewDenial`, 403 + Türkçe ileti): sistem anahtarı açık; hedef işletme açık ve `reviewsEnabled`;
+yazar işletme ise `canReview` açık ve YÖNETİCİ (sistem sahibi yazamaz); kendi işletme grubuna (ana dükkân/şube) yorum yok; yeni yorum için
+hesap ≥ 24 saatlik ve son 24 saatte ≤ 5 yeni yorum (silinenler dahil sayılır; düzenleme sayılmaz). Aynı yazar + aynı işletme tek yorum
+(kısmi benzersiz dizin; düzenleme günceller, yanıt/gizlenme korunur). **Doğrulanmış**: müşteri için `quote_requests` (teklifi çıkmış) ya da
+etkin cari bağı + gönderilmiş/kabul teklif ya da satış; işletme için tamamlanmış `shop_transfers` (iki yön).
+Puan sıralaması Bayes: `(n·ort + 5·3.5) / (n + 5)`.
+
+### Sistem sahibi moderasyonu (`/platform/showcase`, `@Roles(OWNER) @NoShop @PrimaryOnly`)
+
+| Yöntem | Yol | Açıklama |
+|--------|-----|----------|
+| GET | `/platform/showcase/stats` | `{ openReports, hiddenReviews, publicProfiles, liveFeatured }` |
+| GET | `/platform/showcase/reviews?status=reported\|hidden\|all` | Yorum kuyruğu (şikâyet nedenleriyle) |
+| POST | `/platform/showcase/reviews/:id/hide` · `/unhide` · `/dismiss` | Gizle (+not; şikâyetler çözülür) / geri aç / şikâyetleri yorumu bırakarak kapat |
+| GET / DELETE | `/platform/showcase/featured[/:id]` | Öne çıkarılanlar / kaldır (+not; hak serbest kalır) |
+| GET | `/platform/showcase/profiles` | Açık/kaldırılmış profiller (sayfalı, `search`) |
+| POST | `/platform/showcase/profiles/:shopId/hide` · `/unhide` | Profili yayından kaldır (işletme yeniden açamaz) / engeli kaldır |
+| GET / DELETE | `/platform/showcase/profiles/:shopId/photos` · `/photos/:id` | Fotoğraf önizleme / kaldır |
+

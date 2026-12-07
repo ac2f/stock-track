@@ -92,7 +92,18 @@ if (adm?.accessToken) {
   const tpl = (await api('POST', '/plates/ensure-template', { categoryName: 'Pleksi', measurementType: 'area', brandName: 'UI', colorName: 'Beyaz', thicknessMm: 3, sheetWidthMm: 1220, sheetHeightMm: 2440 }, t, hs)).body;
   if (tpl?.template?.id) await api('POST', '/plates', { templateId: tpl.template.id, widthMm: 1220, heightMm: 2440, quantityInStock: 3 }, t, hs);
   if (c?.id) await api('POST', '/quotes', { buyerCustomerId: c.id, items: [{ lineKind: 'service', itemName: 'Montaj', quantity: 1, unitPrice: 100 }] }, t, hs);
+  // Vitrin: işletme profili herkese açık + öne çıkan kart (yeniden çalıştırmada hak dolu olabilir; hata yok sayılır).
+  await api('PATCH', '/showcase/profile', { isPublic: true, slug: 'ui-testi', intro: 'Arayüz duman testi işletmesi.', reviewsEnabled: true }, t, hs);
+  await api('POST', '/showcase/featured', { kind: 'card', title: 'Duman testi kampanyası', body: 'Örnek öne çıkarma.' }, t, hs);
   await api('POST', '/auth/logout', { refreshToken: adm.refreshToken }, t);
+}
+// Müşteri hesabından yorum (hesap 24 saatten yeniyse sunucu reddeder; duman testi için önemsiz).
+{
+  const m = (await api('POST', '/auth/login', { email: USERS.musteri.email, password: PW })).body;
+  if (m?.accessToken) {
+    await api('PUT', '/customer-reviews/shops/ui-testi', { rating: 5, body: 'Duman testi yorumu, işçilik güzeldi.' }, m.accessToken);
+    await api('POST', '/auth/logout', { refreshToken: m.refreshToken }, m.accessToken);
+  }
 }
 
 // ── Ön yüz ──
@@ -119,7 +130,7 @@ if (!(await up(UI))) {
   }
 }
 
-const SHOP_ROUTES = ['/', '/plates', '/catalog', '/price-rules', '/services', '/purchases', '/shop-transfers', '/directory', '/customer-requests', '/business', '/help', '/stock-tools', '/setup', '/queue', '/field-board', '/schedule', '/quotes', '/customers', '/payments', '/cheques', '/bank-reconciliation', '/team', '/devices', '/security', '/audit', '/privacy', '/expenses', '/reports', '/settings', '/sync'];
+const SHOP_ROUTES = ['/', '/plates', '/catalog', '/price-rules', '/services', '/purchases', '/shop-transfers', '/directory', '/customer-requests', '/business', '/help', '/stock-tools', '/setup', '/queue', '/field-board', '/schedule', '/quotes', '/customers', '/payments', '/cheques', '/bank-reconciliation', '/team', '/devices', '/security', '/audit', '/privacy', '/expenses', '/reports', '/settings', '/sync', '/business?tab=showcase', '/vitrin', '/i/ui-testi'];
 // Beklenen (hata sayılmayan) yanıtlar: [rol, url deseni, durumlar].
 const EXPECTED = [
   [/.*/, /\/auth\/refresh$/, [401]],
@@ -226,7 +237,7 @@ for (const [tag, vp] of [['masaustu', DESK], ['mobil', MOB]]) {
   await resetSessions(USERS.calisan.email, PW);
 
   s = await session('musteri', { email: USERS.musteri.email, password: PW }, vp, tag);
-  await walk(s, ['/'], 'musteri', tag);
+  await walk(s, ['/vitrin', '/i/ui-testi', '/'], 'musteri', tag);
   // Müşteri paneli: alt menüdeki sekme düğmeleri.
   const nav = s.page.locator('nav[aria-label="Müşteri paneli"] button, nav[aria-label="Müşteri paneli"] a');
   const nn = await nav.count();
@@ -239,6 +250,26 @@ for (const [tag, vp] of [['masaustu', DESK], ['mobil', MOB]]) {
   if (!nn) issues.push(`[musteri/${tag}] müşteri paneli alt menüsü bulunamadı`);
   await s.ctx.close();
   await resetSessions(USERS.musteri.email, PW);
+}
+// Oturumsuz ziyaretçi: vitrin liste ve profil sayfaları (giriş yok).
+for (const [tag, vp] of [['masaustu', DESK], ['mobil', MOB]]) {
+  const ctx = await browser.newContext({ viewport: vp, locale: 'tr-TR' });
+  const page = await ctx.newPage();
+  let where = 'açılış';
+  const add = (kind, msg) => issues.push(`[ziyaretci/${tag}] ${where}: ${kind} ${msg}`.slice(0, 300));
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && add('konsol', m.text()));
+  page.on('pageerror', (e) => add('istisna', e.message));
+  page.on('response', (r) => r.status() >= 400 && /\/api\//.test(r.url()) && !/\/auth\/refresh$/.test(r.url()) && add(`HTTP ${r.status()}`, r.url().replace(UI, '')));
+  for (const route of ['/vitrin', '/vitrin?sort=rating', '/i/ui-testi']) {
+    where = route;
+    await page.goto(UI + route).catch((e) => add('gezinme', e.message));
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    const body = await page.evaluate(() => document.body?.innerText ?? '');
+    if (/Bu ekranda bir sorun çıktı/.test(body) || body.trim().length < 15) add('EKRAN', body.slice(0, 120));
+    if (route === '/i/ui-testi' && !/UI Testi İşletmesi/.test(body)) add('EKRAN', 'profil sayfasında işletme adı yok');
+    await page.screenshot({ path: path.join(SHOTS, `ziyaretci-${tag}-${route.replace(/\W+/g, '_')}.png`) }).catch(() => {});
+  }
+  await ctx.close();
 }
 await browser.close();
 if (previewProc) previewProc.kill();

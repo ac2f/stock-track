@@ -15,6 +15,10 @@ export interface PlatformSettingsView {
   customerRegistration: CustomerRegistrationMode;
   /** Gelişmiş mali özellikler: işletmeye özel değer yoksa geçerli platform varsayılanı. */
   advancedFinance: boolean;
+  /** Vitrin ana anahtarı (herkese açık işletme sayfaları). */
+  showcaseEnabled: boolean;
+  /** Yorum ana anahtarı. */
+  reviewsEnabled: boolean;
 }
 
 function customerMode(value: unknown): CustomerRegistrationMode {
@@ -39,6 +43,8 @@ export class PlatformSettingsService {
       trialDays: s.trialDays,
       customerRegistration: customerMode(s.customerRegistration),
       advancedFinance: !!s.advancedFinance,
+      showcaseEnabled: s.showcaseEnabled !== false,
+      reviewsEnabled: s.reviewsEnabled !== false,
     };
   }
 
@@ -49,6 +55,8 @@ export class PlatformSettingsService {
     if (dto.trialDays !== undefined) s.trialDays = dto.trialDays;
     if (dto.customerRegistration !== undefined) s.customerRegistration = dto.customerRegistration;
     if (dto.advancedFinance !== undefined) s.advancedFinance = dto.advancedFinance;
+    if (dto.showcaseEnabled !== undefined) s.showcaseEnabled = dto.showcaseEnabled;
+    if (dto.reviewsEnabled !== undefined) s.reviewsEnabled = dto.reviewsEnabled;
     await this.repo.save(s);
     return this.get();
   }

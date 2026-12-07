@@ -179,6 +179,10 @@ export interface PlatformSettings {
   customerRegistration: 'open' | 'approval' | 'closed';
   /** Gelişmiş mali özellikler: işletmeye özel değer yoksa geçerli platform varsayılanı (öntanımlı kapalı). */
   advancedFinance: boolean;
+  /** Vitrin ana anahtarı: kapalıyken /vitrin ve /i/:slug boş/404 döner. */
+  showcaseEnabled: boolean;
+  /** Yorum ana anahtarı: kapalıyken yorum yazılamaz, puanlar gizlenir. */
+  reviewsEnabled: boolean;
 }
 
 export async function fetchPlatformSettings(): Promise<PlatformSettings> {

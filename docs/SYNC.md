@@ -138,7 +138,8 @@ Hata gövdesi `{ success:false, statusCode, code?, message }`.
   satırlar: `shops`, `users`, `exchange_rates`), `transfer` /
   `transfer_item` (dükkânlar arası belgeler: iki taraftan biri replikanınki).
 - Eşitlenmeyenler: `sync_changes`, `sync_replicas`, `replica_outbox`,
-  `replica_state`, `idempotency_keys`, `system_settings`.
+  `replica_state`, `idempotency_keys`, `system_settings`; vitrin tabloları (`shop_profiles`, `shop_profile_photos`,
+  `shop_reviews`, `shop_review_reports`, `shop_showcase_items`: herkese açık profil/yorum yalnız merkezde yaşar, uçları `@PrimaryOnly`).
 - **`users` parola özetleriyle gelir** (yerelde oturum açılabilsin diye).
 
 ### `GET /sync/snapshot?table=&afterId=&limit=`

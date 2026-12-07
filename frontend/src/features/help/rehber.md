@@ -953,6 +953,47 @@ Menü: **🧭 Rehber**. "1300×900'ü kesebilen fiber lazer kimde?" sorusunun ce
 Telefon numarası farklı yazılsa da (`0532 …`, `+90 532 …`) aynı numara sayılır.
 <!-- /göster -->
 
+<a id="vitrin"></a>
+### 8.4 Profil ve vitrin: herkese açık işletme sayfası
+
+Menü: **🪪 İşletme Profili › Profil ve vitrin** sekmesi (yalnız **işletme yöneticisi** görür ve değiştirir; çalışan göremez).
+Vitrin **herkese açık** bir sayfadır: müşteriler ve diğer işletmeler oturum açmadan **/vitrin** adresinde işletmeleri
+il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresinde açılır.
+
+- **Görünürlük:** *Profil herkese açık* anahtarı **kapalı** başlar; siz açana kadar kimse göremez. Her şube (alt işletme)
+  kendi profilini ayrı yönetir (üstteki dükkân seçiciyle şubeyi seçin).
+- **Neler görünür:** işletme adı, onaylı logo, kısa tanıtım, iş kolları (İşletme Profili'nden), il/ilçe, çalışma saatleri,
+  en çok 6 fotoğraf (JPG/PNG/WebP, 3 MB'a kadar), puan ve yorumlar. **Telefon, WhatsApp ve web sitesi** için hangisinin
+  görüneceğini siz işaretlersiniz; işaretlemediğiniz bilgi hiçbir yerden okunamaz. Cari, fiyat ve stok bilgisi **asla** yayımlanmaz.
+- **Kısa ad:** işletme adından otomatik üretilir (Türkçe harfler dönüştürülür); isterseniz değiştirebilirsiniz.
+  Başka bir işletme aynı kısa adı kullanıyorsa kabul edilmez.
+- **Moderasyon:** tanıtım ve fotoğraflar yayın öncesi onaya girmez; uygunsuz içeriği sistem sahibi yayından kaldırabilir.
+  Profilinizi kaldırırsa yeniden açamazsınız. Kiralama süresi biten işletme vitrinde görünmez.
+
+**Yorum ve puan**
+
+- Yorum yapabilenler: **müşteri hesapları** ve **başka işletmeler** (işletme yöneticisi, işletme adına). 1-5 yıldız ve en çok
+  1000 karakterlik metin. Aynı yazar aynı işletmeye **tek** yorum yazar, sonradan düzenleyebilir ya da silebilir.
+  Kendi işletmenize ya da şubenize yorum yazılamaz.
+- **Doğrulanmış** rozeti: yazar ile işletme arasında gerçek bir teklif, satış ya da işletmeler arası alım/satım kaydı varsa görünür.
+- İki ayar sizindir: *İşletmem yorum alsın* (öntanımlı açık) ve *İşletmem başka işletmelere yorum yapabilsin* (öntanımlı açık).
+  Sistem sahibi yorum özelliğini tümden kapatabilir.
+- Gelen yorumlara **tek bir yanıt** yazabilirsiniz (sonradan değiştirebilirsiniz). Haksız ya da uygunsuz yorumu **Şikâyet et**
+  ile bildirin: sistem sahibinin kuyruğuna düşer, o gizler ya da uygun bulursa bırakır. Yorumlar yayın öncesi onaylanmaz
+  (kullanıcı içeriğidir; bildirim üzerine kaldırılır); yazarken kısa bir uyarı gösterilir.
+- Kötüye kullanımı önlemek için hesabı **24 saatten yeni** olanlar yorum yazamaz ve bir hesap günde en çok 5 yeni yorum yazar.
+- Listede sıralama **öne çıkanlar → puan** şeklindedir; puan, az yorumlu işletme tek 5 yıldızla tepeye çıkmasın diye
+  ortalamaya yaklaştırılarak (Bayes) hesaplanır.
+
+**Öne çıkarma**
+
+- Her şube için aynı anda **1** öğe öne çıkarılabilir (öntanımlı; sistem sahibi paketten ya da işletmeye özel değiştirir).
+  Öğe, profilinizin kendisi ya da başlık + görsel + kısa metinli bir duyuru/ürün kartıdır; isterseniz bitiş tarihi koyarsınız.
+  Hak dolunca sistem "Öne çıkarma hakkınız dolu (1/1)" der; mevcut öğeyi kaldırarak yenisini ekleyebilirsiniz.
+- Öne çıkan işletmeler **/vitrin** listesinin başında ve "Öne çıkanlar" şeridinde görünür. Sistem sahibi uygunsuz öğeyi kaldırabilir.
+- **Müşteri hesapları** panellerindeki **Vitrin** bağlantısıyla işletmeleri gezer, yorum yazar ve düzenler.
+- Vitrin yalnız **merkez** sunucuda çalışır (yerel sunucuda açılmaz).
+
 ---
 
 <a id="cevrimdisi"></a>
@@ -1028,6 +1069,8 @@ Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı 
   "Stok 12/50 · Bekleyen teklif 1/2 · Cari 30/50" görünür. Bekleyen teklif = taslak ya da gönderilmiş ve süresi geçmemiş teklif
   (kabul/ret edilen sayılmaz); aktif cari = pasife alınmamış, anonimleştirilmemiş müşteri. Hak dolunca ilgili ekleme ekranında
   sebep ve çözüm yazar (kalem pasife alın/silin, teklifi sonuçlandırın, cariyi pasife alın ya da paket yükseltin).
+- **Vitrinde öne çıkarma** hakkı **şube başınadır** (öntanımlı 1): her şube kendi hakkını kullanır, toplamı paylaşmaz.
+  Kalan hakkınız *İşletme Profili › Profil ve vitrin* sekmesinde görünür (bkz. 8.4).
 - Bu hakları yalnız **sistem sahibi** değiştirir (Platform › Lisans); işletme yöneticisi de değiştiremez.
 - Hak dolunca yeni çalışan/şube eklenmez ve sistem sebebini yazar. **Var olan kayıtlar silinmez ya da pasifleşmez**;
   yalnız yeni ekleme engellenir.

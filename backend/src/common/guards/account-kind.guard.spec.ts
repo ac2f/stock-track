@@ -85,10 +85,15 @@ describe('hesap türü koruması', () => {
     }
     expect(scanned).toBeGreaterThan(150);
     const outsidePanel = allowed.filter((a) => !a.startsWith('CustomerPanelController.'));
+    // Vitrin yorum uçları da yalnız müşteri hesabına açık ayrı bir controller'dır (işletme hesabı 403 alır).
+    const reviewEndpoints = outsidePanel.filter((a) => a.startsWith('CustomerReviewsController.'));
+    expect(reviewEndpoints.sort()).toEqual(
+      ['CustomerReviewsController.mine', 'CustomerReviewsController.write', 'CustomerReviewsController.remove', 'CustomerReviewsController.report'].sort(),
+    );
     // Bilinçli istisnalar: oturum bilgisi, kişinin kendi yasal onayları / KVKK verisi ve kendi hesap güvenliği
     // (şifre değiştirme, e-posta doğrulamayı yeniden gönderme, iki adımlı doğrulama; her iki hesap türü).
     // Sistem sahibi uçları (PlatformSecurityController) ve Cihazlarım burada YOK: müşteri jetonuna kapalı.
-    expect(outsidePanel.sort()).toEqual(
+    expect(outsidePanel.filter((a) => !a.startsWith('CustomerReviewsController.')).sort()).toEqual(
       [
         'AuthController.me',
         'IdentityController.security',

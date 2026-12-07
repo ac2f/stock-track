@@ -32,7 +32,7 @@ const U = {
 };
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 // Bilinçli olarak her işletmeye açık/ortak olan ya da kimliği taşımayan uçlar (kimlik değil, ad/katalog verisi) — boş.
-const PUBLIC = /^\/(health|branding|legal\/current|geo\/|system\/info)/; // oturumsuz açık uçlar
+const PUBLIC = /^\/(health|branding|legal\/current|geo\/|system\/info|public\/)/; // oturumsuz açık uçlar
 const SKIP = /\/auth\/|\/backups\/restore|\/system\/cache\/flush|\/sync\/|\/telegram|\/corel\/runner|\/customer-registration|\/registration|\/exchange-rates\/sync/;
 
 let failures = 0;
@@ -176,6 +176,18 @@ await seed('hizmet grubu', 'POST', '/service-catalog/groups', { name: 'Yalıtım
 // Değişiklik talebi: belge bilgisi (unvan/vergi no) onay gerektirir.
 await seed('değişiklik talebi', 'PUT', '/settings/business', { businessName: 'Yalıtım A Ltd ' + tag, businessTaxNo: '1234567890' });
 await seed('kurulum sihirbazı', 'POST', '/shop-setup/dismiss');
+// Vitrin: herkese açık profil, fotoğraf ve öne çıkarma. /public/* yanıtları BİLEREK herkese açıktır (kimlik: kısa ad).
+await seed('vitrin profili', 'PATCH', '/showcase/profile', { isPublic: true, intro: 'Yalıtım testi vitrin tanıtımı', reviewsEnabled: true });
+await seed('vitrin öne çıkarma', 'POST', '/showcase/featured', { kind: 'card', title: 'Yalıtım kampanyası', body: 'x' });
+{
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const fd = new FormData();
+  fd.append('file', new Blob([png], { type: 'image/png' }), 'a.png');
+  const r = await fetch(BASE + '/showcase/photos', { method: 'POST', headers: { authorization: 'Bearer ' + tok.adminA, 'x-shop-id': A }, body: fd });
+  const j = await r.json().catch(() => null);
+  if (r.status >= 300) warn(`tohum vitrin fotoğrafı → ${r.status}`);
+  else addIds(j, 'showcase');
+}
 
 // Tüm parametresiz GET uçlarını (A yöneticisi) gez, kimlikleri topla; sonra parametreli GET'leri ilk kademe kimliklerle gez.
 const routes = [];
@@ -204,10 +216,20 @@ const aIdSet = new Set(aOnly.map(([id]) => id));
 console.log(`A'da ${aOnly.length} kimlik toplandı (${new Set(aOnly.map(([, s]) => s)).size} kaynak türü); ${live.length} uç denenecek.`);
 if (aOnly.length < 20) warn('az sayıda kimlik toplandı; tohum adımlarının uyarılarına bakın');
 
+// Vitrinde BİLEREK herkese açık olan kimlikler (fotoğraf/öne çıkarma/yorum): A'nın açık sayfasını oturumsuz okuyarak bulunur.
+const publicIds = new Set();
+{
+  const slug = (await a('GET', '/showcase/profile')).body?.slug;
+  if (!slug) warn('A vitrin profili okunamadı');
+  for (const path of [`/public/shops/${slug}`, `/public/shops/${slug}/reviews`, '/public/showcase', '/public/shops'])
+    for (const id of JSON.stringify((await call(null, 'GET', path)).body ?? '').match(UUID) ?? []) publicIds.add(id.toLowerCase());
+  console.log(`vitrinde bilerek açık kimlik: ${publicIds.size}`);
+}
 // Yanıttaki A kimlikleri; isteğin kendi yolundaki kimlik (bulunamadı yanıtında geri yankılanır) sızıntı sayılmaz.
 const leaksIn = (body, path) => {
+  const isPublic = /^\/public\//.test(path);
   const own = new Set(path.match(UUID)?.map((x) => x.toLowerCase()));
-  for (const id of JSON.stringify(body ?? '').match(UUID) ?? []) if (aIdSet.has(id.toLowerCase()) && !own.has(id.toLowerCase())) return id.toLowerCase();
+  for (const id of JSON.stringify(body ?? '').match(UUID) ?? []) if (aIdSet.has(id.toLowerCase()) && !own.has(id.toLowerCase()) && !(isPublic && publicIds.has(id.toLowerCase()))) return id.toLowerCase();
   return null;
 };
 // A'nın parmak izi (yönetici görünümü): ana liste uçlarının gövdesi, zaman damgaları atılarak. Yazma 2xx döndüğünde

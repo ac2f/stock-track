@@ -9,10 +9,11 @@ import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
 import { LegalTab } from './LegalTab';
 import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
+import { ShowcaseModerationTab } from './ShowcaseModerationTab';
 import { ErrorsTab } from './ErrorsTab';
 import { PlatformSecurityBanners, SecurityTab } from './SecurityTab';
 
-type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license' | 'legal' | 'security' | 'errors';
+type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'showcase' | 'license' | 'legal' | 'security' | 'errors';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'labels', label: '🏷️ İş kolu etiketleri' },
   { id: 'machines', label: '⚙️ Makine türleri' },
   { id: 'settings', label: '🛠️ Kayıt ve sistem' },
+  { id: 'showcase', label: '⭐ Yorumlar ve vitrin' },
   { id: 'license', label: '🔑 Lisans ve marka' },
   { id: 'legal', label: '⚖️ Yasal metinler' },
   { id: 'security', label: '🔐 Hesap güvenliği' },
@@ -35,7 +37,7 @@ const TABS: { id: Tab; label: string }[] = [
  */
 export function PlatformPage() {
   const pendingCount = usePendingRequestCount();
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license', 'legal', 'security', 'errors']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'showcase', 'license', 'legal', 'security', 'errors']);
   return (
     <div>
       <PageHeader
@@ -69,6 +71,7 @@ export function PlatformPage() {
       {tab === 'labels' && <LabelsTab />}
       {tab === 'machines' && <MachineTypesTab />}
       {tab === 'settings' && <PlatformSettingsTab />}
+      {tab === 'showcase' && <ShowcaseModerationTab />}
       {tab === 'license' && <LicenseTab />}
       {tab === 'legal' && <LegalTab />}
       {tab === 'security' && <SecurityTab />}

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   customerPanel,
@@ -57,9 +58,14 @@ export function CustomerPanelPage() {
           <h1 className="text-lg font-semibold">Müşteri paneli</h1>
           <p className="truncate text-xs text-slate-500">{user?.fullName}</p>
         </div>
-        <button className="btn-secondary btn-sm" onClick={logout}>
-          Çıkış
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to="/vitrin" className="btn-secondary btn-sm">
+            🪪 Vitrin
+          </Link>
+          <button className="btn-secondary btn-sm" onClick={logout}>
+            Çıkış
+          </button>
+        </div>
       </header>
       <EmailVerifyBanner />
       <main className="flex-1 px-4">

@@ -20,8 +20,20 @@
  *  - notificationsPerDay : müşteriye giden iş durumu bildirimi (e-posta/WhatsApp) sayısı / gün (işletme saat diliminde
  *                    gün; bekleyen + yeniden denenen + gönderilen sayılır, atlananlar sayılmaz). Paket kolonu yoktur:
  *                    varsayılan 200; Platform > işletme limitlerinden işletmeye özel değer verilir.
+ *  - showcaseFeatured : vitrinde aynı anda öne çıkarılabilen öğe. Diğerlerinin tersine grup toplamına DEĞİL, ŞUBE
+ *                    BAŞINA uygulanır (her dükkân/şube kendi hakkını kullanır); kullanım = gruptaki dükkânlar
+ *                    arasında en çok öne çıkarılanın sayısı. usage-sql.ts.
  */
-export const LIMIT_KEYS = ['branches', 'employees', 'devices', 'stockItems', 'pendingQuotes', 'customers', 'notificationsPerDay'] as const;
+export const LIMIT_KEYS = [
+  'branches',
+  'employees',
+  'devices',
+  'stockItems',
+  'pendingQuotes',
+  'customers',
+  'showcaseFeatured',
+  'notificationsPerDay',
+] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 
 /** null = sınırsız. */
@@ -35,6 +47,7 @@ export const DEFAULT_LIMITS: Readonly<Limits> = Object.freeze({
   stockItems: 50,
   pendingQuotes: 2,
   customers: 50,
+  showcaseFeatured: 1,
   notificationsPerDay: 200,
 });
 
@@ -67,8 +80,15 @@ export const LIMIT_LABELS: Record<LimitKey, { label: string; unit: string }> = {
   stockItems: { label: 'Stok kalemi', unit: 'aktif stok kalemi' },
   pendingQuotes: { label: 'Bekleyen teklif', unit: 'bekleyen teklif' },
   customers: { label: 'Cari müşteri', unit: 'aktif cari müşteri' },
+  showcaseFeatured: { label: 'Vitrin öne çıkarma', unit: 'öne çıkarılan öğe (şube başına)' },
   notificationsPerDay: { label: 'Günlük bildirim', unit: 'müşteri bildirimi / gün' },
 };
+
+/**
+ * Eski imzalı lisans anahtarlarında bulunmayan (sonradan eklenen) limit anahtarları: yükte yoksa geçerli sayılır
+ * (işletmenin paketinden gelir). Yeni anahtar eklenince eski lisanslar bozulmasın.
+ */
+export const OPTIONAL_LICENSE_LIMIT_KEYS: readonly LimitKey[] = ['showcaseFeatured', 'notificationsPerDay'];
 
 /** Üst sınır (DTO ve paket formu): saçma büyük değer yazılmasın. */
 export const LIMIT_MAX = 100_000;
@@ -180,6 +200,8 @@ export function limitReachedMessage(key: LimitKey, limit: number, used: number, 
       return `Günlük müşteri bildirimi sınırınız doldu (${used}/${limit}); kalan bildirimler yarın gönderilir ya da atlanır. Sınırı artırmak için sistem yöneticisiyle iletişime geçin.`;
     case 'customers':
       return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri pasife alın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
+    case 'showcaseFeatured':
+      return `Bu şube için vitrinde öne çıkarma hakkınız dolu (${used}/${limit}). Yeni bir öğeyi öne çıkarmak için mevcut olanı kaldırın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
   }
 }
 

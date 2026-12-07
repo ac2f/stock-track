@@ -8,7 +8,7 @@ describe('limit gösterimi', () => {
     expect(usageText(3, null)).toBe('3/∞');
   });
 
-  it('yedi limit türünün Türkçe adı var; kullanım limitleri stok/teklif/cari', () => {
+  it('sekiz limit türünün Türkçe adı var; kullanım limitleri stok/teklif/cari', () => {
     expect(LIMIT_LABELS).toEqual({
       branches: 'Şube',
       employees: 'Çalışan',
@@ -16,9 +16,10 @@ describe('limit gösterimi', () => {
       stockItems: 'Stok',
       pendingQuotes: 'Bekleyen teklif',
       customers: 'Cari',
+      showcaseFeatured: 'Vitrin öne çıkarma',
       notificationsPerDay: 'Günlük bildirim',
     });
-    expect(LIMIT_KEYS).toHaveLength(7);
+    expect(LIMIT_KEYS).toHaveLength(8);
     expect(USAGE_KIND_KEY).toEqual({ stock: 'stockItems', quote: 'pendingQuotes', customer: 'customers' });
   });
 
