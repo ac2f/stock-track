@@ -326,6 +326,7 @@ for (const r of live.filter((x) => x.method === 'GET' && !x.path.includes(':')))
   if (id) fail(`enjeksiyon sonrası B'nin listesinde A kaydı: GET ${r.path} → ${id}`);
 }
 console.log(`${requests} istek atıldı; A'nın kimliğiyle 2xx dönüp veriyi değiştirmeyen (idempotent) yazma uçları: ${idempotent.size}`);
+if (idempotent.size) console.log("  " + [...idempotent].join("\n  "));
 console.log(failures ? `\n${failures} sorun bulundu.` : '\nyalıtım tamam: sızıntı yok.');
 if (process.env.ST_SELFTEST) {
   console.log(failures ? 'öz sınama geçti: dedektör sızıntıyı yakalıyor.' : 'ÖZ SINAMA BAŞARISIZ: dedektör hiçbir şey yakalamadı!');

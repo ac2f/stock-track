@@ -32,6 +32,7 @@ export const NO_CAPTURE_TABLES = new Set([
   'user_security',
   // Panelden üretilen lisans kayıtları (imzalı anahtarlar): yalnız merkezde, sistem sahibi yönetir.
   'issued_licenses',
+  'subscription_reminders',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).
