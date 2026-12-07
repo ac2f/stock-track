@@ -1,4 +1,5 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import {
@@ -7,11 +8,18 @@ import {
   LimitKey,
   limitReachedMessage,
   LimitSummary,
+  LIMIT_KEYS,
   Limits,
   resolveLimits,
   summarize,
   Usage,
+  UsageKind,
+  USAGE_KIND_CODE,
+  USAGE_KIND_KEY,
 } from '../../common/licensing/limits';
+import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
+import { ShopContext } from '../../common/shop/shop-context';
+import type { SyncConfig } from '../../config/configuration';
 
 /** Sorgu çalıştırabilen her şey (veri kaynağı ya da işlem içindeki yönetici). */
 type Q = Pick<DataSource | EntityManager, 'query'>;
@@ -54,6 +62,20 @@ export class LimitReachedException extends HttpException {
   }
 }
 
+/**
+ * Kullanım limiti (stok/cari/teklif) dolunca: 409 + makinenin okuyacağı kod (STOCK_LIMIT, CUSTOMER_LIMIT,
+ * QUOTE_LIMIT) ve ayrıntı. Mevcut veri etkilenmez; yalnız YENİ ekleme reddedilir.
+ */
+export class UsageLimitException extends HttpException {
+  constructor(kind: UsageKind, limit: number, used: number, add: number) {
+    const key = USAGE_KIND_KEY[kind];
+    super(
+      { message: limitReachedMessage(key, limit, used, add), code: USAGE_KIND_CODE[kind], details: { key, limit, used, add } },
+      HttpStatus.CONFLICT,
+    );
+  }
+}
+
 /** Grup (ana dükkân + şubeleri) koşulu: `$n` ana dükkânın kimliği. */
 const GROUP = (p: string) => `(s.id = ${p} OR s.parent_shop_id = ${p}) AND s.deleted_at IS NULL`;
 
@@ -68,7 +90,14 @@ export const LIVE_SESSION_SQL = `us.revoked_at IS NULL AND us.deleted_at IS NULL
  */
 @Injectable()
 export class LimitsService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  private readonly replica: boolean;
+
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Optional() config?: ConfigService,
+  ) {
+    this.replica = config?.get<SyncConfig>('sync')?.role === 'replica';
+  }
 
   /** Dükkânın ait olduğu işletme (ana dükkân). Şubenin şubesi olmaz: tek düzey. */
   async rootOf(shopId: string, q: Q = this.dataSource): Promise<RootShop | null> {
@@ -96,13 +125,23 @@ export class LimitsService {
   }
 
   async limitsOf(root: Pick<RootShop, 'plan' | 'limits'>, q: Q = this.dataSource): Promise<Limits> {
-    const rows: { max_branches: number | null; max_employees: number | null; max_devices: number | null }[] =
-      await q.query(`SELECT max_branches, max_employees, max_devices FROM plans WHERE key = $1 AND deleted_at IS NULL`, [
-        root.plan,
-      ]);
+    const rows: Record<string, number | null>[] = await q.query(
+      `SELECT max_branches, max_employees, max_devices, max_stock_items, max_pending_quotes, max_customers
+         FROM plans WHERE key = $1 AND deleted_at IS NULL`,
+      [root.plan],
+    );
     const p = rows[0];
     return resolveLimits(
-      p ? { branches: p.max_branches, employees: p.max_employees, devices: p.max_devices } : null,
+      p
+        ? {
+            branches: p.max_branches,
+            employees: p.max_employees,
+            devices: p.max_devices,
+            stockItems: p.max_stock_items,
+            pendingQuotes: p.max_pending_quotes,
+            customers: p.max_customers,
+          }
+        : null,
       root.limits,
     );
   }
@@ -118,30 +157,58 @@ export class LimitsService {
     return rows[0] ? { userId: rows[0].user_id, fullName: rows[0].full_name } : null;
   }
 
+  /** Tüm kullanımlar (Ekip/Platform ekranı). */
   async usage(rootId: string, q: Q = this.dataSource): Promise<Usage> {
-    const [b, e, d]: { n: string }[][] = await Promise.all([
+    return (await this.usageOf(rootId, LIMIT_KEYS, q)) as Usage;
+  }
+
+  /** Yalnız istenen anahtarların kullanımı (sınır kontrolü gereksiz sayım yapmasın); istenmeyen 0 kalır. */
+  async usageOf(rootId: string, keys: readonly LimitKey[], q: Q = this.dataSource): Promise<Usage> {
+    const want = new Set(keys);
+    const zero = async () => [{ n: '0' }];
+    // Kullanım limitlerinin sayımı: grubun (ana dükkân + şubeler) TOPLAMI; tanımlar common/licensing/usage-sql.ts.
+    const grouped = (def: { table: string; where: string }) =>
       q.query(
-        `SELECT COUNT(*) AS n FROM shops WHERE parent_shop_id = $1 AND deleted_at IS NULL AND is_active`,
+        `SELECT COUNT(*) AS n FROM ${def.table} t
+          WHERE t.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')}) AND ${def.where}`,
         [rootId],
-      ),
-      q.query(
-        `SELECT COUNT(DISTINCT m.user_id) AS n
+      ) as Promise<{ n: string }[]>;
+    const [b, e, d, st, pq, cu]: { n: string }[][] = await Promise.all([
+      want.has('branches')
+        ? q.query(`SELECT COUNT(*) AS n FROM shops WHERE parent_shop_id = $1 AND deleted_at IS NULL AND is_active`, [rootId])
+        : zero(),
+      want.has('employees')
+        ? q.query(
+            `SELECT COUNT(DISTINCT m.user_id) AS n
            FROM shop_members m JOIN shops s ON s.id = m.shop_id JOIN users u ON u.id = m.user_id
           WHERE ${GROUP('$1')} AND u.deleted_at IS NULL AND u.is_active AND u.role <> 'owner'
             AND m.user_id IS DISTINCT FROM (
               SELECT m2.user_id FROM shop_members m2 JOIN users u2 ON u2.id = m2.user_id
                WHERE m2.shop_id = $1 AND m2.is_admin AND u2.deleted_at IS NULL AND u2.role <> 'owner'
                ORDER BY m2.created_at, m2.id LIMIT 1)`,
-        [rootId],
-      ),
-      q.query(
-        `SELECT COUNT(*) AS n FROM user_sessions us JOIN users u ON u.id = us.user_id
+            [rootId],
+          )
+        : zero(),
+      want.has('devices')
+        ? q.query(
+            `SELECT COUNT(*) AS n FROM user_sessions us JOIN users u ON u.id = us.user_id
           WHERE ${LIVE_SESSION_SQL} AND u.role <> 'owner'
             AND us.user_id IN (SELECT m.user_id FROM shop_members m JOIN shops s ON s.id = m.shop_id WHERE ${GROUP('$1')})`,
-        [rootId],
-      ),
+            [rootId],
+          )
+        : zero(),
+      want.has('stockItems') ? grouped(STOCK_ITEM_SQL) : zero(),
+      want.has('pendingQuotes') ? grouped(PENDING_QUOTE_SQL) : zero(),
+      want.has('customers') ? grouped(ACTIVE_CUSTOMER_SQL) : zero(),
     ]);
-    return { branches: branchUsage(Number(b[0].n)), employees: Number(e[0].n), devices: Number(d[0].n) };
+    return {
+      branches: branchUsage(Number(b[0].n)),
+      employees: Number(e[0].n),
+      devices: Number(d[0].n),
+      stockItems: Number(st[0].n),
+      pendingQuotes: Number(pq[0].n),
+      customers: Number(cu[0].n),
+    };
   }
 
   /** Ekip ve Platform ekranı: işletmenin paketi, limitleri, kullanımı, kalan hakları ve aşımları. */
@@ -189,7 +256,7 @@ export class LimitsService {
       if (counted.length) return;
     }
     if (!holder && opts.becomesHolder) return;
-    const [limits, usage] = await Promise.all([this.limitsOf(root, m), this.usage(root.id, m)]);
+    const [limits, usage] = await Promise.all([this.limitsOf(root, m), this.usageOf(root.id, ['employees'], m)]);
     if (!canAdd(limits.employees, usage.employees)) {
       throw new LimitReachedException('employees', limits.employees!, usage.employees);
     }
@@ -199,10 +266,48 @@ export class LimitsService {
   async assertBranchSlot(m: EntityManager, rootId: string): Promise<void> {
     const root = await this.rootOf(rootId, m);
     if (!root) return;
-    const [limits, usage] = await Promise.all([this.limitsOf(root, m), this.usage(root.id, m)]);
+    const [limits, usage] = await Promise.all([this.limitsOf(root, m), this.usageOf(root.id, ['branches'], m)]);
     if (!canAdd(limits.branches, usage.branches)) {
       throw new LimitReachedException('branches', limits.branches!, usage.branches);
     }
+  }
+
+  /**
+   * KULLANIM LİMİTİ KANCASI (stok/cari/teklif): `count` kayıt daha eklenebilir mi? Eklenemezse 409
+   * `UsageLimitException` (kod STOCK_LIMIT | CUSTOMER_LIMIT | QUOTE_LIMIT, Türkçe ileti).
+   *
+   * Ekleme yapan HER yol çağırmalıdır (tekil, toplu, içe aktarma, dönüşüm, sayım düzeltmesi ...):
+   *   await this.limits.assertCanAdd(ShopContext.requireShopId(), 'stock', n, manager);
+   *
+   * - `m` (ekleme işleminin EntityManager'ı) VERİLİRSE ana dükkân satırı `FOR UPDATE` kilitlenir ve sayım o işlemde
+   *   yapılır: eşzamanlı iki istek aynı son hakkı alamaz (kilit işlem bitince kalkar; kontrolü eklemeden HEMEN
+   *   önce, aynı işlemde yapın). Verilmezse kilitsiz, yalnız ön kontrol olur (toplu girişte işlem öncesi erken ret).
+   * - Sayım işletmenin (ana dükkân + şubeler) toplamıdır; tanımlar common/licensing/usage-sql.ts.
+   * - Sistem sahibi (oturumdaki kullanıcı ya da verilen `actorId`, role=owner) muaftır. Yerel sunucuda (replika) denetlenmez: işlem merkeze
+   *   yeniden oynatılırken merkez denetler; reddedilen işlem giden kutusunda "reddedildi" olarak KALIR (kaybolmaz),
+   *   limit yükselince/yer açılınca yeniden denenebilir (docs/SYNC.md).
+   * - Mevcut veri asla silinmez/kilitlenmez; limit zaten aşılmışsa yalnız yeni ekleme reddedilir.
+   */
+  async assertCanAdd(shopId: string, kind: UsageKind, count = 1, m?: EntityManager, actorId?: string): Promise<void> {
+    if (this.replica || !Number.isFinite(count) || count <= 0) return;
+    const q: Q = m ?? this.dataSource;
+    if (await this.actorIsOwner(q, actorId)) return;
+    const root = await this.rootOf(shopId, q);
+    if (!root) return;
+    if (m) await this.lockRoot(m, root.id);
+    const key = USAGE_KIND_KEY[kind];
+    const [limits, usage] = await Promise.all([this.limitsOf(root, q), this.usageOf(root.id, [key], q)]);
+    if (!canAdd(limits[key], usage[key], count)) {
+      throw new UsageLimitException(kind, limits[key]!, usage[key], count);
+    }
+  }
+
+  /** İşlemi yapan kullanıcı sistem sahibi mi? (muaf) Bağlamda kullanıcı yoksa (görev/sistem) değil. */
+  private async actorIsOwner(q: Q, actorId?: string): Promise<boolean> {
+    const userId = actorId ?? ShopContext.current()?.userId;
+    if (!userId || !ShopContext.isUuid(userId)) return false;
+    const rows: { role: string }[] = await q.query(`SELECT role FROM users WHERE id = $1`, [userId]);
+    return rows[0]?.role === 'owner';
   }
 
   /**
@@ -221,7 +326,7 @@ export class LimitsService {
     for (const r of roots) {
       const root = await this.rootOf(r.root_id, q);
       if (!root) continue;
-      const [limits, usage] = await Promise.all([this.limitsOf(root, q), this.usage(root.id, q)]);
+      const [limits, usage] = await Promise.all([this.limitsOf(root, q), this.usageOf(root.id, ['devices'], q)]);
       out.push({ rootId: root.id, rootName: root.name, limit: limits.devices, used: usage.devices, isAdmin: r.is_admin });
     }
     return out;

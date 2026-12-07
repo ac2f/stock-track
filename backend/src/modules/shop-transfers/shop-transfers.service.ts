@@ -1,3 +1,4 @@
+import { LimitsService } from '../licensing/limits.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -271,6 +272,7 @@ export class ShopTransfersService {
     private readonly partners: PartnerGrantsService,
     private readonly stockShares: StockSharesService,
     configService: ConfigService,
+    private readonly limits: LimitsService,
   ) {
     this.defaultCurrency =
       configService.get<string>('business.defaultCurrency') ?? 'TRY';
@@ -488,7 +490,7 @@ export class ShopTransfersService {
     // cari önceden kaydedilmiş olmalıdır.
     const lines = await inFrom(() => this.buildLines(a.items));
     const catalog = await inFrom(() => this.sourceCatalog(lines));
-    const buyer = await inFrom(() => this.linkedCustomer(toShopId, a.toName));
+    const buyer = await inFrom(() => this.linkedCustomer(toShopId, a.toName, a.sellerActorId));
     const { supplier, templateIds } = await ShopContext.forShop(toShopId, async () => {
       const templateIds = new Map<string, string>();
       for (const [plateId, item] of catalog) {
@@ -1106,19 +1108,23 @@ export class ShopTransfersService {
   }
 
   /** Seçili dükkânda, verilen dükkânı temsil eden cari (yoksa açılır). */
-  private async linkedCustomer(shopId: string, name: string): Promise<Customer> {
+  private async linkedCustomer(shopId: string, name: string, actorId?: string): Promise<Customer> {
     const found = await this.customersRepo.findOne({ where: { linkedShopId: shopId } });
     if (found) return found;
-    return this.customersRepo.save(
-      this.customersRepo.create({
-        name,
-        companyName: `${name} (dükkân)`,
-        linkedShopId: shopId,
-        openingBalance: 0,
-        currentBalance: 0,
-        isActive: true,
-      }),
-    );
+    // Bu da bir cari kaydıdır: cari limiti uygulanır (kilit + sayım + ekleme aynı işlemde).
+    return this.dataSource.transaction(async (manager) => {
+      await this.limits.assertCanAdd(ShopContext.requireShopId(), 'customer', 1, manager, actorId);
+      return manager.save(
+        manager.create(Customer, {
+          name,
+          companyName: `${name} (dükkân)`,
+          linkedShopId: shopId,
+          openingBalance: 0,
+          currentBalance: 0,
+          isActive: true,
+        }),
+      );
+    });
   }
 
   /** Seçili dükkânda, verilen dükkânı temsil eden tedarikçi (yoksa açılır). */
@@ -1167,6 +1173,8 @@ export class ShopTransfersService {
       const amounts = line.area ? splitAmount(line.lineTotal, line.quantity) : [line.lineTotal];
       // Alan dükkân kendi stok kodunu alır (satıcınınki kopyalanmaz, sızmaz): parça başına
       // tek sorgu yerine kalemin tüm parçaları TEK sayaç güncellemesiyle.
+      // Stok kalemi limiti (alan dükkânın hakkı; ana dükkân kilitlenir, sayım bu işlemde).
+      await this.limits.assertCanAdd(ShopContext.requireShopId(), 'stock', amounts.length, manager, opts.actorId);
       const skus = await allocatePlateSkus(manager, ShopContext.requireShopId(), template?.category?.code, amounts.length);
       for (const [pieceIdx, amount] of amounts.entries()) {
         const qty = line.area ? 1 : line.quantity;

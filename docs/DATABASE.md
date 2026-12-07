@@ -619,3 +619,11 @@ Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş)
 | `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş) |
 
 Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "Aşamasız" sütununda görünür.
+
+## v16 Genişletme (panelden lisans yönetimi, kullanım limitleri)
+
+Şema `DB_SYNCHRONIZE` ile eklenir; yeni kolonlar varsayılanlıdır.
+
+- `plans`: `max_stock_items` (öntanımlı 50), `max_pending_quotes` (2), `max_customers` (50); `null` = sınırsız. `shops.limits` jsonb artık `stockItems`, `pendingQuotes`, `customers` anahtarlarını da taşıyabilir (işletmeye özel değer).
+- `issued_licenses` (yeni; dükkâna bağlı DEĞİL, yalnız sistem sahibi): `kind` (`business|installation`), `license_code` (sürümler arası sabit) + `version` (tekil çift), `previous_id`, `status` (`active|superseded|revoked`), `shop_id` (hedef ana işletme; kurulum lisansında boş), `licensee`, `plan_key`, `limits` jsonb, `features` jsonb, `max_businesses`, `expires_at` (date), `license_key` (imzalı STB1/STL1 metni; **özel anahtar yok**), `note`, `issued_by_id/name`, `revoked_at/by/reason`. Kısmi tekil indeks: işletme başına tek `active` işletme lisansı. Eşitleme günlüğüne yazılmaz (`NO_CAPTURE_TABLES`); önbellek grubu `platform`.
+- Kullanım sayımı ham sorgudur (tanım: `common/licensing/usage-sql.ts`): `material_plates` (silinmemiş, `is_active`), `quotes` (taslak/gönderilmiş ve `valid_until` geçmemiş), `customers` (silinmemiş, `is_active`, `anonymized_at` boş).

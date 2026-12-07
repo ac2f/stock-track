@@ -18,6 +18,7 @@ import {
   PaginatedResult,
 } from '../../../common/dto/paginated-result';
 import { ShopAccessService } from '../../shops/shop-access.service';
+import { LimitsService } from '../../licensing/limits.service';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { Payment } from '../entities/payment.entity';
@@ -76,6 +77,7 @@ export class CustomersService {
     private readonly paymentsService: PaymentsService,
     private readonly dataSource: DataSource,
     @Optional() private readonly access?: ShopAccessService,
+    @Optional() private readonly limits?: LimitsService,
   ) {}
 
   /** Gelişmiş mali özellikler kapalıyken kredi limiti alanı yok sayılır (docs/MALI.md). */
@@ -89,6 +91,8 @@ export class CustomersService {
    */
   async create(dto: CreateCustomerDto): Promise<Customer> {
     return this.dataSource.transaction(async (manager) => {
+      // Cari müşteri limiti (ana dükkân kilitlenir, sayım bu işlemde).
+      await this.limits?.assertCanAdd(ShopContext.requireShopId(), 'customer', 1, manager);
       const customer = manager.create(Customer, {
         name: dto.name,
         companyName: dto.companyName,

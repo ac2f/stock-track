@@ -71,7 +71,7 @@ function PlanCard({ plan }: { plan: PlanView }) {
         </div>
       </div>
       <p className="text-sm">
-        Şube <b>{show(plan.limits.branches)}</b> · Çalışan <b>{show(plan.limits.employees)}</b> · Cihaz <b>{show(plan.limits.devices)}</b>
+        Şube <b>{show(plan.limits.branches)}</b> · Çalışan <b>{show(plan.limits.employees)}</b> · Cihaz <b>{show(plan.limits.devices)}</b> · Stok <b>{show(plan.limits.stockItems)}</b> · Bekleyen teklif <b>{show(plan.limits.pendingQuotes)}</b> · Cari <b>{show(plan.limits.customers)}</b>
         {plan.durationDays ? ` · süre ${plan.durationDays} gün` : ''}
       </p>
       <p className="text-xs text-slate-500">
@@ -105,6 +105,9 @@ function PlanForm({ plan, onDone }: { plan?: PlanView; onDone: () => void }) {
   const [branches, setBranches] = useState(plan ? show(plan.limits.branches) : '1');
   const [employees, setEmployees] = useState(plan ? show(plan.limits.employees) : '1');
   const [devices, setDevices] = useState(plan ? show(plan.limits.devices) : '2');
+  const [stockItems, setStockItems] = useState(plan ? show(plan.limits.stockItems) : '50');
+  const [pendingQuotes, setPendingQuotes] = useState(plan ? show(plan.limits.pendingQuotes) : '2');
+  const [customers, setCustomers] = useState(plan ? show(plan.limits.customers) : '50');
   const [duration, setDuration] = useState(plan?.durationDays ? String(plan.durationDays) : '');
   const [price, setPrice] = useState(plan?.priceText ?? '');
   const [features, setFeatures] = useState<Record<string, boolean>>(
@@ -115,13 +118,19 @@ function PlanForm({ plan, onDone }: { plan?: PlanView; onDone: () => void }) {
       const b = parseLimit(branches);
       const e = parseLimit(employees);
       const d = parseLimit(devices);
-      if (b === undefined || e === undefined || d === undefined) throw new Error('Limitler boş (sınırsız), ∞ ya da 0 veya büyük tam sayı olmalı.');
+      const st = parseLimit(stockItems);
+      const pq = parseLimit(pendingQuotes);
+      const cu = parseLimit(customers);
+      if ([b, e, d, st, pq, cu].some((x) => x === undefined)) throw new Error('Limitler boş (sınırsız), ∞ ya da 0 veya büyük tam sayı olmalı.');
       const input: PlanInput = {
         name: name.trim(),
         description: description.trim() || null,
         maxBranches: b,
         maxEmployees: e,
         maxDevices: d,
+        maxStockItems: st,
+        maxPendingQuotes: pq,
+        maxCustomers: cu,
         features,
         durationDays: duration.trim() ? Number(duration) : null,
         priceText: price.trim() || null,
@@ -166,6 +175,18 @@ function PlanForm({ plan, onDone }: { plan?: PlanView; onDone: () => void }) {
           <input className="input" value={devices} onChange={(e) => setDevices(e.target.value)} />
         </label>
         <label className="block">
+          <span className="label">Stok kalemi limiti (aktif)</span>
+          <input className="input" value={stockItems} onChange={(e) => setStockItems(e.target.value)} />
+        </label>
+        <label className="block">
+          <span className="label">Bekleyen teklif limiti</span>
+          <input className="input" value={pendingQuotes} onChange={(e) => setPendingQuotes(e.target.value)} />
+        </label>
+        <label className="block">
+          <span className="label">Cari müşteri limiti (aktif)</span>
+          <input className="input" value={customers} onChange={(e) => setCustomers(e.target.value)} />
+        </label>
+        <label className="block">
           <span className="label">Atanınca kiralama süresi (gün; boş = değiştirme)</span>
           <input className="input" type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
         </label>
@@ -183,7 +204,7 @@ function PlanForm({ plan, onDone }: { plan?: PlanView; onDone: () => void }) {
           </label>
         ))}
       </fieldset>
-      <p className="text-xs text-slate-500">Önizleme: Şube {usageText(0, parseLimit(branches) ?? null)} · Çalışan {usageText(0, parseLimit(employees) ?? null)} · Cihaz {usageText(0, parseLimit(devices) ?? null)}</p>
+      <p className="text-xs text-slate-500">Önizleme: Şube {usageText(0, parseLimit(branches) ?? null)} · Çalışan {usageText(0, parseLimit(employees) ?? null)} · Cihaz {usageText(0, parseLimit(devices) ?? null)} · Stok {usageText(0, parseLimit(stockItems) ?? null)} · Bekleyen teklif {usageText(0, parseLimit(pendingQuotes) ?? null)} · Cari {usageText(0, parseLimit(customers) ?? null)}</p>
       <div className="flex gap-2">
         <button className="btn-primary" disabled={save.isPending || !name.trim() || (!plan && !key.trim())} onClick={() => save.mutate()}>
           {save.isPending && <Spinner />} Kaydet

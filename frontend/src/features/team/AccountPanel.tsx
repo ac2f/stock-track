@@ -71,7 +71,7 @@ export function AccountPanel({ shopId }: { shopId: string }) {
 
   const a = account.data;
   if (!a) return null;
-  const keys: LimitKey[] = ['employees', 'devices', 'branches'];
+  const keys: LimitKey[] = ['stockItems', 'pendingQuotes', 'customers', 'employees', 'devices', 'branches'];
   const branchFull = a.remaining.branches === 0;
   return (
     <section className="card space-y-3" aria-label="Haklar ve cihazlar">
@@ -83,12 +83,14 @@ export function AccountPanel({ shopId }: { shopId: string }) {
           {a.isBranch ? ` · ana işletme: ${a.rootName}` : ''}
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {keys.map((k) => (
           <RightsCell key={k} k={k} used={a.usage[k]} limit={a.limits[k]} remaining={a.remaining[k]} over={a.over.includes(k)} />
         ))}
       </div>
       <p className="text-xs text-slate-500">
+        Stok: aktif stok kalemi; bekleyen teklif: taslak/gönderilmiş ve süresi geçmemiş teklif; cari: aktif (pasif ve anonimleştirilmemiş) müşteri.
+        Dolunca yalnız YENİ ekleme engellenir, var olan kayıtlarınız silinmez ya da kilitlenmez.
         Çalışan hakkı yönetici hariç etkin hesapları sayar. Cihaz hakkı işletmenin bütün kullanıcılarının aynı anda açık oturumlarını sayar;
         dolunca yeni giriş için bir cihazın oturumu kapatılır.
         {a.over.length > 0 && ' Kullanımınız limitin üstünde: var olan kayıtlar silinmez, yalnız yeni ekleme yapılamaz.'}

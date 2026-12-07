@@ -80,9 +80,22 @@ export class PlansService implements OnModuleInit {
     ];
     for (const p of wanted) {
       const rows: unknown[] = await this.dataSource.query(
-        `INSERT INTO plans (key, name, description, max_branches, max_employees, max_devices, duration_days, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (key) DO NOTHING RETURNING id`,
-        [p.key, p.name, p.description, DEFAULT_LIMITS.branches, DEFAULT_LIMITS.employees, DEFAULT_LIMITS.devices, p.durationDays, p.sortOrder],
+        `INSERT INTO plans (key, name, description, max_branches, max_employees, max_devices, max_stock_items,
+                            max_pending_quotes, max_customers, duration_days, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (key) DO NOTHING RETURNING id`,
+        [
+          p.key,
+          p.name,
+          p.description,
+          DEFAULT_LIMITS.branches,
+          DEFAULT_LIMITS.employees,
+          DEFAULT_LIMITS.devices,
+          DEFAULT_LIMITS.stockItems,
+          DEFAULT_LIMITS.pendingQuotes,
+          DEFAULT_LIMITS.customers,
+          p.durationDays,
+          p.sortOrder,
+        ],
       );
       added += rows.length;
     }
@@ -115,6 +128,9 @@ export class PlansService implements OnModuleInit {
       maxBranches: dto.maxBranches === undefined ? DEFAULT_LIMITS.branches : dto.maxBranches,
       maxEmployees: dto.maxEmployees === undefined ? DEFAULT_LIMITS.employees : dto.maxEmployees,
       maxDevices: dto.maxDevices === undefined ? DEFAULT_LIMITS.devices : dto.maxDevices,
+      maxStockItems: dto.maxStockItems === undefined ? DEFAULT_LIMITS.stockItems : dto.maxStockItems,
+      maxPendingQuotes: dto.maxPendingQuotes === undefined ? DEFAULT_LIMITS.pendingQuotes : dto.maxPendingQuotes,
+      maxCustomers: dto.maxCustomers === undefined ? DEFAULT_LIMITS.customers : dto.maxCustomers,
       features: mergeFeatures({}, dto.features ?? {}),
       durationDays: dto.durationDays ?? null,
       priceText: dto.priceText?.trim() || null,
@@ -132,6 +148,9 @@ export class PlansService implements OnModuleInit {
     if (dto.maxBranches !== undefined) p.maxBranches = dto.maxBranches;
     if (dto.maxEmployees !== undefined) p.maxEmployees = dto.maxEmployees;
     if (dto.maxDevices !== undefined) p.maxDevices = dto.maxDevices;
+    if (dto.maxStockItems !== undefined) p.maxStockItems = dto.maxStockItems;
+    if (dto.maxPendingQuotes !== undefined) p.maxPendingQuotes = dto.maxPendingQuotes;
+    if (dto.maxCustomers !== undefined) p.maxCustomers = dto.maxCustomers;
     if (dto.features !== undefined) p.features = mergeFeatures(p.features, dto.features);
     if (dto.durationDays !== undefined) p.durationDays = dto.durationDays;
     if (dto.priceText !== undefined) p.priceText = dto.priceText?.trim() || null;
@@ -163,7 +182,14 @@ export class PlansService implements OnModuleInit {
       key: p.key,
       name: p.name,
       description: p.description ?? null,
-      limits: { branches: p.maxBranches, employees: p.maxEmployees, devices: p.maxDevices },
+      limits: {
+        branches: p.maxBranches,
+        employees: p.maxEmployees,
+        devices: p.maxDevices,
+        stockItems: p.maxStockItems,
+        pendingQuotes: p.maxPendingQuotes,
+        customers: p.maxCustomers,
+      },
       features: resolveFeatures(p.features),
       durationDays: p.durationDays ?? null,
       priceText: p.priceText ?? null,

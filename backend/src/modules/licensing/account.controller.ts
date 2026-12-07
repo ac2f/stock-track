@@ -24,6 +24,12 @@ export class AccountController {
     return this.account.accountOf(user, shopId);
   }
 
+  /** Ekleme ekranlarındaki "hak kaldı / limit doldu" açıklaması için (her üye). */
+  @Get('usage')
+  usage(@CurrentUser() user: AuthenticatedUser, @Param('shopId', ParseUUIDPipe) shopId: string) {
+    return this.account.usageOf(user, shopId);
+  }
+
   @Post('branches')
   createBranch(
     @CurrentUser() user: AuthenticatedUser,

@@ -12,7 +12,7 @@ import {
 
 describe('işletme limitleri', () => {
   it('öntanımlılar: 1 şube, 1 çalışan, 2 cihaz', () => {
-    expect(DEFAULT_LIMITS).toEqual({ branches: 1, employees: 1, devices: 2 });
+    expect(DEFAULT_LIMITS).toEqual({ branches: 1, employees: 1, devices: 2, stockItems: 50, pendingQuotes: 2, customers: 50 });
   });
 
   it('sınırda eklenebilir, bir fazlası eklenemez', () => {
@@ -33,14 +33,18 @@ describe('işletme limitleri', () => {
     expect(isOver(1, 2)).toBe(true);
     expect(isOver(1, 1)).toBe(false);
     expect(isOver(null, 100)).toBe(false);
-    const s = summarize({ branches: 1, employees: 1, devices: 2 }, { branches: 0, employees: 3, devices: 2 });
+    const s = summarize(
+      { ...DEFAULT_LIMITS, branches: 1, employees: 1, devices: 2 },
+      { branches: 0, employees: 3, devices: 2, stockItems: 12, pendingQuotes: 1, customers: 30 },
+    );
     expect(s.over).toEqual(['employees']);
-    expect(s.remaining).toEqual({ branches: 1, employees: 0, devices: 0 });
+    expect(s.remaining).toEqual({ branches: 1, employees: 0, devices: 0, stockItems: 38, pendingQuotes: 1, customers: 20 });
   });
 
   it('öncelik: işletmeye özel > paket > varsayılan; null sınırsızdır', () => {
     expect(resolveLimits(null, {})).toEqual(DEFAULT_LIMITS);
     expect(resolveLimits({ branches: 5, employees: null, devices: 9 }, { devices: 3 })).toEqual({
+      ...DEFAULT_LIMITS,
       branches: 5,
       employees: null,
       devices: 3,
@@ -63,5 +67,23 @@ describe('işletme limitleri', () => {
     expect(limitReachedMessage('employees', 1, 1)).toContain('1/1');
     expect(limitReachedMessage('devices', 2, 2)).toContain('cihaz');
     expect(limitReachedMessage('branches', 1, 1)).toContain('Şube');
+  });
+
+  it('kullanım limitleri: varsayılanlar 50/2/50 ve ileti kayıt sayısını anlatır', () => {
+    expect(DEFAULT_LIMITS.stockItems).toBe(50);
+    expect(DEFAULT_LIMITS.pendingQuotes).toBe(2);
+    expect(DEFAULT_LIMITS.customers).toBe(50);
+    expect(limitReachedMessage('stockItems', 50, 48, 5)).toContain('48/50');
+    expect(limitReachedMessage('stockItems', 50, 48, 5)).toContain('5 kayıt');
+    expect(limitReachedMessage('pendingQuotes', 2, 2)).toContain('Bekleyen teklif');
+    expect(limitReachedMessage('customers', 50, 50)).toContain('cari');
+  });
+
+  it('yeni limit anahtarları işletmeye özel değer olarak okunur/yamalanır', () => {
+    expect(readOverride({ stockItems: 200, pendingQuotes: null, customers: 'x' })).toEqual({
+      stockItems: 200,
+      pendingQuotes: null,
+    });
+    expect(mergeOverride({ stockItems: 200 }, { stockItems: 'plan', customers: 80 })).toEqual({ customers: 80 });
   });
 });

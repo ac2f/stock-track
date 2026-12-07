@@ -30,6 +30,8 @@ export const NO_CAPTURE_TABLES = new Set([
   // Kimlik güvenliği: sıfırlama/doğrulama belirteçleri (özet) ve 2FA gizli anahtarları merkezde kalır (docs/GUVENLIK.md).
   'auth_tokens',
   'user_security',
+  // Panelden üretilen lisans kayıtları (imzalı anahtarlar): yalnız merkezde, sistem sahibi yönetir.
+  'issued_licenses',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).

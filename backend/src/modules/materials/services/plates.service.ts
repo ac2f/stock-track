@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { EventEmitter2 } from "@nestjs/event-emitter";
@@ -39,6 +40,7 @@ import { TransferOwnershipDto } from "../dto/transfer-ownership.dto";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { foldTr, sqlFold } from "../../../common/utils/search.util";
 import { allocatePlateSkus } from "../plate-sku.util";
+import { LimitsService } from "../../licensing/limits.service";
 
 @Injectable()
 export class PlatesService {
@@ -59,6 +61,7 @@ export class PlatesService {
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
     configService: ConfigService,
+    @Optional() private readonly limits?: LimitsService,
   ) {
     this.defaultWarehouseCode =
       configService.get<string>("business.defaultWarehouseCode") ?? "MERKEZ";
@@ -177,6 +180,8 @@ export class PlatesService {
     // `outer`: çağıranın transaction'ı (ör. satın alma) — kayıtlar onunla birlikte
     // yazılır ya da geri alınır.
     const run = async (manager: EntityManager) => {
+      // Stok kalemi limiti: ana dükkân kilitlenir, sayım bu işlemde yapılır (tabakada her tabaka bir kalem).
+      await this.limits?.assertCanAdd(ShopContext.requireShopId(), "stock", sheets, manager);
       let warehouseId: string | null = null;
       const ids: string[] = [];
       // Stok kodu tabaka başına benzersizdir. Elle verilmediyse hepsi TEK sayaç güncellemesiyle

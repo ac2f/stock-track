@@ -1,3 +1,4 @@
+import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUrlState } from '../../hooks/useUrlState';
@@ -465,6 +466,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   return (
     <div ref={rootRef} className="card space-y-3">
       <h2 className="font-semibold">Yeni stok kalemi</h2>
+      <UsageLimitNotice kind="stock" />
       {createMut.error && (
         <p className="text-sm text-red-600">
           {errMessage(createMut.error, 'Stok kalemi oluşturulamadı.')}

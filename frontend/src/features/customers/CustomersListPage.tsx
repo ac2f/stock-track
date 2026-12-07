@@ -1,3 +1,4 @@
+import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
@@ -135,6 +136,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
           Yalnızca ad zorunlu; diğer bilgiler sonradan "Düzenle" ile eklenebilir.
         </p>
       </div>
+      <UsageLimitNotice kind="customer" />
       {createMut.error && (
         <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">
           {(createMut.error as { response?: { data?: { message?: string } } })

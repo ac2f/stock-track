@@ -1,3 +1,5 @@
+import { ShopContext } from '../../../common/shop/shop-context';
+import { LimitsService } from '../../licensing/limits.service';
 import { refreshTemplateNames } from '../template-names';
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -58,6 +60,7 @@ export class PlateIntakeService {
     private readonly thicknesses: MaterialThicknessesService,
     private readonly plates: PlatesService,
     private readonly approval: CatalogApprovalGate,
+    private readonly limits: LimitsService,
   ) {}
 
   async createBatch(dto: BatchCreatePlatesDto): Promise<BatchCreateResult> {
@@ -93,6 +96,15 @@ export class PlateIntakeService {
         });
       }
     }
+
+    // Stok limiti ÖN kontrolü (kilitsiz, alt sınır tahmini): kalemler tek tek ayrı işlemlerde yazıldığından limit
+    // ortada dolarsa yarım giriş kalmasın diye aşırı toplu giriş hiçbir şey yazılmadan reddedilir. Kesin ve
+    // eşzamanlılığa dayanıklı kontrol her kalem yazılırken PlatesService.createSheets içindedir.
+    await this.limits.assertCanAdd(
+      ShopContext.requireShopId(),
+      'stock',
+      dto.items.reduce((n, it) => n + Math.max(1, Math.floor(it.copies ?? 1)), 0),
+    );
 
     for (const item of dto.items) {
       const templateId = (await this.resolveTemplate(item, autoCreated))!;

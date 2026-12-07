@@ -64,11 +64,11 @@ export function payloadProblem(p: unknown): string | null {
 }
 
 /** Lisans üretir (yalnız lisans aracı ve testler; sunucu ÜRETMEZ). */
-export function signLicense(payload: LicensePayload, privateKeyPem: string): string {
+export function signLicense(payload: LicensePayload, privateKey: string | KeyObject): string {
   const problem = payloadProblem(payload);
   if (problem) throw new Error(problem);
   const body = `${LICENSE_PREFIX}.${b64u(Buffer.from(JSON.stringify(payload), 'utf8'))}`;
-  const sig = sign(null, Buffer.from(body, 'utf8'), createPrivateKey(privateKeyPem));
+  const sig = sign(null, Buffer.from(body, 'utf8'), typeof privateKey === 'string' ? createPrivateKey(privateKey) : privateKey);
   return `${body}.${b64u(sig)}`;
 }
 

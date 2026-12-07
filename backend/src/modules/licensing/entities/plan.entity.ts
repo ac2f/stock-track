@@ -31,6 +31,18 @@ export class Plan extends BaseEntity {
   @Column({ name: 'max_devices', type: 'int', nullable: true, default: 2 })
   maxDevices: number | null;
 
+  /** Aktif stok kalemi (material_plates) sayısı; null = sınırsız. Dolunca yalnız yeni ekleme engellenir. */
+  @Column({ name: 'max_stock_items', type: 'int', nullable: true, default: 50 })
+  maxStockItems: number | null;
+
+  /** Aynı anda bekleyen (taslak/gönderilmiş, süresi geçmemiş) teklif; null = sınırsız. */
+  @Column({ name: 'max_pending_quotes', type: 'int', nullable: true, default: 2 })
+  maxPendingQuotes: number | null;
+
+  /** Aktif cari müşteri sayısı; null = sınırsız. */
+  @Column({ name: 'max_customers', type: 'int', nullable: true, default: 50 })
+  maxCustomers: number | null;
+
   /** Pakette açık/kapalı özellikler (corel, network, directory, trade); yazılmayan varsayılanına düşer. */
   @Column({ type: 'jsonb', default: () => "'{}'" })
   features: Partial<Record<string, boolean>>;

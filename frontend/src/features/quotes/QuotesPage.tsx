@@ -1,3 +1,4 @@
+import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
 import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
@@ -2275,6 +2276,7 @@ function NewQuoteForm({
   useLeaveGuard(rootRef);
   return (
     <div ref={rootRef} className="card space-y-4">
+      {!editQuote && <UsageLimitNotice kind="quote" />}
       {/* Form başlığı: ne yapıldığı + canlı özet (kalem sayısı, tahmini toplam) */}
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="min-w-0">

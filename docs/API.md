@@ -1275,3 +1275,23 @@ Müşteri paneli (`CustomerPanelController`, yalnız müşteri hesabı): `GET /c
 
 Portal (herkese açık, jetonlu): `GET /portal/:token/proofs`, `GET /portal/:token/proofs/:id/file`, `POST /portal/:token/proofs/:id/approve|revision`
 (IP başına dakikada 20), `GET /portal/:token/files`, `GET /portal/:token/files/:id`. `/portal/:token/documents` işlerine `stage` eklendi.
+
+### Lisans yönetimi ve kullanım limitleri (eklemeli)
+
+Hepsi **yalnız sistem sahibi**, yalnız merkezde (`@Roles(OWNER) @NoShop @PrimaryOnly`); diğer herkes 401/403. Ayrıntı: [LISANSLAMA.md](LISANSLAMA.md#panelden-lisans-yonetimi).
+
+| Yöntem | Yol | Açıklama |
+|--------|-----|----------|
+| GET | `/platform/licenses/signer` | `{ configured, reason, publicKeyPem, trustedByServer }` (özel anahtar ASLA dönmez) |
+| GET | `/platform/licenses` | Liste (anahtarsız). Sorgu: `status` (öntanımlı `active`; `all/superseded/revoked`), `shopId`, `kind`, `expiringInDays`, `expired`, `q`, `limit` |
+| GET | `/platform/licenses/expiring?days=30` | Süresi bitmek üzere/dolmuş işletmeler (+limit, kullanım, etkin lisans) |
+| GET | `/platform/licenses/:id` | `{ license (anahtar dahil), history[] }` |
+| POST | `/platform/licenses` | `{ shopId, expiresAt, planKey?, limits?, features?, note? }` işletme lisansı oluşturur ve işletmenin limit/bitiş/özelliklerini günceller. İmzalama anahtarı yoksa 409 `SIGNING_KEY_MISSING`; işletmenin geçerli lisansı varsa 409 |
+| PATCH | `/platform/licenses/:id` | `{ expiresAt \| extendDays, planKey?, limits?, features?, note? }` yeni sürüm (eski sürüm iptal); eski/iptal sürüm 409 |
+| POST | `/platform/licenses/:id/revoke` | `{ reason?, resetLimits? }` iptal |
+| POST | `/platform/licenses/installation` | `{ licensee, maxBusinesses\|null, expiresAt\|null, features\|null, apply?, note? }` kurulum lisansı (STL1) |
+| GET | `/shops/:id/usage` | İşletmenin HER üyesi: `{ stockItems, pendingQuotes, customers }` → `{ limit, used, remaining }` (ekleme ekranı bildirimi) |
+
+`GET /platform/limits`, `PATCH /platform/businesses/:id/limits` ve paket uçları artık altı limit anahtarını (`branches, employees, devices, stockItems, pendingQuotes, customers`; paketlerde `maxStockItems, maxPendingQuotes, maxCustomers`) taşır.
+
+Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** (stok kalemi: `POST /plates`, `/plates/batch`, alış, teklif kabulü, işletmeler arası alım), **`CUSTOMER_LIMIT`** (`POST /customers`, talepten çevirme) ya da **`QUOTE_LIMIT`** (`POST /quotes`); gövdede Türkçe `message` ve `details: { key, limit, used, add }`.
