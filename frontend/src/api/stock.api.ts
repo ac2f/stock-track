@@ -203,7 +203,10 @@ export type SetupStepKey = 'business' | 'catalog' | 'stock' | 'team';
 
 export interface SetupState {
   status: 'pending' | 'completed' | 'dismissed';
+  /** Sunucunun kuralı (yönetici + hesap 14 günden yeni + bekliyor + bir daha gösterme yok). Arayüz aynı kuralı setup-rule.ts'te de uygular. */
   suggested: boolean;
+  neverShow: boolean;
+  shopCreatedAt: string | null;
   steps: { key: SetupStepKey; done: boolean; skipped: boolean }[];
   counts: { plates: number; customers: number };
 }
@@ -218,13 +221,13 @@ export async function markSetupStep(step: SetupStepKey, action: 'done' | 'skip')
   return data;
 }
 
-export async function finishSetup(): Promise<SetupState> {
-  const { data } = await api.post<SetupState>('/shop-setup/finish');
+export async function finishSetup(never = false): Promise<SetupState> {
+  const { data } = await api.post<SetupState>('/shop-setup/finish', { never });
   return data;
 }
 
-export async function dismissSetup(): Promise<SetupState> {
-  const { data } = await api.post<SetupState>('/shop-setup/dismiss');
+export async function dismissSetup(never = false): Promise<SetupState> {
+  const { data } = await api.post<SetupState>('/shop-setup/dismiss', { never });
   return data;
 }
 

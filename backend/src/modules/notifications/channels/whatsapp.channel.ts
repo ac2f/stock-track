@@ -7,6 +7,7 @@ import {
   OutboundMessage,
 } from './notification-channel.interface';
 import { isReplicaRole, REPLICA_SILENT_MESSAGE } from '../../sync/sync-role';
+import { WhatsappCreds } from './whatsapp-cloud';
 
 /**
  * WhatsApp kanalı (Meta Cloud API). Telegram kanalıyla aynı port; tek fark
@@ -35,6 +36,18 @@ export class WhatsappChannel implements NotificationChannelPort {
 
   isEnabled(): boolean {
     return !!this.token && !!this.phoneNumberId;
+  }
+
+  /**
+   * Sistemin genel Cloud API kimliği (ortam değişkenleri); tanımlı değilse null. İşletmenin kendi numarası yoksa
+   * müşteri bildirimleri bununla gider (iç bildirim kanalı da aynı kimliği kullanır).
+   */
+  systemCreds(): WhatsappCreds | null {
+    return this.isEnabled() ? { token: this.token, phoneNumberId: this.phoneNumberId, apiVersion: this.apiVersion } : null;
+  }
+
+  get version(): string {
+    return this.apiVersion;
   }
 
   async send(message: OutboundMessage): Promise<ChannelResult> {

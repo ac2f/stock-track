@@ -104,14 +104,14 @@ describe('QuotesService geriye dönük giriş', () => {
       const t = build();
       const out = await t.finalize({ id: 'q1' }, { finalize: 'complete' }, 'u1');
       expect(t.update).toHaveBeenCalledWith('q1', { status: QuoteStatus.ACCEPTED });
-      expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: true });
+      expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: true, quiet: true });
       expect(out.conversion).toEqual({ saleId: 'sale1', processingJobIds: ['j1', 'j2'], completed: true });
     });
 
     it('convert: işler kuyrukta kalır', async () => {
       const t = build();
       const out = await t.finalize({ id: 'q1' }, { finalize: 'convert' }, 'u1');
-      expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: false });
+      expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: false, quiet: true });
       expect((out.conversion as { completed: boolean }).completed).toBe(false);
     });
   });

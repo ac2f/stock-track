@@ -644,3 +644,11 @@ Hepsi dükkâna bağlıdır ve eşitlenir. Boot geçişi: `backfillStockOpening`
 `subscription_reminders`: gönderilmiş hatırlatmaların kaydı. `key` TEKİL (`<işletme>:<d14|d7|d1|expired>:<bitiş tarihi>` ya da
 `owner:digest:<gün>`), `shop_id` (özetlerde boş), `kind`, `subscription_until`, `mails_sent`. Bitiş tarihi anahtarda olduğundan
 süre uzatılınca yeni dönemin hatırlatmaları yeniden başlar. Dükkâna bağlı (`ShopScopedEntity`) değildir: zamanlayıcı tüm işletmeleri gezer.
+
+## Müşteri bildirimleri
+- `customer_notice_settings` (shop_id, type, channel, enabled, subject, body; tekil: shop+type+channel, `deleted_at IS NULL`).
+- `customer_notice_log` (shop_id, customer_id, type, channel, status pending|retry|sent|failed|skipped, skip_reason, recipient_masked, attempts, next_attempt_at, idempotency_key, related_type/id, hata ayrıntısı; tekil: shop_id + idempotency_key).
+- `shop_whatsapp_configs` (shop_id tekil, phone_number_id, `token_enc` AES-GCM, `select:false`, token_hint).
+- Yeni sütunlar: `customers.notify_email/notify_whatsapp` (öntanım true), `customers.whatsapp_session_until`, `customer_accounts.notify_email/notify_whatsapp`, `shop_setups.never_show`.
+- Eşitleme kararı: üç tablo `NO_CAPTURE` (yalnız merkez; jeton yerel kopyaya inmez); `customer_notice_log.customer_id` → `customers` PLAIN_REFERENCES (işletme ağı/dükkân referans taramasında yok sayılır); `customer_notice_log` önbellek `IGNORED_TABLES`'ta.
+- Ham `query()` dükkân filtresi uygulamaz; günlük limit sayımı ve kuyruk talebi sorgularında `shop_id` elle yazılır.

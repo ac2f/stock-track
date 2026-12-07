@@ -115,7 +115,7 @@ describe('aşama geçmişi', () => {
       getRepository: (e: { name: string }) =>
         e.name === 'ProcessingJob'
           ? { update: async (_w: unknown, v: Record<string, unknown>) => void updates.push(v) }
-          : { create: (x: Record<string, unknown>) => x, save: async (x: Record<string, unknown>) => void saved.push(x) },
+          : { create: (x: Record<string, unknown>) => x, save: async (x: Record<string, unknown>) => (saved.push(x), { ...x, id: 'h1' }) },
     };
     const qb = { where: () => qb, getOne: async () => job };
     const ds = {

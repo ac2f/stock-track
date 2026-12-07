@@ -101,6 +101,8 @@ export class CustomersService {
         address: dto.address,
         taxNumber: dto.taxNumber,
         paymentTermDays: dto.paymentTermDays ?? null,
+        notifyEmail: dto.notifyEmail ?? true,
+        notifyWhatsapp: dto.notifyWhatsapp ?? true,
         creditLimit: (await this.creditLimitAllowed()) ? (dto.creditLimit ?? null) : null,
         openingBalance: dto.openingBalance ?? 0,
         currentBalance: 0,

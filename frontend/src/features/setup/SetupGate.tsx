@@ -3,12 +3,14 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchSetup } from '../../api/stock.api';
 import { useAuth } from '../../context/AuthContext';
+import { readSetupNever, shouldAutoOpenSetup } from './setup-rule';
 
 const FLAG = 'st_setup_prompted';
 
 /**
- * Yeni işletmenin yöneticisi ilk girişte kurulum sihirbazına yönlendirilir (oturum başına bir kez).
- * Sunucu "bekliyor" demedikçe (eski/dolu işletme, tamamlanmış, ertelenmiş) hiçbir şey yapmaz.
+ * Yeni (14 günden genç) işletmenin yöneticisi girişten sonra kurulum sihirbazına yönlendirilir (oturum başına bir kez).
+ * Kural setup-rule.ts'tedir: eski hesapta, tamamlanmış/ertelenmiş kurulumda, çalışanda ve "bir daha gösterme"
+ * seçilmişse (sunucuda ya da bu cihazda) hiçbir şey yapmaz.
  */
 export function SetupGate() {
   const { shop, isShopAdmin, user } = useAuth();
@@ -21,8 +23,17 @@ export function SetupGate() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+  const open =
+    !!data &&
+    shouldAutoOpenSetup({
+      isShopAdmin,
+      shopCreatedAt: data.shopCreatedAt,
+      status: data.status,
+      neverShowServer: data.neverShow,
+      neverShowLocal: readSetupNever(user?.id, shop?.id),
+    });
   useEffect(() => {
-    if (!data?.suggested || !shop || pathname === '/setup') return;
+    if (!open || !shop || pathname === '/setup') return;
     try {
       const key = `${FLAG}:${shop.id}`;
       if (sessionStorage.getItem(key)) return;
@@ -32,6 +43,6 @@ export function SetupGate() {
       return;
     }
     navigate('/setup');
-  }, [data?.suggested, shop, pathname, navigate]);
+  }, [open, shop, pathname, navigate]);
   return null;
 }

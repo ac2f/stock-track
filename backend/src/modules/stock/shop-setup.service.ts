@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
+import { shouldAutoOpenSetup } from './shop-setup.rule';
 import { SETUP_STEPS, SetupStatus, SetupStep, ShopSetup } from './entities/shop-setup.entity';
 
 /** Yeni sayılan işletme: bu kadar gün içinde açılmış ve henüz stok kalemi/müşterisi yok. */
@@ -9,8 +10,12 @@ export const NEW_SHOP_DAYS = 30;
 
 export interface SetupView {
   status: SetupStatus;
-  /** Sihirbaz şimdi önerilmeli mi (yeni işletme, bekliyor). */
+  /** Sihirbaz girişten sonra kendiliğinden açılmalı mı (yönetici + hesap 14 günden yeni + bekliyor + "bir daha gösterme" yok). */
   suggested: boolean;
+  /** "Bir daha gösterme" seçildi mi. */
+  neverShow: boolean;
+  /** İşletme hesabının açılış zamanı (arayüz kuralı ve gösterim için). */
+  shopCreatedAt: string | null;
   steps: { key: SetupStep; done: boolean; skipped: boolean }[];
   counts: { plates: number; customers: number };
 }
@@ -34,40 +39,44 @@ export class ShopSetupService {
     return { plates: row.plates, customers: row.customers };
   }
 
-  async get(): Promise<SetupView> {
+  async get(isAdmin = false): Promise<SetupView> {
     const shopId = ShopContext.requireShopId();
     const [row, counts] = await Promise.all([
       this.dataSource.manager.findOne(ShopSetup, { where: {} }),
       this.counts(shopId),
     ]);
+    const [shop] = await this.dataSource.query(`SELECT created_at FROM shops WHERE id = $1`, [shopId]);
+    const createdAt: Date | null = shop ? new Date(shop.created_at) : null;
     let status: SetupStatus;
     if (row) status = row.status;
     else {
-      const [shop] = await this.dataSource.query(`SELECT created_at FROM shops WHERE id = $1`, [shopId]);
-      const ageDays = shop ? (Date.now() - new Date(shop.created_at).getTime()) / 86_400_000 : Infinity;
+      const ageDays = createdAt ? (Date.now() - createdAt.getTime()) / 86_400_000 : Infinity;
       status = ageDays <= NEW_SHOP_DAYS && counts.plates === 0 && counts.customers === 0 ? 'pending' : 'completed';
     }
+    const neverShow = row?.neverShow ?? false;
     const done = new Set(row?.doneSteps ?? []);
     const skipped = new Set(row?.skippedSteps ?? []);
     return {
       status,
-      suggested: status === 'pending',
+      suggested: shouldAutoOpenSetup({ isAdmin, shopCreatedAt: createdAt, status, neverShow }),
+      neverShow,
+      shopCreatedAt: createdAt ? createdAt.toISOString() : null,
       steps: SETUP_STEPS.map((key) => ({ key, done: done.has(key), skipped: skipped.has(key) })),
       counts,
     };
   }
 
-  private async upsert(mutate: (s: ShopSetup) => void): Promise<SetupView> {
+  private async upsert(mutate: (s: ShopSetup) => void, isAdmin = true): Promise<SetupView> {
     await this.dataSource.transaction(async (m) => {
       // Aynı işletmede eşzamanlı iki ilk yazma tek satır açsın.
       await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`shop_setup:${ShopContext.requireShopId()}`]);
       const row =
         (await m.findOne(ShopSetup, { where: {} })) ??
-        m.create(ShopSetup, { status: 'pending', doneSteps: [], skippedSteps: [] });
+        m.create(ShopSetup, { status: 'pending', doneSteps: [], skippedSteps: [], neverShow: false });
       mutate(row);
       await m.save(row);
     });
-    return this.get();
+    return this.get(isAdmin);
   }
 
   /** Bir adımı tamamlandı ya da atlandı işaretler. */
@@ -87,19 +96,24 @@ export class ShopSetupService {
     });
   }
 
-  finish(isAdmin: boolean): Promise<SetupView> {
+  finish(isAdmin: boolean, never = false): Promise<SetupView> {
     this.assertAdmin(isAdmin);
     return this.upsert((s) => {
       s.status = 'completed';
       s.finishedAt = ShopContext.now();
+      if (never) s.neverShow = true;
     });
   }
 
-  /** "Şimdilik atla": sihirbaz bir daha kendiliğinden açılmaz; ayarlardan yeniden açılır. */
-  dismiss(isAdmin: boolean): Promise<SetupView> {
+  /**
+   * "Şimdilik kapat": sihirbaz bir daha kendiliğinden açılmaz; ayarlardan yeniden açılır. `never` ("Bir daha gösterme")
+   * bayrağı sunucuda tutulur: başka cihazdan girişte de açılmaz.
+   */
+  dismiss(isAdmin: boolean, never = false): Promise<SetupView> {
     this.assertAdmin(isAdmin);
     return this.upsert((s) => {
       s.status = 'dismissed';
+      if (never) s.neverShow = true;
     });
   }
 
@@ -110,6 +124,7 @@ export class ShopSetupService {
       s.doneSteps = [];
       s.skippedSteps = [];
       s.finishedAt = null;
+      s.neverShow = false;
     });
   }
 

@@ -16,6 +16,7 @@ export type SectionId =
   | 'katalog'
   | 'kilit'
   | 'telegram'
+  | 'musteri-bildirimleri'
   | 'sabah-ozeti'
   | 'yedek'
   | 'bakim'
@@ -33,6 +34,8 @@ export interface SectionMeta {
   keywords: string;
   /** Yalnız sistem sahibine görünür (sayfadaki koşulla aynı). */
   ownerOnly?: boolean;
+  /** Yalnız işletme yöneticisine (ve sistem sahibine) görünür; çalışana hiç görünmez. */
+  adminOnly?: boolean;
   /** Sistem sahibinin işletmeye açtığı özellik gerekir (kapalıysa bölüm hiç görünmez). */
   feature?: ShopFeatureKey;
 }
@@ -117,6 +120,15 @@ export const SECTIONS: SectionMeta[] = [
     keywords: 'bot grup sohbet chat id bildirim test mesaj',
   },
   {
+    id: 'musteri-bildirimleri',
+    icon: '💬',
+    title: 'Müşteri bildirimleri',
+    short: 'Müşteri bildirimi',
+    description: 'Müşterilerinize iş durumunu e-posta ve WhatsApp ile bildirin: hangi olay hangi kanaldan, şablonlar ve gönderim günlüğü.',
+    keywords: 'müşteri bildirim e-posta mail whatsapp wa şablon iş durumu teklif randevu hatırlatma ödeme borç vade vazgeç opt-out smtp meta',
+    adminOnly: true,
+  },
+  {
     id: 'sabah-ozeti',
     icon: '☀️',
     title: 'Sabah özeti',
@@ -159,6 +171,12 @@ export const SECTIONS: SectionMeta[] = [
  * Ayarlar ekranı ve hızlı arama (Ctrl+K) aynı listeyi kullanır; kapalı özelliğin
  * adı hiçbir yerde (bölüm, arama, öneri) görünmez.
  */
-export function visibleSections(isOwner: boolean, hasFeature: (f: ShopFeatureKey) => boolean): SectionMeta[] {
-  return SECTIONS.filter((s) => (!s.ownerOnly || isOwner) && (!s.feature || hasFeature(s.feature)));
+export function visibleSections(
+  isOwner: boolean,
+  hasFeature: (f: ShopFeatureKey) => boolean,
+  isShopAdmin = false,
+): SectionMeta[] {
+  return SECTIONS.filter(
+    (s) => (!s.ownerOnly || isOwner) && (!s.adminOnly || isOwner || isShopAdmin) && (!s.feature || hasFeature(s.feature)),
+  );
 }

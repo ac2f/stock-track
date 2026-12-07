@@ -64,7 +64,6 @@ export class DebtReminderScheduler {
           `Sayın ${customer.name}, güncel bakiyeniz ${customer.currentBalance}. ` +
           `Ödemeniz için teşekkür ederiz.${portalLink}`,
         telegramChatId: customer.telegramChatId,
-        whatsappPhone: customer.phone,
         relatedType: 'customer',
         relatedId: customer.id,
       });

@@ -81,6 +81,13 @@ export class CustomerAccount extends BaseEntity {
   @Column({ type: 'varchar', length: 16, default: 'active' })
   status: CustomerAccountStatus;
 
+  /** İşletmelerden gelen iş durumu bildirimi tercihi (e-posta / WhatsApp); kapalıysa hiçbir işletme bu kanaldan göndermez. */
+  @Column({ name: 'notify_email', type: 'boolean', default: true })
+  notifyEmail: boolean;
+
+  @Column({ name: 'notify_whatsapp', type: 'boolean', default: true })
+  notifyWhatsapp: boolean;
+
   /** Sistem sahibinin notu (müşteriye gösterilmez). */
   @Column({ name: 'admin_note', type: 'text', nullable: true })
   adminNote?: string | null;

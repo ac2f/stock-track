@@ -189,6 +189,8 @@ export class PlansService implements OnModuleInit {
         stockItems: p.maxStockItems,
         pendingQuotes: p.maxPendingQuotes,
         customers: p.maxCustomers,
+        // Paket kolonu yok: işletmeye özel değerle değişir (Platform > limitler).
+        notificationsPerDay: DEFAULT_LIMITS.notificationsPerDay,
       },
       features: resolveFeatures(p.features),
       durationDays: p.durationDays ?? null,

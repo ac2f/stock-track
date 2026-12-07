@@ -687,13 +687,13 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
 function ProfileTab() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['cp', 'profile'], queryFn: customerPanel.profile });
-  const [f, setF] = useState({ fullName: '', companyName: '', phone: '', taxId: '', taxOffice: '', province: '', district: '' });
+  const [f, setF] = useState({ fullName: '', companyName: '', phone: '', taxId: '', taxOffice: '', province: '', district: '', notifyEmail: true, notifyWhatsapp: true });
   useEffect(() => {
-    if (data) setF({ fullName: data.fullName, companyName: data.companyName ?? '', phone: data.phone, taxId: data.taxId ?? '', taxOffice: data.taxOffice ?? '', province: data.province, district: data.district });
+    if (data) setF({ fullName: data.fullName, companyName: data.companyName ?? '', phone: data.phone, taxId: data.taxId ?? '', taxOffice: data.taxOffice ?? '', province: data.province, district: data.district, notifyEmail: data.notifyEmail, notifyWhatsapp: data.notifyWhatsapp });
   }, [data]);
   const save = useMutation({
     mutationFn: () =>
-      customerPanel.updateProfile({ fullName: f.fullName.trim(), companyName: f.companyName.trim() || null, phone: f.phone.trim(), taxId: f.taxId.trim() || null, taxOffice: f.taxOffice.trim() || null, province: f.province, district: f.district }),
+      customerPanel.updateProfile({ fullName: f.fullName.trim(), companyName: f.companyName.trim() || null, phone: f.phone.trim(), taxId: f.taxId.trim() || null, taxOffice: f.taxOffice.trim() || null, province: f.province, district: f.district, notifyEmail: f.notifyEmail, notifyWhatsapp: f.notifyWhatsapp }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['cp', 'profile'] });
       toast.success('Profil kaydedildi');
@@ -737,6 +737,16 @@ function ProfileTab() {
             <input className="input" value={f.taxOffice} onChange={(e) => setF({ ...f, taxOffice: e.target.value })} />
           </label>
         </div>
+        <fieldset className="space-y-1">
+          <span className="label">Bildirim tercihlerim</span>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={f.notifyEmail} onChange={(e) => setF({ ...f, notifyEmail: e.target.checked })} /> İş ve randevu bilgilendirmelerini e-posta ile al
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={f.notifyWhatsapp} onChange={(e) => setF({ ...f, notifyWhatsapp: e.target.checked })} /> WhatsApp ile al
+          </label>
+          <p className="text-xs text-slate-400">Yalnız siparişinizle ilgili bilgilendirmeler gönderilir; kampanya/reklam mesajı gönderilmez.</p>
+        </fieldset>
         <button className="btn-primary w-full" disabled={save.isPending}>
           {save.isPending && <Spinner />} Kaydet
         </button>

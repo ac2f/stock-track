@@ -173,7 +173,7 @@ export class LimitsService {
           WHERE t.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')}) AND ${def.where}`,
         [rootId],
       ) as Promise<{ n: string }[]>;
-    const [b, e, d, st, pq, cu]: { n: string }[][] = await Promise.all([
+    const [b, e, d, st, pq, cu, nt]: { n: string }[][] = await Promise.all([
       want.has('branches')
         ? q.query(`SELECT COUNT(*) AS n FROM shops WHERE parent_shop_id = $1 AND deleted_at IS NULL AND is_active`, [rootId])
         : zero(),
@@ -200,6 +200,7 @@ export class LimitsService {
       want.has('stockItems') ? grouped(STOCK_ITEM_SQL) : zero(),
       want.has('pendingQuotes') ? grouped(PENDING_QUOTE_SQL) : zero(),
       want.has('customers') ? grouped(ACTIVE_CUSTOMER_SQL) : zero(),
+      want.has('notificationsPerDay') ? this.notificationsToday(rootId, q) : zero(),
     ]);
     return {
       branches: branchUsage(Number(b[0].n)),
@@ -208,7 +209,19 @@ export class LimitsService {
       stockItems: Number(st[0].n),
       pendingQuotes: Number(pq[0].n),
       customers: Number(cu[0].n),
+      notificationsPerDay: Number(nt[0].n),
     };
+  }
+
+  /** Bugün (işletme saat diliminde) kuyruğa alınan ya da giden müşteri bildirimleri; grubun toplamı. Atlananlar sayılmaz. */
+  private notificationsToday(rootId: string, q: Q): Promise<{ n: string }[]> {
+    return q.query(
+      `SELECT COUNT(*) AS n FROM customer_notice_log l
+        WHERE l.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')})
+          AND l.status IN ('pending', 'retry', 'sent')
+          AND l.created_at >= (date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2)`,
+      [rootId, process.env.SUBSCRIPTION_REMINDER_TZ || 'Europe/Istanbul'],
+    ) as Promise<{ n: string }[]>;
   }
 
   /** Ekip ve Platform ekranı: işletmenin paketi, limitleri, kullanımı, kalan hakları ve aşımları. */

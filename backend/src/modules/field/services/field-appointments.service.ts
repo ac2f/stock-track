@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -24,6 +25,8 @@ export class FieldAppointmentsService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly audit: AuditService,
+    // Müşteri bildirimi olayları (yoksa yayınlanmaz: birim testleri).
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /** Dükkânın çalışanları (atama listesi). */
@@ -156,6 +159,8 @@ export class FieldAppointmentsService {
       }),
     );
     const conflicts = await this.conflictsFor(saved);
+    // Müşteri bildirimi: randevu oluşturuldu (müşteri, bağlı iş/teklifinden bulunur).
+    this.events?.emit('appointment.created', { id: saved.id });
     await this.audit.record({
       action: 'create',
       entity: 'field_appointments',
@@ -197,6 +202,16 @@ export class FieldAppointmentsService {
     }
     await repo.update({ id }, patch);
     const merged = { ...cur, ...patch } as FieldAppointment;
+    // Müşteri bildirimi: iptal / tamamlandı (teslim) / zaman-adres değişti.
+    if (patch.status && patch.status !== cur.status) {
+      if (patch.status === 'cancelled') this.events?.emit('appointment.cancelled', { id });
+      else if (patch.status === 'done') this.events?.emit('appointment.done', { id });
+    }
+    const timeChanged = patch.startsAt !== undefined && new Date(patch.startsAt).getTime() !== new Date(cur.startsAt).getTime();
+    const placeChanged = patch.address !== undefined && (patch.address ?? null) !== (cur.address ?? null);
+    if ((timeChanged || placeChanged) && merged.status === 'planned') {
+      this.events?.emit('appointment.changed', { id, rev: new Date().toISOString() });
+    }
     const conflicts = await this.conflictsFor(merged);
     await this.audit.record({
       action: 'update',

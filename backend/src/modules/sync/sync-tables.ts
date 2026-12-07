@@ -33,6 +33,11 @@ export const NO_CAPTURE_TABLES = new Set([
   // Panelden üretilen lisans kayıtları (imzalı anahtarlar): yalnız merkezde, sistem sahibi yönetir.
   'issued_licenses',
   'subscription_reminders',
+  // Müşteri bildirimleri (e-posta/WhatsApp): ayar matrisi, gönderim günlüğü ve işletmenin WhatsApp kimliği (şifreli jeton)
+  // YALNIZ merkezde tutulur ve gönderilir; yerel sunucu göndermez, gizli jeton yerel sunucuya da gitmez.
+  'customer_notice_settings',
+  'customer_notice_log',
+  'shop_whatsapp_configs',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).

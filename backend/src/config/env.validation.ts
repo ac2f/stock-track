@@ -96,6 +96,9 @@ export const envValidationSchema = Joi.object({
   SMTP_FROM: Joi.string().allow('').optional(),
   SMTP_TLS_REJECT_UNAUTHORIZED: Joi.boolean().optional(),
   TWO_FACTOR_ENC_KEY: Joi.string().min(16).allow('').optional(),
+  // Müşteri bildirimleri: işletmenin kendi WhatsApp jetonunu şifreleyen anahtar (boşsa TWO_FACTOR_ENC_KEY) ve çıkış bağlantısının genel adresi
+  NOTICE_ENC_KEY: Joi.string().min(16).allow('').optional(),
+  PUBLIC_API_URL: Joi.string().allow('').optional(),
 
   // Döviz
   EXCHANGE_RATE_BASE: Joi.string().length(3).optional(),

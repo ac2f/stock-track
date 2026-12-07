@@ -38,6 +38,8 @@ export interface CreateCustomerInput {
   paymentTermDays?: number | null;
   /** Kredi limiti; null = sınırsız. */
   creditLimit?: number | null;
+  notifyEmail?: boolean;
+  notifyWhatsapp?: boolean;
 }
 
 export async function createCustomer(
