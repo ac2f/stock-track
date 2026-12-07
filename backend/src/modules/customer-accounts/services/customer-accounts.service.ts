@@ -5,7 +5,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -15,12 +14,11 @@ import { buildPaginatedResult, PaginatedResult } from '../../../common/dto/pagin
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { escapeLike, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { AuthResult, AuthService } from '../../auth/auth.service';
+import { IdentityService } from '../../identity/identity.service';
 import { GeoService } from '../../geo/geo.service';
 import { PlatformSettingsService } from '../../platform/platform-settings.service';
 import { User } from '../../users/entities/user.entity';
-import { UsersService } from '../../users/users.service';
 import {
-  ChangeCustomerPasswordDto,
   CONSENT_VERSION,
   QueryCustomerAccountsDto,
   RegisterCustomerDto,
@@ -89,6 +87,7 @@ export class CustomerAccountsService {
     private readonly geo: GeoService,
     private readonly auth: AuthService,
     private readonly events: EventEmitter2,
+    private readonly identity: IdentityService,
   ) {}
 
   private get repo() {
@@ -165,6 +164,9 @@ export class CustomerAccountsService {
     });
     this.logger.log(`Yeni müşteri hesabı (${province}/${district}) — ${status}`);
 
+    // E-posta doğrulama bağlantısı (başarısızlık kaydı bozmaz); hesap çalışır, doğrulanmamış bant gösterilir.
+    void this.identity.sendVerification(userId);
+
     if (status === 'active') {
       const user = await this.dataSource.getRepository(User).findOneOrFail({ where: { id: userId } });
       return { status, message: 'Hesabınız açıldı. Hoş geldiniz!', auth: await this.auth.issueFor(user) };
@@ -230,21 +232,6 @@ export class CustomerAccountsService {
       phone: acc.phone,
     });
     return this.profile(userId);
-  }
-
-  async changePassword(userId: string, dto: ChangeCustomerPasswordDto): Promise<{ ok: true }> {
-    await this.requireActive(userId);
-    const users = this.dataSource.getRepository(User);
-    const user = await users.createQueryBuilder('u').addSelect('u.passwordHash').where('u.id = :id', { id: userId }).getOne();
-    if (!user || !(await UsersService.verifyPassword(dto.currentPassword, user.passwordHash))) {
-      throw new UnauthorizedException('Mevcut parola hatalı.');
-    }
-    await users.update(userId, {
-      passwordHash: await bcrypt.hash(dto.newPassword, SALT_ROUNDS),
-      // Eski oturumlar (başka cihazlar) düşer; arayüz yeniden giriş ister.
-      passwordChangedAt: new Date(),
-    });
-    return { ok: true };
   }
 
   // ── Sistem sahibi ──────────────────────────────────────────────────

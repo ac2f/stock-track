@@ -85,6 +85,18 @@ export const envValidationSchema = Joi.object({
   BUSINESS_LOGO_PATH: Joi.string().allow('').optional(),
   PORTAL_BASE_URL: Joi.string().allow('').optional(),
 
+  // Kimlik güvenliği (docs/GUVENLIK.md): e-posta (SMTP yoksa günlüğe yazılır), arayüz adresi, 2FA anahtar şifreleme
+  APP_PUBLIC_URL: Joi.string().allow('').optional(),
+  SMTP_HOST: Joi.string().allow('').optional(),
+  SMTP_PORT: Joi.number().port().optional(),
+  SMTP_SECURE: Joi.boolean().optional(),
+  SMTP_REQUIRE_TLS: Joi.boolean().optional(),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASSWORD: Joi.string().allow('').optional(),
+  SMTP_FROM: Joi.string().allow('').optional(),
+  SMTP_TLS_REJECT_UNAUTHORIZED: Joi.boolean().optional(),
+  TWO_FACTOR_ENC_KEY: Joi.string().min(16).allow('').optional(),
+
   // Döviz
   EXCHANGE_RATE_BASE: Joi.string().length(3).optional(),
   EXCHANGE_RATE_API_URL: Joi.string().allow('').optional(),

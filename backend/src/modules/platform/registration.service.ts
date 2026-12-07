@@ -15,6 +15,7 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { fullPermissions } from '../../common/shop/shop-permissions';
 import { seedShopDefaults } from '../../database/seed';
 import { AuthResult, AuthService } from '../auth/auth.service';
+import { IdentityService } from '../identity/identity.service';
 import { LicenseService } from '../licensing/license.service';
 import { GeoService } from '../geo/geo.service';
 import { ShopMember } from '../shops/entities/shop-member.entity';
@@ -69,6 +70,7 @@ export class RegistrationService {
     private readonly geo: GeoService,
     private readonly labels: LabelsService,
     private readonly auth: AuthService,
+    private readonly identity: IdentityService,
     private readonly events: EventEmitter2,
     private readonly license: LicenseService,
     private readonly legal: LegalService,
@@ -177,6 +179,9 @@ export class RegistrationService {
     };
     this.events.emit('business.registered', event);
     this.logger.log(`Yeni işletme kaydı: ${dto.businessName} (${province}/${district}) — ${status}`);
+
+    // E-posta doğrulama bağlantısı (başarısızlık kaydı bozmaz); hesap çalışır, doğrulanmamış bant gösterilir.
+    void this.identity.sendVerification(userId);
 
     const user = await this.dataSource.getRepository(User).findOneOrFail({ where: { id: userId } });
     if (status === 'active') {

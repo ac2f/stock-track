@@ -22,6 +22,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { PERMISSION_PRESETS, SHOP_MODULES, emptyPermissions } from '../../lib/shop';
 import type { ShopModule, ShopPermissions } from '../../types';
 import { AccountPanel, MySessionsCard } from './AccountPanel';
+import { passwordProblem } from '../../lib/passwordPolicy';
 
 const errText = (e: unknown) =>
   ((e as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message as string) ??
@@ -887,7 +888,7 @@ function AddMemberForm({
 
   const ready =
     mode === 'new'
-      ? newUser.fullName.trim().length >= 2 && newUser.email.includes('@') && newUser.password.length >= 8
+      ? newUser.fullName.trim().length >= 2 && newUser.email.includes('@') && !passwordProblem(newUser.password)
       : isOwner
         ? !!userId || email.includes('@')
         : email.includes('@');
@@ -1006,7 +1007,7 @@ function AddMemberForm({
         {!ready && (
           <span className="text-xs text-slate-500">
             {mode === 'new'
-              ? 'Ad soyad, geçerli bir e-posta ve en az 8 karakterli parola gerekli.'
+              ? 'Ad soyad, geçerli bir e-posta ve en az 10 karakterli (harf ve rakam içeren) parola gerekli.'
               : 'Bir kullanıcı seçin ya da giriş e-postasını yazın.'}
           </span>
         )}

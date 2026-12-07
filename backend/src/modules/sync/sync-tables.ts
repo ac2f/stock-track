@@ -24,6 +24,9 @@ export const NO_CAPTURE_TABLES = new Set([
   // veridir, başka işletmelerin yerel sunucularına dağıtılmaz.
   'audit_logs',
   'legal_acceptances',
+  // Kimlik güvenliği: sıfırlama/doğrulama belirteçleri (özet) ve 2FA gizli anahtarları merkezde kalır (docs/GUVENLIK.md).
+  'auth_tokens',
+  'user_security',
 ]);
 
 // İşletmeler arası yetkiler iki işletmeye birden aittir ve yerel sunucuya gerekmez (ticaret merkezde yapılır).

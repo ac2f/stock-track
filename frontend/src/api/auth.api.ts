@@ -14,16 +14,37 @@ export interface LoginOptions {
   revokeSessionIds?: string[];
 }
 
+/** Parola doğru ama iki adımlı doğrulama açık: oturum yok, yalnız kısa ömürlü ara belirteç. */
+interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  twoFactorToken: string;
+}
+
+/** Girişin sonucu: oturum açıldı ya da ikinci adım (kod) gerekiyor. */
+export type LoginOutcome = { kind: 'ok'; user: AuthUser } | { kind: 'twoFactor'; token: string };
+
 export async function login(
   email: string,
   password: string,
   options: LoginOptions = {},
-): Promise<AuthUser> {
-  const { data } = await api.post<LoginResponse>('/auth/login', {
+): Promise<LoginOutcome> {
+  const { data } = await api.post<LoginResponse | TwoFactorChallenge>('/auth/login', {
     email,
     password,
     ...options,
   });
+  if ('twoFactorRequired' in data) return { kind: 'twoFactor', token: data.twoFactorToken };
+  tokenStore.set(data.accessToken, data.refreshToken);
+  return { kind: 'ok', user: data.user };
+}
+
+/** İkinci adım: TOTP kodu ya da kurtarma kodu. Cihaz limiti 409 çıkarsa kod yeniden istenmez (code boş gidebilir). */
+export async function loginSecondStep(
+  twoFactorToken: string,
+  code: string | undefined,
+  options: LoginOptions = {},
+): Promise<AuthUser> {
+  const { data } = await api.post<LoginResponse>('/auth/2fa/login', { twoFactorToken, code, ...options });
   tokenStore.set(data.accessToken, data.refreshToken);
   return data.user;
 }

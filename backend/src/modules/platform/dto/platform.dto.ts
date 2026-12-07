@@ -24,6 +24,7 @@ import {
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { SHOP_FEATURES, ShopFeature } from '../../../common/shop/shop-features';
 import { CATALOG_MODES, CatalogMode } from '../../../common/shop/catalog-mode';
+import { IsAppPassword } from '../../../common/utils/password-policy';
 
 /** `features` yaması: yalnız bilinen özellik adları ve boolean değerler. */
 @ValidatorConstraint({ name: 'featuresPatch', async: false })
@@ -320,7 +321,7 @@ export class RegisterBusinessDto {
   phone: string;
 
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   @MaxLength(100)
   password: string;
 

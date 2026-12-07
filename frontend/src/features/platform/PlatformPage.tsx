@@ -9,8 +9,9 @@ import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
 import { LegalTab } from './LegalTab';
 import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
+import { PlatformSecurityBanners, SecurityTab } from './SecurityTab';
 
-type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license' | 'legal';
+type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'license' | 'legal' | 'security';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'businesses', label: '🏭 İşletmeler' },
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'settings', label: '🛠️ Kayıt ve sistem' },
   { id: 'license', label: '🔑 Lisans ve marka' },
   { id: 'legal', label: '⚖️ Yasal metinler' },
+  { id: 'security', label: '🔐 Hesap güvenliği' },
 ];
 
 /**
@@ -31,7 +33,7 @@ const TABS: { id: Tab; label: string }[] = [
  */
 export function PlatformPage() {
   const pendingCount = usePendingRequestCount();
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license', 'legal']);
+  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'license', 'legal', 'security']);
   return (
     <div>
       <PageHeader
@@ -39,6 +41,7 @@ export function PlatformPage() {
         title="Platform yönetimi"
         subtitle="Kiralanan işletmeler, onay bekleyen değişiklikler, iş kolu etiketleri, makine türleri ve kayıt ayarları."
       />
+      <PlatformSecurityBanners />
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {TABS.map((t) => (
           <button
@@ -66,6 +69,7 @@ export function PlatformPage() {
       {tab === 'settings' && <PlatformSettingsTab />}
       {tab === 'license' && <LicenseTab />}
       {tab === 'legal' && <LegalTab />}
+      {tab === 'security' && <SecurityTab />}
     </div>
   );
 }

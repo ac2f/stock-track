@@ -11,6 +11,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsAppPassword } from '../../../common/utils/password-policy';
 
 export class CreateShopDto {
   @IsString()
@@ -71,7 +72,7 @@ export class NewMemberUserDto {
   phone?: string;
 
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   password: string;
 }
 
@@ -124,7 +125,7 @@ export class UpdateMemberAccountDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   password?: string;
 
   @IsOptional()

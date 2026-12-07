@@ -34,6 +34,7 @@ import {
   RequestLinkDto,
   UpdateCustomerProfileDto,
 } from '../dto/customer-account.dto';
+import { IdentityService } from '../../identity/identity.service';
 import { CustomerAccountsService } from '../services/customer-accounts.service';
 import { CustomerPanelService } from '../services/customer-panel.service';
 
@@ -52,6 +53,7 @@ export class CustomerPanelController {
   constructor(
     private readonly accounts: CustomerAccountsService,
     private readonly panel: CustomerPanelService,
+    private readonly identity: IdentityService,
   ) {}
 
   // ── Profil ─────────────────────────────────────────────────────────
@@ -71,8 +73,10 @@ export class CustomerPanelController {
   @RateLimit({ name: 'cust-pwd', by: 'user', limit: 10, windowSeconds: 900, message: 'Çok sık parola değişikliği denendi.' })
   @Post('change-password')
   @HttpCode(200)
-  changePassword(@CurrentUser() u: AuthenticatedUser, @Body() dto: ChangeCustomerPasswordDto) {
-    return this.accounts.changePassword(u.id, dto);
+  async changePassword(@CurrentUser() u: AuthenticatedUser, @Body() dto: ChangeCustomerPasswordDto) {
+    // Tek yol: işletme hesaplarıyla aynı kural ve davranış (diğer cihazlar kapanır, bu oturum açık kalır).
+    await this.accounts.requireActive(u.id);
+    return this.identity.changePassword(u, { ...dto, revokeOthers: true });
   }
 
   @Get('summary')

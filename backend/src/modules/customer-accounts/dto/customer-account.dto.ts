@@ -17,6 +17,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
+import { IsAppPassword } from '../../../common/utils/password-policy';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const emptyToNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
@@ -86,7 +87,7 @@ export class RegisterCustomerDto extends CustomerProfileFields {
   email: string;
 
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   @MaxLength(100)
   password: string;
 
@@ -160,7 +161,7 @@ export class ChangeCustomerPasswordDto {
   currentPassword: string;
 
   @IsString()
-  @MinLength(8, { message: 'Parola en az 8 karakter olmalı.' })
+  @IsAppPassword()
   @MaxLength(100)
   newPassword: string;
 }

@@ -85,9 +85,24 @@ describe('hesap türü koruması', () => {
     }
     expect(scanned).toBeGreaterThan(150);
     const outsidePanel = allowed.filter((a) => !a.startsWith('CustomerPanelController.'));
-    // Bilinçli istisnalar: oturum bilgisi ve kişinin kendi yasal onayları / KVKK verisi (her iki hesap türü).
+    // Bilinçli istisnalar: oturum bilgisi, kişinin kendi yasal onayları / KVKK verisi ve kendi hesap güvenliği
+    // (şifre değiştirme, e-posta doğrulamayı yeniden gönderme, iki adımlı doğrulama; her iki hesap türü).
+    // Sistem sahibi uçları (PlatformSecurityController) ve Cihazlarım burada YOK: müşteri jetonuna kapalı.
     expect(outsidePanel.sort()).toEqual(
-      ['AuthController.me', 'LegalController.accept', 'LegalController.consent', 'LegalController.exportMine', 'LegalController.status'].sort(),
+      [
+        'AuthController.me',
+        'IdentityController.security',
+        'IdentityController.changePassword',
+        'IdentityController.resend',
+        'IdentityController.setup',
+        'IdentityController.enable',
+        'IdentityController.disable',
+        'IdentityController.recovery',
+        'LegalController.accept',
+        'LegalController.consent',
+        'LegalController.exportMine',
+        'LegalController.status',
+      ].sort(),
     );
     expect(allowed.length).toBeGreaterThan(20);
   });
