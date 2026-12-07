@@ -576,6 +576,8 @@ function EditCustomerForm({
     taxNumber: customer.taxNumber,
     paymentTermDays: customer.paymentTermDays,
     creditLimit: customer.creditLimit,
+    notifyEmail: customer.notifyEmail ?? true,
+    notifyWhatsapp: customer.notifyWhatsapp ?? true,
   });
   // Telefon değişirse (ya da kayıtlı numara için) diğer işletmelerdeki borç uyarısı ve
   // aynı kişi önerisi görünür; düzenleme formunda bilgiler elle yüklenir.
@@ -675,6 +677,18 @@ function EditCustomerForm({
             </span>
           </label>
         )}
+        <fieldset className="block sm:col-span-2">
+          <span className="label">Müşteri bildirimleri (iş durumu, randevu, ödeme hatırlatma)</span>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={form.notifyEmail ?? true} onChange={(e) => setForm({ ...form, notifyEmail: e.target.checked })} /> E-posta gönderilsin
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={form.notifyWhatsapp ?? true} onChange={(e) => setForm({ ...form, notifyWhatsapp: e.target.checked })} /> WhatsApp gönderilsin
+            </label>
+          </div>
+          <span className="mt-1 block text-xs text-slate-400">Müşteri mesajdaki bağlantıdan da vazgeçebilir; bu işaret kaldırılırsa o kanaldan hiç mesaj gitmez.</span>
+        </fieldset>
         <label className="block">
           <span className="label">Varsayılan vade (gün; boş = işletme varsayılanı)</span>
           <input

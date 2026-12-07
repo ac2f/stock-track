@@ -184,6 +184,7 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
   installment_plans: { sale_id: 'sales' },
   installments: { payment_id: 'payments' },
   cheques: { bank_account_id: 'bank_accounts' },
+  customer_notice_log: { customer_id: 'customers' },
 };
 
 /** Kayıttaki dış anahtarlar (müşteri, plaka, depo ...) aynı dükkândan mı? */

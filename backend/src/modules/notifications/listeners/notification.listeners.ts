@@ -59,7 +59,8 @@ export class NotificationListeners {
         `${customer?.name ?? 'Müşteri'} — tutar: ${e.baseAmount}. ` +
         `Kalan bakiye: ${e.balanceAfter}.`,
       telegramChatId: customer?.telegramChatId,
-      whatsappPhone: customer?.phone,
+      // WhatsApp/e-posta ile müşteriye bildirim artık müşteri bildirimleri matrisinden (customer/) gider: şube ayarı,
+      // vazgeçme ve günlük sınır orada uygulanır. Bu iç kanal yalnız Telegram ve defterdir.
       relatedType: 'payment',
       relatedId: e.paymentId,
     });
@@ -77,7 +78,6 @@ export class NotificationListeners {
         subject: 'Malzemeniz satıldı',
         body: `Satıştan payınız: ${e.baseOwnerAmount}.`,
         telegramChatId: owner?.telegramChatId,
-        whatsappPhone: owner?.phone,
         relatedType: 'sale',
         relatedId: e.saleId,
       });

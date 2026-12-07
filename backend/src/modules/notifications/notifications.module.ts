@@ -18,6 +18,13 @@ import { WhatsappChannel } from './channels/whatsapp.channel';
 import { NotificationListeners } from './listeners/notification.listeners';
 import { DebtReminderScheduler } from './schedulers/debt-reminder.scheduler';
 import { MorningSummaryService } from './morning-summary.service';
+import { CustomerNoticeLog } from './customer/customer-notice-log.entity';
+import { CustomerNoticeSetting } from './customer/customer-notice-setting.entity';
+import { ShopWhatsappConfig } from './customer/shop-whatsapp-config.entity';
+import { CustomerNoticeController, CustomerNoticePublicController, NotificationChannelsController } from './customer/customer-notice.controller';
+import { CustomerNoticeListeners } from './customer/customer-notice.listeners';
+import { CustomerNoticeScheduler } from './customer/customer-notice.scheduler';
+import { CustomerNoticeService } from './customer/customer-notice.service';
 
 /**
  * Bildirim & hatırlatma. Olay (event-emitter) dinleyicileri ve zamanlanmış
@@ -36,12 +43,15 @@ import { MorningSummaryService } from './morning-summary.service';
       MaterialPlate,
       StockLevel,
       Quote,
+      CustomerNoticeSetting,
+      CustomerNoticeLog,
+      ShopWhatsappConfig,
     ]),
     SettingsModule,
     // E-posta (abonelik hatırlatması).
     IdentityModule,
   ],
-  controllers: [NotificationsController],
+  controllers: [NotificationsController, CustomerNoticeController, CustomerNoticePublicController, NotificationChannelsController],
   providers: [
     NotificationsService,
     LogChannel,
@@ -51,7 +61,10 @@ import { MorningSummaryService } from './morning-summary.service';
     DebtReminderScheduler,
     SubscriptionReminderScheduler,
     MorningSummaryService,
+    CustomerNoticeService,
+    CustomerNoticeListeners,
+    CustomerNoticeScheduler,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, CustomerNoticeService],
 })
 export class NotificationsModule {}

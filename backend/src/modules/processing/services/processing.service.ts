@@ -3,8 +3,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository } from "typeorm";
 import { BusinessConfig } from "../../../config/configuration";
@@ -54,6 +56,8 @@ export class ProcessingService {
     private readonly settings: SettingsService,
     private readonly dataSource: DataSource,
     configService: ConfigService,
+    // Müşteri bildirimi olayları (yoksa yayınlanmaz: birim testleri).
+    @Optional() private readonly events?: EventEmitter2,
   ) {
     this.business = configService.get<BusinessConfig>("business")!;
     this.defaultWarehouseCode =
@@ -68,9 +72,12 @@ export class ProcessingService {
     dto: CreateProcessingJobDto,
     processedById: string,
   ): Promise<ProcessingJob> {
-    return this.dataSource.transaction((manager) =>
+    const job = await this.dataSource.transaction((manager) =>
       this.persist(manager, dto, processedById),
     );
+    // Müşteri bildirimi: iş kuyruğa alındı (commit sonrası).
+    this.events?.emit('job.queued', { jobId: job.id });
+    return job;
   }
 
   /**
@@ -265,6 +272,8 @@ export class ProcessingService {
       // "Tamamla" öncesi kullanıcının seçtiği işlenme/tamamlanma tarihleri (ops.).
       processedAt?: string;
       completedAt?: string;
+      /** false: müşteri bildirimi gönderilmez (geriye dönük tamamlama). */
+      notify?: boolean;
     } = {},
   ): Promise<ProcessingJob> {
     // Fire/kalan parça bağlamı — transaction İÇİNDE (tüketimden önce) yakalanır,
@@ -493,6 +502,9 @@ export class ProcessingService {
         );
       }
     }
+
+    // Müşteri bildirimi (üretime başlandı / hazır): commit sonrası olay.
+    if (opts.notify !== false) this.events?.emit('job.status-changed', { jobId: saved.id, status });
 
     return saved;
   }

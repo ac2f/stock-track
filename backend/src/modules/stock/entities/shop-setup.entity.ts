@@ -18,6 +18,10 @@ export class ShopSetup extends ShopScopedEntity {
   @Column({ name: 'skipped_steps', type: 'jsonb', default: () => "'[]'" })
   skippedSteps: SetupStep[];
 
+  /** "Bir daha gösterme": sihirbaz bir daha kendiliğinden açılmaz (sunucuda; iki cihazda da tutarlı). */
+  @Column({ name: 'never_show', type: 'boolean', default: false })
+  neverShow: boolean;
+
   @Column({ name: 'finished_at', type: 'timestamptz', nullable: true })
   finishedAt?: Date | null;
 }

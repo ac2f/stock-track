@@ -154,6 +154,15 @@ export class UpdateCustomerProfileDto {
   @IsString()
   @MaxLength(300)
   addressLine?: string | null;
+
+  /** İş durumu bildirimi tercihi (işlemsel e-posta / WhatsApp). */
+  @IsOptional()
+  @IsBoolean()
+  notifyEmail?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifyWhatsapp?: boolean;
 }
 
 export class ChangeCustomerPasswordDto {

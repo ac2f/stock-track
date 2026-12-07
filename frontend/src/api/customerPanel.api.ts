@@ -26,6 +26,8 @@ export interface CustomerProfile {
   district: string;
   addressLine: string | null;
   status: 'active' | 'pending' | 'suspended';
+  notifyEmail: boolean;
+  notifyWhatsapp: boolean;
 }
 
 export type RequestStatus = 'new' | 'seen' | 'quoted' | 'declined' | 'cancelled';

@@ -200,6 +200,8 @@ export class QuotesService {
     await this.quotesRepo.update(quote.id, { status: QuoteStatus.ACCEPTED });
     const res = await this.convert(quote.id, userId, {
       completeProcessing: dto.finalize === 'complete',
+      // Geriye dönük kayıt: müşteriye "iş kuyruğa alındı/hazır" bildirimi gitmez.
+      quiet: true,
     });
     return Object.assign(res.quote, {
       conversion: {
@@ -390,7 +392,10 @@ export class QuotesService {
       await this.materializePending(quote);
     }
     quote.status = status;
-    return this.quotesRepo.save(quote);
+    const saved = await this.quotesRepo.save(quote);
+    // Müşteri bildirimi (teklif hazır/onaylandı): commit sonrası olay; hata akışı bozmaz.
+    this.eventEmitter.emit('quote.status-changed', { quoteId: saved.id, status });
+    return saved;
   }
 
   /**
@@ -403,7 +408,7 @@ export class QuotesService {
   convert(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
+    opts: { completeProcessing?: boolean; quiet?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     // (durum kilit alındıktan sonra okunur: ikinci istek "zaten dönüştürülmüş" görür)
     return this.withQuoteLock(id, () => this.convertLocked(id, soldById, opts));
@@ -412,7 +417,7 @@ export class QuotesService {
   private async convertLocked(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
+    opts: { completeProcessing?: boolean; quiet?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     const quote = await this.findOne(id);
     if (quote.status === QuoteStatus.CONVERTED) {
@@ -647,6 +652,9 @@ export class QuotesService {
           day ? { processedAt: day, completedAt: day } : {},
         );
       }
+    } else if (!opts.quiet) {
+      // Müşteri bildirimi: işler üretim kuyruğuna alındı (commit sonrası; dinleyici arka planda gönderir).
+      for (const jobId of outcome.processingJobIds) this.eventEmitter.emit('job.queued', { jobId });
     }
 
     quote.status = QuoteStatus.CONVERTED;

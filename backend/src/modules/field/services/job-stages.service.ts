@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -25,6 +26,8 @@ export class JobStagesService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly audit: AuditService,
+    // Müşteri bildirimi olayı (yoksa yayınlanmaz: birim testleri).
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /** Sıralı aşamalar; hiç yoksa varsayılan beşi yazar (danışma kilidiyle bir kez). */
@@ -104,10 +107,11 @@ export class JobStagesService {
     if (!to) throw new BadRequestException('Aşama bulunamadı.');
     if (job.stageId === to.id) throw new ConflictException('İş zaten bu aşamada.');
     const from = stages.find((s) => s.id === job.stageId);
+    let historyId = '';
     await this.ds.transaction(async (m) => {
       await m.getRepository(ProcessingJob).update({ id: jobId }, { stageId: to.id, stageChangedAt: new Date() });
       const h = m.getRepository(JobStageHistory);
-      await h.save(
+      const row = await h.save(
         h.create({
           jobId,
           fromStageName: from?.name ?? null,
@@ -118,7 +122,10 @@ export class JobStagesService {
           note: note?.trim().slice(0, 300) || null,
         }),
       );
+      historyId = row.id;
     });
+    // Müşteri bildirimi (aşama değişti / teslim edildi): commit sonrası olay.
+    this.events?.emit('job.stage-changed', { jobId, stageName: to.name, historyId });
     await this.audit.record({
       action: 'stage',
       entity: 'processing_jobs',

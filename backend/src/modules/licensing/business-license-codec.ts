@@ -1,5 +1,5 @@
 import { KeyObject, sign, verify } from 'crypto';
-import { LIMIT_KEYS, Limits, LIMIT_MAX } from '../../common/licensing/limits';
+import { DEFAULT_LIMITS, LIMIT_KEYS, Limits, LIMIT_MAX } from '../../common/licensing/limits';
 import { SHOP_FEATURES } from '../../common/shop/shop-features';
 
 /**
@@ -54,6 +54,8 @@ export function businessPayloadProblem(p: unknown): string | null {
   if (!lim || typeof lim !== 'object') return 'Limitler eksik.';
   for (const k of LIMIT_KEYS) {
     const v = lim[k];
+    // Bildirim sınırı sonradan eklendi: eski imzalı lisanslarda yoktur (geçerli sayılır, varsayılan uygulanır).
+    if (k === 'notificationsPerDay' && v === undefined) continue;
     if (!(v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LIMIT_MAX))) {
       return `Limit geçersiz: ${k}.`;
     }
@@ -117,6 +119,7 @@ export function decodeBusinessLicense(
   const problem = businessPayloadProblem(payload);
   if (problem) return { ok: false, error: problem };
   const p = payload as BusinessLicensePayload;
+  if (p.limits.notificationsPerDay === undefined) p.limits = { ...p.limits, notificationsPerDay: DEFAULT_LIMITS.notificationsPerDay };
   if (expectShopId && p.shopId.toLowerCase() !== expectShopId.toLowerCase()) {
     return { ok: false, error: 'Bu lisans başka bir işletme için üretilmiş.' };
   }

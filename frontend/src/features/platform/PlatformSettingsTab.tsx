@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCacheStatus, fetchPlatformSettings, flushCache, updatePlatformSettings } from '../../api/platform.api';
+import { customerNoticesApi } from '../../api/customerNotices.api';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
@@ -10,8 +11,34 @@ export function PlatformSettingsTab() {
   return (
     <div className="space-y-4">
       <RegistrationCard />
+      <NoticeChannelsCard />
       <CacheCard />
     </div>
+  );
+}
+
+/** Müşteri bildirim kanallarının platform durumu (sırlar gösterilmez; yalnız "yapılandırılmış mı"). */
+function NoticeChannelsCard() {
+  const { data } = useQuery({ queryKey: ['platform', 'notice-channels'], queryFn: customerNoticesApi.platformChannels });
+  if (!data) return null;
+  const badge = (ok: boolean, yes: string, no: string) => (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{ok ? yes : no}</span>
+  );
+  return (
+    <section className="card space-y-2">
+      <h3 className="text-sm font-semibold">Müşteri bildirim kanalları</h3>
+      <ul className="space-y-1 text-sm">
+        <li className="flex items-center justify-between gap-2">
+          <span>E-posta (SMTP)</span>
+          {badge(data.email.provider === 'smtp' && data.email.configured, 'Yapılandırılmış', 'Yapılandırılmamış (günlüğe yazılır, gönderilmez)')}
+        </li>
+        <li className="flex items-center justify-between gap-2">
+          <span>WhatsApp (sistem kimliği)</span>
+          {badge(data.whatsapp.configured, 'Yapılandırılmış', 'Yok (işletme kendi kimliğini girebilir)')}
+        </li>
+      </ul>
+      <p className="text-xs text-slate-500">Çıkış bağlantısı tabanı: {data.publicApiUrl}. Ayrıntı: docs/ISLETIM.md.</p>
+    </section>
   );
 }
 

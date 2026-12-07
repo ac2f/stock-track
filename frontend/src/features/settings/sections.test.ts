@@ -25,6 +25,13 @@ describe('Ayarlar bölümleri', () => {
     for (const id of ['yedek', 'bakim', 'yerel-sunucu'] as const) expect(owner).toContain(id);
   });
 
+  it('"Müşteri bildirimleri" yalnız işletme yöneticisine ya da sistem sahibine görünür', () => {
+    const ids = (owner: boolean, admin: boolean) => visibleSections(owner, has([]), admin).map((s) => s.id as string);
+    expect(ids(false, false)).not.toContain('musteri-bildirimleri');
+    expect(ids(false, true)).toContain('musteri-bildirimleri');
+    expect(ids(true, false)).toContain('musteri-bildirimleri');
+  });
+
   it('fiyatlandırma TEK bölüm: eski satış/kesim fiyat bölümleri yok, m·m²·süre·adet anahtar sözcükleri var', () => {
     const ids = SECTIONS.map((s) => s.id as string);
     expect(ids).toContain('fiyatlandirma');

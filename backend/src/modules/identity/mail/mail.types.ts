@@ -3,6 +3,12 @@ export interface MailMessage {
   subject: string;
   /** Düz metin gövde (UTF-8). */
   text: string;
+  /** Gönderen görünen adı (adres sabit kalır: SMTP_FROM). Müşteri bildirimlerinde işletme adı. */
+  fromName?: string;
+  /** Yanıt adresi (ör. işletmenin e-postası). */
+  replyTo?: string;
+  /** Ek başlıklar (List-Unsubscribe gibi). Ad ve değerde satır sonu olamaz. */
+  headers?: Record<string, string>;
 }
 
 /** E-posta gönderim sağlayıcısı. Başarısızlıkta fırlatır; çağıran (MailService) yutar ve günlüğe yazar. */

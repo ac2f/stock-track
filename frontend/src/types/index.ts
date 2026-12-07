@@ -342,6 +342,9 @@ export interface Customer {
   paymentTermDays?: number | null;
   /** Kredi limiti; boş = sınırsız. */
   creditLimit?: number | null;
+  /** Müşteri bildirimi tercihi (işlemsel e-posta / WhatsApp); kapalıysa o kanaldan gönderilmez. */
+  notifyEmail?: boolean;
+  notifyWhatsapp?: boolean;
 }
 
 export interface DashboardSummary {

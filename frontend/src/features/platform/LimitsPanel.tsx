@@ -23,7 +23,7 @@ export function LimitBadges({ row }: { row: BusinessLimitRow | undefined }) {
   if (!row) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers'] as LimitKey[]).map((k) => (
+      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers', 'notificationsPerDay'] as LimitKey[]).map((k) => (
         <span
           key={k}
           className={`badge ${row.over.includes(k) ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}

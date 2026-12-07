@@ -74,6 +74,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format';
 import { SetupReopenCard } from '../setup/SetupReopenCard';
+import { CustomerNoticesPanel } from './CustomerNoticesPanel';
 import { SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
 import {
   createReplica,
@@ -328,7 +329,7 @@ function SectionNav({ sections, readOnly }: { sections: SectionMeta[]; readOnly:
  */
 export function SettingsPage() {
   const qc = useQueryClient();
-  const { isOwner, shop, can, hasFeature } = useAuth();
+  const { isOwner, isShopAdmin, shop, can, hasFeature } = useAuth();
   const canWrite = can('settings', 'write');
   const { data, isLoading } = useQuery({
     queryKey: ['settings', 'business'],
@@ -369,8 +370,8 @@ export function SettingsPage() {
   // Sistem sahibine özel bölümler (yedek, bakım ...) ve sistem sahibinin işletmeye açmadığı
   // özelliklerin bölümleri (Corel ...) hiç listelenmez, aramada da çıkmaz.
   const shown = useMemo(
-    () => visibleSections(isOwner, hasFeature).filter((s) => sectionMatches(s, query)),
-    [isOwner, hasFeature, query],
+    () => visibleSections(isOwner, hasFeature, isShopAdmin).filter((s) => sectionMatches(s, query)),
+    [isOwner, hasFeature, isShopAdmin, query],
   );
   const shownIds = useMemo(() => new Set(shown.map((s) => s.id)), [shown]);
 
@@ -510,6 +511,8 @@ export function SettingsPage() {
         <CatalogHealthCard />
         <ScreenLockSettings />
         <TelegramSettings />
+        {/* Müşteriye giden e-posta/WhatsApp bildirimleri: yalnız işletme yöneticisi (çalışana bölüm de görünmez). */}
+        {(isOwner || isShopAdmin) && <CustomerNoticesCard />}
         <MorningSummaryCard />
         {/* Yedek bütün veritabanını kapsar: yalnız sistem sahibi. */}
         {isOwner && <BackupSection />}
@@ -517,6 +520,16 @@ export function SettingsPage() {
         <NotificationsHistory />
       </VisibleSections.Provider>
     </div>
+  );
+}
+
+/** Ayarlar › Müşteri bildirimleri bölümü (içerik CustomerNoticesPanel'de). */
+function CustomerNoticesCard() {
+  const active = useSectionActive('musteri-bildirimleri');
+  return (
+    <SettingsSection id="musteri-bildirimleri">
+      <CustomerNoticesPanel active={active} />
+    </SettingsSection>
   );
 }
 

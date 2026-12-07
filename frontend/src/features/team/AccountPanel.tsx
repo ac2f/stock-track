@@ -71,7 +71,7 @@ export function AccountPanel({ shopId }: { shopId: string }) {
 
   const a = account.data;
   if (!a) return null;
-  const keys: LimitKey[] = ['stockItems', 'pendingQuotes', 'customers', 'employees', 'devices', 'branches'];
+  const keys: LimitKey[] = ['stockItems', 'pendingQuotes', 'customers', 'employees', 'devices', 'branches', 'notificationsPerDay'];
   const branchFull = a.remaining.branches === 0;
   return (
     <section className="card space-y-3" aria-label="Haklar ve cihazlar">

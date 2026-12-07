@@ -1320,7 +1320,7 @@ Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** 
 
 `/shop-setup` (her dükkân üyesi okur; yazma yalnız işletme yöneticisi, `@PrimaryOnly`):
 `GET /shop-setup` → `{ status, suggested, steps[{key,done,skipped}], counts }`; `POST /shop-setup/steps/:step` `{ action: 'done'|'skip' }`
-(`business|catalog|stock|team`); `POST /shop-setup/finish|dismiss|reopen`.
+(`business|catalog|stock|team`); `POST /shop-setup/finish|dismiss|reopen` (finish/dismiss gövde: `{ never?: boolean }` = "bir daha gösterme"; reopen bunu sıfırlar). GET ayrıca `neverShow`, `shopCreatedAt` döner; `suggested` = yönetici + hesap 14 günden yeni + bekliyor + bayrak yok.
 
 ## Hata raporlama ve abonelik hatırlatması (bkz. [ISLETIM.md](ISLETIM.md))
 
@@ -1330,3 +1330,14 @@ Kullanım limiti dolunca yeni ekleme **409** döner: `code` = **`STOCK_LIMIT`** 
 - `GET /platform/errors` — son hatalar (yalnız sistem sahibi; bellekte en çok 100 kayıt, aynı hata birleşik: `count`, `firstSeen`, `lastSeen`).
   `DELETE /platform/errors` listeyi temizler (204).
 - Her 5xx yanıtında `requestId` alanı vardır; her yanıtta `X-Request-Id` başlığı (uygun gelen başlık korunur).
+
+## Müşteri bildirimleri (`customer-notices`; yalnız işletme yöneticisi, aksi 403; yazma `@PrimaryOnly`)
+- `GET /customer-notices/matrix` → tür × kanal anahtarları + şablonlar + kanal durumu (jeton yok). `PUT /customer-notices/matrix` `{ items:[{type,channel,enabled,subject?,body?}] }` (bilinmeyen değişken 400).
+- `GET /customer-notices/log?status=&limit=` gönderim günlüğü (alıcı maskeli).
+- `GET|PUT|DELETE /customer-notices/whatsapp` işletmenin kendi WhatsApp kimliği (`{phoneNumberId, token}`; yanıtta jeton yok, yalnız ipucu).
+- `POST /customer-notices/test` `{type, channel, to?}` kendi adresine örnek (5/saat).
+- `GET /customer-notices/wa-link?relatedType=quote|job&relatedId=` wa.me bağlantısı + hazır metin (her zaman çalışır).
+- `GET|POST /notice/unsubscribe?t=<imzalı>` herkese açık vazgeç sayfası (HTML; hız sınırlı). 
+- `GET /platform/notification-channels` (yalnız sistem sahibi): SMTP/WhatsApp yapılandırılmış mı.
+- Müşteri: `notifyEmail`/`notifyWhatsapp` alanları `POST|PATCH /customers` ve müşteri hesabı profilinde (`PATCH /customer-panel/profile`).
+- Limit: `notificationsPerDay` lisans/limit uçlarında (öntanım 200).

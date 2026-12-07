@@ -1,4 +1,5 @@
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
+import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { Can } from '../../components/Can';
 import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
@@ -1246,6 +1247,7 @@ export function QuotesPage() {
                     </button>
                   )}
                   <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />
+                  {q.buyerCustomerId && <WaNotifyButton relatedType="quote" relatedId={q.id} />}
                   {/* Dar ekranda ikincil işlemler "⋯" menüsünde: kart iki satır düğmeyle uzamasın. */}
                   <MoreMenu
                     className="ml-auto sm:hidden"

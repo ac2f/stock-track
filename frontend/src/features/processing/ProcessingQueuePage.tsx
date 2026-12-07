@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { useUrlField } from '../../hooks/useUrlState';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -1540,6 +1541,7 @@ function QueueJobCard({
         <div className="shrink-0 text-right">
           <StatusBadge status={job.status} />
           <p className="mt-1 text-lg font-bold">{money.format(job.totalCost)}</p>
+          {job.customer && <WaNotifyButton relatedType="job" relatedId={job.id} className="btn-ghost btn-sm mt-1" />}
         </div>
       </div>
 

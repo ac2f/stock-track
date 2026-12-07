@@ -50,6 +50,8 @@ export interface CustomerProfileView {
   province: string;
   district: string;
   addressLine: string | null;
+  notifyEmail: boolean;
+  notifyWhatsapp: boolean;
   status: CustomerAccountStatus;
   createdAt: Date;
 }
@@ -351,6 +353,8 @@ export class CustomerAccountsService {
       province: acc.province,
       district: acc.district,
       addressLine: acc.addressLine ?? null,
+      notifyEmail: acc.notifyEmail !== false,
+      notifyWhatsapp: acc.notifyWhatsapp !== false,
       status: acc.status,
       createdAt: acc.createdAt,
     };

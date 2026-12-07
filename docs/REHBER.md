@@ -1139,7 +1139,28 @@ Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere a
 Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet yokken) dosya yüklenemez, aşama ve randevu çalışır.
 
 <a id="yeni-yakinda"></a>
-### 11.8 Yakında gelecekler
+### 11.8 Müşteri bildirimleri (e-posta ve WhatsApp)
+
+**Ne işe yarar?** Müşteriye teklif, iş ve randevu aşamalarını, ödeme alındığını ve vadesi yaklaşan/geçen borcu e-posta ya da WhatsApp ile otomatik bildirir.
+Bildirim türleri: teklif gönderildi/kabul edildi; iş kuyruğa alındı/başladı/aşama değişti/hazır/teslim edildi; randevu oluştu/hatırlatma/değişti/iptal; ödeme alındı (finansal değer taşımaz, yalnız bilgi); borç vadesi yaklaşıyor/geçti.
+
+**Kurulum (yalnız işletme yöneticisi):** Ayarlar › **Müşteri bildirimleri**. Her tür × kanal için anahtar vardır; **hepsi başta kapalıdır**. Metin şablonunu değiştirebilir,
+`{musteri} {isletme} {is_no} {durum} {tarih} {tutar} {takip_linki}` değişkenlerini kullanabilir ve **Örnek gönder** ile kendi adresinize deneme iletisi yollayabilirsiniz.
+Çalışan (yetkisi olsa bile) bu ayarları değiştiremez. WhatsApp için sistem kimliği yoksa kendi kimliğinizi (numara kimliği + jeton) girebilirsiniz; jeton şifreli saklanır ve bir daha gösterilmez.
+
+**Yalnız işlemsel mesajlar:** Sistem kampanya/reklam/toplu duyuru göndermez; yalnız müşterinin siparişiyle ilgili bilgi verir. Ticari ileti (İYS) kapsamına giren mesaj göndermeyin.
+
+**Vazgeçme:** Müşteri kaydında (Düzenle) ve müşteri hesabında (Profilim) e-posta/WhatsApp ayrı ayrı kapatılabilir. Her iletide imzalı bir "bildirimleri durdur" bağlantısı vardır.
+
+**Gönderim günlüğü:** Her ileti kayda geçer (alıcı maskeli). Başarısız olan en çok 3 kez yeniden denenir. Telefon/e-posta yoksa, müşteri vazgeçtiyse, kimlik yoksa ya da günlük limit dolduysa "atlandı" görünür.
+Aynı olay için aynı müşteriye iki kez ileti gitmez.
+
+**WhatsApp ile bildir düğmesi:** Teklif ve iş kartlarındaki düğme, hazır metinle WhatsApp'ı açar; otomatik gönderim kapalı olsa bile çalışır, mesajı siz gönderirsiniz.
+
+**Kurulum sihirbazı ne zaman kendiliğinden açılır?** Yalnız işletme yöneticisine, işletme hesabı **14 günden yeniyse**, kurulum tamamlanmamış/ertelenmemişse ve **"Bir daha gösterme"** seçilmemişse (hem sunucuda hem bu cihazda).
+14 günden eski hesapta kendiliğinden hiç açılmaz; yalnız siz tıklarsanız (Ayarlar › Kurulum sihirbazı) açılır.
+
+### 11.9 Yakında gelecekler
 
 - Henüz planlanmış ek bir özellik duyurusu yok; gelişmeler burada yazılır.
 

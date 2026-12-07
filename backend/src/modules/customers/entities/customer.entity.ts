@@ -73,6 +73,23 @@ export class Customer extends ShopScopedEntity {
   portalToken?: string | null;
 
   /**
+   * Müşteri bildirimi tercihi (iş durumu e-postası / WhatsApp'ı). Yalnız işlemsel bilgilendirmeler içindir; müşteri
+   * kapatırsa (kayıttan ya da mesajdaki vazgeçme bağlantısından) hiçbir kanaldan gönderilmez.
+   */
+  @Column({ name: 'notify_email', type: 'boolean', default: true })
+  notifyEmail: boolean;
+
+  @Column({ name: 'notify_whatsapp', type: 'boolean', default: true })
+  notifyWhatsapp: boolean;
+
+  /**
+   * WhatsApp 24 saatlik serbest mesaj penceresinin bitişi (müşteri son mesajını yazınca açılır). Gelen mesaj
+   * bağlantısı (webhook) henüz yoktur: boşken yalnız onaylı şablonla gönderilir.
+   */
+  @Column({ name: 'whatsapp_session_until', type: 'timestamptz', nullable: true })
+  whatsappSessionUntil?: Date | null;
+
+  /**
    * Bu cari başka bir DÜKKÂNI temsil eder (dükkânlar arası satışta alıcı).
    * Kendiliğinden açılır; bakiyesi o dükkânın bu dükkâna borcudur.
    */

@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsInt,
   IsNumber,
@@ -56,4 +57,13 @@ export class CreateCustomerDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   creditLimit?: number | null;
+
+  // Müşteri bildirimi tercihi (iş durumu e-postası / WhatsApp); false = bu kanaldan gönderme.
+  @IsOptional()
+  @IsBoolean()
+  notifyEmail?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifyWhatsapp?: boolean;
 }

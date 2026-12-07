@@ -10,6 +10,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { CatalogModeCard } from '../materials/CatalogModeCard';
 import { ImportPanel } from '../stock/ImportPanel';
+import { writeSetupNever } from './setup-rule';
 
 const STEPS: { key: SetupStepKey; title: string; text: string }[] = [
   { key: 'business', title: 'İşletme bilgileri', text: 'Adınız, telefonunuz ve adresiniz belgelerde ve teklifte görünür.' },
@@ -22,7 +23,9 @@ const STEPS: { key: SetupStepKey; title: string; text: string }[] = [
 export function SetupWizardPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { isShopAdmin, shop } = useAuth();
+  const { isShopAdmin, shop, user } = useAuth();
+  // "Bir daha gösterme": kapatırken/bitirirken sunucuya ve bu cihaza yazılır (iki cihazda da otomatik açılmaz).
+  const [never, setNever] = useState(false);
   const { data, isLoading } = useQuery({ queryKey: ['shop-setup', shop?.id], queryFn: fetchSetup });
   const [idx, setIdx] = useState<number | null>(null);
 
@@ -44,8 +47,9 @@ export function SetupWizardPage() {
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
   });
   const finish = useMutation({
-    mutationFn: finishSetup,
+    mutationFn: () => finishSetup(never),
     onSuccess: (s) => {
+      if (never) writeSetupNever(user?.id, shop?.id);
       put(s);
       toast.success('Kurulum tamamlandı');
       navigate('/');
@@ -53,8 +57,9 @@ export function SetupWizardPage() {
     onError: (e) => toast.error('Tamamlanamadı', apiErrorMessage(e)),
   });
   const dismiss = useMutation({
-    mutationFn: dismissSetup,
+    mutationFn: () => dismissSetup(never),
     onSuccess: (s) => {
+      if (never) writeSetupNever(user?.id, shop?.id);
       put(s);
       navigate('/');
     },
@@ -74,7 +79,14 @@ export function SetupWizardPage() {
         title="İlk kurulum"
         subtitle="Birkaç adımda işletmenizi kullanıma hazırlayın. Her adım atlanabilir; Ayarlar'dan yeniden açabilirsiniz."
         help="kurulum-sihirbazi"
-        actions={<button className="btn-ghost btn-sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Şimdilik kapat</button>}
+        actions={
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> Bir daha gösterme
+            </label>
+            <button className="btn-ghost btn-sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Şimdilik kapat</button>
+          </div>
+        }
       />
       <ol className="flex gap-1 overflow-x-auto text-xs" aria-label="Adımlar">
         {STEPS.map((s, i) => {

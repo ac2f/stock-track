@@ -23,11 +23,29 @@ export function buildMessage(from: string, msg: MailMessage, now = new Date()): 
   assertNoCrlf(from, 'Gönderen');
   assertNoCrlf(msg.to, 'Alıcı');
   assertNoCrlf(msg.subject, 'Konu');
+  // Görünen ad: tırnaklı ve gerekirse RFC 2047 kodlu; adres kısmı SMTP_FROM'dan gelir (alan adı hizalaması SPF/DKIM için).
+  let fromHeader = from;
+  if (msg.fromName) {
+    assertNoCrlf(msg.fromName, 'Gönderen adı');
+    const name = msg.fromName.replace(/["\\<>]/g, '').trim().slice(0, 80);
+    if (name) fromHeader = `${/^[\x20-\x7e]*$/.test(name) ? `"${name}"` : encodeHeader(name)} <${bareAddress(from)}>`;
+  }
+  const extra: string[] = [];
+  if (msg.replyTo) {
+    assertNoCrlf(msg.replyTo, 'Yanıt adresi');
+    extra.push(`Reply-To: ${msg.replyTo}`);
+  }
+  for (const [k, v] of Object.entries(msg.headers ?? {})) {
+    if (!/^[A-Za-z][A-Za-z0-9-]{0,40}$/.test(k)) throw new Error('Başlık adı geçersiz.');
+    assertNoCrlf(v, `Başlık ${k}`);
+    extra.push(`${k}: ${v}`);
+  }
   const domain = bareAddress(from).split('@')[1] ?? 'localhost';
   const body = Buffer.from(msg.text, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
   return [
-    `From: ${from}`,
+    `From: ${fromHeader}`,
     `To: ${msg.to}`,
+    ...extra,
     `Subject: ${encodeHeader(msg.subject)}`,
     `Date: ${now.toUTCString()}`,
     `Message-ID: <${randomUUID()}@${domain}>`,
