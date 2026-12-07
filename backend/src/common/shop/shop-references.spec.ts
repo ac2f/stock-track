@@ -14,6 +14,11 @@ const NOT_SHOP_RECORDS: Record<string, string[]> = {
   customers: ['linked_shop_id'],
   suppliers: ['linked_shop_id'],
   idempotency_keys: ['user_id'],
+  // saha: işlemi yapan kullanıcı (dükkâna bağlı kayıt değil)
+  field_attachments: ['created_by_id'],
+  field_proofs: ['created_by_id'],
+  field_appointments: ['created_by_id'],
+  job_stage_history: ['changed_by_id'],
   machines: ['size_id'],
   // müşteri hesabı (sektör dışı, dükkâna bağlı değil)
   quote_requests: ['account_id'],

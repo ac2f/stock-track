@@ -19,6 +19,7 @@ import { CurrencyModule } from './modules/currency/currency.module';
 import { MaterialsModule } from './modules/materials/materials.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { ProcessingModule } from './modules/processing/processing.module';
+import { FieldModule } from './modules/field/field.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CustomerAccountsModule } from './modules/customer-accounts/customer-accounts.module';
 import { SalesModule } from './modules/sales/sales.module';
@@ -90,6 +91,7 @@ import { HealthController } from './health.controller';
     MaterialsModule,
     PurchasesModule,
     ProcessingModule,
+    FieldModule,
     CustomersModule,
     CustomerAccountsModule,
     SalesModule,

@@ -1240,3 +1240,38 @@ Hepsi `/api/v1/auth/...` altında; yalnız merkezde (`PrimaryOnly`). Herkese aç
 | `POST /platform/security/users/:id/reset-2fa` | sahip |
 
 Yeni parola kuralı (en az 10 karakter, harf+rakam, yaygın parola reddi) kayıt, kullanıcı/ekip üyesi, müşteri hesabı, sıfırlama ve değiştirme uçlarında geçerlidir; ihlal 400.
+
+## Saha ve üretim (bkz. [SAHA.md](SAHA.md))
+İşletme uçları `/field/…` (dükkân seçimi gerekir). Ek/prova uçları yalnız merkezde (`@PrimaryOnly`); `:kind` = `quotes` | `jobs`.
+Alan izni bağlı kaydın türüne göre: teklif → `quotes`, iş → `processing`.
+
+| Metot | Yol | Açıklama |
+|-------|-----|----------|
+| GET | `/field/:kind/:id/attachments` | Ek listesi (içerik yok) |
+| POST | `/field/:kind/:id/attachments` | `multipart`: `file` (+ `customerVisible`, yalnız `jobs`). PNG/JPEG/WebP/PDF, ≤ 5 MB; SVG/HTML 400 |
+| GET | `/field/attachments/:id/file` | İndirme (`attachment`, `nosniff`) |
+| PATCH | `/field/attachments/:id` | `{ customerVisible }` (yalnız iş eki) |
+| DELETE | `/field/attachments/:id` | Siler (204) |
+| GET | `/field/:kind/:id/proofs` | Prova sürümleri (yeniden eskiye) |
+| POST | `/field/:kind/:id/proofs` | `multipart`: `file` (+ `title`, `note`). Yeni sürüm; önceki bekleyen geri çekilir |
+| GET | `/field/proofs/:id/file` | Prova dosyası |
+| POST | `/field/proofs/:id/withdraw` | Bekleyen provayı geri çeker |
+| GET | `/field/stages` | Sıralı aşamalar (`processing` okuma); yoksa varsayılan yazılır |
+| PUT | `/field/stages` | `{ stages: [{ id?, name }] }` (`settings` yazma); 2–12 aşama |
+| GET | `/field/board` | `{ stages, columns: [{ stage\|null, jobs }] }` aktif işler |
+| POST | `/field/jobs/:id/advance` | `{ note? }` sıradaki aşamaya |
+| POST | `/field/jobs/:id/stage` | `{ stageId, note? }` |
+| GET | `/field/jobs/:id/stage-history` | Aşama geçmişi |
+| GET | `/field/appointments` | `?from&to&assigneeId&jobId&quoteId&status` |
+| GET | `/field/appointments/members` | Atanabilir çalışanlar |
+| GET | `/field/appointments/mine` | `?from&to` — oturumdaki çalışanın randevuları |
+| POST | `/field/appointments` | `{ kind, title, startsAt, durationMinutes?, address?, assigneeIds?, note?, jobId?, quoteId? }` → `{ appointment, conflicts }` |
+| PATCH | `/field/appointments/:id` | Yönetici hepsini; atanan çalışan yalnız `startsAt, durationMinutes, note, status` (+ kind/title/address) |
+| DELETE | `/field/appointments/:id` | Yalnız yönetici (204) |
+
+Müşteri paneli (`CustomerPanelController`, yalnız müşteri hesabı): `GET /customer-panel/proofs`, `GET /customer-panel/proofs/:id/file`,
+`POST /customer-panel/proofs/:id/approve|revision` (`{ note? }`; düzeltmede not zorunlu), `GET /customer-panel/job-files`, `GET /customer-panel/job-files/:id`.
+`/customer-panel/summary` yanıtına `proofsAwaiting`, `/customer-panel/orders` işlerine `stage` (yalnız ad) eklendi.
+
+Portal (herkese açık, jetonlu): `GET /portal/:token/proofs`, `GET /portal/:token/proofs/:id/file`, `POST /portal/:token/proofs/:id/approve|revision`
+(IP başına dakikada 20), `GET /portal/:token/files`, `GET /portal/:token/files/:id`. `/portal/:token/documents` işlerine `stage` eklendi.

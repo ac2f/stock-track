@@ -20,6 +20,9 @@ export const NO_CAPTURE_TABLES = new Set([
   'user_sessions',
   // Müşteri talebi ekleri (dosya içeriği): merkezde kalır; günlüğe yazılmaz (tetikleyici dosyayı JSON'a çevirmesin).
   'quote_request_attachments',
+  // Teklif/iş ekleri ve provalar (dosya içeriği): merkezde kalır, yerel sunucuya gitmez (uçlar yalnız merkezde).
+  'field_attachments',
+  'field_proofs',
   // Denetim kaydı yalnız eklenir (güncellemeyi veritabanı reddeder), kayıt yazıldığı sunucuda kalır; rıza kayıtları kişisel
   // veridir, başka işletmelerin yerel sunucularına dağıtılmaz.
   'audit_logs',

@@ -24,6 +24,8 @@ const ProcessingQueuePage = lazyPage(
   () => import('./features/processing/ProcessingQueuePage'),
   'ProcessingQueuePage',
 );
+const FieldBoardPage = lazyPage(() => import('./features/field/FieldBoardPage'), 'FieldBoardPage');
+const SchedulePage = lazyPage(() => import('./features/field/SchedulePage'), 'SchedulePage');
 const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'PortalPage');
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
@@ -289,6 +291,22 @@ export default function App() {
           element={
             <Can module="processing" fallback={<NoAccess what="İş kuyruğu" />}>
               <ProcessingQueuePage />
+            </Can>
+          }
+        />
+        <Route
+          path="/field-board"
+          element={
+            <Can module="processing" fallback={<NoAccess what="İş panosu" />}>
+              <FieldBoardPage />
+            </Can>
+          }
+        />
+        <Route
+          path="/schedule"
+          element={
+            <Can module="processing" fallback={<NoAccess what="Takvim" />}>
+              <SchedulePage />
             </Can>
           }
         />

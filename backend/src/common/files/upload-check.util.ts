@@ -1,5 +1,5 @@
 /**
- * Teklif talebi ekleri: tür İÇERİKTEN (imza baytlarından) belirlenir, istemcinin bildirdiği türe ve
+ * Yüklenen dosyaların ORTAK doğrulaması (teklif talebi eki, teklif/iş eki, prova): tür İÇERİKTEN (imza baytlarından) belirlenir, istemcinin bildirdiği türe ve
  * dosya adına güvenilmez. Yalnız raster görüntü (PNG, JPEG, WebP) ve PDF kabul edilir: SVG, HTML, XML
  * ve betik içerebilen her şey reddedilir (tarayıcıda açılınca işletme personelinin oturumunda betik
  * çalıştırabilirdi). İndirme her zaman `attachment` ve `nosniff` ile sunulur.
@@ -68,4 +68,17 @@ export function checkAttachment(file: { buffer?: Buffer; originalname?: string; 
 export function contentDisposition(fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]/g, '_');
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+/**
+ * Dosya indirme yanıtı başlıkları: her zaman `attachment`, `nosniff` ve sandbox'lı CSP
+ * (tarayıcı dosyayı sayfa gibi çalıştırmasın).
+ */
+export function downloadHeaders(mimeType: string, fileName: string): Record<string, string> {
+  return {
+    'Content-Type': mimeType,
+    'Content-Disposition': contentDisposition(fileName),
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+  };
 }

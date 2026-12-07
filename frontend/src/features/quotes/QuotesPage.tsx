@@ -1,4 +1,5 @@
 import { Can } from '../../components/Can';
+import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
@@ -1243,6 +1244,7 @@ export function QuotesPage() {
                       {editing ? 'Düzenlemeyi kapat' : 'Düzenle'}
                     </button>
                   )}
+                  <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />
                   {/* Dar ekranda ikincil işlemler "⋯" menüsünde: kart iki satır düğmeyle uzamasın. */}
                   <MoreMenu
                     className="ml-auto sm:hidden"

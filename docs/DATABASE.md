@@ -607,3 +607,15 @@ Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş)
 - `auth_tokens`: tek kullanımlık belirteçler — `user_id`, `purpose` (`password_reset|email_verify|two_factor_login`), `token_hash` (SHA-256, benzersiz; ham belirteç saklanmaz), `expires_at`, `used_at`, `attempts`, `verified_at` (2. adım kodu kabul edildi), `ip`. Eşitlenmez (`NO_CAPTURE_TABLES`); süresi geçenler zaman zaman silinir.
 - `user_security` (kullanıcı başına bir satır): `email_verified_at`, `verified_email`, `totp_secret` (AES-256-GCM şifreli), `totp_pending_secret`, `totp_enabled_at`, `totp_last_step` (tekrar kullanım koruması), `recovery_hashes` (jsonb, kullanılmamış kurtarma kodlarının SHA-256 özetleri). Eşitlenmez; `users` tablosuna kolon eklenmedi. Satır yoksa hesap "doğrulanmamış, 2FA kapalı" sayılır.
 - `user_sessions.revoked_reason` değerlerine `password` eklendi (şifre sıfırlama/değiştirme).
+
+## Saha ve üretim (bkz. [SAHA.md](SAHA.md))
+| Tablo | Değişiklik |
+| ----- | ---------- |
+| `field_attachments` (yeni) | Teklif/iş eki: `quote_id` ya da `job_id`, `file_name`, `mime_type`, `size_bytes`, `customer_visible` (**false**), `created_by_id`, `data` (bytea, `select: false`). **NO_CAPTURE**: yerel sunucuya eşitlenmez |
+| `field_proofs` (yeni) | Müşteri onayına sunulan prova: `quote_id`/`job_id`, `version`, `title`, `note`, `status` (`pending`\|`approved`\|`revision`\|`withdrawn`), dosya alanları + `data`, `responded_at`, `response_note`, `response_ip`, `responded_via` (`panel`\|`portal`), `responded_by`. **NO_CAPTURE** |
+| `field_appointments` (yeni) | Randevu: `job_id`, `quote_id`, `kind`, `title`, `starts_at`, `duration_minutes` (60), `address`, `assignee_ids` (uuid[]), `note`, `status` (`planned`) |
+| `job_stages` (yeni) | İş aşaması: `name`, `position`. Dükkân başına; yoksa ilk okumada varsayılan beşi yazılır |
+| `job_stage_history` (yeni) | Aşama değişimi geçmişi: `job_id`, `from_stage_name`, `to_stage_id`, `to_stage_name`, `changed_by_id`, `changed_by_name`, `note` |
+| `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş) |
+
+Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "Aşamasız" sütununda görünür.

@@ -14,8 +14,9 @@ import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
+import { FieldCustomerService } from '../../field/services/field-customer.service';
 import { QuotesService } from '../../quotes/services/quotes.service';
-import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../attachment.util';
+import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
 import { CreateQuoteRequestDto, RequestLinkDto } from '../dto/customer-account.dto';
 import { CustomerAccountLink } from '../entities/customer-account-link.entity';
 import { CustomerAccount } from '../entities/customer-account.entity';
@@ -75,6 +76,7 @@ export class CustomerPanelService {
     private readonly quotes: QuotesService,
     private readonly ledger: LedgerService,
     private readonly events: EventEmitter2,
+    private readonly field: FieldCustomerService,
   ) {}
 
   // ── İşletme rehberi (müşteri görünümü) ─────────────────────────────
@@ -555,13 +557,14 @@ export class CustomerPanelService {
   async orders(acc: CustomerAccount) {
     const jobs: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT j.id, COALESCE(j.title, mp.name, 'İş') AS name, j.status, j.quantity, j.width_mm, j.height_mm,
-              j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no,
+              j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no, st.name AS stage_name,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
          FROM processing_jobs j
          JOIN shops s ON s.id = j.shop_id
          LEFT JOIN material_plates mp ON mp.id = j.plate_id
          LEFT JOIN quotes q ON q.id = j.quote_id AND q.shop_id = j.shop_id
+         LEFT JOIN job_stages st ON st.id = j.stage_id AND st.deleted_at IS NULL
         WHERE j.deleted_at IS NULL AND ${shopOpenSql('s')}
           AND ((j.quote_id IS NOT NULL AND ${requestQuoteSql('$1', 'j.quote_id', 'j.shop_id')})
                OR (j.customer_id IS NOT NULL AND ${linkedRecordSql('$1', 'j.customer_id', 'j.shop_id')}))
@@ -597,6 +600,8 @@ export class CustomerPanelService {
         total: Number(j.total_cost),
         currency: j.currency as string,
         quoteNo: (j.quote_no as string) ?? null,
+        // Müşteriye yalnız aşamanın ADI gider (iç not, geçmişi yazan, makine yok).
+        stage: (j.stage_name as string) ?? null,
         shop: this.shopView(j, 'shop_'),
       })),
       sales: sales.map((s) => ({
@@ -622,7 +627,8 @@ export class CustomerPanelService {
         WHERE r.account_id = $1 AND r.deleted_at IS NULL AND r.status = ANY($2) AND ${shopOpenSql('s')}`,
       [acc.id, OPEN_REQUEST_STATUSES],
     );
-    return { quotesAwaiting: quotes.waiting as number, openRequests: reqs.open as number };
+    const proofsAwaiting = await this.field.pendingCount({ kind: 'account', accountId: acc.id, name: '' });
+    return { quotesAwaiting: quotes.waiting as number, openRequests: reqs.open as number, proofsAwaiting };
   }
 
   // ── yardımcılar ────────────────────────────────────────────────────

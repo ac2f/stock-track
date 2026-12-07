@@ -5,7 +5,7 @@ import { RateLimit } from '../../../common/cache/rate-limit';
 import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { ShopAccess, ShopFeatureRequired, ShopScope } from '../../../common/shop/shop-access.decorator';
 import { PrimaryOnly } from '../../sync/sync.decorators';
-import { contentDisposition } from '../attachment.util';
+import { contentDisposition } from '../../../common/files/upload-check.util';
 import { ApproveLinkDto, ConvertRequestDto, DeclineRequestDto, InviteLinkDto, QueryShopRequestsDto } from '../dto/customer-account.dto';
 import { ShopCustomerRequestsService } from '../services/shop-customer-requests.service';
 

@@ -573,5 +573,7 @@ export interface PortalDocuments {
     total: number;
     currency: string;
     status: ProcessingStatus;
+    /** Atölye aşamasının adı (yalnız ad; iç not yok). */
+    stage?: string | null;
   }[];
 }

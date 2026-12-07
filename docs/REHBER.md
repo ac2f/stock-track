@@ -1086,8 +1086,27 @@ sistem sahibine sorun.
 - **Yasal metinler:** Kullanım Koşulları ve KVKK Aydınlatma Metni'ni yalnız sistem sahibi yayımlar; yayımlanmamışsa
   kimseden onay istenmez. Metinler örnektir ve hukuki danışmanlık değildir.
 
+<a id="yeni-saha"></a>
+### 11.7 Saha ve üretim: dosyalar, prova onayı, aşamalar, takvim
+
+Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere açar (ayrıntı: `docs/SAHA.md`):
+
+- **Dosyalar:** tasarım görseli, ölçü fotoğrafı ya da PDF ekleyin (JPG, PNG, WebP, PDF; dosya başına en çok 5 MB).
+  İşin ekini isterseniz **Müşteriye açık** işaretleyin; varsayılan gizlidir. Teklif ekleri her zaman iç kullanımdır.
+- **Prova onayı:** tasarımı müşterinin onayına sunun. Her yükleme yeni bir sürüm olur (Prova 1, 2 …); önceki bekleyen sürüm geri çekilir.
+  Müşteri provayı panelinden ya da portal bağlantısından görür; **onaylar** ya da **düzeltme notu** yazar. Onayın zamanı ve IP adresi kaydedilir;
+  yanıt işletmenin Telegram grubuna da düşer.
+- **Aşama** (işlerde): tasarım → onay → üretim → montaj → teslim. **İş panosu**ndan (menüde *Pano*) düğmeyle ilerletilir; aşama listesini
+  *Ayarlar* yetkisi olan kişi *Aşamaları düzenle* ile değiştirir. Müşteri panelinde ve portalda yalnız aşamanın **adı** görünür.
+  Aşama, üretim durumundan (bekliyor / işleniyor / tamamlandı) bağımsızdır; stok ve cariyi etkilemez.
+- **Randevular:** keşif, montaj ve teslim randevusu; tarih-saat, süre, adres, atanan çalışanlar, not. **Takvim** (menüde *Takvim*) hafta ve gün
+  görünümü verir; **Bugünkü işlerim** sekmesi çalışanın o günkü randevularını listeler. Aynı çalışana aynı saatte iki randevu verilirse uyarı çıkar
+  (kayıt engellenmez). Çalışan yalnız kendisine atanan randevunun zamanını, notunu ve durumunu düzenler; atamayı ve silmeyi yönetici yapar.
+
+Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet yokken) dosya yüklenemez, aşama ve randevu çalışır.
+
 <a id="yeni-yakinda"></a>
-### 11.7 Yakında gelecekler
+### 11.8 Yakında gelecekler
 
 - Henüz planlanmış ek bir özellik duyurusu yok; gelişmeler burada yazılır.
 

@@ -4,6 +4,7 @@ import type {
   PortalSummary,
 } from '../types';
 import { API_URL } from './client';
+import type { CustomerJobFile, CustomerProof } from './field.api';
 
 // Portal uçları PUBLIC'tir: kimlik doğrulama yok → token'lı sade fetch kullanılır
 // (auth interceptor'ı ve /login yönlendirmesi devreye girmez). Taban adres, ana
@@ -60,3 +61,36 @@ export const fetchPortalLedger = (token: string) =>
 
 export const fetchPortalDocuments = (token: string) =>
   pget<PortalDocuments>(`/portal/${token}/documents`);
+
+export const fetchPortalProofs = (token: string) => pget<CustomerProof[]>(`/portal/${token}/proofs`);
+
+export const fetchPortalFiles = (token: string) => pget<CustomerJobFile[]>(`/portal/${token}/files`);
+
+/** Prova yanıtı (onay / düzeltme isteği): herkese açık uç, jeton yetkidir. Hata iletisi sunucudan gelir. */
+export async function respondPortalProof(token: string, id: string, decision: 'approve' | 'revision', note?: string): Promise<CustomerProof> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/portal/${token}/proofs/${id}/${decision}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ note: note || undefined }),
+    });
+  } catch {
+    throw new PortalError('network', 'Sunucuya ulaşılamadı.');
+  }
+  const json = (await res.json().catch(() => null)) as { data?: CustomerProof; message?: string | string[] } | null;
+  if (!res.ok) {
+    const m = json?.message;
+    throw new PortalError('server', Array.isArray(m) ? m.join(' · ') : (m ?? 'İşlem tamamlanamadı.'));
+  }
+  return (json?.data ?? json) as CustomerProof;
+}
+
+/** Prova ya da açık iş dosyasını indirip yeni sekmede açar. */
+export async function openPortalFile(token: string, kind: 'proof' | 'job', id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/portal/${token}/${kind === 'proof' ? `proofs/${id}/file` : `files/${id}`}`);
+  if (!res.ok) throw new PortalError('invalid', 'Dosya açılamadı.');
+  const href = URL.createObjectURL(await res.blob());
+  window.open(href, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+}

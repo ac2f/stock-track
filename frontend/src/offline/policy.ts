@@ -73,6 +73,8 @@ const NO_CACHE: RegExp[] = [
   /^\/directory/,
   /^\/platform/,
   /^\/customer-network/,
+  // Saha: dosya içerikleri, pano ve takvim anlıktır (çevrimdışı saklanmaz).
+  /^\/field\//,
   /^\/registration/,
   /^\/system\/cache/,
   // Yerel sunucu eşitleme durumu ve giden kutusu anlıktır.
