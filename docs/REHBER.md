@@ -1138,7 +1138,7 @@ Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere a
 
 Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet yokken) dosya yüklenemez, aşama ve randevu çalışır.
 
-<a id="yeni-yakinda"></a>
+<a id="yeni-bildirim"></a>
 ### 11.8 Müşteri bildirimleri (e-posta ve WhatsApp)
 
 **Ne işe yarar?** Müşteriye teklif, iş ve randevu aşamalarını, ödeme alındığını ve vadesi yaklaşan/geçen borcu e-posta ya da WhatsApp ile otomatik bildirir.
@@ -1160,6 +1160,7 @@ Aynı olay için aynı müşteriye iki kez ileti gitmez.
 **Kurulum sihirbazı ne zaman kendiliğinden açılır?** Yalnız işletme yöneticisine, işletme hesabı **14 günden yeniyse**, kurulum tamamlanmamış/ertelenmemişse ve **"Bir daha gösterme"** seçilmemişse (hem sunucuda hem bu cihazda).
 14 günden eski hesapta kendiliğinden hiç açılmaz; yalnız siz tıklarsanız (Ayarlar › Kurulum sihirbazı) açılır.
 
+<a id="yeni-yakinda"></a>
 ### 11.9 Yakında gelecekler
 
 - Henüz planlanmış ek bir özellik duyurusu yok; gelişmeler burada yazılır.

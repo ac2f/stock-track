@@ -64,7 +64,7 @@ describe('docs/REHBER.md', () => {
   it('on iki bölüm var ve yeni özellikler gerçek metinle yer alır', () => {
     expect(sections).toHaveLength(12);
     const yeni = sections.find((s) => s.id === 'yeni');
-    expect(yeni?.subs.map((s) => s.id)).toEqual(['yeni-paketler', 'yeni-cihazlar', 'yeni-onay', 'yeni-musteri-kaydi', 'gelismis-mali', 'yeni-uyum', 'yeni-saha', 'yeni-yakinda']);
+    expect(yeni?.subs.map((s) => s.id)).toEqual(['yeni-paketler', 'yeni-cihazlar', 'yeni-onay', 'yeni-musteri-kaydi', 'gelismis-mali', 'yeni-uyum', 'yeni-saha', 'yeni-bildirim', 'yeni-yakinda']);
     expect(searchSections(sections, 'Seçilenleri kapat').length).toBeGreaterThan(0);
   });
 
