@@ -96,3 +96,23 @@ describe('Sabah özeti', () => {
     expect(plateText(null)).toBe('Malzeme');
   });
 });
+
+describe('Sabah özeti ekleri', () => {
+  it('dünün cirosu, bekleyen teklifler ve tekrarlayan işler', () => {
+    const t = buildMorningSummary({
+      business: 'X',
+      date: new Date('2026-12-16T06:00:00Z'),
+      timeZone: 'Europe/Istanbul',
+      jobs: [],
+      needs: [],
+      low: [],
+      quotes: [],
+      yesterday: { collected: 500, turnover: 1250.5, currency: 'TRY' },
+      waitingQuotes: 3,
+      recurringToday: 2,
+    });
+    expect(t).toContain('💰 Dün: ciro 1.250,50 TRY · tahsilat 500,00 TRY');
+    expect(t).toContain('⏳ Müşteri yanıtı bekleyen teklif: 3');
+    expect(t).toContain('🔁 Bugün kuyruğa düşen tekrarlayan iş: 2');
+  });
+});

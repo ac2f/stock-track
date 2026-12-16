@@ -14,6 +14,7 @@ import { ReportsController } from './reports.controller';
 import { DashboardService } from './services/dashboard.service';
 import { FinancialReportsService } from './services/financial-reports.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
+import { ProfitAnalysisService } from './services/profit-analysis.service';
 
 /**
  * Mali raporlama — yeni entity yok; mevcut tablolar salt-okunur toplulaştırılır.
@@ -39,6 +40,7 @@ import { InventoryReportsService } from './services/inventory-reports.service';
     DashboardService,
     FinancialReportsService,
     InventoryReportsService,
+    ProfitAnalysisService,
   ],
   // Documents modülü, Excel/CSV dışa aktarımda rapor servislerini kullanır.
   exports: [

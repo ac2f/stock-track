@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { QrScanButton } from '../../components/QrScanButton';
+import { RecurringJobsPanel } from './RecurringJobsPanel';
 import { useUrlField } from '../../hooks/useUrlState';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -1219,6 +1220,7 @@ export function ProcessingQueuePage() {
         <QueueBulkBar jobs={selectedJobs} onClear={sel.clear} />
       )}
 
+      <RecurringJobsPanel canWrite={canBulk} />
       <RecentSales />
 
       <ProcessingHistory />

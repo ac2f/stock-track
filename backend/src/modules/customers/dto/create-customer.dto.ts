@@ -1,6 +1,8 @@
+import { CUSTOMER_SEGMENTS } from '../customer-pricing.util';
 import {
   IsBoolean,
   IsEmail,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -66,4 +68,15 @@ export class CreateCustomerDto {
   @IsOptional()
   @IsBoolean()
   notifyWhatsapp?: boolean;
+
+  // Müşteri grubu (fiyat listesi) ve özel liste indirimi (%).
+  @IsOptional()
+  @IsIn([...CUSTOMER_SEGMENTS, null])
+  segment?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(60)
+  discountPercent?: number | null;
 }

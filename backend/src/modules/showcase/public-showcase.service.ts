@@ -236,6 +236,41 @@ export class PublicShowcaseService {
     };
   }
 
+  /**
+   * Vitrin fiyat hesaplayıcısı: yalnız işletmenin "vitrinde göster" dediği etkin hizmet türleri ve
+   * kademe fiyatları (başka hiçbir fiyat/stok bilgisi dönmez). Tahmini fiyattır.
+   */
+  async priceList(slug: string) {
+    const s = await this.open(slug);
+    const rows: {
+      tid: string; tname: string; unit: string; measure_label: string | null; gname: string;
+      tier: string; min_measure: string | null; max_measure: string | null; tunit: string | null; price: string; currency: string;
+    }[] = await this.ds.query(
+      `SELECT t.id AS tid, t.name AS tname, t.unit, t.measure_label, g.name AS gname,
+              r.name AS tier, r.min_measure, r.max_measure, r.unit AS tunit, r.price, r.currency
+         FROM service_types t
+         JOIN service_groups g ON g.id = t.group_id AND g.deleted_at IS NULL AND g.is_active
+         JOIN service_tiers r ON r.type_id = t.id AND r.deleted_at IS NULL
+        WHERE t.shop_id = $1 AND t.deleted_at IS NULL AND t.is_active AND t.show_on_showcase
+        ORDER BY g.sort_order, g.name, t.sort_order, t.name, r.sort_order`,
+      [String(s.id)],
+    );
+    const types = new Map<string, { id: string; name: string; group: string; unit: string; measureLabel: string | null; tiers: unknown[] }>();
+    for (const r of rows) {
+      const t = types.get(r.tid) ?? { id: r.tid, name: r.tname, group: r.gname, unit: r.unit, measureLabel: r.measure_label, tiers: [] };
+      t.tiers.push({
+        name: r.tier,
+        minMeasure: r.min_measure != null ? Number(r.min_measure) : null,
+        maxMeasure: r.max_measure != null ? Number(r.max_measure) : null,
+        unit: r.tunit ?? r.unit,
+        price: Number(r.price),
+        currency: r.currency,
+      });
+      types.set(r.tid, t);
+    }
+    return [...types.values()];
+  }
+
   /** Yayındaki yorumlar (gizlenenler ve silinenler yok). Yazarın dahili kimliği dönmez. */
   async reviews(slug: string, q: PageDto) {
     const s = await this.open(slug);

@@ -140,3 +140,48 @@ export async function bulkUpdateProcessingJobs(
 export async function deleteProcessingJob(id: string): Promise<void> {
   await api.delete(`/processing/${id}`);
 }
+
+// ── Tekrarlayan işler ──
+export interface RecurringJob {
+  id: string;
+  customerId: string;
+  customer?: { name: string };
+  title: string;
+  serviceTypeId?: string | null;
+  billingUnit: string;
+  quantity: number;
+  unitPrice: number;
+  period: 'week' | 'month';
+  every: number;
+  nextRunOn: string;
+  lastRunOn?: string | null;
+  active: boolean;
+  note?: string | null;
+}
+
+export type RecurringJobInput = Pick<RecurringJob, 'customerId' | 'title' | 'unitPrice' | 'period' | 'nextRunOn'> &
+  Partial<Pick<RecurringJob, 'quantity' | 'every' | 'active' | 'note' | 'billingUnit'>>;
+
+export async function fetchRecurringJobs(): Promise<RecurringJob[]> {
+  const { data } = await api.get<RecurringJob[]>('/recurring-jobs');
+  return data;
+}
+
+export async function createRecurringJob(input: RecurringJobInput): Promise<RecurringJob> {
+  const { data } = await api.post<RecurringJob>('/recurring-jobs', input);
+  return data;
+}
+
+export async function updateRecurringJob(id: string, input: Partial<RecurringJobInput>): Promise<RecurringJob> {
+  const { data } = await api.patch<RecurringJob>(`/recurring-jobs/${id}`, input);
+  return data;
+}
+
+export async function deleteRecurringJob(id: string): Promise<void> {
+  await api.delete(`/recurring-jobs/${id}`);
+}
+
+export async function runRecurringJob(id: string): Promise<{ jobId: string; nextRunOn: string }> {
+  const { data } = await api.post<{ jobId: string; nextRunOn: string }>(`/recurring-jobs/${id}/run`);
+  return data;
+}

@@ -131,4 +131,19 @@ export class Customer extends ShopScopedEntity {
     transformer: { to: (v?: number | null) => v ?? null, from: (v: string | null) => (v == null ? null : Number(v)) },
   })
   creditLimit?: number | null;
+
+  /** Müşteri grubu (fiyat listesi): retail · wholesale · dealer · corporate. Boş: grup yok. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  segment?: string | null;
+
+  /** Müşteriye özel liste indirimi (%). Doluysa grubun indirimi yerine geçer. */
+  @Column({
+    name: 'discount_percent',
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: { to: (v?: number | null) => v ?? null, from: (v: string | null) => (v == null ? null : Number(v)) },
+  })
+  discountPercent?: number | null;
 }

@@ -1,3 +1,5 @@
+import { CustomerPricingController } from './controllers/customer-pricing.controller';
+import { CustomerPricingService } from './services/customer-pricing.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '../users/users.module';
@@ -25,8 +27,8 @@ import { CustomerNetworkService } from './services/customer-network.service';
     CurrencyModule, // yabancı para ödemeyi baz tutara çevirmek için
     SettingsModule, // müşteri portalı bağlantısının temel adresi
   ],
-  controllers: [CustomersController, PaymentsController, PaymentsAdminController, CustomerNetworkController],
-  providers: [CustomersService, PaymentsService, CustomerAccountService, CustomerNetworkService, CustomerDataExportService],
+  controllers: [CustomersController, CustomerPricingController, PaymentsController, PaymentsAdminController, CustomerNetworkController],
+  providers: [CustomersService, CustomerPricingService, PaymentsService, CustomerAccountService, CustomerNetworkService, CustomerDataExportService],
   // İşleme modülü, faturalandırmada CustomerAccountService kullanır.
   // Telegram arayüzü tahsilat kaydı için PaymentsService'i de kullanır.
   exports: [CustomerAccountService, CustomersService, PaymentsService],

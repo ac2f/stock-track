@@ -19,6 +19,7 @@ import { UpdatePricingDto } from './dto/update-pricing.dto';
 import { UpdateDisplayDto } from './dto/update-display.dto';
 import { UpdateFinanceDto } from './dto/update-finance.dto';
 import { UpdateCutPricingDto } from './dto/update-cut-pricing.dto';
+import { UpdateCustomerPricingDto } from './dto/update-customer-pricing.dto';
 import { UpdateMorningSummaryDto } from './dto/update-morning-summary.dto';
 import { UpdateFolderSettingsDto } from './dto/update-folder-settings.dto';
 import {
@@ -182,6 +183,18 @@ export class SettingsController {
    * buradan alır). Makine hızları ve asgari alan yalnız Corel özelliği açık
    * işletmeye döner.
    */
+  /** Müşteri grupları liste indirimleri ve sadakat kademeleri (teklif formu okur). */
+  @AnyShopMember()
+  @Get('customer-pricing')
+  getCustomerPricing() {
+    return this.settings.getCustomerPricing();
+  }
+
+  @Put('customer-pricing')
+  updateCustomerPricing(@Body() dto: UpdateCustomerPricingDto) {
+    return this.settings.updateCustomerPricing(dto);
+  }
+
   @AnyShopMember()
   @Get('cut-pricing')
   async getCutPricing(@CurrentShop() shop: ShopAccessInfo) {

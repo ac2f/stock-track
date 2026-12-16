@@ -40,6 +40,12 @@ export interface MorningSummaryData {
   needs: SummaryNeed[];
   low: SummaryLow[];
   quotes: SummaryQuote[];
+  /** Dünün tahsilatı ve cirosu (satış + tamamlanan iş), baz para. */
+  yesterday?: { collected: number; turnover: number; currency: string };
+  /** Müşteri yanıtı bekleyen (gönderilmiş) teklif sayısı. */
+  waitingQuotes?: number;
+  /** Bugün kuyruğa düşen tekrarlayan iş sayısı. */
+  recurringToday?: number;
 }
 
 const MAX_CHARS = 3900; // Telegram sınırı 4096; pay bırakılır
@@ -69,6 +75,14 @@ export function buildMorningSummary(d: MorningSummaryData): string {
     year: 'numeric',
   });
   const out: string[] = [`☀️ Günaydın — ${day}`, d.business, ''];
+
+  // ── Dünün özeti ──
+  if (d.yesterday && (d.yesterday.collected > 0 || d.yesterday.turnover > 0)) {
+    out.push(
+      `💰 Dün: ciro ${money(d.yesterday.turnover, d.yesterday.currency)} · tahsilat ${money(d.yesterday.collected, d.yesterday.currency)}`,
+      '',
+    );
+  }
 
   // ── Bekleyen işler, makineye göre ──
   if (d.jobs.length === 0) {
@@ -130,6 +144,12 @@ export function buildMorningSummary(d: MorningSummaryData): string {
       );
     }
   }
+
+  // ── Yanıt bekleyen teklifler / tekrarlayan işler ──
+  const extra: string[] = [];
+  if (d.waitingQuotes) extra.push(`⏳ Müşteri yanıtı bekleyen teklif: ${d.waitingQuotes}`);
+  if (d.recurringToday) extra.push(`🔁 Bugün kuyruğa düşen tekrarlayan iş: ${d.recurringToday}`);
+  if (extra.length) out.push('', ...extra);
 
   let text = out.join('\n');
   if (text.length > MAX_CHARS) {

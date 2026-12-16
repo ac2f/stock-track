@@ -1,6 +1,7 @@
 import { api } from './client';
 import type {
   Customer,
+  CustomerSegment,
   CustomerLedgerEntry,
   Paginated,
   PaymentMethod,
@@ -40,6 +41,8 @@ export interface CreateCustomerInput {
   creditLimit?: number | null;
   notifyEmail?: boolean;
   notifyWhatsapp?: boolean;
+  segment?: CustomerSegment | null;
+  discountPercent?: number | null;
 }
 
 export async function createCustomer(
@@ -222,5 +225,36 @@ export async function createPayment(
     `/customers/${customerId}/payments`,
     input,
   );
+  return data;
+}
+
+// ── Müşteri grupları ve sadakat ──
+export const SEGMENT_LABELS: Record<CustomerSegment, string> = {
+  retail: 'Perakende',
+  wholesale: 'Toptan',
+  dealer: 'Bayi',
+  corporate: 'Kurumsal',
+};
+
+export interface LoyaltyTier {
+  name: string;
+  minTurnover: number;
+  discountPercent: number;
+}
+
+export interface PricingProfile {
+  segment: CustomerSegment | null;
+  segmentLabel: string | null;
+  listPercent: number;
+  listSource: 'custom' | 'segment' | null;
+  turnover12m: number;
+  tier: LoyaltyTier | null;
+  nextTier: (LoyaltyTier & { remaining: number }) | null;
+  totalPercent: number;
+}
+
+/** Müşterinin grup liste indirimi + sadakat kademesi. */
+export async function fetchPricingProfile(id: string): Promise<PricingProfile> {
+  const { data } = await api.get<PricingProfile>(`/customers/${id}/pricing-profile`);
   return data;
 }

@@ -94,6 +94,11 @@ export class CreateServiceTypeDto {
   @IsBoolean()
   isActive?: boolean;
 
+  /** Vitrin fiyat hesaplayıcısında herkese açık gösterilsin. */
+  @IsOptional()
+  @IsBoolean()
+  showOnShowcase?: boolean;
+
   /** Fiyat kademeleri (en az bir): verilen liste kademelerin tamamıdır (listede olmayan silinir). */
   @IsArray()
   @ArrayMinSize(1)

@@ -5,6 +5,7 @@ import { DAY_NAMES, hoursSummary, publicImage, publicShowcase, safeWebUrl, type 
 import { LoadingBlock } from '../../components/ui/Loading';
 import { formatDate } from '../../lib/format';
 import { PublicShell } from './PublicShell';
+import { PriceCalculator } from './PriceCalculator';
 import { ReviewSection } from './ReviewSection';
 import { Stars } from './Stars';
 
@@ -129,6 +130,8 @@ export function ShopProfilePage() {
           )}
 
           <Gallery shop={shop} />
+
+          <PriceCalculator slug={shop.slug} whatsappLink={shop.contact.whatsapp?.link} />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {shop.hours && <Hours hours={shop.hours} />}

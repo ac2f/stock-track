@@ -21,6 +21,7 @@ import {
   type CreateCustomerInput,
   type CustomerFilters,
   type UpdateCustomerInput,
+  SEGMENT_LABELS,
 } from '../../api/customers.api';
 import { downloadFile } from '../../api/documents.api';
 import { downloadCustomerData } from '../../api/compliance.api';
@@ -42,7 +43,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { statementFileName } from '../../lib/statementFileName';
 import { toast } from '../../lib/toast';
-import type { Customer, CustomerLedgerEntry, PaymentMethod } from '../../types';
+import type { Customer, CustomerLedgerEntry, CustomerSegment, PaymentMethod } from '../../types';
 import {
   CustomerNetworkWarnings,
   PhoneNetworkNotice,
@@ -577,6 +578,8 @@ function EditCustomerForm({
     taxNumber: customer.taxNumber,
     paymentTermDays: customer.paymentTermDays,
     creditLimit: customer.creditLimit,
+    segment: customer.segment ?? null,
+    discountPercent: customer.discountPercent ?? null,
     notifyEmail: customer.notifyEmail ?? true,
     notifyWhatsapp: customer.notifyWhatsapp ?? true,
   });
@@ -703,6 +706,36 @@ function EditCustomerForm({
             onChange={(e) =>
               setForm({ ...form, paymentTermDays: e.target.value === '' ? null : Math.round(Number(e.target.value)) })
             }
+          />
+        </label>
+        <label className="block">
+          <span className="label">Müşteri grubu (fiyat listesi)</span>
+          <select
+            className="input"
+            value={form.segment ?? ''}
+            onChange={(e) => setForm({ ...form, segment: (e.target.value || null) as CustomerSegment | null })}
+          >
+            <option value="">Grup yok</option>
+            {(Object.keys(SEGMENT_LABELS) as CustomerSegment[]).map((k) => (
+              <option key={k} value={k}>
+                {SEGMENT_LABELS[k]}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-slate-400">Grubun indirimi Ayarlar › Müşteri grupları'ndan.</span>
+        </label>
+        <label className="block">
+          <span className="label">Özel liste indirimi (%; boş = grubun indirimi)</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={60}
+            step="0.5"
+            placeholder="Grubun indirimi"
+            value={form.discountPercent ?? ''}
+            onChange={(e) => setForm({ ...form, discountPercent: e.target.value === '' ? null : Number(e.target.value) })}
           />
         </label>
       </div>

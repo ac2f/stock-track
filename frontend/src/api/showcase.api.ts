@@ -219,6 +219,24 @@ export interface PublicShopQuery {
 const clean = <T extends object>(p: T): Partial<T> =>
   Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== '' && v !== null)) as Partial<T>;
 
+export interface PublicPriceTier {
+  name: string;
+  minMeasure: number | null;
+  maxMeasure: number | null;
+  unit: string;
+  price: number;
+  currency: string;
+}
+
+export interface PublicPriceType {
+  id: string;
+  name: string;
+  group: string;
+  unit: string;
+  measureLabel: string | null;
+  tiers: PublicPriceTier[];
+}
+
 export const publicShowcase = {
   async list(q: PublicShopQuery): Promise<Paginated<PublicShopCard>> {
     return (await api.get<Paginated<PublicShopCard>>('/public/shops', { params: clean(q) })).data;
@@ -231,6 +249,10 @@ export const publicShowcase = {
   },
   async reviews(slug: string, page = 1, limit = 10): Promise<Paginated<PublicReview>> {
     return (await api.get<Paginated<PublicReview>>(`/public/shops/${encodeURIComponent(slug)}/reviews`, { params: { page, limit } })).data;
+  },
+  /** Fiyat hesaplayıcı: işletmenin vitrinde gösterdiği hizmet fiyatları. */
+  async prices(slug: string): Promise<PublicPriceType[]> {
+    return (await api.get<PublicPriceType[]>(`/public/shops/${encodeURIComponent(slug)}/prices`)).data;
   },
   async strip(): Promise<{ items: ShowcaseStripItem[] }> {
     return (await api.get<{ items: ShowcaseStripItem[] }>('/public/showcase')).data;

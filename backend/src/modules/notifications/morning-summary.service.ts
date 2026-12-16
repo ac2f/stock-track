@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { ShopContext } from '../../common/shop/shop-context';
 import { ProcessingStatus } from '../../common/enums/processing-status.enum';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
@@ -49,6 +50,7 @@ export class MorningSummaryService {
     private readonly notifications: NotificationsService,
     private readonly shops: ShopAccessService,
     configService: ConfigService,
+    private readonly dataSource: DataSource,
   ) {
     this.schedulerEnabled =
       configService.get<boolean>('scheduler.enabled') ?? true;
@@ -143,14 +145,18 @@ export class MorningSummaryService {
       order: { createdAt: 'ASC' },
     });
 
+    const extras = await this.extras();
+
     return buildMorningSummary({
+      ...extras,
       business: business.name,
       date: new Date(),
       timeZone: TIME_ZONE,
       jobs: jobs.map((j) => ({
         machine: j.machine?.name ?? null,
         customer: j.customer?.companyName || j.customer?.name || null,
-        plate: plateText(j.plate),
+        // hizmet işinde malzeme yok: işin adı
+        plate: j.plate ? plateText(j.plate) : j.title?.trim() || 'Hizmet',
         quantity: Number(j.quantity),
         minutes: j.durationMinutes != null ? Number(j.durationMinutes) : null,
       })),
@@ -163,5 +169,53 @@ export class MorningSummaryService {
         currency: q.currency,
       })),
     });
+  }
+
+  /** Dünün tahsilat/cirosu, yanıt bekleyen teklifler ve bugünün tekrarlayan işleri. */
+  private async extras(): Promise<{
+    yesterday: { collected: number; turnover: number; currency: string };
+    waitingQuotes: number;
+    recurringToday: number;
+  }> {
+    const shopId = ShopContext.requireShopId();
+    // Dün = Türkiye saatine göre önceki takvim günü.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const end = new Date(`${today}T00:00:00+03:00`);
+    const start = new Date(end.getTime() - 86_400_000);
+    const one = async (sql: string, params: unknown[]): Promise<number> => {
+      try {
+        const [r]: { v: string | null }[] = await this.dataSource.query(sql, params);
+        return Number(r?.v ?? 0);
+      } catch {
+        return 0; // özet, ek bilgi okunamasa da gönderilir
+      }
+    };
+    const [collected, sales, jobs, waiting, recurring] = await Promise.all([
+      one(
+        `SELECT COALESCE(SUM(base_amount), 0) AS v FROM payments
+          WHERE shop_id = $1 AND deleted_at IS NULL AND direction = 'incoming' AND payment_date >= $2 AND payment_date < $3`,
+        [shopId, start, end],
+      ),
+      one(
+        `SELECT COALESCE(SUM(base_sale_total), 0) AS v FROM sales
+          WHERE shop_id = $1 AND deleted_at IS NULL AND sale_date >= $2 AND sale_date < $3`,
+        [shopId, start, end],
+      ),
+      one(
+        `SELECT COALESCE(SUM(base_total_cost), 0) AS v FROM processing_jobs
+          WHERE shop_id = $1 AND deleted_at IS NULL AND status = 'completed' AND completed_at >= $2 AND completed_at < $3`,
+        [shopId, start, end],
+      ),
+      one(`SELECT COUNT(*) AS v FROM quotes WHERE shop_id = $1 AND deleted_at IS NULL AND status = 'sent'`, [shopId]),
+      one(
+        `SELECT COUNT(*) AS v FROM recurring_jobs WHERE shop_id = $1 AND deleted_at IS NULL AND active AND last_run_on = $2::date`,
+        [shopId, today],
+      ),
+    ]);
+    return {
+      yesterday: { collected, turnover: Math.round((sales + jobs) * 100) / 100, currency: 'TRY' },
+      waitingQuotes: waiting,
+      recurringToday: recurring,
+    };
   }
 }

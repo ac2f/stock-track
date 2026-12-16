@@ -50,6 +50,14 @@ export class PublicShowcaseController {
     return this.svc.detail(slug);
   }
 
+  /** Fiyat hesaplayıcı: işletmenin vitrinde gösterdiği hizmet fiyatları (tahmini). */
+  @Public()
+  @RateLimit(PUBLIC_LIMIT)
+  @Get('shops/:slug/prices')
+  prices(@Param('slug', SlugPipe) slug: string) {
+    return this.svc.priceList(slug);
+  }
+
   @Public()
   @RateLimit(PUBLIC_LIMIT)
   @Get('shops/:slug/reviews')

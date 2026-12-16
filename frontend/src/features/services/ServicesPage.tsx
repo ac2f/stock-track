@@ -306,6 +306,12 @@ const bundleInput = (b: ServiceBundle): ServiceBundleInput => ({
 
 function TypeCard({ type: t, canWrite, onEdit, onDelete }: { type: ServiceType; canWrite: boolean; onEdit: () => void; onDelete: () => void }) {
   const unit = UNIT_SHORT[t.unit];
+  const qc = useQueryClient();
+  // Vitrin fiyat hesaplayıcısında göster / gizle (fiyat herkese açık olur).
+  const showcase = useMutation({
+    mutationFn: () => updateServiceType(t.id, { showOnShowcase: !t.showOnShowcase }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['service-catalog'] }),
+  });
   return (
     <div className={`card space-y-2 ${t.isActive ? '' : 'opacity-60'}`}>
       <div className="flex flex-wrap items-start gap-2">
@@ -321,6 +327,16 @@ function TypeCard({ type: t, canWrite, onEdit, onDelete }: { type: ServiceType; 
         </div>
         {canWrite && (
           <span className="flex gap-1">
+            <button
+              type="button"
+              className={`btn-sm ${t.showOnShowcase ? 'btn-success' : 'btn-ghost'}`}
+              aria-pressed={!!t.showOnShowcase}
+              disabled={showcase.isPending}
+              title="Vitrin sayfanızdaki fiyat hesaplayıcısında göster (fiyat herkese açık olur)"
+              onClick={() => showcase.mutate()}
+            >
+              🌐 {t.showOnShowcase ? 'Vitrinde' : 'Vitrine koy'}
+            </button>
             <button type="button" className="btn-ghost btn-sm" onClick={onEdit}>
               Düzenle
             </button>

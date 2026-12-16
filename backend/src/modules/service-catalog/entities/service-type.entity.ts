@@ -39,6 +39,10 @@ export class ServiceType extends ShopScopedEntity {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /** Vitrin fiyat hesaplayıcısında herkese açık gösterilir (varsayılan kapalı: fiyat gizlidir). */
+  @Column({ name: 'show_on_showcase', default: false })
+  showOnShowcase: boolean;
+
   @OneToMany(() => ServiceTier, (t) => t.type)
   tiers?: ServiceTier[];
 }

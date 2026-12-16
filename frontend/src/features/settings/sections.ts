@@ -11,6 +11,7 @@ export type SectionId =
   | 'gorunum'
   | 'fiyatlandirma'
   | 'fiyat-duzeltme'
+  | 'musteri-gruplari'
   | 'mali'
   | 'corel'
   | 'yerel-sunucu'
@@ -67,6 +68,15 @@ export const SECTIONS: SectionMeta[] = [
     description: 'Tek menüden birim fiyatlar: metre, m², süre ve adet; malzeme satış kârı ve komisyon.',
     keywords:
       'fiyat ücret birim metre m2 metrekare süre saatlik dakika adet kâr kar yüzde marj markup konsinye komisyon perakende kesim işçilik asgari',
+  },
+  {
+    id: 'musteri-gruplari',
+    icon: '🏷️',
+    title: 'Müşteri grupları ve sadakat',
+    short: 'Müşteri grupları',
+    description: 'Perakende / toptan / bayi / kurumsal liste indirimleri ve son 12 ay cirosuna göre sadakat kademeleri; teklifte tek tıkla uygulanır.',
+    keywords: 'müşteri grup segment bayi toptan kurumsal perakende fiyat listesi indirim sadakat ciro kademe altın gümüş',
+    adminOnly: true,
   },
   {
     id: 'fiyat-duzeltme',

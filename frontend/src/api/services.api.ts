@@ -29,6 +29,8 @@ export interface ServiceType {
   note: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Vitrin fiyat hesaplayıcısında herkese açık gösterilir. */
+  showOnShowcase?: boolean;
   tiers: ServiceTier[];
 }
 
@@ -71,6 +73,7 @@ export interface ServiceTypeInput {
   measureLabel?: string | null;
   note?: string | null;
   isActive?: boolean;
+  showOnShowcase?: boolean;
   tiers: ServiceTierInput[];
 }
 

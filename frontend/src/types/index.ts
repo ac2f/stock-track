@@ -345,7 +345,13 @@ export interface Customer {
   /** Müşteri bildirimi tercihi (işlemsel e-posta / WhatsApp); kapalıysa o kanaldan gönderilmez. */
   notifyEmail?: boolean;
   notifyWhatsapp?: boolean;
+  /** Müşteri grubu (fiyat listesi). */
+  segment?: CustomerSegment | null;
+  /** Müşteriye özel liste indirimi (%); doluysa grubun yerine geçer. */
+  discountPercent?: number | null;
 }
+
+export type CustomerSegment = 'retail' | 'wholesale' | 'dealer' | 'corporate';
 
 export interface DashboardSummary {
   baseCurrency: string;

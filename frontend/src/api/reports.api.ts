@@ -19,3 +19,37 @@ export async function fetchAging(): Promise<CustomerAging[]> {
   const { data } = await api.get<CustomerAging[]>('/reports/aging');
   return data;
 }
+
+// ── Kâr analizi ──
+export interface ProfitRow {
+  key: string;
+  name: string;
+  revenue: number;
+  cost: number;
+  profit: number;
+  unknownCostRevenue: number;
+}
+
+export interface ProfitAnalysis {
+  from: string;
+  to: string;
+  totals: {
+    salesRevenue: number;
+    processingRevenue: number;
+    revenue: number;
+    materialCost: number;
+    grossProfit: number;
+    grossMarginPct: number | null;
+    expenses: number;
+    netProfit: number;
+    unknownCostRevenue: number;
+  };
+  byCustomer: ProfitRow[];
+  byCategory: ProfitRow[];
+}
+
+/** Malzeme maliyeti düşülmüş kâr; müşteriye ve ürün türüne göre (`from`/`to` YYYY-MM-DD). */
+export async function fetchProfitAnalysis(range: { from?: string; to?: string }): Promise<ProfitAnalysis> {
+  const { data } = await api.get<ProfitAnalysis>('/reports/profit-analysis', { params: range });
+  return data;
+}

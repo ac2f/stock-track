@@ -14,11 +14,15 @@ import { MachinesController } from './controllers/machines.controller';
 import { ProcessingRatesService } from './services/processing-rates.service';
 import { ProcessingService } from './services/processing.service';
 import { MachinesService } from './services/machines.service';
+import { RecurringJob } from './entities/recurring-job.entity';
+import { Customer } from '../customers/entities/customer.entity';
+import { RecurringJobsController } from './controllers/recurring-jobs.controller';
+import { RecurringJobsService } from './services/recurring-jobs.service';
 import { PlatformModule } from '../platform/platform.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ProcessingRate, ProcessingJob, Machine]),
+    TypeOrmModule.forFeature([ProcessingRate, ProcessingJob, Machine, RecurringJob, Customer]),
     MaterialsModule, // stok düşümü (PlatesService)
     CustomersModule, // cariye borç yazımı (CustomerAccountService)
     WarehousesModule, // kaynak depo çözümü
@@ -30,9 +34,10 @@ import { PlatformModule } from '../platform/platform.module';
     ProcessingRatesController,
     ProcessingController,
     MachinesController,
+    RecurringJobsController,
   ],
-  providers: [ProcessingRatesService, ProcessingService, MachinesService],
+  providers: [ProcessingRatesService, ProcessingService, MachinesService, RecurringJobsService],
   // Teklif modülü, dönüşümde ProcessingService.persist kullanır.
-  exports: [ProcessingService],
+  exports: [ProcessingService, RecurringJobsService],
 })
 export class ProcessingModule {}

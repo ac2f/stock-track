@@ -1,3 +1,4 @@
+import { CustomerPricingPanel } from './CustomerPricingPanel';
 import { RunnerPanel } from '../../components/RunnerStatus';
 import { useAuth } from '../../context/AuthContext';
 import { fetchPendingBusiness } from '../../api/changeRequests.api';
@@ -505,6 +506,7 @@ export function SettingsPage() {
 
         <DisplaySettingsCard />
         <PricingCard />
+        {(isOwner || isShopAdmin) && <CustomerPricingCard />}
         {(isOwner || isShopAdmin) && <PriceEditCard />}
         <FinanceCard />
         {/* Sistem sahibinin işletmeye açtığı hizmet: kapalıysa bölüm de, adı da görünmez. */}
@@ -531,6 +533,16 @@ function CustomerNoticesCard() {
   return (
     <SettingsSection id="musteri-bildirimleri">
       <CustomerNoticesPanel active={active} />
+    </SettingsSection>
+  );
+}
+
+/** 🏷️ Müşteri grupları ve sadakat (içerik CustomerPricingPanel'de). */
+function CustomerPricingCard() {
+  const active = useSectionActive('musteri-gruplari');
+  return (
+    <SettingsSection id="musteri-gruplari">
+      <CustomerPricingPanel active={active} />
     </SettingsSection>
   );
 }

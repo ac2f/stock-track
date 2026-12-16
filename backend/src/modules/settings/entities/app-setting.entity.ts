@@ -281,4 +281,12 @@ export class AppSetting extends ShopScopedEntity {
   /** Pencereyi en son açan kullanıcının adı (gösterim). */
   @Column({ name: 'price_edit_opened_by', type: 'varchar', length: 120, nullable: true })
   priceEditOpenedBy?: string | null;
+
+  /** Müşteri grubu → liste indirimi (%) ({ dealer: 10 }). */
+  @Column({ name: 'segment_discounts', type: 'jsonb', default: {} })
+  segmentDiscounts: Record<string, number>;
+
+  /** Sadakat kademeleri: son 12 ay cirosu eşiği → indirim (%). */
+  @Column({ name: 'loyalty_tiers', type: 'jsonb', default: [] })
+  loyaltyTiers: { name: string; minTurnover: number; discountPercent: number }[];
 }

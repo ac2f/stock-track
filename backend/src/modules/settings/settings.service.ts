@@ -1,3 +1,8 @@
+import {
+  CustomerPricingSettings,
+  normalizeSegmentDiscounts,
+  normalizeTiers,
+} from '../customers/customer-pricing.util';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -459,6 +464,23 @@ export class SettingsService {
   // ── Sabah özeti ─────────────────────────────────────────────────────
 
   /** Onaylı teklif fiyat düzeltme penceresi (sunucu saatine göre; süre dolunca kendiliğinden kapalı). */
+  /** Müşteri grupları indirimleri ve sadakat kademeleri. */
+  async getCustomerPricing(): Promise<CustomerPricingSettings> {
+    const s = await this.getOrCreate();
+    return {
+      segmentDiscounts: normalizeSegmentDiscounts(s.segmentDiscounts),
+      loyaltyTiers: normalizeTiers(s.loyaltyTiers),
+    };
+  }
+
+  async updateCustomerPricing(dto: Partial<CustomerPricingSettings>): Promise<CustomerPricingSettings> {
+    const s = await this.getOrCreate();
+    if (dto.segmentDiscounts !== undefined) s.segmentDiscounts = normalizeSegmentDiscounts(dto.segmentDiscounts);
+    if (dto.loyaltyTiers !== undefined) s.loyaltyTiers = normalizeTiers(dto.loyaltyTiers);
+    await this.repo.save(s);
+    return this.getCustomerPricing();
+  }
+
   async getPriceEditWindow(): Promise<PriceEditWindow> {
     const s = await this.getOrCreate();
     return priceEditView(s.priceEditUntil ?? null, s.priceEditOpenedBy ?? null);

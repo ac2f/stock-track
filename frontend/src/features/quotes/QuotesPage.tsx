@@ -72,6 +72,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
 import { OffcutHint } from './OffcutHint';
+import { CustomerDiscountBanner, discounted } from './CustomerDiscountBanner';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
@@ -2689,6 +2690,15 @@ function NewQuoteForm({
           malzemelerini ayrı tekliflerde satın.
         </p>
       )}
+
+      {/* Müşteri grubu / sadakat indirimi: birim fiyatlara tek tıkla uygulanır. */}
+      <CustomerDiscountBanner
+        customerId={buyerCustomerId || undefined}
+        onApply={(pct, summary) => {
+          setItems((it) => it.map((x) => ({ ...x, unitPrice: discounted(x.unitPrice, pct) })));
+          setQuoteNote((n) => [n.trim(), `Müşteri indirimi %${pct} uygulandı (${summary}).`].filter(Boolean).join('\n'));
+        }}
+      />
 
       {/* Hazır şablonlar: kalemleri tek tıkla doldur / bu teklifi şablon yap. */}
       <QuoteTemplateBar

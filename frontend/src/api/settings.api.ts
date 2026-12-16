@@ -1,3 +1,5 @@
+import type { LoyaltyTier } from './customers.api';
+import type { CustomerSegment } from '../types';
 import { api } from './client';
 import type { ChangeRequest } from './changeRequests.api';
 
@@ -335,4 +337,20 @@ export async function previewMorningSummary(): Promise<string> {
 export async function sendMorningSummary(): Promise<string> {
   const { data } = await api.post<{ text: string }>('/notifications/morning-summary/send');
   return data.text;
+}
+
+// ── Müşteri grupları ve sadakat ──
+export interface CustomerPricingSettings {
+  segmentDiscounts: Partial<Record<CustomerSegment, number>>;
+  loyaltyTiers: LoyaltyTier[];
+}
+
+export async function fetchCustomerPricing(): Promise<CustomerPricingSettings> {
+  const { data } = await api.get<CustomerPricingSettings>('/settings/customer-pricing');
+  return data;
+}
+
+export async function updateCustomerPricing(input: Partial<CustomerPricingSettings>): Promise<CustomerPricingSettings> {
+  const { data } = await api.put<CustomerPricingSettings>('/settings/customer-pricing', input);
+  return data;
 }

@@ -7,6 +7,8 @@ import {
 } from '../../api/reports.api';
 import { downloadFile, openPdf } from '../../api/documents.api';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ProfitAnalysisPanel } from './ProfitAnalysisPanel';
+import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatDate } from '../../lib/format';
@@ -143,6 +145,10 @@ export function DashboardPage() {
       ) : (
         <KpiGroups groups={buildGroups(kpi, periodPrefix)} />
       )}
+
+      <ProfitAnalysisPanel range={range} />
+
+      <DailySummaryCard />
 
       <AgingTable
         rows={aging}

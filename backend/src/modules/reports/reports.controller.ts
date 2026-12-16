@@ -9,6 +9,8 @@ import {
 import { DashboardService } from './services/dashboard.service';
 import { FinancialReportsService } from './services/financial-reports.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
+import { todayIn } from '../processing/services/recurring-date.util';
+import { ProfitAnalysisService } from './services/profit-analysis.service';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
 import { Cached } from '../../common/cache/cached.decorator';
 import { CacheGroup } from '../../common/cache/cache.groups';
@@ -25,6 +27,7 @@ export class ReportsController {
     private readonly dashboardService: DashboardService,
     private readonly financialReports: FinancialReportsService,
     private readonly inventoryReports: InventoryReportsService,
+    private readonly profitAnalysis: ProfitAnalysisService,
     configService: ConfigService,
   ) {
     this.baseCurrency =
@@ -49,6 +52,21 @@ export class ReportsController {
       query.customerId,
       query.asOf ? new Date(query.asOf) : undefined,
     );
+  }
+
+  /**
+   * Kâr analizi: satışların malzeme maliyeti düşülmüş brüt kârı + tamamlanan işler − giderler;
+   * müşteriye ve ürün türüne göre. `from`/`to` (YYYY-MM-DD, ikisi de dahil); varsayılan bu ay.
+   */
+  @Get('profit-analysis')
+  profitAnalysisReport(@Query() query: ReportQueryDto) {
+    // Gün sınırları Türkiye saatine göre (gün başı 00:00 +03:00); `to` günü dahil.
+    const today = todayIn();
+    const fromDay = query.from?.slice(0, 10) ?? `${today.slice(0, 8)}01`;
+    const toDay = query.to?.slice(0, 10) ?? today;
+    const from = new Date(`${fromDay}T00:00:00+03:00`);
+    const to = new Date(new Date(`${toDay}T00:00:00+03:00`).getTime() + 86_400_000);
+    return this.profitAnalysis.analyze(from, to);
   }
 
   @Get('profit-loss')
