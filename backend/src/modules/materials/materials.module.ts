@@ -42,6 +42,7 @@ import { TemplateCommunityService } from './services/template-community.service'
 import { SupplierPricesService } from './services/supplier-prices.service';
 import { PriceRulesService } from './services/price-rules.service';
 import { PlateCostService } from './services/plate-cost.service';
+import { PlateSuggestService } from './services/plate-suggest.service';
 
 /**
  * Stok & Tedarik çekirdeği:
@@ -99,6 +100,7 @@ import { PlateCostService } from './services/plate-cost.service';
     SupplierPricesService,
     PriceRulesService,
     PlateCostService,
+    PlateSuggestService,
     // Ayrıntılı katalogda ekleme/silme sistem sahibi onayına gider (docs/PLATFORM.md › Onay akışları).
     CatalogApprovalGate,
     CatalogApprovalAppliers,

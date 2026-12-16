@@ -22,6 +22,8 @@ import { UpsertSupplierPriceDto } from '../dto/upsert-supplier-price.dto';
 import { PlatesService } from '../services/plates.service';
 import { PricingService } from '../services/pricing.service';
 import { PlateCostService } from '../services/plate-cost.service';
+import { PlateSuggestService } from '../services/plate-suggest.service';
+import { OffcutMatchQueryDto } from '../dto/offcut-match-query.dto';
 import { PlateIntakeService } from '../services/plate-intake.service';
 import { SetRetailPriceDto } from '../dto/set-retail-price.dto';
 import { BatchCreatePlatesDto } from '../dto/batch-create-plates.dto';
@@ -51,6 +53,7 @@ export class PlatesController {
     private readonly pricingService: PricingService,
     private readonly plateCostService: PlateCostService,
     private readonly intakeService: PlateIntakeService,
+    private readonly suggestService: PlateSuggestService,
   ) {}
 
   /**
@@ -122,6 +125,21 @@ export class PlatesController {
   @Get('owners')
   owners() {
     return this.platesService.stockOwners();
+  }
+
+  /**
+   * Artık eşleştirme: parçanın (w×h mm) sığdığı daha küçük stok tabakaları.
+   * `plateId` (seçili kalem) ya da `templateId` (stoksuz kalem) verilir.
+   */
+  @Get('offcut-match')
+  offcutMatch(@Query() q: OffcutMatchQueryDto) {
+    return this.suggestService.offcutMatch(q);
+  }
+
+  /** Satın alma önerisi: sipariş seviyesinin altındaki kalemler, son tedarikçiye göre. */
+  @Get('reorder-suggestions')
+  reorderSuggestions() {
+    return this.suggestService.reorderSuggestions();
   }
 
   @Get(':id')

@@ -55,6 +55,7 @@ import { GroupSection } from '../../components/GroupSection';
 import { Pagination } from '../../components/Pagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { displayPlateName, isPartialSheet, prettyAutoName, stripNamePlaceholders } from '../../lib/plateLabel';
+import { QrScanButton } from '../../components/QrScanButton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
@@ -2136,6 +2137,15 @@ function PlateBulkBar({
         <button type="button" className="btn-secondary btn-sm" aria-expanded={panel === 'transfer'} disabled={busy} onClick={() => open('transfer')}>
           🔀 Sahiplik aktar
         </button>
+        <Link
+          className="btn-secondary btn-sm"
+          to={`/etiketler?ids=${plates.map((p) => p.id).join(',')}`}
+          target="_blank"
+          rel="noopener"
+          title="Seçili kalemlerin QR etiketlerini yazdır"
+        >
+          🏷️ QR etiket
+        </Link>
         <button type="button" className="btn-danger-soft btn-sm ml-auto" aria-expanded={panel === 'deplete'} disabled={busy} onClick={() => open('deplete')}>
           🗑 Stoktan çıkar
         </button>
@@ -2509,6 +2519,7 @@ export function PlatesListPage() {
         subtitle="Plakalar, kesilmiş parçalar ve müşteriye ait (konsinye) malzemeler."
         actions={
           <>
+            <QrScanButton />
             <Can module="catalog">
               <Link to="/catalog" className="btn-secondary btn-sm">
                 Katalog

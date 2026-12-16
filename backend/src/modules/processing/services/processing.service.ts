@@ -686,6 +686,8 @@ export class ProcessingService {
   async findOne(id: string): Promise<ProcessingJob> {
     const job = await this.jobsRepo.findOne({
       where: { id },
+      // müşteri ve makine iş föyünde (telefondan başla/bitir) görünür
+      relations: { customer: true, machine: true },
       withDeleted: true, // tükenmiş plakanın adı fiş/PDF'te de görünsün
     });
     if (!job) {

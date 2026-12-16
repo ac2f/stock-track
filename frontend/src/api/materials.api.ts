@@ -778,3 +778,51 @@ export async function fetchCommunityTemplates(query: CommunityTemplateQuery): Pr
   const { data } = await api.get<CommunityTemplate[]>('/material-templates/community', { params: query });
   return data;
 }
+
+// ── Artık eşleştirme & satın alma önerisi ──
+export interface OffcutCandidate {
+  id: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  businessQty: number;
+  customerQty: number;
+  wasteRatio: number;
+  plate?: Plate;
+}
+
+/** Parçanın (mm) sığdığı daha küçük stok tabakaları — az fireli önce. */
+export async function fetchOffcutMatch(params: {
+  plateId?: string;
+  templateId?: string;
+  customerId?: string;
+  widthMm: number;
+  heightMm: number;
+}): Promise<OffcutCandidate[]> {
+  const { data } = await api.get<OffcutCandidate[]>('/plates/offcut-match', { params });
+  return data;
+}
+
+export interface ReorderLine {
+  plateId: string;
+  name: string;
+  plate?: Plate;
+  sku: string | null;
+  quantityInStock: number;
+  reorderLevel: number;
+  suggestedQty: number;
+  lastUnitPrice: number | null;
+  lastPurchaseDate: string | null;
+}
+
+export interface ReorderGroup {
+  supplier: { id: string; name: string; phone: string | null } | null;
+  lines: ReorderLine[];
+  estimatedTotal: number;
+}
+
+/** Sipariş seviyesinin altındaki kalemler, son tedarikçiye göre gruplu. */
+export async function fetchReorderSuggestions(): Promise<ReorderGroup[]> {
+  const { data } = await api.get<ReorderGroup[]>('/plates/reorder-suggestions');
+  return data;
+}

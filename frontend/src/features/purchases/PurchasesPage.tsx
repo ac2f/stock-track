@@ -31,6 +31,7 @@ import { plateRemainingLabel } from '../../lib/plateLabel';
 import { mapLimit } from '../../lib/concurrency';
 import { GroupSection } from '../../components/GroupSection';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { ReorderPanel } from './ReorderPanel';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
@@ -699,6 +700,8 @@ export function PurchasesPage() {
           </Can>
         }
       />
+
+      <ReorderPanel />
 
       {showForm && (
         <NewPurchaseForm

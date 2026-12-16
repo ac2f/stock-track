@@ -71,6 +71,7 @@ import { toast } from '../../lib/toast';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
+import { OffcutHint } from './OffcutHint';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
@@ -3461,6 +3462,21 @@ function NewQuoteForm({
               quantity={Number(item.quantity) || 1}
               whole={item.consumeWhole ?? true}
               onChange={(whole) => patch(i, { consumeWhole: whole })}
+            />
+          )}
+
+          {/* Artık eşleştirme: parça daha küçük bir stok artığına sığıyorsa öner. */}
+          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && item.plateId && (
+            <OffcutHint
+              plateId={item.plateId}
+              widthMm={item.widthMm}
+              heightMm={item.heightMm}
+              customerId={item.lineKind === 'processing' ? buyerCustomerId || undefined : undefined}
+              onPick={(plate) => {
+                const keep = { widthMm: item.widthMm, heightMm: item.heightMm };
+                onPlatePick(i, item.lineKind, plate.id, plate);
+                patch(i, keep);
+              }}
             />
           )}
 

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WaNotifyButton } from '../../components/WaNotifyButton';
+import { QrScanButton } from '../../components/QrScanButton';
 import { useUrlField } from '../../hooks/useUrlState';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -1092,6 +1093,7 @@ export function ProcessingQueuePage() {
                 {bulkComplete.isPending ? 'Tamamlanıyor…' : `✓ Tümünü Tamamla (${allJobs.length})`}
               </button>
             )}
+            <QrScanButton />
             <DensityToggle mini={miniView} onToggle={toggleMini} />
             <label className="flex items-center gap-1.5 text-sm">
               <span className="text-slate-500">Grupla:</span>
@@ -1306,6 +1308,15 @@ function QueueBulkBar({ jobs, onClear }: { jobs: ProcessingJob[]; onClear: () =>
       label="Kuyruk toplu işlem"
     >
       <div className="flex flex-wrap items-center gap-2">
+        <Link
+          className="btn-secondary btn-sm"
+          to={`/is-foyu?ids=${jobs.map((j) => j.id).join(',')}`}
+          target="_blank"
+          rel="noopener"
+          title="Seçili işlerin QR'lı föylerini yazdır"
+        >
+          📄 İş föyleri
+        </Link>
         <button
           type="button"
           className="btn-primary btn-sm"
@@ -1498,6 +1509,9 @@ function QueueJobCard({
           <span className="mr-1 text-sm font-bold">
             {money.format(job.totalCost)}
           </span>
+          <Link className="btn-ghost btn-sm" to={`/is/${job.id}`} title="İş föyü (QR ile telefondan başla / bitir)" aria-label="İş föyü">
+            📄
+          </Link>
           {job.status === 'pending' && (
             <button
               className="btn-primary btn-sm"
@@ -1669,6 +1683,13 @@ function QueueJobCard({
         >
           Fiş
         </button>
+        <Link
+          className="btn-secondary btn-sm"
+          to={`/is/${job.id}`}
+          title="İş föyü: QR'ı telefondan okutup başla / bitir"
+        >
+          📄 Föy
+        </Link>
         {job.quoteId && (
           <button
             className="btn-secondary btn-sm"

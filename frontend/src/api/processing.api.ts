@@ -62,6 +62,12 @@ export async function fetchProcessingHistory(
   return data;
 }
 
+/** Tek iş (iş föyü / telefondan başla-bitir). */
+export async function fetchProcessingJob(id: string): Promise<ProcessingJob & { machine?: { name: string } | null }> {
+  const { data } = await api.get<ProcessingJob & { machine?: { name: string } | null }>(`/processing/${id}`);
+  return data;
+}
+
 export interface CompleteOptions {
   finalAmount?: number;
   /** Fire/kalan parça: kesimden artan parçanın ebadı (mm). İkisi de verilirse

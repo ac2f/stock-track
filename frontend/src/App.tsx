@@ -27,6 +27,9 @@ const ProcessingQueuePage = lazyPage(
 const FieldBoardPage = lazyPage(() => import('./features/field/FieldBoardPage'), 'FieldBoardPage');
 const SchedulePage = lazyPage(() => import('./features/field/SchedulePage'), 'SchedulePage');
 const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'PortalPage');
+const PlateLabelsPage = lazyPage(() => import('./features/labels/PlateLabelsPage'), 'PlateLabelsPage');
+const JobSheetPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetPage');
+const JobSheetsPrintPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetsPrintPage');
 const PublicQuotePage = lazyPage(() => import('./features/quotes/PublicQuotePage'), 'PublicQuotePage');
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
@@ -198,6 +201,45 @@ export default function App() {
           <Suspense fallback={<PageFallback />}>
             <PublicQuotePage />
           </Suspense>
+        }
+      />
+
+      {/* Yazdırılabilir sayfalar (menüsüz): stok etiketleri ve iş föyleri.
+          İş föyü telefondan QR ile açılır; "Başladım / Bitti" düğmeleri. */}
+      <Route
+        path="/etiketler"
+        element={
+          <Protected>
+            <Suspense fallback={<PageFallback />}>
+              <Can module="stock" fallback={<NoAccess what="Stok" />}>
+                <PlateLabelsPage />
+              </Can>
+            </Suspense>
+          </Protected>
+        }
+      />
+      <Route
+        path="/is/:id"
+        element={
+          <Protected>
+            <Suspense fallback={<PageFallback />}>
+              <Can module="processing" fallback={<NoAccess what="İş kuyruğu" />}>
+                <JobSheetPage />
+              </Can>
+            </Suspense>
+          </Protected>
+        }
+      />
+      <Route
+        path="/is-foyu"
+        element={
+          <Protected>
+            <Suspense fallback={<PageFallback />}>
+              <Can module="processing" fallback={<NoAccess what="İş kuyruğu" />}>
+                <JobSheetsPrintPage />
+              </Can>
+            </Suspense>
+          </Protected>
         }
       />
 
