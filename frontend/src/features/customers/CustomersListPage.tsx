@@ -997,7 +997,8 @@ function CustomerRow({
       {mini ? (
         // Mini görünüm: ad, bakiye ve düğmeler tek satırda (sığmazsa sarılır).
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="min-w-0 flex-1">
+          {/* En az ~10rem: dar ekranda ad tek harfe düşmez, düğmeler alt satıra iner. */}
+          <div className="min-w-[10rem] flex-1">
             <h3 className="truncate font-semibold">
               {customer.name}
               {customer.companyName ? (
