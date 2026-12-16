@@ -41,6 +41,18 @@ export class UpdateCutPricingDto {
   @Min(0)
   minArea?: number;
 
+  /** İş en az bu kadar metreden faturalanır. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minMeters?: number;
+
+  /** İş en az bu kadar adetten faturalanır. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minPieces?: number;
+
   /** Kesim (ilerleme) hızı, mm/sn. */
   @IsOptional()
   @IsNumber()

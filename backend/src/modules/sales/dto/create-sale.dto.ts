@@ -86,6 +86,23 @@ export class SaleItemDto {
   @Min(0)
   heightMm?: number;
 
+  /**
+   * Asgari fiyatlandırma uygulandıysa faturalanan ölçü (m² / metre / adet): satır tutarı
+   * bunun üzerinden hesaplanır (teklif dönüşümünde tekliftekiyle aynı tutar).
+   */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  billedMeasure?: number;
+
+  /**
+   * Tabaka (AREA) malzemede "tabakanın tamamı kullanıldı": kesilen parça değil tabakanın
+   * tamamı stoktan düşülür (kalan fire sayılır, stokta görünmez).
+   */
+  @IsOptional()
+  @IsBoolean()
+  consumeWhole?: boolean;
+
   // Üçüncü kişi malzemesinde (stockSource != business) gereklidir.
   @IsOptional()
   @IsEnum(OwnerSettlementType)

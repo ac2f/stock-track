@@ -487,6 +487,8 @@ describe('Kesim/işleme fiyatlandırması görünümü', () => {
     meterRate: 40,
     pieceRate: 25,
     minArea: 0.5,
+    minMeters: 2,
+    minPieces: 3,
     feedMmS: 20,
     rapidMmS: 100,
     plungeSec: 1,
@@ -494,10 +496,10 @@ describe('Kesim/işleme fiyatlandırması görünümü', () => {
     currency: 'TRY',
   };
 
-  it('Corel özelliği kapalı işletmeye makine hızı ve asgari alan gitmez; m, m², süre, adet ücretleri gider', () => {
+  it('Corel özelliği kapalı işletmeye makine hızı gitmez; ücretler ve bütün asgariler gider', () => {
     const view = cutPricingView(full, { corel: false });
-    expect(view).toMatchObject({ hourlyRate: 600, minMinutes: 15, areaRate: 120, meterRate: 40, pieceRate: 25, currency: 'TRY' });
-    for (const k of ['minArea', 'feedMmS', 'rapidMmS', 'plungeSec', 'passDepthMm']) {
+    expect(view).toMatchObject({ hourlyRate: 600, minMinutes: 15, areaRate: 120, meterRate: 40, pieceRate: 25, minArea: 0.5, minMeters: 2, minPieces: 3, currency: 'TRY' });
+    for (const k of ['feedMmS', 'rapidMmS', 'plungeSec', 'passDepthMm']) {
       expect(view).not.toHaveProperty(k);
     }
   });

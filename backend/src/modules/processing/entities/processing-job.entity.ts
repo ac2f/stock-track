@@ -139,6 +139,13 @@ export class ProcessingJob extends ShopScopedEntity {
   })
   discountAmount: number;
 
+  /**
+   * Tabaka malzemede "tabakanın tamamı kullanıldı": tamamlanınca kesilen parça değil tabakanın
+   * tamamı stoktan düşülür (kalan fire; teklifte varsayılan budur).
+   */
+  @Column({ name: 'consume_whole', default: false })
+  consumeWhole: boolean;
+
   /** Etkin birim fiyatı (şablon veya dinamik override). */
   @Column({ name: 'rate_per_unit', type: 'numeric', precision: 14, scale: 2 })
   ratePerUnit: number;

@@ -44,6 +44,8 @@ export interface CreateQuoteInput {
   skipFolders?: boolean;
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın. */
   discountOff?: boolean;
+  /** Bu teklifte asgari fiyatlandırma uygulanmasın (kalemdeki tercih ezer). */
+  minimumOff?: boolean;
   /** Fiyatlar KDV hariç mi dahil mi ('none': bu belgede KDV yok); boşsa işletme ayarı. */
   vatMode?: 'none' | 'excluded' | 'included';
   /** Ödeme koşulu (gün); boşsa müşteri/işletme varsayılanı. */

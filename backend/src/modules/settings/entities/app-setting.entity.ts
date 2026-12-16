@@ -192,6 +192,14 @@ export class AppSetting extends ShopScopedEntity {
   })
   cutMinArea: number;
 
+  /** Metre ile fiyatta asgari uzunluk (metre). */
+  @Column({ name: 'cut_min_meters', type: 'numeric', precision: 10, scale: 3, default: 0 })
+  cutMinMeters: number;
+
+  /** Adetle fiyatta asgari adet. */
+  @Column({ name: 'cut_min_pieces', type: 'numeric', precision: 10, scale: 3, default: 0 })
+  cutMinPieces: number;
+
   /** Kesim (ilerleme) hızı, mm/sn — Corel süre hesabı. */
   @Column({
     name: 'cut_feed_mm_s',

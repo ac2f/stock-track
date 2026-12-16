@@ -126,10 +126,15 @@ export class ProcessingService {
       );
     }
     const minMinutes =
-      isTime && !service ? (await this.settings.getCutPricing()).minMinutes : 0;
-    const { quantityValue, widthMm, heightMm, lengthM, durationMinutes } = service
+      isTime && !service && !dto.noMinimum
+        ? (await this.settings.getCutPricing()).minMinutes
+        : 0;
+    const { quantityValue: measuredValue, widthMm, heightMm, lengthM, durationMinutes } = service
       ? { quantityValue: quantity, widthMm: null, heightMm: null, lengthM: null, durationMinutes: null }
       : this.computeQuantity(billingUnit, dto, plate!, quantity, minMinutes);
+    // Faturalanan ölçü verildiyse (teklifte asgariyle hesaplanan) ücret onun üzerinden.
+    const quantityValue =
+      dto.billedQuantityValue != null ? Number(dto.billedQuantityValue) : measuredValue;
 
     const laborCost = roundMoney(quantityValue * ratePerUnit);
     const extraCost = roundMoney(dto.extraCost ?? 0);
@@ -201,6 +206,7 @@ export class ProcessingService {
       laborCost,
       extraCost,
       discountAmount,
+      consumeWhole: !!dto.consumeWhole,
       totalCost,
       currency,
       exchangeRate,
@@ -223,9 +229,10 @@ export class ProcessingService {
         plateId: plate!.id,
         warehouseId: warehouse!.id,
         quantity,
+        whole: !!dto.consumeWhole,
         consumedWidthMm: byDims ? widthMm : null,
         consumedHeightMm: byDims ? heightMm : null,
-        areaM2: billingUnit === MeasurementType.AREA ? quantityValue : null,
+        areaM2: billingUnit === MeasurementType.AREA ? measuredValue : null,
         manager,
         movement: { type: "processing", refType: "processing_job", refId: saved.id },
       });
@@ -363,6 +370,7 @@ export class ProcessingService {
               plateId: job.plateId!,
               warehouseId: job.warehouseId,
               quantity: Number(job.quantity),
+              whole: !!job.consumeWhole,
               consumedWidthMm: job.widthMm != null ? Number(job.widthMm) : null,
               consumedHeightMm:
                 job.heightMm != null ? Number(job.heightMm) : null,

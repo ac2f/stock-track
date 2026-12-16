@@ -44,7 +44,8 @@ import { fetchQueuePlateIds } from '../../api/processing.api';
 import { isPartialSheet, platePickSublabel, plateRemainingLabel, stripNamePlaceholders } from '../../lib/plateLabel';
 import { groupPlates, plateCategory } from '../../lib/plateGrouping';
 import { SearchSelect } from '../../components/SearchSelect';
-import { quoteLinePreview, UNIT_LABEL } from '../../lib/quoteCalc';
+import { minimumSkipped, quoteLinePreview, UNIT_LABEL, type Minimums } from '../../lib/quoteCalc';
+import { ConsumeChoice, MinimumChoice } from './LineStockControls';
 import { CustomerPicker } from '../../components/CustomerPicker';
 import { SelectedCard } from '../../components/ui/SelectedCard';
 import { TemplateFinder } from '../materials/TemplateFinder';
@@ -1699,6 +1700,8 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     serviceTypeId: it.serviceTypeId ?? undefined,
     serviceTierId: it.serviceTierId ?? undefined,
     measureValue: it.measureValue != null ? Number(it.measureValue) : undefined,
+    minimumMode: it.minimumMode ?? undefined,
+    consumeWhole: it.consumeWhole ?? undefined,
     itemName: it.itemName ?? undefined,
     description: it.description,
     quantity: Number(it.quantity),
@@ -1784,6 +1787,29 @@ function NewQuoteForm({
   // Süreyle/m² ile işleme: varsayılan saatlik ve m² ücreti, asgari süre.
   const { data: cutPricing } = useCutPricing();
   const minMinutes = cutPricing?.minMinutes ?? 0;
+  // Asgari fiyatlandırma (Ayarlar › Fiyatlandırma): teklif genelinde ya da kalem kalem kapatılır.
+  const [minimumOff, setMinimumOff] = useState(editQuote?.minimumOff ?? false);
+  const allMins: Minimums = {
+    minMinutes,
+    minArea: cutPricing?.minArea,
+    minMeters: cutPricing?.minMeters,
+    minPieces: cutPricing?.minPieces,
+  };
+  const anyMinimum = [minMinutes, allMins.minArea, allMins.minMeters, allMins.minPieces].some((v) => Number(v) > 0);
+  // Kalemin canlı tutarı (sunucuyla aynı kural; asgari tercihine göre).
+  const linePreview = (it: FormItem) =>
+    quoteLinePreview(it, getPlate(it.plateId), minimumSkipped(it.minimumMode, minimumOff) ? {} : allMins);
+  // Birimin asgarisi ("en az 1 m²"); asgari yoksa boş.
+  const minimumText = (unit: MeasurementType): string | null => {
+    const v =
+      unit === 'time' ? minMinutes : unit === 'area' ? allMins.minArea : unit === 'length' ? allMins.minMeters : unit === 'piece' ? allMins.minPieces : 0;
+    if (!(Number(v) > 0)) return null;
+    const u = unit === 'time' ? 'dk' : unit === 'area' ? 'm²' : unit === 'length' ? 'm' : 'adet';
+    return `en az ${formatNumber(Number(v))} ${u}`;
+  };
+  // Toplu uygulama: seçili kalemler (hiç seçim yoksa tüm kalemler) ve fiyatlandırma türü.
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [applyUnit, setApplyUnit] = useState<'' | MeasurementType>('');
   // #1 Tüm kalemlere ortak birim fiyat/ücret ve not uygulama.
   const [applyPrice, setApplyPrice] = useState('');
   const [applyNote, setApplyNote] = useState('');
@@ -2007,8 +2033,11 @@ function NewQuoteForm({
 
   const patch = (i: number, p: Partial<FormItem>) =>
     setItems((it) => it.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
-  const remove = (i: number) =>
+  const remove = (i: number) => {
     setItems((it) => it.filter((_, idx) => idx !== i));
+    // Sıra numaraları kaydığından seçim sıfırlanır.
+    setSelected(new Set());
+  };
 
   // Plaka seçimi (sahibe göre filtreli olabilir): seçilen plakayı önbelleğe al,
   // satış kaleminde işleme-kalemi sorusunu tetikle.
@@ -2114,7 +2143,7 @@ function NewQuoteForm({
 
   // Teklif henüz oluşturulmadan satır tutarları + genel toplam (canlı tahmin).
   const subTotal = items.reduce(
-    (sum, it) => sum + quoteLinePreview(it, getPlate(it.plateId), minMinutes)
+    (sum, it) => sum + linePreview(it)
         .lineTotal,
     0,
   );
@@ -2123,7 +2152,7 @@ function NewQuoteForm({
     serviceCatalog && items.some((it) => it.serviceTypeId)
       ? bestBundle(
           serviceCatalog.bundles,
-          items.map((it) => ({ serviceTypeId: it.serviceTypeId, lineTotal: quoteLinePreview(it, getPlate(it.plateId), minMinutes).lineTotal })),
+          items.map((it) => ({ serviceTypeId: it.serviceTypeId, lineTotal: linePreview(it).lineTotal })),
         )
       : null;
   const discount = bundleHit && !discountOff ? bundleHit.amount : 0;
@@ -2147,7 +2176,7 @@ function NewQuoteForm({
   });
   const vat: VatChoice = { ...defaultVatChoice(finance), ...vatEdit };
   const vatLines = items.map((it) => ({
-    amount: quoteLinePreview(it, getPlate(it.plateId), minMinutes).lineTotal,
+    amount: linePreview(it).lineTotal,
     // Kombinasyon indirimi yalnız hizmet kalemlerine paylaştırılır.
     discountable: discount > 0 ? !!it.serviceTypeId : true,
   }));
@@ -2165,7 +2194,7 @@ function NewQuoteForm({
   // işletmenin kendi malıysa satış tutarının tamamı (maliyet ayrı/giderde tutulur).
   const estimatedSalesProfit = items.reduce((sum, it) => {
     if (it.lineKind !== 'sale') return sum;
-    const line = quoteLinePreview(it, getPlate(it.plateId), minMinutes).lineTotal;
+    const line = linePreview(it).lineTotal;
     return (
       sum +
       (it.ownerCustomerId
@@ -2261,6 +2290,7 @@ function NewQuoteForm({
       skipFolders,
       finalize: !editQuote || backdated ? (finalizeMode === 'none' ? undefined : finalizeMode) : undefined,
       discountOff: discountOff || undefined,
+      minimumOff: minimumOff || undefined,
       ...(finance?.vatEnabled
         ? { vatMode: vat.mode }
         : {}),
@@ -2670,12 +2700,21 @@ function NewQuoteForm({
           );
         }
         const plate = getPlate(item.plateId);
-        const preview = quoteLinePreview(item, plate, minMinutes);
+        const preview = linePreview(item);
         // Satış kaleminin ölçü birimi: serbest kalemde kalemin billingUnit'i,
         // plaka seçilmişse plakanın ölçüm tipi. Adet/ebat alanlarını bu belirler.
+        // (Stoktaki malzemede kalemde seçilen fiyatlandırma türü önce gelir: tabaka adetle de satılır.)
         const saleUnit: MeasurementType | undefined = item.adhoc
           ? item.billingUnit ?? 'area'
-          : plate?.measurementType;
+          : item.billingUnit ?? plate?.measurementType;
+        // Tabaka (m²) malzeme: onayda tamamı mı yalnız kesilen parça mı düşülecek.
+        const sheet =
+          plate?.measurementType === 'area'
+            ? { w: plate.widthMm, h: plate.heightMm }
+            : item.material && item.material.measurementType === 'area'
+              ? { w: item.material.widthMm, h: item.material.heightMm }
+              : null;
+        const minText = minimumText(preview.unit);
         const isLengthSale = item.lineKind === 'sale' && saleUnit === 'length';
         const isAreaSale = item.lineKind === 'sale' && saleUnit === 'area';
         // #7 Bu teklifte başka bir kaleme zaten eklenmiş plakalar (seçicide ayrı
@@ -2695,9 +2734,24 @@ function NewQuoteForm({
               : '!border-l-indigo-500'
           }`}
         >
-          {/* Kalem başlığı: sıra no · tür · malzeme · satır tutarı · sil */}
+          {/* Kalem başlığı: seç · sıra no · tür · malzeme · satır tutarı · sil */}
           <div className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0"
+                aria-label={`${i + 1}. kalemi toplu uygulama için seç`}
+                title="Toplu fiyat / fiyatlandırma türü uygulamak için seç"
+                checked={selected.has(i)}
+                onChange={(e) =>
+                  setSelected((sel) => {
+                    const n = new Set(sel);
+                    if (e.target.checked) n.add(i);
+                    else n.delete(i);
+                    return n;
+                  })
+                }
+              />
               <span className="shrink-0 rounded-full bg-slate-200 px-1.5 py-0.5 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                 {i + 1}
               </span>
@@ -2773,7 +2827,6 @@ function NewQuoteForm({
               buyerName={buyerName}
               defaultDate={item.itemDate ?? quoteDate}
               initial={item.material}
-              defaultOwner={item.lineKind === 'sale' ? 'business' : 'customer'}
               onSave={(d) => attachMaterial(i, d)}
               onCancel={() => setMaterialPanel(null)}
             />
@@ -3148,6 +3201,25 @@ function NewQuoteForm({
             </p>
           )}
 
+          {/* Stoktaki malzemenin satışında fiyatlandırma türü (varsayılan malzemenin kendi türü). */}
+          {item.lineKind === 'sale' && !item.adhoc && plate && (
+            <Field label="Fiyatlandırma türü" className="sm:max-w-xs">
+              <select
+                className="input"
+                value={saleUnit ?? 'piece'}
+                onChange={(e) => {
+                  const unit = e.target.value as MeasurementType;
+                  // Tabaka m² ile satılırken tutar ebattan gelir: adet 1.
+                  patch(i, { billingUnit: unit, ...(unit === 'area' && plate.measurementType === 'area' ? { quantity: 1 } : {}) });
+                }}
+              >
+                <option value="area">m² ile</option>
+                <option value="length">metre ile</option>
+                <option value="piece">adet ile</option>
+              </select>
+            </Field>
+          )}
+
           {/* #11 Tabaka (m²) satışında satılacak ebat + "Tamamını sat" */}
           {item.lineKind === 'sale' &&
             (() => {
@@ -3157,7 +3229,9 @@ function NewQuoteForm({
                 <div className="space-y-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/50">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-600">
-                      Satılacak ebat (en × boy, mm) — m² üzerinden fiyatlanır
+                      {saleUnit === 'area'
+                        ? 'Satılacak ebat (en × boy, mm) — m² üzerinden fiyatlanır'
+                        : 'Kesilecek ebat (en × boy, mm) — yalnız kesilen parça düşülecekse gerekir'}
                     </span>
                     <button
                       type="button"
@@ -3330,6 +3404,29 @@ function NewQuoteForm({
             </Field>
           </div>
 
+          {/* Tabaka malzemede onayda stoktan düşüm (varsayılan: tamamı). */}
+          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && (
+            <ConsumeChoice
+              sheetWidthMm={sheet.w}
+              sheetHeightMm={sheet.h}
+              cutWidthMm={item.widthMm}
+              cutHeightMm={item.heightMm}
+              quantity={Number(item.quantity) || 1}
+              whole={item.consumeWhole ?? true}
+              onChange={(whole) => patch(i, { consumeWhole: whole })}
+            />
+          )}
+
+          {/* Asgari fiyatlandırma: kalemde ayrıca uygula / uygulama. */}
+          {minText && (
+            <MinimumChoice
+              value={item.minimumMode}
+              quoteOff={minimumOff}
+              minimumText={minText}
+              onChange={(v) => patch(i, { minimumMode: v })}
+            />
+          )}
+
           {/* Satır tutarı önizleme (teklif oluşturulmadan) */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
             <span className="min-w-0 text-slate-500">
@@ -3344,9 +3441,11 @@ function NewQuoteForm({
                     } × ${money.format(item.unitPrice || 0)}/saat`
                   : 'Tutar için süre (dk) girin'
                 : preview.measure != null
-                  ? `${preview.measure.toLocaleString('tr-TR', {
-                      maximumFractionDigits: 2,
-                    })} ${UNIT_LABEL[preview.unit]} × ${money.format(item.unitPrice || 0)}`
+                  ? preview.billedMeasure != null
+                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${money.format(item.unitPrice || 0)}`
+                    : `${preview.measure.toLocaleString('tr-TR', {
+                        maximumFractionDigits: 2,
+                      })} ${UNIT_LABEL[preview.unit]} × ${money.format(item.unitPrice || 0)}`
                   : 'Tutar için ebat/fiyat girin'}
             </span>
             <span className="ml-auto whitespace-nowrap">
@@ -3393,6 +3492,19 @@ function NewQuoteForm({
         </div>
       )}
 
+      {/* Asgari fiyatlandırma: bu teklifte tümüyle kapat (kalemdeki tercih ezer). */}
+      {(anyMinimum || minimumOff) && items.some((it) => it.lineKind !== 'service') && (
+        <label className="flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+          <input type="checkbox" checked={minimumOff} onChange={(e) => setMinimumOff(e.target.checked)} />
+          <span>
+            Bu teklifte asgari fiyatlandırma uygulanmasın
+            <span className="block text-xs text-slate-500">
+              Asgari süre / m² / metre / adet; tek tek kalemlerde ayrıca “uygula / uygulama” seçilebilir.
+            </span>
+          </span>
+        </label>
+      )}
+
       <VatPanel finance={finance} value={vat} onChange={(v) => setVatEdit(v)} lines={vatLines} discount={discount} />
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -3427,10 +3539,32 @@ function NewQuoteForm({
       {/* #1 Tüm kalemlere ortak birim fiyat/ücret ve not uygula. */}
       {items.length > 0 && (
         <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-          <p className="text-xs font-semibold text-slate-600">
-            Tüm kalemlere toplu uygula
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_10rem_auto] sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold text-slate-600">
+              Toplu uygula —{' '}
+              {selected.size > 0 ? `${selected.size} seçili kalem` : 'tüm kalemler (kalem başındaki kutudan seçebilirsiniz)'}
+            </p>
+            <span className="ml-auto flex gap-1">
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set(items.map((_, idx) => idx)))}>
+                Tümünü seç
+              </button>
+              {selected.size > 0 && (
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
+                  Seçimi temizle
+                </button>
+              )}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto] sm:items-end">
+            <Field label="Fiyatlandırma türü">
+              <select className="input" value={applyUnit} onChange={(e) => setApplyUnit(e.target.value as '' | MeasurementType)}>
+                <option value="">Değiştirme</option>
+                <option value="area">m²</option>
+                <option value="length">metre</option>
+                <option value="piece">adet</option>
+                <option value="time">süre (yalnız işleme)</option>
+              </select>
+            </Field>
             <Field label="Ortak birim fiyat/ücret">
               <input
                 className="input"
@@ -3462,24 +3596,34 @@ function NewQuoteForm({
             <button
               type="button"
               className="btn-secondary"
-              disabled={applyPrice === '' && !applyNote.trim() && !applyDate}
+              disabled={applyPrice === '' && !applyNote.trim() && !applyDate && !applyUnit}
               onClick={() =>
                 setItems((its) =>
-                  its.map((it) => ({
-                    ...it,
-                    ...(applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
-                    ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
-                    ...(applyDate ? { itemDate: applyDate } : {}),
-                  })),
+                  its.map((it, idx) => {
+                    if (selected.size > 0 && !selected.has(idx)) return it;
+                    // Tür: hizmette (katalogdan) değişmez; süre yalnız işleme kaleminde.
+                    const unitOk =
+                      !!applyUnit && it.lineKind !== 'service' && !(it.lineKind === 'sale' && applyUnit === 'time');
+                    const sheetSale = it.lineKind === 'sale' && getPlate(it.plateId)?.measurementType === 'area';
+                    return {
+                      ...it,
+                      ...(unitOk
+                        ? { billingUnit: applyUnit as MeasurementType, ...(applyUnit === 'area' && sheetSale ? { quantity: 1 } : {}) }
+                        : {}),
+                      ...(applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
+                      ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
+                      ...(applyDate ? { itemDate: applyDate } : {}),
+                    };
+                  }),
                 )
               }
             >
-              Tüm kalemlere uygula ({items.length})
+              {selected.size > 0 ? `Seçili ${selected.size} kaleme uygula` : `Tüm kalemlere uygula (${items.length})`}
             </button>
           </div>
           <p className="text-xs text-slate-500">
-            Girilen alanlar tüm kalemlere yazılır (boş bırakılan alan değiştirilmez).
-            Sonrasında kalem bazında yine düzenleyebilirsiniz.
+            Girilen alanlar seçili kalemlere (seçim yoksa hepsine) yazılır; boş bırakılan alan değiştirilmez. Hizmet
+            kaleminin türü katalogdan gelir, değişmez. Sonrasında kalem bazında yine düzenleyebilirsiniz.
           </p>
         </div>
       )}
@@ -3494,42 +3638,44 @@ function NewQuoteForm({
         />
       </Field>
 
-      {/* Genel toplam + tahmini kâr önizleme */}
-      {items.length > 0 && (
-        <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 dark:border-blue-900 dark:bg-blue-950/40">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              Genel Toplam (tahmini) · {items.length} kalem
-            </span>
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">
-              {money.format(grandTotal)}
-            </span>
-          </div>
-          {hasSale && (
-            <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400">
-              <span>Malzeme satışından tahmini kârınız</span>
-              <span className="font-semibold">
-                {money.format(estimatedSalesProfit)}
+      {/* Genel toplam + kaydet: kaydırırken ekranın altında sabit kalır (telefonda alt menünün üstünde). */}
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3.7rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Genel toplam (tahmini) · {items.length} kalem
+              </span>
+              <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white" aria-live="polite">
+                {money.format(grandTotal)}
               </span>
             </div>
-          )}
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" className="btn-secondary" onClick={onCancel}>
-            Vazgeç
-          </button>
-          <button
-            type="button"
-            className="btn-primary sm:min-w-[200px]"
-            disabled={!canSubmit || createMut.isPending}
-            onClick={submit}
-          >
-            {createMut.isPending && <Spinner />}
-            {editQuote ? 'Teklifi Güncelle' : 'Teklif Oluştur'}
-          </button>
+            {(discount > 0 || (hasSale && estimatedSalesProfit > 0)) && (
+              <p className="text-xs text-slate-500">
+                {discount > 0 && <>indirim −{money.format(discount)}</>}
+                {discount > 0 && hasSale && estimatedSalesProfit > 0 && ' · '}
+                {hasSale && estimatedSalesProfit > 0 && (
+                  <span className="text-emerald-700 dark:text-emerald-400">
+                    satıştan tahmini kâr {money.format(estimatedSalesProfit)}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={onCancel}>
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              className="btn-primary flex-[2] sm:min-w-[200px] sm:flex-none"
+              disabled={!canSubmit || createMut.isPending}
+              onClick={submit}
+            >
+              {createMut.isPending && <Spinner />}
+              {editQuote ? 'Teklifi Güncelle' : 'Teklif Oluştur'}
+            </button>
+          </div>
         </div>
         {submitHint && !createMut.isPending && (
           <p className="text-center text-xs text-slate-500 sm:text-right">{submitHint}</p>

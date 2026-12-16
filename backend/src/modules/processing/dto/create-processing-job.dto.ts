@@ -99,6 +99,25 @@ export class CreateProcessingJobDto {
   @Min(0)
   discountAmount?: number;
 
+  /** Asgari fiyatlandırma (asgari süre/m²/metre/adet) bu işte uygulanmasın. */
+  @IsOptional()
+  @IsBoolean()
+  noMinimum?: boolean;
+
+  /**
+   * Faturalanan ölçü (m² / metre / adet / saat) — verilirse ücret bunun üzerinden hesaplanır
+   * (teklif dönüşümünde, teklifte asgariyle hesaplanan ölçü aynen taşınır).
+   */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  billedQuantityValue?: number;
+
+  /** Tabaka malzemede tabakanın tamamı stoktan düşülsün (kalan fire). */
+  @IsOptional()
+  @IsBoolean()
+  consumeWhole?: boolean;
+
   // İşleme ücretinin para birimi (yabancı para ise baz tutara çevrilir).
   @IsOptional()
   @IsString()

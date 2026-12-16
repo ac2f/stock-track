@@ -436,15 +436,23 @@ export interface QuoteItemInput {
   serviceTierId?: string;
   /** Kademeyi seçtiren ölçü (ör. harf boyu, cm). */
   measureValue?: number;
+  /** Asgari fiyatlandırma: 'apply' / 'skip'; boş → teklif geneli. */
+  minimumMode?: 'apply' | 'skip';
+  /** Tabaka malzemede onayda tabakanın tamamı mı (varsayılan) yalnız kesilen parça mı düşülsün. */
+  consumeWhole?: boolean;
   // Konsinye (sahibin malı) satışında sahip payı yöntemi.
   ownerSettlement?: 'manual_amount' | 'commission_percent';
   ownerAmount?: number;
   commissionPercent?: number;
 }
 
-export interface QuoteItem extends Omit<QuoteItemInput, 'newMaterial'> {
+export interface QuoteItem extends Omit<QuoteItemInput, 'newMaterial' | 'minimumMode' | 'consumeWhole'> {
   id: string;
   lineTotal: number;
+  minimumMode?: 'apply' | 'skip' | null;
+  consumeWhole?: boolean | null;
+  /** Asgari uygulandıysa faturalanan ölçü (m² / metre / adet). */
+  billedMeasure?: number | string | null;
   /** Stoğa henüz girmemiş (onayda girecek) malzemenin tarifi. */
   newMaterial?: (NewMaterialInput & { measurementType?: MaterialMeasurementType }) | null;
   plate?: PlateBrief | null;
@@ -471,6 +479,8 @@ export interface Quote {
   discountAmount?: number | string;
   discountLabel?: string | null;
   discountOff?: boolean;
+  /** Bu teklifte asgari fiyatlandırma uygulanmadı. */
+  minimumOff?: boolean;
   note?: string | null;
   validUntil?: string | null;
   createdAt: string;

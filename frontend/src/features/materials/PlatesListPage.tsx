@@ -335,7 +335,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
     addedAt: todayISO(),
   }));
   const [skuTouched, setSkuTouched] = useState(false);
-  const [owner, setOwner] = useState<'business' | 'customer'>('business');
+  // Varsayılan müşteri malzemesi: işletmeninki değilse sahibi mutlaka seçilir (seçilmeden kaydedilmez).
+  const [owner, setOwner] = useState<'business' | 'customer'>('customer');
   const [picking, setPicking] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
 

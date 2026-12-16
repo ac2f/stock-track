@@ -78,7 +78,12 @@ export interface CutPricingSettings {
   meterRate: number;
   /** Adetle faturalanan işin adet ücreti. */
   pieceRate: number;
+  /** m² ile fiyatlanan iş/kalem en az bu kadar m²'den faturalanır. */
   minArea: number;
+  /** Metre ile fiyatlanan iş/kalem en az bu kadar metreden faturalanır. */
+  minMeters: number;
+  /** Adetle fiyatlanan iş/kalem en az bu kadar adetten faturalanır. */
+  minPieces: number;
   feedMmS: number;
   rapidMmS: number;
   plungeSec: number;
@@ -183,7 +188,8 @@ export function businessView(b: ResolvedBusiness, isOwner: boolean): ResolvedBus
 }
 
 /** Corel'e özgü kesim alanları (Corel özelliği kapalı işletmeye gösterilmez). */
-export const COREL_ONLY_CUT_FIELDS = ['minArea', 'feedMmS', 'rapidMmS', 'plungeSec', 'passDepthMm'] as const;
+// (Asgari m² artık teklifte de kullanılır: Corel'e özgü değildir.)
+export const COREL_ONLY_CUT_FIELDS = ['feedMmS', 'rapidMmS', 'plungeSec', 'passDepthMm'] as const;
 
 /** Kesim fiyatlandırmasından, işletmenin özelliklerine uygun olan görünüm. */
 export function cutPricingView(
@@ -390,6 +396,8 @@ export class SettingsService {
       meterRate: Number(s.cutMeterRate ?? 0),
       pieceRate: Number(s.cutPieceRate ?? 0),
       minArea: Number(s.cutMinArea ?? 0),
+      minMeters: Number(s.cutMinMeters ?? 0),
+      minPieces: Number(s.cutMinPieces ?? 0),
       feedMmS: Number(s.cutFeedMmS ?? 20),
       rapidMmS: Number(s.cutRapidMmS ?? 100),
       plungeSec: Number(s.cutPlungeSec ?? 1),
@@ -409,6 +417,8 @@ export class SettingsService {
       ['meterRate', 'cutMeterRate'],
       ['pieceRate', 'cutPieceRate'],
       ['minArea', 'cutMinArea'],
+      ['minMeters', 'cutMinMeters'],
+      ['minPieces', 'cutMinPieces'],
       ['feedMmS', 'cutFeedMmS'],
       ['rapidMmS', 'cutRapidMmS'],
       ['plungeSec', 'cutPlungeSec'],

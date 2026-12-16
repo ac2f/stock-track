@@ -111,6 +111,13 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'discount_off', default: false })
   discountOff: boolean;
 
+  /**
+   * Bu teklifte asgari fiyatlandırma (asgari süre / m² / metre / adet) uygulanmasın. Kalemde
+   * açıkça seçilen tercih (QuoteItem.minimumMode) bunu ezer.
+   */
+  @Column({ name: 'minimum_off', default: false })
+  minimumOff: boolean;
+
   @Column({
     name: 'base_total',
     type: 'numeric',

@@ -758,8 +758,10 @@ type PriceForm = {
   pieceRate: string;
   markup: string;
   commission: string;
-  // Yalnız Corel özelliği açık işletmede
   minArea: string;
+  minMeters: string;
+  minPieces: string;
+  // Yalnız Corel özelliği açık işletmede
   feedMmS: string;
   rapidMmS: string;
   plungeSec: string;
@@ -793,6 +795,8 @@ function PricingCard() {
         markup: String(sale.data.saleMarkupPercent),
         commission: String(sale.data.consignmentCommissionPercent),
         minArea: String(c.minArea ?? 0),
+        minMeters: String(c.minMeters ?? 0),
+        minPieces: String(c.minPieces ?? 0),
         feedMmS: String(c.feedMmS ?? 20),
         rapidMmS: String(c.rapidMmS ?? 100),
         plungeSec: String(c.plungeSec ?? 1),
@@ -812,10 +816,12 @@ function PricingCard() {
           hourlyRate: n(x.hourlyRate),
           minMinutes: n(x.minMinutes),
           pieceRate: n(x.pieceRate),
+          minArea: n(x.minArea),
+          minMeters: n(x.minMeters),
+          minPieces: n(x.minPieces),
           // Corel'e özgü alanlar yalnız Corel özelliği açık işletmeden gider.
           ...(corel
             ? {
-                minArea: n(x.minArea),
                 feedMmS: n(x.feedMmS),
                 rapidMmS: n(x.rapidMmS),
                 plungeSec: n(x.plungeSec),
@@ -870,13 +876,19 @@ function PricingCard() {
           <NumField label={`Saatlik ücret (${cur})`} suffix="/ saat" value={f.hourlyRate} onChange={set('hourlyRate')} />
           <NumField label={`Adet ücreti (${cur})`} suffix="/ adet" value={f.pieceRate} onChange={set('pieceRate')} />
         </div>
-        <NumField
-          label="Süreyle fiyatta: iş en az kaç dakikadan başlar"
-          value={f.minMinutes}
-          onChange={set('minMinutes')}
-          suffix="dk"
-          hint="Daha kısa iş bu süre üzerinden ücretlendirilir (teklifte de uygulanır)."
-        />
+      </SubBox>
+
+      <SubBox title="Asgari fiyatlandırma">
+        <p className="text-xs text-slate-500">
+          Ölçüsü asgarinin altında kalan kalem asgari üzerinden fiyatlanır ve teklifte “(asgari)” yazar. 0 = asgari yok.
+          Teklifte tümüyle ya da kalem kalem kapatılabilir.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <NumField label="Süre: iş en az" value={f.minMinutes} onChange={set('minMinutes')} suffix="dk" />
+          <NumField label="m²: iş en az" value={f.minArea} onChange={set('minArea')} suffix="m²" />
+          <NumField label="Metre: iş en az" value={f.minMeters} onChange={set('minMeters')} suffix="m" />
+          <NumField label="Adet: iş en az" value={f.minPieces} onChange={set('minPieces')} suffix="adet" />
+        </div>
         <p className="text-xs text-slate-400">
           Örnek: 12 dk'lık iş → {formatNumber(Math.max(12, minMin))} dk × {formatMoney(hourly, cur)}/saat ={' '}
           <b className="text-slate-600">{formatMoney(timeExample, cur)}</b>
@@ -915,12 +927,6 @@ function PricingCard() {
               value={f.passDepthMm}
               onChange={set('passDepthMm')}
               hint="0 = tek paso. Değilse kalınlık / derinlik kadar paso sayılır."
-            />
-            <NumField
-              label="İş en az kaç m²'den başlar"
-              value={f.minArea}
-              onChange={set('minArea')}
-              hint="Corel'in m² fiyat modülü bu alandan aşağı hesaplamaz."
             />
           </div>
           <p className="text-xs text-slate-400">

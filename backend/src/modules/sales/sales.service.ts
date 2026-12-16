@@ -253,6 +253,8 @@ export class SalesService {
         plateId: item.plateId,
         warehouseId: warehouse!.id,
         quantity: item.quantity,
+        // "Tabakanın tamamı kullanıldı": kesilen ebat değil tabakanın tamamı düşer.
+        whole: !!item.consumeWhole,
         // Satılan ebada göre giyotin kesim (en/boy) — enlemesine dahil.
         consumedWidthMm: item.widthMm ?? null,
         consumedHeightMm: item.heightMm ?? null,
@@ -275,9 +277,10 @@ export class SalesService {
         plateId: item.plateId ?? null,
         // Serbest kalemde ad + fiyatlama birimi saklanır (fiş/ekstre için).
         itemName: adhoc ? item.itemName?.trim() || 'Malzeme' : null,
+        // (Plakalı kalemde de kalemde seçilen fiyatlandırma türü saklanır.)
         billingUnit: adhoc
           ? item.billingUnit ?? MeasurementType.PIECE
-          : null,
+          : item.billingUnit ?? null,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         // Tabaka satışında satılan ebadı kalemde sakla (fiş/raporda m² göstermek için).
@@ -773,10 +776,17 @@ export class SalesService {
       const type = plate?.template?.category?.name?.trim();
       // (Kalemin adı zaten türle başlar; basit katalog kipinde adın kendisi türdür: iki kez yazılmaz.)
       const name = type && !baseName.startsWith(type) ? `${type} ${baseName}` : baseName;
+      // Kalemde seçilen fiyatlandırma türü önce gelir (tabaka adetle de satılabilir).
       const unit =
-        plate?.measurementType ?? item.billingUnit ?? MeasurementType.PIECE;
+        item.billingUnit ?? plate?.measurementType ?? MeasurementType.PIECE;
       const widthMm = item.widthMm ?? plate?.widthMm ?? null;
       const heightMm = item.heightMm ?? plate?.heightMm ?? null;
+      const billed = item.billedMeasure != null ? Number(item.billedMeasure) : null;
+      if (billed != null) {
+        const u = unit === MeasurementType.AREA ? 'm²' : unit === MeasurementType.LENGTH ? 'm' : 'adet';
+        const noteText = item.description?.trim() ? ` — ${item.description.trim()}` : '';
+        return `${name} ${fmt.format(billed)} ${u} (asgari) × ${fmt.format(item.unitPrice)} ${currency}${u === 'adet' ? '' : `/${u}`}${saving}${noteText}`;
+      }
       // Kalem notu (varsa) açıklamaya eklenir → cari ekstrede görünür.
       const note = item.description?.trim() ? ` — ${item.description.trim()}` : '';
       if (unit === MeasurementType.AREA && widthMm && heightMm) {
@@ -800,9 +810,13 @@ export class SalesService {
    * güvenli geri dönüş yapılır.
    */
   private lineTotalFor(item: SaleItemDto, plate?: MaterialPlate): number {
-    // Plaka varsa ölçüm tipi ondan; serbest kalemde kalemin billingUnit'inden.
+    // Asgari fiyatlandırma: faturalanan ölçü verildiyse tutar onun üzerinden.
+    if (item.billedMeasure != null) {
+      return roundMoney(Number(item.billedMeasure) * item.unitPrice);
+    }
+    // Kalemde seçilen fiyatlandırma türü önce; yoksa plakanın ölçüm tipi.
     const unit =
-      plate?.measurementType ?? item.billingUnit ?? MeasurementType.PIECE;
+      item.billingUnit ?? plate?.measurementType ?? MeasurementType.PIECE;
     const widthMm = item.widthMm ?? plate?.widthMm ?? null;
     const heightMm = item.heightMm ?? plate?.heightMm ?? null;
     if (unit === MeasurementType.AREA && widthMm && heightMm) {

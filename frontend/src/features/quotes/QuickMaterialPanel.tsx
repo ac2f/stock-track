@@ -68,7 +68,7 @@ export function QuickMaterialPanel({
   buyerName: string;
   /** Geliş tarihi önerisi (genelde teklif tarihi), YYYY-MM-DD. */
   defaultDate: string;
-  /** Sahiplik önerisi: işleme için müşterinin malı, satış için işletme stoğu. */
+  /** Sahiplik önerisi (varsayılan: müşterinin malı; sahibi her zaman teklifin alıcısıdır). */
   defaultOwner?: 'customer' | 'business';
   initial?: NewMaterialDraft;
   onSave: (draft: NewMaterialDraft) => void;
@@ -78,7 +78,8 @@ export function QuickMaterialPanel({
   const [templateId, setTemplateId] = useState(initial?.templateId ?? '');
   const [picking, setPicking] = useState(!initial);
   const [owner, setOwner] = useState<'customer' | 'business'>(
-    initial ? (initial.ownerCustomerId ? 'customer' : 'business') : buyerId ? defaultOwner : 'business',
+    // Varsayılan müşterinin malı: işletme stoğu yalnız bilerek seçilir. Alıcı seçilmeden kaydedilemez.
+    initial ? (initial.ownerCustomerId ? 'customer' : 'business') : defaultOwner,
   );
   const [addedAt, setAddedAt] = useState(initial?.addedAt ?? defaultDate);
   const [widthMm, setWidthMm] = useState<number | undefined>(initial?.widthMm);
@@ -251,7 +252,6 @@ export function QuickMaterialPanel({
                     type="button"
                     role="radio"
                     aria-checked={owner === v}
-                    disabled={v === 'customer' && !buyerId}
                     onClick={() => setOwner(v)}
                     className={`min-h-[40px] flex-1 rounded-lg px-3 text-xs font-medium disabled:opacity-40 ${
                       owner === v
@@ -263,6 +263,11 @@ export function QuickMaterialPanel({
                   </button>
                 ))}
               </div>
+              {owner === 'customer' && !buyerId && (
+                <p role="alert" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  Müşterinin malı için önce teklifin alıcı müşterisini seçin (malzemenin sahibi alıcıdır).
+                </p>
+              )}
             </div>
           </div>
         </>

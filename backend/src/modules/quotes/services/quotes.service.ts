@@ -9,7 +9,10 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
-import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import {
+  MATERIAL_MEASUREMENT_TYPES,
+  MeasurementType,
+} from '../../../common/enums/measurement-type.enum';
 import {
   QuoteLineKind,
   QuoteStatus,
@@ -27,6 +30,9 @@ import { allocateDocNo, DOC_KINDS } from '../../fiscal/doc-number';
 import {
   billedMinutes,
   computeQuantityValue,
+  minimumMeasure,
+  minimumSkipped,
+  type MeasureMinimums,
 } from '../../processing/processing-calc.util';
 import { PlatesService } from '../../materials/services/plates.service';
 import { PlateIntakeService } from '../../materials/services/plate-intake.service';
@@ -515,7 +521,15 @@ export class QuotesService {
             plateId: l.plateId ?? undefined,
             // Serbest (stoksuz) kalem: ad + fiyatlama birimi taşınır.
             itemName: l.plateId ? undefined : l.itemName ?? undefined,
-            billingUnit: l.plateId ? undefined : l.billingUnit ?? undefined,
+            // Kalemde seçilen fiyatlandırma türü (tabaka adetle de satılabilir).
+            billingUnit:
+              l.billingUnit && MATERIAL_MEASUREMENT_TYPES.includes(l.billingUnit)
+                ? l.billingUnit
+                : undefined,
+            // Asgariyle faturalanan ölçü (tekliftekiyle aynı tutar).
+            billedMeasure: l.billedMeasure != null ? Number(l.billedMeasure) : undefined,
+            // Tabakanın tamamı mı, yalnız kesilen parça mı stoktan düşülsün.
+            consumeWhole: !!l.consumeWhole,
             quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice),
             vatRate: l.vatRate != null ? Number(l.vatRate) : undefined,
@@ -564,6 +578,10 @@ export class QuotesService {
           durationMinutes:
             l.durationMinutes != null ? Number(l.durationMinutes) : undefined,
           overrideRatePerUnit: Number(l.unitPrice),
+          // Asgari tercihi ve teklifte asgariyle faturalanan ölçü işe aynen taşınır.
+          noMinimum: minimumSkipped(l.minimumMode, quote.minimumOff) || undefined,
+          billedQuantityValue: l.billedMeasure != null ? Number(l.billedMeasure) : undefined,
+          consumeWhole: !!l.consumeWhole,
           currency: quote.currency,
           warehouseId: quote.warehouseId ?? undefined,
           // Dönüşen işler kuyruğa PENDING girer, tamamlanınca faturalanır.
@@ -712,16 +730,22 @@ export class QuotesService {
     }
     const currency = (dto.currency ?? this.defaultCurrency).toUpperCase();
 
-    // Süreyle faturalanan kalemde "iş en az X dakikadan başlar".
-    const minMinutes = dto.items.some(
-      (i) => i.billingUnit === MeasurementType.TIME,
-    )
-      ? (await this.settings.getCutPricing()).minMinutes
-      : 0;
+    // Asgari fiyatlandırma: süreyle kalemde "iş en az X dakikadan başlar", m²/metre/adette en az
+    // X'ten faturalanır. Teklif genelinde ya da kalemde kapatılabilir.
+    const cut = dto.items.some((i) => i.lineKind !== QuoteLineKind.SERVICE)
+      ? await this.settings.getCutPricing()
+      : null;
+    const mins: MeasureMinimums = {
+      minArea: cut?.minArea,
+      minMeters: cut?.minMeters,
+      minPieces: cut?.minPieces,
+    };
 
     const items: QuoteItem[] = [];
     for (const rawDto of dto.items) {
       const isTime = rawDto.billingUnit === MeasurementType.TIME;
+      const skipMinimum = minimumSkipped(rawDto.minimumMode, dto.minimumOff);
+      const minMinutes = skipMinimum ? 0 : cut?.minMinutes ?? 0;
       if (isTime && rawDto.durationMinutes == null) {
         throw new BadRequestException(
           'Süreyle fiyatlanan kalemde süre (dakika) girilmelidir.',
@@ -769,7 +793,13 @@ export class QuotesService {
         : pending
           ? { measurementType: pending.measurementType, widthMm: pending.widthMm ?? null, heightMm: pending.heightMm ?? null }
           : null;
-      const lineTotal = this.computeLineTotal(itemDto, plate);
+      const { lineTotal, billedMeasure } = this.computeLineTotal(
+        itemDto,
+        plate,
+        skipMinimum ? {} : mins,
+      );
+      // Tabaka malzemede varsayılan: onayda tabakanın tamamı stoktan düşer (kalan fire).
+      const sheet = !!(itemDto.plateId || pending) && plate?.measurementType === MeasurementType.AREA;
       items.push(
         this.itemsRepo.create({
           lineKind: itemDto.lineKind,
@@ -798,6 +828,9 @@ export class QuotesService {
           ownerSettlement: itemDto.ownerSettlement ?? null,
           commissionPercent: itemDto.commissionPercent ?? null,
           ownerAmount: itemDto.ownerAmount ?? null,
+          minimumMode: itemDto.minimumMode ?? null,
+          billedMeasure,
+          consumeWhole: sheet ? itemDto.consumeWhole ?? true : null,
         }),
       );
     }
@@ -867,6 +900,7 @@ export class QuotesService {
         discountLabel: discount ? bundleLabel(discount.bundle) : null,
         discountBundleId: discount?.bundle.id ?? null,
         discountOff: !!dto.discountOff,
+        minimumOff: !!dto.minimumOff,
         vatMode: vat ? vat.mode : 'none',
         netTotal: vat ? vat.netTotal : 0,
         vatTotal: vat ? vat.vatTotal : 0,
@@ -891,7 +925,8 @@ export class QuotesService {
       widthMm?: number | null;
       heightMm?: number | null;
     } | null,
-  ): number {
+    mins: MeasureMinimums = {},
+  ): { lineTotal: number; billedMeasure: number | null } {
     const billingUnit =
       item.billingUnit ?? plate?.measurementType ?? MeasurementType.AREA;
     const widthMm = item.widthMm ?? plate?.widthMm ?? null;
@@ -901,13 +936,24 @@ export class QuotesService {
       billingUnit === MeasurementType.AREA &&
       (widthMm == null || heightMm == null)
     ) {
-      return lineTotalOf(item.quantity, item.unitPrice);
+      return { lineTotal: lineTotalOf(item.quantity, item.unitPrice), billedMeasure: null };
     }
+    // Asgari (m² / metre / adet): ölçü asgarinin altındaysa asgari faturalanır.
+    const priced = (measure: number) => {
+      const { billed } =
+        billingUnit === MeasurementType.TIME
+          ? { billed: null }
+          : minimumMeasure(billingUnit, measure, mins);
+      return {
+        lineTotal: roundMoney((billed ?? measure) * item.unitPrice),
+        billedMeasure: billed,
+      };
+    };
     // Metre (şerit/rulo) SATIŞINDA metre, quantity alanında taşınır (satış
     // dönüşümü de quantity × birim fiyat hesaplar) — lengthMeters verilmemişse
     // hata fırlatma, quantity'yi metre kabul et.
     if (billingUnit === MeasurementType.LENGTH && item.lengthMeters == null) {
-      return lineTotalOf(item.quantity, item.unitPrice);
+      return priced(Number(item.quantity));
     }
     const quantityValue = computeQuantityValue({
       billingUnit,
@@ -917,6 +963,6 @@ export class QuotesService {
       heightMm,
       lengthMeters: item.lengthMeters,
     });
-    return roundMoney(quantityValue * item.unitPrice);
+    return priced(quantityValue);
   }
 }

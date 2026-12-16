@@ -773,6 +773,11 @@ export class PlatesService {
     consumedHeightMm?: number | null;
     /** Düşülecek m² (ebat verilmediyse: kesim boyu = m²×1e6 / kalan en). */
     areaM2?: number | null;
+    /**
+     * "Tabakanın tamamı kullanıldı": TABAKA (AREA) malzemede kesilen ebat yerine tabakanın
+     * tamamı düşülür (kalan fire sayılır, stokta görünmez). Diğer malzemede etkisi yok.
+     */
+    whole?: boolean;
     ownerCustomerId?: string | null;
     manager: EntityManager;
     allowNegative?: boolean;
@@ -812,6 +817,10 @@ export class PlatesService {
         throw new BadRequestException(
           `${plate.name}: bu tabaka stokta kalmadı (başka bir işlemde tükendi). Listeyi yenileyin.`,
         );
+      }
+      if (opts.whole) {
+        // Tamamı: tek tabaka, tam en × tam boy (iptalde düşülen eksen aynen iade edilir).
+        return this.reduceSheet(plate, W, H, 1, manager, true, opts.movement);
       }
       let cutW =
         opts.consumedWidthMm != null && Number(opts.consumedWidthMm) > 0

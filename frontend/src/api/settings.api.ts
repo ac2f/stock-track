@@ -277,9 +277,11 @@ export interface CutPricing {
   /** Adet ücreti (adetle fiyat). */
   pieceRate: number;
   currency: string;
-  // ── Yalnız Corel özelliği açık işletmeye ──
-  /** İş en az bu kadar m²'den faturalanır (Corel m² hesabı). */
+  /** Asgari fiyatlandırma: m² / metre / adetle fiyatlanan kalem en az bu kadardan faturalanır. */
   minArea?: number;
+  minMeters?: number;
+  minPieces?: number;
+  // ── Yalnız Corel özelliği açık işletmeye ──
   /** Kesim (ilerleme) hızı, mm/sn. */
   feedMmS?: number;
   /** Boşta gezme hızı, mm/sn. */

@@ -105,6 +105,19 @@ export class QuoteItemDto {
   @Min(0)
   measureValue?: number;
 
+  /** Asgari fiyatlandırma: 'apply' uygula / 'skip' uygulama; verilmezse teklif geneli. */
+  @IsOptional()
+  @IsIn(['apply', 'skip'])
+  minimumMode?: 'apply' | 'skip';
+
+  /**
+   * Tabaka malzemede tabakanın tamamı kullanıldı (varsayılan: evet) ya da yalnız kesilen parça
+   * (false: kalan stokta kalır).
+   */
+  @IsOptional()
+  @IsBoolean()
+  consumeWhole?: boolean;
+
   // ── PROCESSING kalemi ──
   @IsOptional()
   @IsEnum(MeasurementType)
@@ -216,6 +229,11 @@ export class CreateQuoteDto {
   @IsOptional()
   @IsBoolean()
   discountOff?: boolean;
+
+  /** Bu teklifte asgari fiyatlandırma uygulanmasın (kalemdeki tercih ezer). */
+  @IsOptional()
+  @IsBoolean()
+  minimumOff?: boolean;
 
   @IsArray()
   @ArrayMinSize(1)

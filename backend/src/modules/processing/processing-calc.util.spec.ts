@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
-import { billedMinutes, computeQuantityValue } from './processing-calc.util';
+import { billedMinutes, computeQuantityValue, minimumMeasure, minimumSkipped } from './processing-calc.util';
 
 describe('processing-calc.util — computeQuantityValue', () => {
   it('AREA: m² = en(mm)×boy(mm)×adet (m² cinsinden)', () => {
@@ -96,5 +96,26 @@ describe('asgari süre', () => {
     expect(billedMinutes(20.125, 15)).toBe(20.13);
     expect(billedMinutes(7, null)).toBe(7);
     expect(billedMinutes(null, 15)).toBeNull();
+  });
+});
+
+describe('asgari ölçü (m² / metre / adet)', () => {
+  const mins = { minArea: 1, minMeters: 2, minPieces: 5 };
+  it('asgarinin altındaki ölçüde asgari faturalanır', () => {
+    expect(minimumMeasure(MeasurementType.AREA, 0.24, mins)).toEqual({ billed: 1, minimum: 1 });
+    expect(minimumMeasure(MeasurementType.LENGTH, 1.5, mins)).toEqual({ billed: 2, minimum: 2 });
+    expect(minimumMeasure(MeasurementType.PIECE, 3, mins)).toEqual({ billed: 5, minimum: 5 });
+  });
+  it('asgariye eşit/üstünde, asgari yoksa ya da ağırlıkta uygulanmaz', () => {
+    expect(minimumMeasure(MeasurementType.AREA, 1, mins).billed).toBeNull();
+    expect(minimumMeasure(MeasurementType.PIECE, 9, mins).billed).toBeNull();
+    expect(minimumMeasure(MeasurementType.AREA, 0.2, {}).billed).toBeNull();
+    expect(minimumMeasure(MeasurementType.WEIGHT, 0.2, mins).billed).toBeNull();
+  });
+  it('kalem tercihi teklif genelini ezer', () => {
+    expect(minimumSkipped(undefined, false)).toBe(false);
+    expect(minimumSkipped(undefined, true)).toBe(true);
+    expect(minimumSkipped('apply', true)).toBe(false);
+    expect(minimumSkipped('skip', false)).toBe(true);
   });
 });

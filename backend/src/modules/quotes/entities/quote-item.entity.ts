@@ -198,6 +198,31 @@ export class QuoteItem extends ShopScopedEntity {
   @Column({ name: 'measure_value', type: 'numeric', precision: 10, scale: 2, nullable: true })
   measureValue?: number | null;
 
+  /** Asgari fiyatlandırma tercihi: 'apply' / 'skip'; boş → teklif geneli (Quote.minimumOff). */
+  @Column({ name: 'minimum_mode', type: 'varchar', length: 8, nullable: true })
+  minimumMode?: 'apply' | 'skip' | null;
+
+  /**
+   * Asgari uygulandıysa faturalanan ölçü (m² / metre / adet); tutar bunun üzerinden. Boş → asgari
+   * uygulanmadı (süreyle kalemde faturalanan süre durationMinutes'tadır).
+   */
+  @Column({
+    name: 'billed_measure',
+    type: 'numeric',
+    precision: 14,
+    scale: 4,
+    nullable: true,
+    transformer: { to: (v?: number | null) => v ?? null, from: (v: string | null) => (v == null ? null : Number(v)) },
+  })
+  billedMeasure?: number | null;
+
+  /**
+   * Tabaka malzemede onayda (dönüşümde) tabakanın TAMAMI stoktan düşülür (kalan fire, stokta
+   * görünmez); false → yalnız kesilen parça düşülür, kalan stokta kalır. Boş: eski kayıt (parça).
+   */
+  @Column({ name: 'consume_whole', type: 'boolean', nullable: true })
+  consumeWhole?: boolean | null;
+
   // ── KDV (işletmede KDV açıksa dolar; kapalıyken boş/0 kalır) ──
   /** KDV oranı (yüzde). Boş: KDV uygulanmamış kalem. */
   @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })

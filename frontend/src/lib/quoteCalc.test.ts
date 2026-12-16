@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quoteLinePreview } from './quoteCalc';
+import { minimumSkipped, quoteLinePreview, sheetRemainder } from './quoteCalc';
 import type { Plate, QuoteItemInput } from '../types';
 
 /**
@@ -23,5 +23,35 @@ describe('teklif kalemi tutarı (sunucuyla aynı)', () => {
     const p = quoteLinePreview(item({ billingUnit: 'time', durationMinutes: 5, unitPrice: 600 }), plate('area'), 15);
     expect(p.billedMinutes).toBe(15);
     expect(p.lineTotal).toBe(150);
+  });
+  it('asgari m² / metre / adet (sunucudaki kuralla aynı)', () => {
+    const mins = { minArea: 1, minMeters: 2, minPieces: 5 };
+    const a = quoteLinePreview(item({ lineKind: 'sale', widthMm: 400, heightMm: 600, unitPrice: 100 }), plate('area'), mins);
+    expect(a).toMatchObject({ measure: 0.24, billedMeasure: 1, lineTotal: 100 });
+    // Tabaka adetle fiyatlanabilir: kalemdeki tür plakanınkini ezer.
+    const p = quoteLinePreview(item({ lineKind: 'sale', quantity: 2, billingUnit: 'piece', unitPrice: 300 }), plate('area'), mins);
+    expect(p).toMatchObject({ billedMeasure: 5, lineTotal: 1500 });
+    const l = quoteLinePreview(item({ lineKind: 'sale', quantity: 1.5, billingUnit: 'length', unitPrice: 40 }), undefined, mins);
+    expect(l).toMatchObject({ billedMeasure: 2, lineTotal: 80 });
+    // Asgari kapalı → gerçek ölçü.
+    expect(quoteLinePreview(item({ lineKind: 'sale', widthMm: 400, heightMm: 600, unitPrice: 100 }), plate('area'), {}).lineTotal).toBe(24);
+  });
+  it('kalem tercihi teklif genelini ezer', () => {
+    expect(minimumSkipped(undefined, true)).toBe(true);
+    expect(minimumSkipped('apply', true)).toBe(false);
+    expect(minimumSkipped('skip', false)).toBe(true);
+  });
+});
+
+describe('tabakadan yalnız kesilen parça düşülünce kalan (sunucuyla aynı)', () => {
+  it('tam en şerit boydan düşer', () => {
+    expect(sheetRemainder(1220, 2440, 1220, 800, 1)).toEqual({ widthMm: 1220, heightMm: 1640 });
+  });
+  it('ikisi de kısmi: daha büyük kalanı bırakan eksen', () => {
+    expect(sheetRemainder(1220, 2440, 600, 400, 2)).toEqual({ widthMm: 1220, heightMm: 1640 });
+  });
+  it('tam tabaka ya da fazlası → tükenir', () => {
+    expect(sheetRemainder(1220, 2440, 1220, 2440, 1)).toBeNull();
+    expect(sheetRemainder(1220, 2440, null, null, 1)).toBeNull();
   });
 });

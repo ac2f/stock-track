@@ -66,3 +66,42 @@ export function billedMinutes(
   const min = Number(minMinutes) || 0;
   return round(Math.max(Number(minutes), min), 2);
 }
+
+/** Birime göre asgari ölçüler (ayarlar → kesim fiyatlandırması). */
+export interface MeasureMinimums {
+  minArea?: number | null;
+  minMeters?: number | null;
+  minPieces?: number | null;
+}
+
+/**
+ * m² / metre / adetle fiyatlanan kalemde asgari ölçü: ölçü asgarinin altındaysa asgari
+ * faturalanır. Süre (TIME) burada değil billedMinutes ile; ağırlıkta asgari yok.
+ * `billed` null → asgari uygulanmadı (ölçü zaten asgariye eşit/üstünde ya da asgari yok).
+ */
+export function minimumMeasure(
+  unit: MeasurementType,
+  measure: number,
+  mins: MeasureMinimums,
+): { billed: number | null; minimum: number } {
+  const minimum =
+    unit === MeasurementType.AREA
+      ? Number(mins.minArea) || 0
+      : unit === MeasurementType.LENGTH
+        ? Number(mins.minMeters) || 0
+        : unit === MeasurementType.PIECE
+          ? Number(mins.minPieces) || 0
+          : 0;
+  if (minimum <= 0 || !(measure < minimum)) return { billed: null, minimum };
+  return { billed: round(minimum, 4), minimum };
+}
+
+/** Kalemin asgari tercihi: kalemde açıkça seçildiyse o, değilse teklif geneli. */
+export function minimumSkipped(
+  itemMode: 'apply' | 'skip' | null | undefined,
+  quoteOff: boolean | null | undefined,
+): boolean {
+  if (itemMode === 'skip') return true;
+  if (itemMode === 'apply') return false;
+  return !!quoteOff;
+}

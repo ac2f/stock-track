@@ -172,7 +172,7 @@ export class QuoteDocumentService {
       `<td>${index}</td>`,
       `<td><strong>${esc(it.plate?.name ?? it.itemName ?? '—')}</strong> <span class="muted">(${kind})</span>${desc}</td>`,
       `<td>${UNIT_LABELS[m.unit]}</td>`,
-      `<td class="num">${this.money.format(m.value)}</td>`,
+      `<td class="num">${this.money.format(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
       `<td class="num">${this.money.format(Number(it.unitPrice))}</td>`,
       `<td class="num">${this.money.format(Number(it.lineTotal))}</td>`,
       '</tr>',
@@ -180,8 +180,12 @@ export class QuoteDocumentService {
   }
 
   /** Kalemin ölçü birimi + miktarı (m²/metre/adet). */
-  private measure(it: QuoteItem): { unit: MeasurementType; value: number } {
+  private measure(it: QuoteItem): { unit: MeasurementType; value: number; minimum?: boolean } {
     const unit = it.billingUnit ?? MeasurementType.PIECE;
+    // Asgari fiyatlandırmayla faturalanan ölçü (tutar bunun üzerinden).
+    if (it.billedMeasure != null && it.lineKind !== QuoteLineKind.SERVICE) {
+      return { unit, value: Number(it.billedMeasure), minimum: true };
+    }
     // Hizmet kaleminde miktar doğrudan hizmetin birimindedir (metre, adet, m², saat).
     if (it.lineKind === QuoteLineKind.SERVICE) return { unit, value: Number(it.quantity) };
     try {
