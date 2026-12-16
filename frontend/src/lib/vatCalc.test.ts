@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import cases from '../../../shared/fiscal/vat-cases.json';
+// ?raw: dosya test çalışırken okunur; Docker'daki üretim derlemesi (yalnızca frontend/) onu aramaz.
+import casesRaw from '../../../shared/fiscal/vat-cases.json?raw';
 import { computeVatDocument, priceWithVat, priceWithoutVat, type VatMode } from './vatCalc';
 
 type Case = {
@@ -12,7 +13,7 @@ type Case = {
 
 // Sunucudaki çekirdekle AYNI ortak örnekler (shared/fiscal/vat-cases.json): ön yüz ve sunucu aynı sonucu verir.
 describe('KDV hesabı (ön yüz)', () => {
-  it.each((cases as unknown as { cases: Case[] }).cases)('$name', (c) => {
+  it.each((JSON.parse(casesRaw) as { cases: Case[] }).cases)('$name', (c) => {
     const r = computeVatDocument(c.mode, c.lines, c.discount);
     for (const k of ['subtotal', 'discount', 'netTotal', 'vatTotal', 'withholdingTotal', 'grandTotal', 'payableTotal'] as const) {
       expect(r[k]).toBe(c.expect[k]);
