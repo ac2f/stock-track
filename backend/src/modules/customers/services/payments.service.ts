@@ -40,6 +40,9 @@ import { QueryCustomerPaymentsDto } from '../dto/query-payment.dto';
 import { CustomerAccountService } from './customer-account.service';
 import { ShopContext } from '../../../common/shop/shop-context';
 
+/** Fazla ödemeyi borç kapatmada sıfırlayan düzeltmenin açıklaması. */
+export const OVERPAY_DESC = 'Fazla ödeme (borç kapatma — alacak bakiyesi oluşturulmadı)';
+
 export interface PaymentResult {
   payment: Payment;
   currentBalance: number;
@@ -159,6 +162,18 @@ export class PaymentsService {
       // indirim de birlikte geri alınır, borç eski haline döner.
       if (closeDebt && direction === PaymentDirection.INCOMING) {
         const remaining = roundMoney(balanceAfter);
+        // Fazla ödeme + "borç kapat": alacak bakiyesi bırakılmaz, fark bir
+        // düzeltme (borç) ile sıfırlanır. Ödemeye bağlıdır → silinince geri alınır.
+        if (remaining < 0) {
+          balanceAfter = await this.accountService.applyDebit(manager, {
+            customerId,
+            amount: -remaining,
+            sourceType: LedgerSourceType.MANUAL_ADJUSTMENT,
+            sourceId: saved.id,
+            description: `${OVERPAY_DESC} — tahsilat ${roundMoney(baseAmount)}`,
+            occurredAt,
+          });
+        }
         if (remaining > 0) {
           balanceAfter = await this.accountService.applyCredit(manager, {
             customerId,
@@ -477,7 +492,7 @@ export class PaymentsService {
           manager,
           payment.id,
           roundMoney(baseAmount - previousBaseAmount),
-          { occurredAt, paidBaseAmount: baseAmount },
+          { occurredAt, paidBaseAmount: baseAmount, customerId },
         );
       }
 
@@ -522,6 +537,12 @@ export class PaymentsService {
         LedgerSourceType.DISCOUNT,
         payment.id,
       );
+      // Fazla ödeme sıfırlama düzeltmesi de (varsa) birlikte geri alınır.
+      await this.accountService.removeBySource(
+        manager,
+        LedgerSourceType.MANUAL_ADJUSTMENT,
+        payment.id,
+      );
       await manager.delete(Payment, { id: payment.id });
       return this.accountService.recomputeBalances(manager, customerId);
     });
@@ -530,36 +551,84 @@ export class PaymentsService {
   }
 
   /**
-   * Bir borç kapatma ödemesine bağlı İNDİRİM hareketini, tahsilattaki
-   * {@link delta} kadar ters yönde günceller → (tahsilat + indirim) toplamı
-   * sabit kalır. İndirim sıfıra/negatife düşerse hareket tamamen kaldırılır
-   * (tahsilat borcu zaten karşılıyor demektir).
+   * Borç kapatma ödemesinde (tahsilat + kapatma farkı) toplamı sabittir.
+   * Kapatma farkı iki yönlüdür: eksik ödemede İNDİRİM (alacak), fazla ödemede
+   * FAZLA ÖDEME düzeltmesi (borç). Tahsilat {@link delta} kadar değişince net
+   * fark ters yönde güncellenir; sıfırlanırsa bağlı hareketler kaldırılır.
    */
   private async rebalanceDebtCloseDiscount(
     manager: EntityManager,
     paymentId: string,
     delta: number,
-    ctx: { occurredAt: Date; paidBaseAmount: number },
+    ctx: { occurredAt: Date; paidBaseAmount: number; customerId: string },
   ): Promise<void> {
     if (delta === 0) return;
     const repo = manager.getRepository(CustomerLedgerEntry);
     const discounts = await repo.find({
       where: { sourceType: LedgerSourceType.DISCOUNT, sourceId: paymentId },
     });
-    if (!discounts.length) return;
+    const overpays = await repo.find({
+      where: {
+        sourceType: LedgerSourceType.MANUAL_ADJUSTMENT,
+        sourceId: paymentId,
+      },
+    });
+    const net =
+      discounts.reduce((sum, d) => sum + Number(d.amount), 0) -
+      overpays.reduce((sum, d) => sum + Number(d.amount), 0);
+    const adjusted = roundMoney(net - delta);
+    const paid = roundMoney(ctx.paidBaseAmount);
 
-    const total = discounts.reduce((sum, d) => sum + Number(d.amount), 0);
-    const adjusted = roundMoney(total - delta);
-    if (adjusted <= 0) {
-      await repo.remove(discounts);
-      return;
+    const keepOne = async (
+      list: CustomerLedgerEntry[],
+      kind: 'credit' | 'debit',
+      sourceType: LedgerSourceType,
+      amount: number,
+      description: string,
+    ) => {
+      if (!list.length) {
+        const movement = {
+          customerId: ctx.customerId,
+          amount,
+          sourceType,
+          sourceId: paymentId,
+          description,
+          occurredAt: ctx.occurredAt,
+        };
+        if (kind === 'credit') await this.accountService.applyCredit(manager, movement);
+        else await this.accountService.applyDebit(manager, movement);
+        return;
+      }
+      const [kept, ...extras] = list;
+      kept.amount = amount;
+      kept.occurredAt = ctx.occurredAt;
+      kept.description = description;
+      await repo.save(kept);
+      if (extras.length) await repo.remove(extras);
+    };
+
+    if (adjusted > 0) {
+      if (overpays.length) await repo.remove(overpays);
+      await keepOne(
+        discounts,
+        'credit',
+        LedgerSourceType.DISCOUNT,
+        adjusted,
+        `İndirim (borç kapatma — tahsilat ${paid})`,
+      );
+    } else if (adjusted < 0) {
+      if (discounts.length) await repo.remove(discounts);
+      await keepOne(
+        overpays,
+        'debit',
+        LedgerSourceType.MANUAL_ADJUSTMENT,
+        -adjusted,
+        `${OVERPAY_DESC} — tahsilat ${paid}`,
+      );
+    } else {
+      if (discounts.length) await repo.remove(discounts);
+      if (overpays.length) await repo.remove(overpays);
     }
-    const [kept, ...extras] = discounts;
-    kept.amount = adjusted;
-    kept.occurredAt = ctx.occurredAt;
-    kept.description = `İndirim (borç kapatma — tahsilat ${roundMoney(ctx.paidBaseAmount)})`;
-    await repo.save(kept);
-    if (extras.length) await repo.remove(extras);
   }
 
   private assertEditable(payment: Payment, actorRole?: string): void {

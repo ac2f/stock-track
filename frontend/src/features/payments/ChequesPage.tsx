@@ -18,12 +18,12 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
 const STATUSES: ChequeStatus[] = ['in_portfolio', 'collected', 'endorsed', 'bounced'];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 /** Çek / senet portföyü: müşteriden alınan evrak, vade takibi, tahsil / ciro / karşılıksız (docs/MALI.md). */
 export function ChequesPage() {
@@ -240,7 +240,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
   const [bankName, setBankName] = useState('');
   const [drawer, setDrawer] = useState('');
   const [amount, setAmount] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [dueDate, setDueDate] = useState(today);
   const mut = useMutation({
     mutationFn: () =>
       createCheque({

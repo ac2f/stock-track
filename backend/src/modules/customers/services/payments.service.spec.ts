@@ -24,7 +24,11 @@ describe('PaymentsService — ödeme geri alma', () => {
   };
 
   function buildService(
-    opts: { creditBalances?: number[]; discounts?: { amount: number }[] } = {},
+    opts: {
+      creditBalances?: number[];
+      discounts?: { amount: number }[];
+      overpays?: { amount: number }[];
+    } = {},
   ) {
     const credits: Movement[] = [];
     const removed: { sourceType: LedgerSourceType; sourceId: string }[] = [];
@@ -36,16 +40,32 @@ describe('PaymentsService — ödeme geri alma', () => {
       amount: number;
       occurredAt: Date;
       description: string;
+      sourceType: LedgerSourceType;
       removed?: boolean;
     };
     const discounts: FakeDiscount[] = (opts.discounts ?? []).map((d, i) => ({
       id: `d${i}`,
       occurredAt: new Date(),
       description: '',
+      sourceType: LedgerSourceType.DISCOUNT,
       ...d,
     }));
+    const overpays: FakeDiscount[] = (opts.overpays ?? []).map((d, i) => ({
+      id: `o${i}`,
+      occurredAt: new Date(),
+      description: '',
+      sourceType: LedgerSourceType.MANUAL_ADJUSTMENT,
+      ...d,
+    }));
+    const debits: Movement[] = [];
     const ledgerRepo = {
-      find: jest.fn(() => Promise.resolve(discounts.filter((d) => !d.removed))),
+      find: jest.fn(({ where }: { where: { sourceType: LedgerSourceType } }) =>
+        Promise.resolve(
+          [...discounts, ...overpays].filter(
+            (d) => !d.removed && d.sourceType === where.sourceType,
+          ),
+        ),
+      ),
       save: jest.fn((e: unknown) => Promise.resolve(e)),
       remove: jest.fn((e: FakeDiscount | FakeDiscount[]) => {
         for (const row of Array.isArray(e) ? e : [e]) row.removed = true;
@@ -58,7 +78,10 @@ describe('PaymentsService — ödeme geri alma', () => {
         credits.push(mv);
         return Promise.resolve(balances.shift() ?? 0);
       }),
-      applyDebit: jest.fn(() => Promise.resolve(0)),
+      applyDebit: jest.fn((_m: unknown, mv: Movement) => {
+        debits.push(mv);
+        return Promise.resolve(0);
+      }),
       removeBySource: jest.fn(
         (_m: unknown, sourceType: LedgerSourceType, sourceId: string) => {
           removed.push({ sourceType, sourceId });
@@ -114,6 +137,8 @@ describe('PaymentsService — ödeme geri alma', () => {
       removed,
       deleted,
       discounts,
+      overpays,
+      debits,
     };
   }
 
@@ -159,6 +184,7 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(removed).toEqual([
       { sourceType: LedgerSourceType.PAYMENT, sourceId: PAYMENT_ID },
       { sourceType: LedgerSourceType.DISCOUNT, sourceId: PAYMENT_ID },
+      { sourceType: LedgerSourceType.MANUAL_ADJUSTMENT, sourceId: PAYMENT_ID },
     ]);
     expect(deleted).toEqual([
       { entity: Payment, criteria: { id: PAYMENT_ID } },
@@ -188,6 +214,62 @@ describe('PaymentsService — ödeme geri alma', () => {
     await service.update(CUSTOMER, PAYMENT_ID, { amount: 100 });
 
     expect(discounts[0].removed).toBe(true);
+  });
+
+  it('fazla ödemede borç kapatma: alacak bırakmaz, farkı ödemeye bağlı düzeltmeyle sıfırlar', async () => {
+    // 100 borca 120 tahsilat → bakiye -20; "borç kapat" ile 20 borç düzeltmesi.
+    const { service, credits, debits } = buildService({ creditBalances: [-20] });
+
+    await service.create(CUSTOMER, {
+      amount: 120,
+      method: PaymentMethod.CASH,
+      receivedById: 'u1',
+      closeDebt: true,
+    } as never);
+
+    expect(credits).toHaveLength(1);
+    expect(credits[0].amount).toBe(120);
+    expect(debits).toHaveLength(1);
+    expect(debits[0].sourceType).toBe(LedgerSourceType.MANUAL_ADJUSTMENT);
+    expect(debits[0].amount).toBe(20);
+    expect(debits[0].sourceId).toBe(credits[0].sourceId);
+  });
+
+  it('borç kapatmasız fazla ödeme alacak bakiyesi olarak kalır', async () => {
+    const { service, debits } = buildService({ creditBalances: [-20] });
+    await service.create(CUSTOMER, {
+      amount: 120,
+      method: PaymentMethod.CARD,
+    } as never);
+    expect(debits).toHaveLength(0);
+  });
+
+  it('tahsilat borcu aşacak şekilde düzeltilirse indirim yerine fazla ödeme düzeltmesi yazılır', async () => {
+    // 60 + 40 indirim = 100. Tahsilat 130 olursa indirim kalkar, 30 düzeltme oluşur.
+    const { service, paymentsRepo, discounts, debits } = buildService({
+      discounts: [{ amount: 40 }],
+    });
+    paymentsRepo.findOne.mockResolvedValue(payment(0, 60));
+
+    await service.update(CUSTOMER, PAYMENT_ID, { amount: 130 });
+
+    expect(discounts[0].removed).toBe(true);
+    expect(debits).toHaveLength(1);
+    expect(debits[0].amount).toBe(30);
+    expect(debits[0].sourceType).toBe(LedgerSourceType.MANUAL_ADJUSTMENT);
+  });
+
+  it('fazla ödeme düzeltmesi tahsilat azalınca küçülür', async () => {
+    // 120 tahsilat + 20 düzeltme = 100. Tahsilat 110'a inerse düzeltme 10.
+    const { service, paymentsRepo, overpays } = buildService({
+      overpays: [{ amount: 20 }],
+    });
+    paymentsRepo.findOne.mockResolvedValue(payment(0, 120));
+
+    await service.update(CUSTOMER, PAYMENT_ID, { amount: 110 });
+
+    expect(overpays[0].amount).toBe(10);
+    expect(overpays[0].removed).toBeUndefined();
   });
 
   it('çalışan eski ödemeyi silemez, işletme sahibi silebilir', async () => {

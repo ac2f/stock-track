@@ -74,7 +74,7 @@ import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DATE_PRESETS, DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, formatNumber, relativeDay } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, relativeDay, daysAgoIso, todayIso } from '../../lib/format';
 import { RULE_UNIT_LABEL } from '../../api/price-rules.api';
 import { FacetChips, useFacets } from '../../components/ui/FacetChips';
 import { PLATE_FACETS, SIMPLE_PLATE_FACETS } from '../../lib/catalogKey';
@@ -112,10 +112,7 @@ type FormItem = QuoteItemInput & {
 
 /** Bugünün yerel tarihi (YYYY-MM-DD) — tarih alanları için. */
 function todayStr(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${m}-${day}`;
+  return todayIso();
 }
 
 /** Stoksuz kalemin fişte görünen adı: ürün türü adı + (varsa) özel ebat. */
@@ -920,7 +917,7 @@ export function QuotesPage() {
               // Varsayılan liste son 1 haftayı gösterir: daha eski tarihli (geriye
               // dönük) teklif kaydedilince liste o güne odaklanır, kayıt görünsün.
               const qd = saved?.quoteDate?.slice(0, 10);
-              if (qd && qd < new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) {
+              if (qd && qd < daysAgoIso(7)) {
                 setFilter({ from: qd, to: qd });
               }
               const c = saved?.conversion;

@@ -36,7 +36,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { useAuth } from '../../context/AuthContext';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import type { Plate } from '../../types';
 
 function Field({
@@ -216,7 +216,7 @@ function NewPurchaseForm({
   const qc = useQueryClient();
   const [supplierId, setSupplierId] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(
-    new Date().toISOString().slice(0, 10),
+    todayIso(),
   );
   const [note, setNote] = useState('');
   const [recordPrices, setRecordPrices] = useState(true);

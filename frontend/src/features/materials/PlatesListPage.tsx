@@ -62,7 +62,7 @@ import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { useAuth } from '../../context/AuthContext';
 import { SelectedCard } from '../../components/ui/SelectedCard';
@@ -80,7 +80,7 @@ function areaM2(widthMm?: number, heightMm?: number): number | null {
 }
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayIso();
 }
 
 /**
@@ -2117,7 +2117,7 @@ function PlateBulkBar({
   const applyDeplete = () =>
     run(plates, (p) => depletePlate(p.id, { silent: true }), { done: 'stoktan çıkarıldı', notDone: 'stoktan çıkarılamadı' }, { drop: true });
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
   const here = plates.length;
 
   return (

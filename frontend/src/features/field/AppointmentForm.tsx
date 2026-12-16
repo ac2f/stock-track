@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APPOINTMENT_STATUS_LABEL, field, KIND_LABEL, type Appointment, type AppointmentConflict, type AppointmentKind, type AppointmentStatus } from '../../api/field.api';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage, toast } from '../../lib/toast';
-import { isoToLocalInput, localInputToIso } from './fieldHelpers';
+import { isoToLocalInput, localInputToIso, nextHourLocalInput } from './fieldHelpers';
 
 /**
  * Randevu ekleme/düzenleme. Yönetici her alanı değiştirir; atanan çalışan yalnız zaman, not ve durumu
@@ -27,7 +27,7 @@ export function AppointmentForm({
   const { data: members } = useQuery({ queryKey: ['field', 'members'], queryFn: field.members });
   const [kind, setKind] = useState<AppointmentKind>(initial?.kind ?? 'survey');
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [startsAt, setStartsAt] = useState(initial ? isoToLocalInput(initial.startsAt) : '');
+  const [startsAt, setStartsAt] = useState(() => (initial ? isoToLocalInput(initial.startsAt) : nextHourLocalInput()));
   const [duration, setDuration] = useState(String(initial?.durationMinutes ?? 60));
   const [address, setAddress] = useState(initial?.address ?? '');
   const [note, setNote] = useState(initial?.note ?? '');

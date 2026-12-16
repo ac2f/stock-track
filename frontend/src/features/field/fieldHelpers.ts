@@ -64,3 +64,13 @@ export function isoToLocalInput(iso: string): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** Yeni randevu varsayılanı: BUGÜN, bir sonraki tam saat (yerel) → "YYYY-MM-DDTHH:mm". */
+export function nextHourLocalInput(now: Date = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0);
+  // Gece 23:xx'te ertesi güne taşmasın: bugünün son dakikası.
+  const same = d.getDate() === now.getDate();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const y = now.getFullYear(), m = p(now.getMonth() + 1), day = p(now.getDate());
+  return same ? `${y}-${m}-${day}T${p(d.getHours())}:00` : `${y}-${m}-${day}T23:59`;
+}

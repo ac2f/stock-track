@@ -39,7 +39,8 @@ import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, todayIso } from '../../lib/format';
+import { statementFileName } from '../../lib/statementFileName';
 import { toast } from '../../lib/toast';
 import type { Customer, CustomerLedgerEntry, PaymentMethod } from '../../types';
 import {
@@ -1100,7 +1101,7 @@ function CustomerStatement({
   // Görünüm'den açılır.
   const { data: display } = useDisplaySettings();
   const showUndo = display?.showLedgerUndo === true;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const [entryType, setEntryType] = useState<'debit' | 'credit'>('debit');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
@@ -1157,6 +1158,7 @@ function CustomerStatement({
       qc.invalidateQueries({ queryKey: ['customers', 'one', customerId] });
       setAmount('');
       setDesc('');
+      setDate(todayIso());
     },
   });
 
@@ -1277,6 +1279,7 @@ function CustomerStatement({
       qc.invalidateQueries({ queryKey: ['customers', 'one', customerId] });
       qc.invalidateQueries({ queryKey: ['payments', customerId] });
       setPaid('');
+      setSettleDate(todayIso());
       setSettleReceivedById('');
       setSettleBankAccountId('');
       setSettleCardBusiness('');
@@ -1292,6 +1295,18 @@ function CustomerStatement({
       .slice(0, 40)
       .replace(/-+$/, '') || customerId.slice(0, 8);
 
+  // İndirme adı dönemi taşır (geçmiş uç tarih, bugün ucu tarih+saat).
+  const exportName = (ext: 'pdf' | 'csv') =>
+    statementFileName({
+      slug: fileSlug,
+      from: rangeFrom || undefined,
+      to: rangeTo || undefined,
+      lastSettledAt:
+        statement?.scope === 'since-settlement' ? statement.lastSettledAt : null,
+      firstEntryAt: statement?.hasEarlier ? null : statement?.entries[0]?.occurredAt ?? null,
+      ext,
+    });
+
   const colCount = showUndo ? 6 : 5;
 
   return (
@@ -1300,7 +1315,7 @@ function CustomerStatement({
         <PdfViewer
           title={`Cari ekstre · ${customerName}`}
           path={`/customers/${customerId}/statement.pdf${statementParams}`}
-          filename={`ekstre-${fileSlug}.pdf`}
+          filename={exportName('pdf')}
           fallbackPath={`/customers/${customerId}/statement/print${statementParams}`}
           onClose={() => setPdfOpen(false)}
         />
@@ -1338,7 +1353,7 @@ function CustomerStatement({
             onClick={() =>
               downloadFile(
                 `/customers/${customerId}/statement.csv${statementParams}`,
-                `ekstre-${fileSlug}.csv`,
+                exportName('csv'),
               )
             }
           >
@@ -1633,6 +1648,13 @@ function CustomerStatement({
               </span>
             </div>
           </div>
+          {paidNum > currentBalance && (
+            <p className="rounded-lg bg-white/70 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
+              Not: Fazla ödenen{' '}
+              {formatMoney(Math.round((paidNum - currentBalance) * 100) / 100)} alacak olarak
+              görünmeyecek, bakiye 0 TL olacak.
+            </p>
+          )}
 
           {/* Para giriliyorsa ödeme yöntemi (ödeme formundaki gibi). */}
           {paidNum > 0 && (

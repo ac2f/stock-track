@@ -16,7 +16,7 @@ import {
 import { SearchSelect } from '../../components/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounced } from '../../hooks/useDebounced';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import { displayPlateName, plateRemainingLabel } from '../../lib/plateLabel';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { Plate } from '../../types';
@@ -101,7 +101,7 @@ export function NewTransferForm({
   const { shop, can } = useAuth();
   const invalidate = useInvalidateAfterTransfer();
   const [target, setTarget] = useState<TransferTarget | undefined>();
-  const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
+  const [transferDate, setTransferDate] = useState(todayIso());
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [picked, setPicked] = useState<Record<string, Plate>>({});

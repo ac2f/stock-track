@@ -67,3 +67,25 @@ export function toIsoDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+/**
+ * Yerel "bugün" → "YYYY-MM-DD". `toISOString()` UTC'dir: Türkiye'de gece
+ * 00:00–03:00 arası DÜNÜ verir; tarih alanlarının varsayılanı daima bununla kurulur.
+ */
+export function todayIso(): string {
+  return toIsoDate(new Date());
+}
+
+/** Bugünden `days` gün önce/sonra (negatif = ileri) yerel tarih → "YYYY-MM-DD". */
+export function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return toIsoDate(d);
+}
+
+/** Yerel şimdi → "YYYY-MM-DDTHH:mm" (input[type=datetime-local]). */
+export function nowLocalInput(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${toIsoDate(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}

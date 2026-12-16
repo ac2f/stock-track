@@ -1,3 +1,4 @@
+import { todayIso } from '../lib/format';
 import { api } from './client';
 
 export interface BackupFileInfo {
@@ -43,7 +44,7 @@ export async function downloadBackup(): Promise<void> {
   const dispo = String(res.headers['content-disposition'] ?? '');
   const match = dispo.match(/filename="?([^"]+)"?/);
   const fileName =
-    match?.[1] ?? `yedek-${new Date().toISOString().slice(0, 10)}.sql`;
+    match?.[1] ?? `yedek-${todayIso()}.sql`;
   const url = URL.createObjectURL(res.data as Blob);
   const a = document.createElement('a');
   a.href = url;

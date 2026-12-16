@@ -1,3 +1,4 @@
+import { todayIso } from '../../lib/format';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -89,7 +90,7 @@ const DISMISS_KEY = 'st_expiring_dismissed';
 export function ExpiringBar() {
   const { isOwner, isShopAdmin, shop } = useAuth();
   const left = subscriptionDaysLeft(shop?.subscriptionUntil);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS_KEY) === today;

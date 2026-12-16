@@ -19,7 +19,7 @@ import {
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
-import { formatDate } from '../../lib/format';
+import { formatDate, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { Stars } from '../showcase/Stars';
 
@@ -457,7 +457,7 @@ function FeaturedCard({ profile }: { profile: ShowcaseProfile }) {
           </label>
           <label className="block">
             <span className="label">Bitiş günü (boş = süresiz)</span>
-            <input className="input" type="date" value={endDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} />
+            <input className="input" type="date" value={endDate} min={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
           </label>
         </div>
         <label className="block">

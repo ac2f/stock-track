@@ -1,3 +1,4 @@
+import { todayIso } from '../lib/format';
 import { api } from './client';
 import { saveBlob } from './documents.api';
 import { apiErrorMessage, toast } from '../lib/toast';
@@ -12,7 +13,7 @@ export async function fetchExportTables(): Promise<ExportTableInfo[]> {
   return data;
 }
 
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 
 /** Akışla gelen (zarfsız) dosyayı indirir. */
 async function saveStream(path: string, filename: string): Promise<void> {

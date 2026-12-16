@@ -1,3 +1,4 @@
+import { todayIso, daysAgoIso } from '../../lib/format';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -273,8 +274,8 @@ function LicenseForm({ initial, onDone }: { initial: { license?: IssuedLicense; 
   const lic = initial.license;
   const shops = useQuery({ queryKey: ['platform', 'limits'], queryFn: fetchLimitsOverview });
   const plans = useQuery({ queryKey: ['platform', 'plans'], queryFn: fetchPlans });
-  const today = new Date().toISOString().slice(0, 10);
-  const plus = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+  const today = todayIso();
+  const plus = (d: number) => daysAgoIso(-d);
   const [shopId, setShopId] = useState(lic?.shopId ?? initial.shopId ?? '');
   const [expiresAt, setExpiresAt] = useState(lic?.expiresAt ?? plus(365));
   const [extend, setExtend] = useState(initial.extendDays ? String(initial.extendDays) : '');

@@ -12,7 +12,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import { type StaffMember } from '../../api/shops.api';
 import { createBankAccount, deleteBankAccount } from '../../api/bank-accounts.api';
@@ -65,7 +65,7 @@ const METHOD_ICONS: Record<PaymentMethod, string> = {
 const METHODS: PaymentMethod[] = ['cash', 'bank_transfer', 'card'];
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayIso();
 }
 
 /** Bakiye rengi: borç kırmızı, alacak yeşil, sıfır soluk. */
@@ -164,7 +164,7 @@ export function PaymentsPage() {
   const qc = useQueryClient();
   const { can, isShopAdmin } = useAuth();
   const [customerId, setCustomerId] = useState('');
-  const [form, setForm] = useState<CreatePaymentInput>(EMPTY);
+  const [form, setForm] = useState<CreatePaymentInput>(() => ({ ...EMPTY, paymentDate: todayISO() }));
   const [lastBalance, setLastBalance] = useState<number | null>(null);
   // Bağlantıyla seçilen müşteri seçicide adıyla görünsün diye seçici yeniden
   // kurulur (key) ve adı initialName olarak verilir.
@@ -501,6 +501,13 @@ export function PaymentsPage() {
                       )}`
                     : ''}
                 </span>
+                {displayBalance != null && form.closeDebt && form.amount > Math.max(0, displayBalance) && (
+                  <span className="mt-1 block rounded-lg bg-white/70 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
+                    Not: Fazla ödenen{' '}
+                    {formatMoney(Math.round((form.amount - Math.max(0, displayBalance)) * 100) / 100)}{' '}
+                    alacak olarak görünmeyecek, bakiye 0 TL olacak.
+                  </span>
+                )}
               </span>
             </label>
           )}

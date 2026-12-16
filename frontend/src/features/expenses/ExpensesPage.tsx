@@ -26,7 +26,7 @@ import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, todayIso } from '../../lib/format';
 
 
 /** Filtrelerden sorgu dizesi üretir (boş alanlar atlanır). */
@@ -37,7 +37,7 @@ function queryString(params: Record<string, string | undefined>): string {
   return s ? `?${s}` : '';
 }
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return todayIso();
 }
 
 /** Zorunlu alan işareti. */

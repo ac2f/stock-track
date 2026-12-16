@@ -34,7 +34,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
-import { formatDate, formatMoney, relativeDay } from '../../lib/format';
+import { formatDate, formatMoney, relativeDay, todayIso, daysAgoIso } from '../../lib/format';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -153,8 +153,8 @@ function MiniField({
  * malzeme satışları da görünür. Son 30 gün; her satış için fiş (yazdır) düğmesi.
  */
 function RecentSales() {
-  const today = new Date().toISOString().slice(0, 10);
-  const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const today = todayIso();
+  const monthAgo = daysAgoIso(30);
   const { data, isLoading } = useQuery({
     queryKey: ['sales', monthAgo, today],
     queryFn: () => fetchSales({ from: monthAgo, to: today, page: 1, limit: 100 }),
@@ -309,8 +309,8 @@ function StatusBadge({ status }: { status: string }) {
 
 /** #8a Geçmiş üretim işleri — tarih aralığı + durum ile sorgulanır. */
 function ProcessingHistory() {
-  const today = new Date().toISOString().slice(0, 10);
-  const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const today = todayIso();
+  const monthAgo = daysAgoIso(30);
   // Süzgeçler ve sayfa adres çubuğunda (h. önekiyle; müşteri seçici adla açılabildiğinden müşteri yazılmaz).
   const [from, setFrom] = useUrlField<string>('h.from', monthAgo);
   const [to, setTo] = useUrlField<string>('h.to', today);
@@ -585,7 +585,7 @@ function BulkDatesNote({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const [sameDay, setSameDay] = useState(false);
   const [note, setNote] = useState('');
   const [noteOn, setNoteOn] = useState(false);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
 
   const nothing = !processedAt && !completedAt && !sameDay && !noteOn;
   const mut = useMutation({
@@ -677,7 +677,7 @@ function BulkDatesNote({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
         Hızlı:
         {quick('İşlenme = bugün', () => setProcessedAt(todayStr))}
-        {quick('İşlenme = dün', () => setProcessedAt(new Date(Date.now() - 864e5).toISOString().slice(0, 10)))}
+        {quick('İşlenme = dün', () => setProcessedAt(daysAgoIso(1)))}
         {quick('Tamamlanma = işlenme günü', () => setSameDay(true))}
       </div>
     </div>
@@ -1253,7 +1253,7 @@ function QueueBulkBar({ jobs, onClear }: { jobs: ProcessingJob[]; onClear: () =>
   const [processedAt, setProcessedAt] = useState('');
   const [completedAt, setCompletedAt] = useState('');
   const [busy, setBusy] = useState(false);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayIso();
   const pending = jobs.filter((j) => j.status === 'pending');
   const running = jobs.length - pending.length;
 

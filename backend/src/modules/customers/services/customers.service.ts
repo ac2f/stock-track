@@ -440,7 +440,8 @@ export class CustomersService {
     if (balance <= 0) {
       throw new BadRequestException('Bu carinin kapatılacak borcu yok.');
     }
-    const paid = Math.min(Math.max(0, dto.paidAmount), balance);
+    // Fazla tutar da tam kaydedilir; fark ödeme akışında 0 TL’ye sıfırlanır.
+    const paid = Math.max(0, dto.paidAmount);
 
     if (paid > 0) {
       if (!dto.method) {
