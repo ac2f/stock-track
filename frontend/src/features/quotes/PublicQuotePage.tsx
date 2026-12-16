@@ -1,0 +1,164 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchPublicQuote, respondPublicQuote, type PublicQuote } from '../../api/quotes.api';
+import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+
+const UNIT: Record<string, string> = { area: 'm²', length: 'm', piece: 'adet', time: 'dk', weight: 'kg' };
+
+function measure(it: PublicQuote['items'][number]): string {
+  const size = it.widthMm && it.heightMm ? `${formatNumber(it.widthMm, 0)}×${formatNumber(it.heightMm, 0)} mm · ` : '';
+  return `${size}${formatNumber(it.quantity, 2)} adet`;
+}
+
+/**
+ * Herkese açık teklif (oturumsuz): müşteri WhatsApp/e-postayla gelen bağlantıdan teklifi görür,
+ * tek tıkla onaylar, reddeder ya da değişiklik ister. Onayda iş işletmenin kuyruğuna düşer.
+ */
+export function PublicQuotePage() {
+  const { token = '' } = useParams();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['public-quote', token], queryFn: () => fetchPublicQuote(token), retry: false });
+  const [mode, setMode] = useState<null | 'reject' | 'revision'>(null);
+  const [note, setNote] = useState('');
+  const [name, setName] = useState('');
+  const mut = useMutation({
+    mutationFn: (d: 'accept' | 'reject' | 'revision') => respondPublicQuote(token, d, note, name),
+    onSuccess: (data) => {
+      qc.setQueryData(['public-quote', token], data);
+      setMode(null);
+    },
+  });
+
+  if (q.isLoading) {
+    return <div className="flex min-h-screen items-center justify-center text-slate-500">Teklif yükleniyor…</div>;
+  }
+  if (q.isError || !q.data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6 text-center">
+        <div>
+          <div className="text-3xl">🔗</div>
+          <p className="mt-2 font-semibold">Teklif açılamadı</p>
+          <p className="text-sm text-slate-500">{(q.error as Error)?.message ?? 'Bağlantı geçersiz veya iptal edilmiş.'}</p>
+        </div>
+      </div>
+    );
+  }
+  const d = q.data;
+  const money = (n: number) => formatMoney(n, d.currency);
+  const done =
+    d.decision === 'accepted' || d.status === 'accepted' || d.status === 'converted'
+      ? { tone: 'bg-emerald-50 text-emerald-800 border-emerald-200', text: '✅ Teklifi onayladınız. İşiniz sıraya alındı; teşekkür ederiz.' }
+      : d.decision === 'rejected' || d.status === 'rejected'
+        ? { tone: 'bg-slate-50 text-slate-700 border-slate-200', text: 'Teklifi reddettiniz. Fikriniz değişirse işletmeyi arayın.' }
+        : d.decision === 'revision'
+          ? { tone: 'bg-amber-50 text-amber-800 border-amber-200', text: '✏️ Değişiklik isteğiniz iletildi; güncel teklif size gönderilecek.' }
+          : null;
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-28 dark:bg-slate-900">
+      <header className="bg-white px-4 py-4 shadow-sm dark:bg-slate-800">
+        <div className="mx-auto max-w-2xl">
+          <div className="text-lg font-bold">{d.business.name}</div>
+          <div className="text-xs text-slate-500">
+            {[d.business.phone, d.business.address].filter(Boolean).join(' · ')}
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-2xl space-y-3 p-4">
+        <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-800">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 className="text-base font-semibold">Teklif {d.quoteNo}</h1>
+            <span className="text-xs text-slate-500">
+              {formatDate(d.date)}
+              {d.validUntil && ` · geçerlilik ${formatDate(d.validUntil)}`}
+            </span>
+          </div>
+          {d.customerName && <p className="text-sm text-slate-600">Sayın {d.customerName}</p>}
+          {d.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-900/40">{d.note}</p>}
+        </div>
+
+        <div className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm dark:divide-slate-700 dark:bg-slate-800">
+          {d.items.map((it, i) => (
+            <div key={i} className="flex items-start justify-between gap-3 p-3">
+              <div className="min-w-0">
+                <div className="font-medium">{it.name}</div>
+                <div className="text-xs text-slate-500">
+                  {measure(it)} × {money(it.unitPrice)}
+                  {it.unit && it.unit !== 'piece' ? ` / ${UNIT[it.unit] ?? it.unit}` : ''}
+                </div>
+                {it.description && <div className="text-xs italic text-slate-500">{it.description}</div>}
+              </div>
+              <div className="shrink-0 font-semibold">{money(it.lineTotal)}</div>
+            </div>
+          ))}
+          {d.discountAmount > 0 && (
+            <div className="flex justify-between p-3 text-sm text-emerald-700">
+              <span>{d.discountLabel ?? 'İndirim'}</span>
+              <span>−{money(d.discountAmount)}</span>
+            </div>
+          )}
+          {d.vatTotal > 0 && (
+            <div className="flex justify-between p-3 text-sm text-slate-600">
+              <span>KDV</span>
+              <span>{money(d.vatTotal)}</span>
+            </div>
+          )}
+          <div className="flex justify-between p-3 text-lg font-bold">
+            <span>Toplam</span>
+            <span>{money(d.total)}</span>
+          </div>
+        </div>
+
+        {done && <div className={`rounded-2xl border p-4 text-sm ${done.tone}`}>{done.text}</div>}
+        {d.expired && !done && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            Bu teklifin geçerlilik süresi dolmuş. Güncel fiyat için “Değişiklik iste” ile işletmeye yazabilirsiniz.
+          </div>
+        )}
+
+        {mode && (
+          <div className="space-y-2 rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-800">
+            <label className="block">
+              <span className="label">{mode === 'revision' ? 'Ne değişsin?' : 'Neden? (isteğe bağlı)'}</span>
+              <textarea className="input min-h-[80px]" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="label">Adınız (isteğe bağlı)</span>
+              <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <div className="flex gap-2">
+              <button className="btn-secondary flex-1" onClick={() => setMode(null)}>
+                Vazgeç
+              </button>
+              <button
+                className={mode === 'reject' ? 'btn-danger flex-1' : 'btn-primary flex-1'}
+                disabled={mut.isPending || (mode === 'revision' && !note.trim())}
+                onClick={() => mut.mutate(mode)}
+              >
+                {mode === 'reject' ? 'Reddet' : 'Gönder'}
+              </button>
+            </div>
+          </div>
+        )}
+        {mut.isError && <p className="text-sm text-red-600">{(mut.error as Error).message}</p>}
+      </main>
+
+      {!done && !mode && (d.canRespond || d.status === 'sent') && (
+        <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-slate-700 dark:bg-slate-800">
+          <div className="mx-auto flex max-w-2xl gap-2">
+            <button className="btn-secondary flex-1" onClick={() => setMode('revision')}>
+              Değişiklik iste
+            </button>
+            <button className="btn-ghost" disabled={!d.canRespond} onClick={() => setMode('reject')}>
+              Reddet
+            </button>
+            <button className="btn-success flex-[1.4] text-base" disabled={!d.canRespond || mut.isPending} onClick={() => mut.mutate('accept')}>
+              ✓ Onaylıyorum
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

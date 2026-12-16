@@ -22,6 +22,8 @@ const NOT_SHOP_RECORDS: Record<string, string[]> = {
   machines: ['size_id'],
   // müşteri hesabı (sektör dışı, dükkâna bağlı değil)
   quote_requests: ['account_id'],
+  // teklif bağlantısını paylaşan kullanıcı
+  quotes: ['shared_by_id'],
   replica_outbox: ['resolved_by_id', 'user_id'],
   shop_stock_shares: ['ref_id'],
   sync_changes: ['row_id'],

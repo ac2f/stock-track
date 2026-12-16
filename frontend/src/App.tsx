@@ -27,6 +27,7 @@ const ProcessingQueuePage = lazyPage(
 const FieldBoardPage = lazyPage(() => import('./features/field/FieldBoardPage'), 'FieldBoardPage');
 const SchedulePage = lazyPage(() => import('./features/field/SchedulePage'), 'SchedulePage');
 const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'PortalPage');
+const PublicQuotePage = lazyPage(() => import('./features/quotes/PublicQuotePage'), 'PublicQuotePage');
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
 const PaymentsPage = lazyPage(() => import('./features/payments/PaymentsPage'), 'PaymentsPage');
@@ -189,6 +190,16 @@ export default function App() {
       {/* Vitrin — PUBLIC: oturum gerekmez (müşteri hesabı ve işletme için de aynı sayfalar). */}
       <Route path="/vitrin" element={<PublicPage><VitrinPage /></PublicPage>} />
       <Route path="/i/:slug" element={<PublicPage><ShopProfilePage /></PublicPage>} />
+
+      {/* Teklif bağlantısı — PUBLIC: müşteri hesap açmadan görür ve onaylar. */}
+      <Route
+        path="/teklif/:token"
+        element={
+          <Suspense fallback={<PageFallback />}>
+            <PublicQuotePage />
+          </Suspense>
+        }
+      />
 
       {/* Müşteri portalı — PUBLIC (Protected dışında, giriş gerektirmez). */}
       <Route

@@ -13,6 +13,9 @@ import { QuoteItem } from './entities/quote-item.entity';
 import { QuotesController } from './quotes.controller';
 import { QuotesService } from './services/quotes.service';
 import { QuoteRepriceService } from './services/quote-reprice.service';
+import { QuoteShareService } from './services/quote-share.service';
+import { QuoteTemplate } from './entities/quote-template.entity';
+import { PublicQuoteController } from './public-quote.controller';
 
 /**
  * Teklif (proforma) modülü. Onaylanan teklif, mevcut SalesService ve
@@ -20,7 +23,7 @@ import { QuoteRepriceService } from './services/quote-reprice.service';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Quote, QuoteItem]),
+    TypeOrmModule.forFeature([Quote, QuoteItem, QuoteTemplate]),
     MaterialsModule, // plaka çözümü (PlatesService)
     CustomersModule, // müşteri doğrulaması (CustomersService)
     CurrencyModule, // baz para çevrimi
@@ -30,8 +33,8 @@ import { QuoteRepriceService } from './services/quote-reprice.service';
     ServiceCatalogModule, // hizmet kalemleri ve kombinasyon indirimi
     FiscalModule, // KDV hesabı, belge numarası, vade
   ],
-  controllers: [QuotesController],
-  providers: [QuotesService, QuoteRepriceService],
+  controllers: [QuotesController, PublicQuoteController],
+  providers: [QuotesService, QuoteRepriceService, QuoteShareService],
   exports: [QuotesService],
 })
 export class QuotesModule {}

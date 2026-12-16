@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, API_URL } from './client';
 import type { Paginated, Quote, QuoteItemInput, QuoteStatus } from '../types';
 
 export interface QuoteFilters {
@@ -147,3 +147,132 @@ export async function repriceQuote(id: string, items: RepriceLines, preview: boo
   const { data } = await api.post<RepricePlan>(`/quotes/${id}/reprice${preview ? '/preview' : ''}`, { items });
   return data;
 }
+
+// ── Bağlantıyla paylaşım, hatırlatma, istatistik, şablonlar ──
+
+export async function shareQuote(id: string): Promise<{ token: string; quoteNo: string; status: QuoteStatus }> {
+  const { data } = await api.post(`/quotes/${id}/share`);
+  return data;
+}
+
+export async function unshareQuote(id: string): Promise<void> {
+  await api.delete(`/quotes/${id}/share`);
+}
+
+export async function markQuoteReminded(id: string): Promise<Quote> {
+  const { data } = await api.post<Quote>(`/quotes/${id}/remind`);
+  return data;
+}
+
+/** Müşteriye gönderilen herkese açık teklif adresi. */
+export function quoteShareUrl(token: string): string {
+  return `${window.location.origin}/teklif/${token}`;
+}
+
+export type LostReason = 'price' | 'time' | 'competitor' | 'no_need' | 'no_answer' | 'other';
+export const LOST_REASONS: { value: LostReason; label: string }[] = [
+  { value: 'price', label: 'Fiyat yüksek' },
+  { value: 'time', label: 'Teslim süresi' },
+  { value: 'competitor', label: 'Rakibe gitti' },
+  { value: 'no_need', label: 'İhtiyaç kalmadı' },
+  { value: 'no_answer', label: 'Yanıt yok' },
+  { value: 'other', label: 'Diğer' },
+];
+
+export async function rejectQuote(id: string, lostReason: LostReason, lostNote?: string): Promise<Quote> {
+  const { data } = await api.patch<Quote>(`/quotes/${id}/status`, { status: 'rejected', lostReason, lostNote });
+  return data;
+}
+
+export interface QuoteStats {
+  from: string;
+  to: string;
+  total: number;
+  won: { count: number; amount: number };
+  lost: { count: number; amount: number };
+  open: { count: number; amount: number };
+  conversionRate: number | null;
+  avgDaysToAccept: number | null;
+  lostReasons: { reason: string; label: string; count: number }[];
+}
+
+export async function fetchQuoteStats(from?: string, to?: string): Promise<QuoteStats> {
+  const { data } = await api.get<QuoteStats>('/quotes/stats', { params: { from, to } });
+  return data;
+}
+
+export interface QuoteTemplate {
+  id: string;
+  name: string;
+  description?: string | null;
+  note?: string | null;
+  items: Partial<QuoteItemInput>[];
+  usageCount: number;
+}
+
+export async function fetchQuoteTemplates(): Promise<QuoteTemplate[]> {
+  const { data } = await api.get<QuoteTemplate[]>('/quotes/templates');
+  return data;
+}
+
+export async function saveQuoteTemplate(input: { name: string; description?: string; note?: string; items: Partial<QuoteItemInput>[] }): Promise<QuoteTemplate> {
+  const { data } = await api.post<QuoteTemplate>('/quotes/templates', input);
+  return data;
+}
+
+export async function markQuoteTemplateUsed(id: string): Promise<QuoteTemplate> {
+  const { data } = await api.post<QuoteTemplate>(`/quotes/templates/${id}/use`);
+  return data;
+}
+
+export async function deleteQuoteTemplate(id: string): Promise<void> {
+  await api.delete(`/quotes/templates/${id}`);
+}
+
+// ── Herkese açık teklif sayfası (oturumsuz; sade fetch) ──
+
+export interface PublicQuote {
+  business: { name: string; phone: string | null; address: string | null };
+  quoteNo: string;
+  status: QuoteStatus;
+  date: string;
+  validUntil: string | null;
+  expired: boolean;
+  currency: string;
+  customerName: string | null;
+  note: string | null;
+  subtotal: number;
+  discountAmount: number;
+  discountLabel: string | null;
+  vatTotal: number;
+  total: number;
+  items: { name: string; description: string | null; kind: string; quantity: number; unit: string | null; widthMm: number | null; heightMm: number | null; unitPrice: number; lineTotal: number }[];
+  decision: 'accepted' | 'rejected' | 'revision' | null;
+  decisionNote: string | null;
+  decidedAt: string | null;
+  canRespond: boolean;
+}
+
+async function publicFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new Error('Sunucuya ulaşılamadı.');
+  }
+  const json = (await res.json().catch(() => null)) as { data?: T; message?: string | string[] } | null;
+  if (!res.ok) {
+    const m = json?.message;
+    throw new Error(Array.isArray(m) ? m.join(' · ') : (m ?? 'Bağlantı geçersiz veya iptal edilmiş.'));
+  }
+  return (json?.data ?? json) as T;
+}
+
+export const fetchPublicQuote = (token: string) => publicFetch<PublicQuote>(`/public/quotes/${token}`);
+
+export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' | 'revision', note?: string, name?: string) =>
+  publicFetch<PublicQuote>(`/public/quotes/${token}/${decision}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note: note || undefined, name: name || undefined }),
+  });

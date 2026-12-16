@@ -67,8 +67,10 @@ import { useCutPricing, useMaterialCategories, useMaterialTemplates } from '../.
 import { useDebounced } from '../../hooks/useDebounced';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { toast } from '../../lib/toast';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
+import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
@@ -641,6 +643,8 @@ export function QuotesPage() {
   // Onaylı teklif fiyat düzeltme penceresi (Ayarlar'dan 10 dk açılır).
   const { win: priceWin } = usePriceEditWindow();
   const [repricingId, setRepricingId] = useState<string | null>(null);
+  // Reddetme: kayıp nedeni penceresi.
+  const [rejecting, setRejecting] = useState<Quote | null>(null);
   // Corel/runner/klasör: yalnız sistem sahibinin açtığı işletmelerde (kapalıysa ad bile görünmez).
   const corel = hasFeature('corel');
   useUrlParam('new', () => {
@@ -881,6 +885,8 @@ export function QuotesPage() {
         }
       />
       <PriceEditBanner />
+      <QuoteStatsPanel />
+      {rejecting && <RejectQuoteDialog q={rejecting} onClose={() => setRejecting(null)} />}
       {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
       {convertMsg && (
@@ -1115,6 +1121,7 @@ export function QuotesPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold text-slate-900">{q.quoteNo}</span>
                       <span className={`badge ${st.cls}`}>{st.label}</span>
+                      <QuoteFollowBadges q={q} />
                       {q.priceEditedAt && (
                         <span className="badge bg-amber-100 text-amber-800" title={`Onaydan sonra fiyat düzeltildi: ${formatDate(q.priceEditedAt)}`}>
                           💲 fiyat düzeltildi
@@ -1202,7 +1209,7 @@ export function QuotesPage() {
                       <button
                         className="btn-secondary btn-sm hidden sm:inline-flex"
                         disabled={statusMut.isPending}
-                        onClick={() => statusMut.mutate({ id: q.id, status: 'rejected' })}
+                        onClick={() => setRejecting(q)}
                       >
                         Reddet
                       </button>
@@ -1255,6 +1262,8 @@ export function QuotesPage() {
                       {editing ? 'Düzenlemeyi kapat' : 'Düzenle'}
                     </button>
                   )}
+                  {can('quotes', 'write') && q.status !== 'rejected' && <ShareQuoteButton q={q} />}
+                  {can('quotes', 'write') && (waitingDays(q) ?? 0) >= 3 && <RemindQuoteButton q={q} />}
                   {can('quotes', 'write') && canRepriceQuote(q, priceWin) && (
                     <button
                       className="btn-warning btn-sm"
@@ -1272,7 +1281,7 @@ export function QuotesPage() {
                     label={`${q.quoteNo} — diğer işlemler`}
                     items={[
                       ...(undecided
-                        ? [{ label: 'Reddet', disabled: statusMut.isPending, onSelect: () => statusMut.mutate({ id: q.id, status: 'rejected' as const }) }]
+                        ? [{ label: 'Reddet', disabled: statusMut.isPending, onSelect: () => setRejecting(q) }]
                         : []),
                       { label: 'Yazdır / PDF', onSelect: () => openPdf(`/quotes/${q.id}/print`) },
                       { label: 'CSV indir', onSelect: () => downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo}.csv`) },
@@ -2679,6 +2688,27 @@ function NewQuoteForm({
           malzemelerini ayrı tekliflerde satın.
         </p>
       )}
+
+      {/* Hazır şablonlar: kalemleri tek tıkla doldur / bu teklifi şablon yap. */}
+      <QuoteTemplateBar
+        items={items}
+        note={quoteNote}
+        onApply={(tpl) => {
+          setItems((it) => [
+            ...it,
+            ...(tpl.items as FormItem[]).map((x) => ({
+              ...x,
+              quantity: Number(x.quantity ?? 1),
+              unitPrice: Number(x.unitPrice ?? 0),
+              // Plakasız satış kalemi şablonda serbest (stoksuz) kalemdir.
+              adhoc: x.lineKind === 'sale' && !x.plateId,
+              adhocTemplateId: x.templateId ?? undefined,
+            })),
+          ]);
+          if (tpl.note && !quoteNote.trim()) setQuoteNote(tpl.note);
+          toast.success(`"${tpl.name}" şablonundan ${tpl.items.length} kalem eklendi.`);
+        }}
+      />
 
       {/* Kalemler */}
       <div className="flex items-baseline justify-between gap-2">

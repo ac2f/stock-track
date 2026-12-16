@@ -181,7 +181,13 @@ export class QuotesService {
       const built = await this.buildQuoteData(dto);
       return this.dataSource.transaction(async (manager) => {
         await manager.delete(QuoteItem, { quoteId: quote.id });
-        Object.assign(quote, built.fields, { items: built.items });
+        // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
+        Object.assign(quote, built.fields, {
+          items: built.items,
+          customerDecision: null,
+          customerDecisionNote: null,
+          customerDecidedAt: null,
+        });
         return manager.save(quote);
       });
     });
@@ -379,11 +385,19 @@ export class QuotesService {
   }
 
   /** Durum değiştirir (CONVERTED hariç; o yalnızca convert ile ayarlanır). */
-  setStatus(id: string, status: QuoteStatus): Promise<Quote> {
-    return this.withQuoteLock(id, () => this.setStatusLocked(id, status));
+  setStatus(
+    id: string,
+    status: QuoteStatus,
+    lost?: { lostReason?: string; lostNote?: string },
+  ): Promise<Quote> {
+    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost));
   }
 
-  private async setStatusLocked(id: string, status: QuoteStatus): Promise<Quote> {
+  private async setStatusLocked(
+    id: string,
+    status: QuoteStatus,
+    lost?: { lostReason?: string; lostNote?: string },
+  ): Promise<Quote> {
     const quote = await this.findOne(id);
     if (quote.status === QuoteStatus.CONVERTED) {
       throw new BadRequestException('Dönüştürülmüş teklif değiştirilemez.');
@@ -399,6 +413,9 @@ export class QuotesService {
     }
     quote.status = status;
     if (status === QuoteStatus.ACCEPTED) quote.acceptedAt = ShopContext.now();
+    // Kaybedilen teklifin nedeni (dönüşüm raporu); başka duruma geçince temizlenir.
+    quote.lostReason = status === QuoteStatus.REJECTED ? lost?.lostReason ?? quote.lostReason ?? null : null;
+    quote.lostNote = status === QuoteStatus.REJECTED ? lost?.lostNote?.trim() || quote.lostNote || null : null;
     const saved = await this.quotesRepo.save(quote);
     // Müşteri bildirimi (teklif hazır/onaylandı): commit sonrası olay; hata akışı bozmaz.
     this.eventEmitter.emit('quote.status-changed', { quoteId: saved.id, status });

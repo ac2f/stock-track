@@ -496,6 +496,16 @@ export interface Quote {
   /** Onaydan sonra fiyatı düzeltildiyse o an. */
   priceEditedAt?: string | null;
   updatedAt?: string;
+  /** Bağlantıyla paylaşıldığı an ve bağlantıyı oluşturan. */
+  sharedAt?: string | null;
+  /** Müşterinin bağlantıdan yanıtı ve notu. */
+  customerDecision?: 'accepted' | 'rejected' | 'revision' | null;
+  customerDecisionNote?: string | null;
+  customerDecidedAt?: string | null;
+  customerViewedAt?: string | null;
+  lostReason?: string | null;
+  lostNote?: string | null;
+  remindedAt?: string | null;
   /** Dükkân bilgisayarındaki runner'ın açtığı müşteri klasörü ve zamanı. */
   foldersCreatedAt?: string | null;
   foldersPath?: string | null;

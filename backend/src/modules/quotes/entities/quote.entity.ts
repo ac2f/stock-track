@@ -141,6 +141,45 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'price_edited_at', type: 'timestamptz', nullable: true })
   priceEditedAt?: Date | null;
 
+  // ── Bağlantıyla paylaşım ve müşterinin online yanıtı ──
+  /** Herkese açık teklif bağlantısının jetonu (/teklif/<jeton>); null = paylaşılmadı. */
+  @Index({ unique: true, where: 'share_token IS NOT NULL' })
+  @Column({ name: 'share_token', type: 'varchar', length: 64, nullable: true, select: false })
+  shareToken?: string | null;
+
+  /** Bağlantıyı oluşturan kullanıcı (online onayda dönüşümü bu kullanıcı adına yapar). */
+  @Column({ name: 'shared_by_id', type: 'uuid', nullable: true })
+  sharedById?: string | null;
+
+  @Column({ name: 'shared_at', type: 'timestamptz', nullable: true })
+  sharedAt?: Date | null;
+
+  /** Müşterinin bağlantıdan verdiği yanıt: accepted | rejected | revision. */
+  @Column({ name: 'customer_decision', type: 'varchar', length: 12, nullable: true })
+  customerDecision?: string | null;
+
+  @Column({ name: 'customer_decision_note', type: 'text', nullable: true })
+  customerDecisionNote?: string | null;
+
+  @Column({ name: 'customer_decided_at', type: 'timestamptz', nullable: true })
+  customerDecidedAt?: Date | null;
+
+  /** Bağlantı müşteri tarafından ilk açıldığında (görüldü bilgisi). */
+  @Column({ name: 'customer_viewed_at', type: 'timestamptz', nullable: true })
+  customerViewedAt?: Date | null;
+
+  // ── Takip ──
+  /** Kaybedilen (reddedilen) teklifin nedeni: price | time | competitor | no_need | no_answer | other. */
+  @Column({ name: 'lost_reason', type: 'varchar', length: 20, nullable: true })
+  lostReason?: string | null;
+
+  @Column({ name: 'lost_note', type: 'text', nullable: true })
+  lostNote?: string | null;
+
+  /** Yanıtsız teklif için en son hatırlatma anı. */
+  @Column({ name: 'reminded_at', type: 'timestamptz', nullable: true })
+  remindedAt?: Date | null;
+
   @Column({ type: 'text', nullable: true })
   note?: string;
 

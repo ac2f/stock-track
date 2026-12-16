@@ -19,6 +19,8 @@ import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto';
 import { QuotesService } from './services/quotes.service';
 import { QuoteRepriceService } from './services/quote-reprice.service';
 import { RepriceQuoteDto } from './dto/reprice-quote.dto';
+import { QuoteShareService } from './services/quote-share.service';
+import { QuoteStatsQueryDto, SaveQuoteTemplateDto } from './dto/quote-share.dto';
 import { SettingsService } from '../settings/settings.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -37,7 +39,59 @@ export class QuotesController {
     private readonly reprice: QuoteRepriceService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly shareService: QuoteShareService,
   ) {}
+
+  /** Dönüşüm oranı, kazanılan/kaybedilen tutar ve kayıp nedenleri. */
+  @Get('stats')
+  stats(@Query() q: QuoteStatsQueryDto) {
+    return this.shareService.stats(q.from, q.to);
+  }
+
+  // ── Hazır teklif şablonları ──
+  @Get('templates')
+  templates() {
+    return this.shareService.listTemplates();
+  }
+
+  @Post('templates')
+  saveTemplate(@Body() dto: SaveQuoteTemplateDto) {
+    return this.shareService.saveTemplate(dto);
+  }
+
+  @Patch('templates/:tid')
+  updateTemplate(@Param('tid', ParseUUIDPipe) tid: string, @Body() dto: SaveQuoteTemplateDto) {
+    return this.shareService.saveTemplate(dto, tid);
+  }
+
+  @Post('templates/:tid/use')
+  useTemplate(@Param('tid', ParseUUIDPipe) tid: string) {
+    return this.shareService.useTemplate(tid);
+  }
+
+  @Delete('templates/:tid')
+  @HttpCode(204)
+  async deleteTemplate(@Param('tid', ParseUUIDPipe) tid: string): Promise<void> {
+    await this.shareService.deleteTemplate(tid);
+  }
+
+  /** Teklifi bağlantıyla paylaş (taslaksa "gönderildi" olur); jeton döner. */
+  @Post(':id/share')
+  share(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {
+    return this.shareService.share(id, userId);
+  }
+
+  @Delete(':id/share')
+  @HttpCode(204)
+  async unshare(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.shareService.unshare(id);
+  }
+
+  /** Müşteri hatırlatıldı (WhatsApp/telefon) — hatırlatma zamanını kaydeder. */
+  @Post(':id/remind')
+  remind(@Param('id', ParseUUIDPipe) id: string) {
+    return this.shareService.markReminded(id);
+  }
 
   /** Onaylı teklif fiyat düzeltme penceresi: açık mı, ne zamana kadar (her üye okur). */
   @Get('price-edit')
@@ -108,7 +162,7 @@ export class QuotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateQuoteStatusDto,
   ) {
-    return this.quotesService.setStatus(id, dto.status);
+    return this.quotesService.setStatus(id, dto.status, { lostReason: dto.lostReason, lostNote: dto.lostNote });
   }
 
   // ACCEPTED teklifi satış + işleme kayıtlarına dönüştürür (satışı yapan token'dan).
