@@ -93,6 +93,29 @@ export interface CutPricingSettings {
 }
 
 /** Sabah özeti: açık mı, ne zaman gider. */
+/** Onaylı teklif fiyat düzeltme penceresinin süresi (dakika) ve kapsamı (gün). */
+export const PRICE_EDIT_MINUTES = 10;
+export const PRICE_EDIT_SCOPE_DAYS = 3;
+
+export interface PriceEditWindow {
+  open: boolean;
+  until: string | null;
+  openedBy: string | null;
+  minutes: number;
+  scopeDays: number;
+}
+
+export function priceEditView(until: Date | null, openedBy: string | null, now = Date.now()): PriceEditWindow {
+  const open = !!until && new Date(until).getTime() > now;
+  return {
+    open,
+    until: open ? new Date(until!).toISOString() : null,
+    openedBy: open ? openedBy : null,
+    minutes: PRICE_EDIT_MINUTES,
+    scopeDays: PRICE_EDIT_SCOPE_DAYS,
+  };
+}
+
 export interface MorningSummarySettings {
   enabled: boolean;
   cron: string;
@@ -434,6 +457,21 @@ export class SettingsService {
   }
 
   // ── Sabah özeti ─────────────────────────────────────────────────────
+
+  /** Onaylı teklif fiyat düzeltme penceresi (sunucu saatine göre; süre dolunca kendiliğinden kapalı). */
+  async getPriceEditWindow(): Promise<PriceEditWindow> {
+    const s = await this.getOrCreate();
+    return priceEditView(s.priceEditUntil ?? null, s.priceEditOpenedBy ?? null);
+  }
+
+  /** Pencereyi {@link PRICE_EDIT_MINUTES} dakikalığına açar (açıksa süreyi baştan başlatır) ya da kapatır. */
+  async setPriceEditWindow(open: boolean, openedBy?: string): Promise<PriceEditWindow> {
+    const s = await this.getOrCreate();
+    s.priceEditUntil = open ? new Date(Date.now() + PRICE_EDIT_MINUTES * 60_000) : null;
+    s.priceEditOpenedBy = open ? openedBy?.slice(0, 120) ?? null : null;
+    await this.repo.save(s);
+    return priceEditView(s.priceEditUntil, s.priceEditOpenedBy ?? null);
+  }
 
   async getMorningSummary(): Promise<MorningSummarySettings> {
     const s = await this.getOrCreate();

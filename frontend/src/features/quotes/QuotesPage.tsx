@@ -68,6 +68,7 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
@@ -637,6 +638,9 @@ export function QuotesPage() {
   // Hızlı arama (Ctrl+K) bağlantıları: ?new=1 yeni teklif formunu açar (yazma
   // izni varsa), ?q=… aramayı doldurur (beklemeden uygulanır).
   const { can, hasFeature, isShopAdmin } = useAuth();
+  // Onaylı teklif fiyat düzeltme penceresi (Ayarlar'dan 10 dk açılır).
+  const { win: priceWin } = usePriceEditWindow();
+  const [repricingId, setRepricingId] = useState<string | null>(null);
   // Corel/runner/klasör: yalnız sistem sahibinin açtığı işletmelerde (kapalıysa ad bile görünmez).
   const corel = hasFeature('corel');
   useUrlParam('new', () => {
@@ -876,6 +880,8 @@ export function QuotesPage() {
           </>
         }
       />
+      <PriceEditBanner />
+      {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
       {convertMsg && (
         <div
@@ -1109,6 +1115,11 @@ export function QuotesPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold text-slate-900">{q.quoteNo}</span>
                       <span className={`badge ${st.cls}`}>{st.label}</span>
+                      {q.priceEditedAt && (
+                        <span className="badge bg-amber-100 text-amber-800" title={`Onaydan sonra fiyat düzeltildi: ${formatDate(q.priceEditedAt)}`}>
+                          💲 fiyat düzeltildi
+                        </span>
+                      )}
                       {q.skipFolders && (
                         <span
                           className="badge bg-slate-100 text-slate-600"
@@ -1242,6 +1253,15 @@ export function QuotesPage() {
                     >
                       {openingEdit === q.id && <Spinner />}
                       {editing ? 'Düzenlemeyi kapat' : 'Düzenle'}
+                    </button>
+                  )}
+                  {can('quotes', 'write') && canRepriceQuote(q, priceWin) && (
+                    <button
+                      className="btn-warning btn-sm"
+                      title="Onaylı teklifte birim fiyatları düzelt (satış, cari ve kuyruk da güncellenir)"
+                      onClick={() => setRepricingId(q.id)}
+                    >
+                      💲 Fiyatları düzelt
                     </button>
                   )}
                   <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />

@@ -85,6 +85,9 @@
   .btn-danger-soft {
     @apply btn bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/50;
   }
+  .btn-warning {
+    @apply btn bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/60;
+  }
   .btn-success {
     @apply btn bg-emerald-600 text-white hover:bg-emerald-700;
   }

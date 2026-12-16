@@ -220,6 +220,10 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ name: 'quote_id', type: 'uuid', nullable: true })
   quoteId?: string | null;
 
+  /** Bağlı teklifin fiyatı onaydan sonra düzeltildiyse o an (kuyrukta "fiyat düzeltildi" rozeti). */
+  @Column({ name: 'price_edited_at', type: 'timestamptz', nullable: true })
+  priceEditedAt?: Date | null;
+
   @Column({ type: 'text', nullable: true })
   note?: string;
 }

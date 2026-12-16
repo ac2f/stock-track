@@ -755,7 +755,7 @@ export class SalesService {
     return map;
   }
 
-  private saleDescription(
+  saleDescription(
     items: SaleItemDto[],
     plateById: Map<string, MaterialPlate>,
     currency: string,

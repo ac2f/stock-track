@@ -133,6 +133,14 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'converted_at', type: 'timestamptz', nullable: true })
   convertedAt?: Date | null;
 
+  /** Kabul (onay) anı — fiyat düzeltme kapsamı (son 3 gün) bununla ölçülür. */
+  @Column({ name: 'accepted_at', type: 'timestamptz', nullable: true })
+  acceptedAt?: Date | null;
+
+  /** Onaydan sonra fiyatı en son düzeltildiği an (rozet). */
+  @Column({ name: 'price_edited_at', type: 'timestamptz', nullable: true })
+  priceEditedAt?: Date | null;
+
   @Column({ type: 'text', nullable: true })
   note?: string;
 

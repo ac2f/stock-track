@@ -103,7 +103,7 @@ describe('QuotesService geriye dönük giriş', () => {
     it('complete: kabul eder, işleri tamamlanmış dönüştürür ve özet verir', async () => {
       const t = build();
       const out = await t.finalize({ id: 'q1' }, { finalize: 'complete' }, 'u1');
-      expect(t.update).toHaveBeenCalledWith('q1', { status: QuoteStatus.ACCEPTED });
+      expect(t.update).toHaveBeenCalledWith('q1', expect.objectContaining({ status: QuoteStatus.ACCEPTED, acceptedAt: expect.any(Date) }));
       expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: true, quiet: true });
       expect(out.conversion).toEqual({ saleId: 'sale1', processingJobIds: ['j1', 'j2'], completed: true });
     });

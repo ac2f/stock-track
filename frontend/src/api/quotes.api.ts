@@ -107,3 +107,43 @@ export async function requestQuoteFolders(id: string): Promise<Quote> {
 export async function deleteQuote(id: string): Promise<void> {
   await api.delete(`/quotes/${id}`);
 }
+
+// ── Onaylı teklif fiyat düzeltme (10 dakikalık pencere) ──
+
+export interface PriceEditWindow {
+  open: boolean;
+  until: string | null;
+  openedBy: string | null;
+  minutes: number;
+  scopeDays: number;
+}
+
+export async function fetchPriceEditWindow(): Promise<PriceEditWindow> {
+  const { data } = await api.get<PriceEditWindow>('/quotes/price-edit');
+  return data;
+}
+
+export async function setPriceEditWindow(open: boolean): Promise<PriceEditWindow> {
+  const { data } = await api.post<PriceEditWindow>(`/quotes/price-edit/${open ? 'open' : 'close'}`);
+  return data;
+}
+
+export interface RepricePlan {
+  quoteId: string;
+  quoteNo: string;
+  applied: boolean;
+  items: { id: string; name: string; oldUnitPrice: number; newUnitPrice: number; oldLineTotal: number; newLineTotal: number }[];
+  oldTotal: number;
+  newTotal: number;
+  discountAmount: number;
+  sale: { id: string; oldTotal: number; newTotal: number } | null;
+  jobs: { id: string; title: string; status: string; billed: boolean; oldTotal: number; newTotal: number }[];
+  ledger: { customerId: string; name: string; delta: number }[];
+}
+
+export type RepriceLines = { itemId: string; unitPrice: number }[];
+
+export async function repriceQuote(id: string, items: RepriceLines, preview: boolean): Promise<RepricePlan> {
+  const { data } = await api.post<RepricePlan>(`/quotes/${id}/reprice${preview ? '/preview' : ''}`, { items });
+  return data;
+}

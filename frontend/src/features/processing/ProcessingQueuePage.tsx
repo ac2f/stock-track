@@ -792,6 +792,11 @@ function HistoryJobCard({
         </div>
         <div className="shrink-0 text-right">
           <StatusBadge status={job.status} />
+          {job.priceEditedAt && (
+            <span className="badge bg-amber-100 text-amber-800" title="Bağlı teklifin fiyatı onaydan sonra düzeltildi">
+              💲 fiyat düzeltildi
+            </span>
+          )}
           <p className="mt-1 text-lg font-bold">{money.format(Number(job.totalCost))}</p>
         </div>
       </div>
@@ -1540,6 +1545,11 @@ function QueueJobCard({
         </div>
         <div className="shrink-0 text-right">
           <StatusBadge status={job.status} />
+          {job.priceEditedAt && (
+            <span className="badge bg-amber-100 text-amber-800" title="Bağlı teklifin fiyatı onaydan sonra düzeltildi">
+              💲 fiyat düzeltildi
+            </span>
+          )}
           <p className="mt-1 text-lg font-bold">{money.format(job.totalCost)}</p>
           {job.customer && <WaNotifyButton relatedType="job" relatedId={job.id} className="btn-ghost btn-sm mt-1" />}
         </div>

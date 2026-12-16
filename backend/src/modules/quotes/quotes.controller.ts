@@ -17,6 +17,12 @@ import { ConvertQuoteDto } from './dto/convert-quote.dto';
 import { QueryQuoteDto } from './dto/query-quote.dto';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto';
 import { QuotesService } from './services/quotes.service';
+import { QuoteRepriceService } from './services/quote-reprice.service';
+import { RepriceQuoteDto } from './dto/reprice-quote.dto';
+import { SettingsService } from '../settings/settings.service';
+import { AuditService } from '../audit/audit.service';
+import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { ForbiddenException } from '@nestjs/common';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.decorator';
@@ -26,7 +32,53 @@ import { ShopFeatureRequired, ShopScope } from '../../common/shop/shop-access.de
 @ShopScope('quotes')
 @Controller({ path: 'quotes', version: '1' })
 export class QuotesController {
-  constructor(private readonly quotesService: QuotesService) {}
+  constructor(
+    private readonly quotesService: QuotesService,
+    private readonly reprice: QuoteRepriceService,
+    private readonly settings: SettingsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Onaylı teklif fiyat düzeltme penceresi: açık mı, ne zamana kadar (her üye okur). */
+  @Get('price-edit')
+  priceEditWindow() {
+    return this.settings.getPriceEditWindow();
+  }
+
+  /** Pencereyi 10 dakikalığına açar / kapatır — yalnız işletme sahibi ve yönetici. */
+  @Post('price-edit/:action')
+  async setPriceEditWindow(
+    @Param('action') action: string,
+    @CurrentShop() shop: ShopAccessInfo,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!shop.isOwner && !shop.isAdmin) {
+      throw new ForbiddenException('Fiyat düzeltmeyi yalnız işletme sahibi veya yönetici açabilir.');
+    }
+    if (action !== 'open' && action !== 'close') throw new ForbiddenException('Geçersiz işlem.');
+    const open = action === 'open';
+    const res = await this.settings.setPriceEditWindow(open, user?.fullName);
+    void this.audit.record({
+      action: open ? 'price-edit.open' : 'price-edit.close',
+      entity: 'settings',
+      summary: open
+        ? `Onaylı teklif fiyat düzeltme ${res.minutes} dakikalığına açıldı`
+        : 'Onaylı teklif fiyat düzeltme kapatıldı',
+    });
+    return res;
+  }
+
+  /** Onaylı teklifte fiyat düzeltme önizlemesi (kaydetmez). */
+  @Post(':id/reprice/preview')
+  repricePreview(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto) {
+    return this.reprice.preview(id, dto.items);
+  }
+
+  /** Onaylı teklifte fiyat düzeltme: teklif + satış + kuyruk işleri + cari. */
+  @Post(':id/reprice')
+  repriceApply(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto) {
+    return this.reprice.apply(id, dto.items);
+  }
   @Post()
   create(@Body() dto: CreateQuoteDto, @CurrentUser('id') userId: string) {
     return this.quotesService.create(dto, userId);

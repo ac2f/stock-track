@@ -118,7 +118,7 @@ export class QuotesService {
    * stok ve cari iki kez düşüyordu. Kilit veritabanının danışma kilididir (PM2 kümesindeki süreçler arasında da
    * geçerli); beklemez: teklif başka bir işlemdeyse 409 döner.
    */
-  private async withQuoteLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  async withQuoteLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
     const key = `quote:${id}`;
@@ -203,7 +203,7 @@ export class QuotesService {
     if (!userId) {
       throw new BadRequestException('Dönüştürme için kullanıcı gerekli.');
     }
-    await this.quotesRepo.update(quote.id, { status: QuoteStatus.ACCEPTED });
+    await this.quotesRepo.update(quote.id, { status: QuoteStatus.ACCEPTED, acceptedAt: ShopContext.now() });
     const res = await this.convert(quote.id, userId, {
       completeProcessing: dto.finalize === 'complete',
       // Geriye dönük kayıt: müşteriye "iş kuyruğa alındı/hazır" bildirimi gitmez.
@@ -398,6 +398,7 @@ export class QuotesService {
       await this.materializePending(quote);
     }
     quote.status = status;
+    if (status === QuoteStatus.ACCEPTED) quote.acceptedAt = ShopContext.now();
     const saved = await this.quotesRepo.save(quote);
     // Müşteri bildirimi (teklif hazır/onaylandı): commit sonrası olay; hata akışı bozmaz.
     this.eventEmitter.emit('quote.status-changed', { quoteId: saved.id, status });
@@ -646,6 +647,7 @@ export class QuotesService {
         status: QuoteStatus.CONVERTED,
         convertedSaleId: saleId ?? null,
         convertedAt: ShopContext.now(),
+        acceptedAt: quote.acceptedAt ?? ShopContext.now(),
       });
 
       return { saleId, processingJobIds, processingDates };

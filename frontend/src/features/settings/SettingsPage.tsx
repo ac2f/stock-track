@@ -84,6 +84,7 @@ import {
   type SyncReplica,
 } from '../../api/system.api';
 import { useSyncStatus, useSystemInfo } from '../../hooks/useSystemInfo';
+import { PriceEditControl } from '../quotes/PriceEditWindow';
 
 /** Etiketli form alanı. */
 function Field({
@@ -504,6 +505,7 @@ export function SettingsPage() {
 
         <DisplaySettingsCard />
         <PricingCard />
+        {(isOwner || isShopAdmin) && <PriceEditCard />}
         <FinanceCard />
         {/* Sistem sahibinin işletmeye açtığı hizmet: kapalıysa bölüm de, adı da görünmez. */}
         {hasFeature('corel') && <CorelIntegrationCard />}
@@ -529,6 +531,17 @@ function CustomerNoticesCard() {
   return (
     <SettingsSection id="musteri-bildirimleri">
       <CustomerNoticesPanel active={active} />
+    </SettingsSection>
+  );
+}
+
+/** 💲 Onaylı teklif fiyat düzeltme: 10 dakikalık pencere (sahip/yönetici). */
+function PriceEditCard() {
+  return (
+    <SettingsSection id="fiyat-duzeltme">
+      <SubBox>
+        <PriceEditControl />
+      </SubBox>
     </SettingsSection>
   );
 }

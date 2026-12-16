@@ -1,0 +1,493 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { DataSource, EntityManager, In } from 'typeorm';
+import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
+import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
+import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+import { OwnerSettlementType, SaleStockSource } from '../../../common/enums/sale-source.enum';
+import { roundMoney } from '../../../common/utils/area.util';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { businessMarginOf, lineTotalOf, ownerShareCommission } from '../../sales/sale-calc.util';
+import { computeQuantityValue } from '../../processing/processing-calc.util';
+import { FiscalService } from '../../fiscal/fiscal.service';
+import { SettingsService, PRICE_EDIT_SCOPE_DAYS } from '../../settings/settings.service';
+import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
+import { bestBundle, bundleLabel } from '../../service-catalog/service-catalog.util';
+import { CustomerAccountService } from '../../customers/services/customer-account.service';
+import { CustomerLedgerEntry } from '../../customers/entities/customer-ledger-entry.entity';
+import { Customer } from '../../customers/entities/customer.entity';
+import { SalesService } from '../../sales/sales.service';
+import { Sale } from '../../sales/entities/sale.entity';
+import { SaleItem } from '../../sales/entities/sale-item.entity';
+import { MaterialPlate } from '../../materials/entities/material-plate.entity';
+import { ProcessingJob } from '../../processing/entities/processing-job.entity';
+import { AuditService } from '../../audit/audit.service';
+import { Quote } from '../entities/quote.entity';
+import { QuoteItem } from '../entities/quote-item.entity';
+import { QuotesService } from './quotes.service';
+
+export interface RepriceLineInput {
+  itemId: string;
+  unitPrice: number;
+}
+
+export interface RepricePlan {
+  quoteId: string;
+  quoteNo: string;
+  applied: boolean;
+  items: { id: string; name: string; oldUnitPrice: number; newUnitPrice: number; oldLineTotal: number; newLineTotal: number }[];
+  oldTotal: number;
+  newTotal: number;
+  discountAmount: number;
+  sale: { id: string; oldTotal: number; newTotal: number } | null;
+  jobs: { id: string; title: string; status: string; billed: boolean; oldTotal: number; newTotal: number }[];
+  /** Carisi değişecek müşteriler (baz para, + borç artar / − azalır). */
+  ledger: { customerId: string; name: string; delta: number }[];
+}
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+/** Teklif kaleminin fiyatlanan ölçüsü (birim fiyatla çarpılan miktar); teklif hesabıyla aynı kural. */
+export function pricedMeasure(it: Pick<QuoteItem, 'lineKind' | 'quantity' | 'billingUnit' | 'widthMm' | 'heightMm' | 'lengthMeters' | 'durationMinutes' | 'billedMeasure'>): number {
+  if (it.lineKind === QuoteLineKind.SERVICE) return num(it.quantity);
+  if (it.billedMeasure != null) return num(it.billedMeasure);
+  const unit = it.billingUnit ?? MeasurementType.AREA;
+  if (unit === MeasurementType.AREA && (it.widthMm == null || it.heightMm == null)) return num(it.quantity);
+  if (unit === MeasurementType.LENGTH && it.lengthMeters == null) return num(it.quantity);
+  return computeQuantityValue({
+    billingUnit: unit,
+    durationMinutes: it.durationMinutes != null ? num(it.durationMinutes) : undefined,
+    quantity: num(it.quantity),
+    widthMm: it.widthMm != null ? num(it.widthMm) : null,
+    heightMm: it.heightMm != null ? num(it.heightMm) : null,
+    lengthMeters: it.lengthMeters != null ? num(it.lengthMeters) : undefined,
+  });
+}
+
+/** İndirimi paketteki kalemlere tutarlarıyla orantılı paylaştırır (dönüşümdeki kural). */
+export function shareDiscount(lines: { id: string; amount: number }[], discount: number): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!(discount > 0) || !lines.length) return out;
+  const base = lines.reduce((s, l) => s + l.amount, 0);
+  let left = discount;
+  lines.forEach((l, k) => {
+    const share = k === lines.length - 1 ? roundMoney(left) : roundMoney((discount * l.amount) / (base || 1));
+    out.set(l.id, share);
+    left = roundMoney(left - share);
+  });
+  return out;
+}
+
+/**
+ * Onaylı (kabul edilmiş / dönüştürülmüş) teklifte birim fiyat düzeltme. Yalnız ayarlardan
+ * açılan 10 dakikalık pencere içinde ve son {@link PRICE_EDIT_SCOPE_DAYS} günde onaylanan
+ * tekliflerde. Teklif, satış (alıcı borcu + konsinye sahip payı) ve kuyruk işleri (faturalanmışsa
+ * cari hareketi) tek transaction'da güncellenir; stok, tarih ve tahsilatlara dokunulmaz.
+ */
+@Injectable()
+export class QuoteRepriceService {
+  constructor(
+    private readonly quotes: QuotesService,
+    private readonly settings: SettingsService,
+    private readonly fiscal: FiscalService,
+    private readonly services: ServiceCatalogService,
+    private readonly accountService: CustomerAccountService,
+    private readonly salesService: SalesService,
+    private readonly dataSource: DataSource,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Kaydetmeden önizleme (eski/yeni toplamlar ve cari etkisi). */
+  preview(id: string, lines: RepriceLineInput[]): Promise<RepricePlan> {
+    return this.run(id, lines, false);
+  }
+
+  apply(id: string, lines: RepriceLineInput[]): Promise<RepricePlan> {
+    return this.quotes.withQuoteLock(id, () => this.run(id, lines, true));
+  }
+
+  /** Teklif fiyatı düzeltilebilir mi (pencere açık + kapsam)? Gerekçeyle fırlatır. */
+  async assertEditable(quote: Quote): Promise<void> {
+    const win = await this.settings.getPriceEditWindow();
+    if (!win.open) {
+      throw new ForbiddenException(
+        'Onaylı teklif fiyat düzeltme kapalı. Ayarlar → "Onaylı teklif fiyat düzeltme" bölümünden 10 dakikalığına açın.',
+      );
+    }
+    if (quote.status !== QuoteStatus.ACCEPTED && quote.status !== QuoteStatus.CONVERTED) {
+      throw new BadRequestException('Yalnız onaylanmış (kabul edilmiş / dönüştürülmüş) teklifin fiyatı düzeltilir; taslağı normal düzenleyin.');
+    }
+    const ref = quote.acceptedAt ?? quote.convertedAt ?? quote.updatedAt;
+    const ageMs = ShopContext.now().getTime() - new Date(ref).getTime();
+    if (ageMs > PRICE_EDIT_SCOPE_DAYS * 86_400_000) {
+      throw new BadRequestException(`Yalnız son ${PRICE_EDIT_SCOPE_DAYS} günde onaylanan tekliflerin fiyatı düzeltilebilir.`);
+    }
+  }
+
+  private async run(id: string, lines: RepriceLineInput[], apply: boolean): Promise<RepricePlan> {
+    const quote = await this.quotes.findOne(id);
+    await this.assertEditable(quote);
+    const prices = new Map<string, number>();
+    for (const l of lines ?? []) {
+      if (!quote.items.some((i) => i.id === l.itemId)) {
+        throw new BadRequestException('Kalem bu teklife ait değil.');
+      }
+      if (!(Number(l.unitPrice) >= 0)) throw new BadRequestException('Birim fiyat 0 veya daha büyük olmalı.');
+      prices.set(l.itemId, roundMoney(Number(l.unitPrice) * 10000) / 10000);
+    }
+
+    const plan = await this.dataSource.transaction(async (manager) => {
+      const result = await this.compute(manager, quote, prices, apply);
+      return result;
+    });
+
+    if (apply && plan.items.some((i) => i.oldUnitPrice !== i.newUnitPrice)) {
+      void this.audit.record({
+        action: 'quote.reprice',
+        entity: 'quotes',
+        entityId: quote.id,
+        summary: `Onaylı teklif ${quote.quoteNo} fiyatı düzeltildi: ${plan.oldTotal} → ${plan.newTotal}`,
+        changes: {
+          items: plan.items.filter((i) => i.oldUnitPrice !== i.newUnitPrice),
+          saleId: plan.sale?.id ?? null,
+          jobs: plan.jobs.map((j) => ({ id: j.id, oldTotal: j.oldTotal, newTotal: j.newTotal })),
+          ledger: plan.ledger,
+        },
+      });
+    }
+    return plan;
+  }
+
+  private async compute(
+    manager: EntityManager,
+    quote: Quote,
+    prices: Map<string, number>,
+    apply: boolean,
+  ): Promise<RepricePlan> {
+    const items = [...quote.items];
+    const oldPrice = new Map(items.map((i) => [i.id, num(i.unitPrice)] as const));
+    const oldLine = new Map(items.map((i) => [i.id, num(i.lineTotal)] as const));
+    const newLine = new Map<string, number>();
+    for (const it of items) {
+      const p = prices.get(it.id) ?? num(it.unitPrice);
+      const changed = p !== num(it.unitPrice);
+      newLine.set(
+        it.id,
+        !changed
+          ? num(it.lineTotal)
+          : it.lineKind === QuoteLineKind.SERVICE
+            ? lineTotalOf(num(it.quantity), p)
+            : roundMoney(pricedMeasure(it) * p),
+      );
+    }
+
+    // ── Teklif toplamları (indirim + KDV teklif kaydındaki kuralla) ──
+    const subtotal = roundMoney(items.reduce((s, i) => s + newLine.get(i.id)!, 0));
+    const discount =
+      !quote.discountOff && items.some((i) => i.serviceTypeId)
+        ? bestBundle(
+            await this.services.activeBundles(),
+            items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: newLine.get(i.id)! })),
+          )
+        : null;
+    const discountAmount = discount?.amount ?? 0;
+    const bundleIds =
+      discountAmount > 0 && discount?.bundle.id ? await this.services.bundleTypeIds(discount.bundle.id) : null;
+    const inBundle = (i: QuoteItem) => !!i.serviceTypeId && (!bundleIds || bundleIds.includes(i.serviceTypeId));
+    const vat = await this.fiscal.computeVat(
+      quote.vatMode,
+      items.map((it) => ({
+        amount: newLine.get(it.id)!,
+        vatRate: it.vatRate != null ? num(it.vatRate) : undefined,
+        withholdingTenths: it.withholdingTenths || undefined,
+        discountable: discountAmount > 0 ? inBundle(it) : true,
+      })),
+      discountAmount,
+      manager,
+    );
+    const total = vat ? vat.grandTotal : roundMoney(subtotal - discountAmount);
+
+    const ledgerDelta = new Map<string, number>();
+    const addDelta = (customerId: string | null | undefined, d: number) => {
+      if (!customerId || !d) return;
+      ledgerDelta.set(customerId, roundMoney((ledgerDelta.get(customerId) ?? 0) + d));
+    };
+    const touched = new Set<string>();
+
+    // ── Satış ──
+    let salePlan: RepricePlan['sale'] = null;
+    if (quote.convertedSaleId) {
+      const sale = await manager.findOne(Sale, { where: { id: quote.convertedSaleId }, relations: ['items'] });
+      if (sale) {
+        salePlan = await this.repriceSale(manager, quote, sale, oldPrice, prices, newLine, apply, addDelta, touched);
+      }
+    }
+
+    // ── Kuyruk işleri ──
+    const jobs = quote.convertedAt
+      ? await manager.find(ProcessingJob, { where: { quoteId: quote.id }, order: { createdAt: 'ASC' }, loadEagerRelations: false })
+      : [];
+    const jobPlans: RepricePlan['jobs'] = [];
+    const used = new Set<string>();
+    const serviceLines = items.filter((i) => i.lineKind === QuoteLineKind.SERVICE);
+    const shares = shareDiscount(
+      serviceLines.filter((l) => discountAmount > 0 && inBundle(l)).map((l) => ({ id: l.id, amount: newLine.get(l.id)! })),
+      discountAmount,
+    );
+    for (const it of items) {
+      if (it.lineKind === QuoteLineKind.SALE) continue;
+      const job = jobs.find(
+        (j) =>
+          !used.has(j.id) &&
+          j.status !== ProcessingStatus.CANCELLED &&
+          (it.lineKind === QuoteLineKind.SERVICE
+            ? !j.plateId && (j.serviceTypeId ?? null) === (it.serviceTypeId ?? null)
+            : j.plateId === it.plateId) &&
+          Math.abs(num(j.ratePerUnit) - oldPrice.get(it.id)!) < 0.0001 &&
+          Math.abs(num(j.quantity) - num(it.quantity)) < 0.0001,
+      );
+      if (!job) continue;
+      used.add(job.id);
+      const rate = prices.get(it.id) ?? num(job.ratePerUnit);
+      const labor = roundMoney(num(job.quantityValue) * rate);
+      const extra = num(job.extraCost);
+      const disc =
+        it.lineKind === QuoteLineKind.SERVICE
+          ? roundMoney(Math.min(shares.get(it.id) ?? 0, labor + extra))
+          : num(job.discountAmount);
+      const newTotal = roundMoney(labor + extra - disc);
+      const oldTotal = num(job.totalCost);
+      const newBase = roundMoney(newTotal * (num(job.exchangeRate) || 1));
+      const oldBase = num(job.baseTotalCost);
+      jobPlans.push({
+        id: job.id,
+        title: job.title ?? it.itemName ?? it.plate?.name ?? 'İş',
+        status: job.status,
+        billed: job.isBilled,
+        oldTotal,
+        newTotal,
+      });
+      if (job.isBilled) addDelta(job.customerId, roundMoney(newBase - oldBase));
+      if (apply && (newTotal !== oldTotal || rate !== num(job.ratePerUnit))) {
+        await manager.update(ProcessingJob, job.id, {
+          ratePerUnit: rate,
+          laborCost: labor,
+          discountAmount: disc,
+          totalCost: newTotal,
+          baseTotalCost: newBase,
+          priceEditedAt: ShopContext.now(),
+        });
+        if (job.isBilled && job.customerId) {
+          await this.accountService.updateBySource(manager, LedgerSourceType.PROCESSING, job.id, { amount: newBase });
+          touched.add(job.customerId);
+        }
+      }
+    }
+
+    // ── Teklifin kendisi ──
+    const changedAny = items.some((i) => (prices.get(i.id) ?? oldPrice.get(i.id)) !== oldPrice.get(i.id));
+    if (apply && changedAny) {
+      for (const [k, it] of items.entries()) {
+        await manager.update(QuoteItem, it.id, {
+          unitPrice: prices.get(it.id) ?? num(it.unitPrice),
+          lineTotal: newLine.get(it.id)!,
+          ...(vat
+            ? {
+                vatRate: vat.lines[k].vatRate,
+                withholdingTenths: vat.lines[k].withholdingTenths,
+                netAmount: vat.lines[k].net,
+                vatAmount: vat.lines[k].vat,
+              }
+            : {}),
+        });
+      }
+      await manager.update(Quote, quote.id, {
+        subtotal,
+        total,
+        baseTotal: roundMoney(total * (num(quote.exchangeRate) || 1)),
+        discountAmount,
+        discountLabel: discount ? bundleLabel(discount.bundle) : null,
+        discountBundleId: discount?.bundle.id ?? null,
+        netTotal: vat ? vat.netTotal : 0,
+        vatTotal: vat ? vat.vatTotal : 0,
+        withholdingTotal: vat ? vat.withholdingTotal : 0,
+        priceEditedAt: ShopContext.now(),
+      });
+      for (const c of touched) await this.accountService.recomputeBalances(manager, c);
+    }
+
+    const names = ledgerDelta.size
+      ? await manager.find(Customer, { where: { id: In([...ledgerDelta.keys()]) }, select: ['id', 'name'] })
+      : [];
+    return {
+      quoteId: quote.id,
+      quoteNo: quote.quoteNo,
+      applied: apply && changedAny,
+      items: items.map((i) => ({
+        id: i.id,
+        name: i.itemName ?? i.plate?.name ?? 'Kalem',
+        oldUnitPrice: oldPrice.get(i.id)!,
+        newUnitPrice: prices.get(i.id) ?? oldPrice.get(i.id)!,
+        oldLineTotal: oldLine.get(i.id)!,
+        newLineTotal: newLine.get(i.id)!,
+      })),
+      oldTotal: num(quote.total),
+      newTotal: total,
+      discountAmount,
+      sale: salePlan,
+      jobs: jobPlans,
+      ledger: [...ledgerDelta.entries()]
+        .filter(([, d]) => d !== 0)
+        .map(([customerId, delta]) => ({
+          customerId,
+          name: names.find((n) => n.id === customerId)?.name ?? '—',
+          delta,
+        })),
+    };
+  }
+
+  /** Dönüşen satışı yeni birim fiyatlarla yeniden hesaplar (alıcı borcu + konsinye sahip payı). */
+  private async repriceSale(
+    manager: EntityManager,
+    quote: Quote,
+    sale: Sale,
+    oldPrice: Map<string, number>,
+    prices: Map<string, number>,
+    newLine: Map<string, number>,
+    apply: boolean,
+    addDelta: (customerId: string | null | undefined, d: number) => void,
+    touched: Set<string>,
+  ): Promise<RepricePlan['sale']> {
+    const saleItems = [...(sale.items ?? [])];
+    const used = new Set<string>();
+    const saleLines = quote.items.filter((i) => i.lineKind === QuoteLineKind.SALE);
+    const nextPrice = new Map<string, number>();
+    const nextLine = new Map<string, number>();
+    const describe: { item: QuoteItem; price: number }[] = [];
+    for (const l of saleLines) {
+      const si = saleItems.find(
+        (s) =>
+          !used.has(s.id) &&
+          (s.plateId ?? null) === (l.plateId ?? null) &&
+          Math.abs(num(s.quantity) - num(l.quantity)) < 0.0001 &&
+          Math.abs(num(s.unitPrice) - oldPrice.get(l.id)!) < 0.0001,
+      );
+      const price = prices.get(l.id) ?? oldPrice.get(l.id)!;
+      describe.push({ item: l, price });
+      if (!si) continue;
+      used.add(si.id);
+      nextPrice.set(si.id, price);
+      nextLine.set(si.id, price === num(si.unitPrice) ? num(si.lineTotal) : newLine.get(l.id)!);
+    }
+    if (!nextPrice.size) return null;
+
+    const lineOf = (s: SaleItem) => nextLine.get(s.id) ?? num(s.lineTotal);
+    const ownerOf = (s: SaleItem) => {
+      if (!s.plateId || s.stockSource == null || s.stockSource === SaleStockSource.BUSINESS) return 0;
+      if (s.ownerSettlement === OwnerSettlementType.COMMISSION_PERCENT && s.commissionPercent != null) {
+        return ownerShareCommission(lineOf(s), num(s.commissionPercent));
+      }
+      return num(s.ownerAmount);
+    };
+    const vat = await this.fiscal.computeVat(
+      sale.vatMode,
+      saleItems.map((s) => ({
+        amount: lineOf(s),
+        vatRate: s.vatRate != null ? num(s.vatRate) : undefined,
+        withholdingTenths: s.withholdingTenths || undefined,
+      })),
+      0,
+      manager,
+    );
+    const saleTotal = vat ? vat.grandTotal : roundMoney(saleItems.reduce((t, s) => t + lineOf(s), 0));
+    const receivable = vat ? vat.payableTotal : saleTotal;
+    const ownerAmount = roundMoney(saleItems.reduce((t, s) => t + ownerOf(s), 0));
+    const rate = num(sale.exchangeRate) || 1;
+    const baseSaleTotal = roundMoney(saleTotal * rate);
+    const baseReceivable = roundMoney(receivable * rate);
+    const baseOwner = roundMoney(ownerAmount * rate);
+
+    const entries = await manager.find(CustomerLedgerEntry, {
+      where: { sourceType: LedgerSourceType.SALE, sourceId: sale.id },
+    });
+    const buyerEntry = entries.find((e) => e.customerId === sale.buyerCustomerId);
+    const ownerEntry = sale.ownerCustomerId ? entries.find((e) => e.customerId === sale.ownerCustomerId) : undefined;
+    addDelta(sale.buyerCustomerId, roundMoney(baseReceivable - num(buyerEntry?.amount)));
+    // Sahip payı alacaktır: pay artarsa sahibin bakiyesi (borcu) azalır.
+    if (sale.ownerCustomerId) addDelta(sale.ownerCustomerId, -roundMoney(baseOwner - num(ownerEntry?.amount)));
+
+    if (apply) {
+      for (const [k, s] of saleItems.entries()) {
+        await manager.update(SaleItem, s.id, {
+          unitPrice: nextPrice.get(s.id) ?? num(s.unitPrice),
+          lineTotal: lineOf(s),
+          ownerAmount: ownerOf(s),
+          ...(vat
+            ? {
+                vatRate: vat.lines[k].vatRate,
+                withholdingTenths: vat.lines[k].withholdingTenths,
+                netAmount: vat.lines[k].net,
+                vatAmount: vat.lines[k].vat,
+              }
+            : {}),
+        });
+      }
+      await manager.update(Sale, sale.id, {
+        saleTotal,
+        ownerAmount,
+        businessMargin: businessMarginOf(saleTotal, ownerAmount),
+        baseSaleTotal,
+        baseOwnerAmount: baseOwner,
+        netTotal: vat ? vat.netTotal : 0,
+        vatTotal: vat ? vat.vatTotal : 0,
+        withholdingTotal: vat ? vat.withholdingTotal : 0,
+      });
+      // Ekstre açıklaması yeni birim fiyatlarla yeniden yazılır.
+      const plates = await manager.find(MaterialPlate, {
+        where: { id: In(saleItems.map((s) => s.plateId).filter((x): x is string => !!x)) },
+        relations: ['template', 'template.category'],
+      });
+      const description = this.salesService.saleDescription(
+        describe.map(({ item, price }) => ({
+          plateId: item.plateId ?? undefined,
+          itemName: item.itemName ?? undefined,
+          billingUnit: item.billingUnit ?? undefined,
+          billedMeasure: item.billedMeasure != null ? num(item.billedMeasure) : undefined,
+          quantity: num(item.quantity),
+          unitPrice: price,
+          widthMm: item.widthMm != null ? num(item.widthMm) : undefined,
+          heightMm: item.heightMm != null ? num(item.heightMm) : undefined,
+          description: item.description ?? undefined,
+        })) as never,
+        new Map(plates.map((p) => [p.id, p] as const)),
+        sale.currency,
+        sale.note ?? undefined,
+      );
+      if (buyerEntry) {
+        buyerEntry.amount = baseReceivable;
+        buyerEntry.description = `${description} · fiyat düzeltildi`;
+        await manager.save(buyerEntry);
+        touched.add(sale.buyerCustomerId);
+      }
+      if (sale.ownerCustomerId) {
+        if (ownerEntry && baseOwner > 0) {
+          ownerEntry.amount = baseOwner;
+          await manager.save(ownerEntry);
+        } else if (ownerEntry) {
+          await manager.remove(ownerEntry);
+        } else if (baseOwner > 0) {
+          await this.accountService.applyCredit(manager, {
+            customerId: sale.ownerCustomerId,
+            amount: baseOwner,
+            sourceType: LedgerSourceType.SALE,
+            sourceId: sale.id,
+            description: `Malzeme satış payı (Satış #${sale.id.slice(0, 8)})`,
+            occurredAt: sale.saleDate,
+          });
+        }
+        touched.add(sale.ownerCustomerId);
+      }
+    }
+    return { id: sale.id, oldTotal: num(sale.saleTotal), newTotal: saleTotal };
+  }
+}

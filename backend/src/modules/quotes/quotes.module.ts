@@ -12,6 +12,7 @@ import { Quote } from './entities/quote.entity';
 import { QuoteItem } from './entities/quote-item.entity';
 import { QuotesController } from './quotes.controller';
 import { QuotesService } from './services/quotes.service';
+import { QuoteRepriceService } from './services/quote-reprice.service';
 
 /**
  * Teklif (proforma) modülü. Onaylanan teklif, mevcut SalesService ve
@@ -30,7 +31,7 @@ import { QuotesService } from './services/quotes.service';
     FiscalModule, // KDV hesabı, belge numarası, vade
   ],
   controllers: [QuotesController],
-  providers: [QuotesService],
+  providers: [QuotesService, QuoteRepriceService],
   exports: [QuotesService],
 })
 export class QuotesModule {}

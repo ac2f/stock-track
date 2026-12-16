@@ -272,4 +272,13 @@ export class AppSetting extends ShopScopedEntity {
   /** Müşteride ve belgede vade verilmezse varsayılan ödeme koşulu (gün); 0 = peşin/vadesiz. */
   @Column({ name: 'default_payment_term_days', type: 'int', default: 0 })
   defaultPaymentTermDays: number;
+
+  // ── Onaylı teklif fiyat düzeltme penceresi ──
+  /** Bu ana kadar son 3 günde onaylanan tekliflerin fiyatı düzeltilebilir (null/geçmiş = kapalı). */
+  @Column({ name: 'price_edit_until', type: 'timestamptz', nullable: true })
+  priceEditUntil?: Date | null;
+
+  /** Pencereyi en son açan kullanıcının adı (gösterim). */
+  @Column({ name: 'price_edit_opened_by', type: 'varchar', length: 120, nullable: true })
+  priceEditOpenedBy?: string | null;
 }

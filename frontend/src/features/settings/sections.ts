@@ -10,6 +10,7 @@ export type SectionId =
   | 'isletme'
   | 'gorunum'
   | 'fiyatlandirma'
+  | 'fiyat-duzeltme'
   | 'mali'
   | 'corel'
   | 'yerel-sunucu'
@@ -66,6 +67,15 @@ export const SECTIONS: SectionMeta[] = [
     description: 'Tek menüden birim fiyatlar: metre, m², süre ve adet; malzeme satış kârı ve komisyon.',
     keywords:
       'fiyat ücret birim metre m2 metrekare süre saatlik dakika adet kâr kar yüzde marj markup konsinye komisyon perakende kesim işçilik asgari',
+  },
+  {
+    id: 'fiyat-duzeltme',
+    icon: '💲',
+    title: 'Onaylı teklif fiyat düzeltme',
+    short: 'Fiyat düzeltme',
+    description: 'Son 3 günde onaylanan tekliflerin fiyatlarını 10 dakikalığına düzeltilebilir yapar; süre dolunca kendiliğinden kapanır.',
+    keywords: 'fiyat düzelt onaylı teklif kabul satış kuyruk iş değiştir 10 dakika kilit aç',
+    adminOnly: true,
   },
   {
     id: 'mali',

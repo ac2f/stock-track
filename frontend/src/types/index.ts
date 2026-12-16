@@ -491,6 +491,11 @@ export interface Quote {
   /** Kaydederken tek adımda dönüştürüldüyse sonuç (yalnız oluşturma yanıtında). */
   conversion?: { saleId?: string; processingJobIds: string[]; completed: boolean };
   convertedAt?: string | null;
+  /** Kabul (onay) anı — fiyat düzeltme kapsamı bununla ölçülür. */
+  acceptedAt?: string | null;
+  /** Onaydan sonra fiyatı düzeltildiyse o an. */
+  priceEditedAt?: string | null;
+  updatedAt?: string;
   /** Dükkân bilgisayarındaki runner'ın açtığı müşteri klasörü ve zamanı. */
   foldersCreatedAt?: string | null;
   foldersPath?: string | null;
@@ -548,6 +553,8 @@ export interface ProcessingJob {
   note?: string | null;
   machineId?: string | null;
   quoteId?: string | null;
+  /** Bağlı teklifin fiyatı onaydan sonra düzeltildiyse o an (rozet). */
+  priceEditedAt?: string | null;
   /** iyiCAM kesim raporundan önerilen fire ebadı: "Tamamla"daki alanları önceden doldurur. */
   suggestedOffcutWidthMm?: number | string | null;
   suggestedOffcutHeightMm?: number | string | null;

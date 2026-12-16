@@ -1,0 +1,29 @@
+import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
+import { priceEditView } from '../../settings/settings.service';
+import { pricedMeasure, shareDiscount } from './quote-reprice.service';
+
+describe('Onaylı teklif fiyat düzeltme', () => {
+  const base = { quantity: 1, widthMm: null, heightMm: null, lengthMeters: null, durationMinutes: null, billedMeasure: null };
+
+  it('fiyatlanan ölçü: m², asgari, süre, hizmet', () => {
+    expect(pricedMeasure({ ...base, lineKind: QuoteLineKind.SALE, billingUnit: MeasurementType.AREA, widthMm: 500, heightMm: 1000 } as never)).toBeCloseTo(0.5);
+    expect(pricedMeasure({ ...base, lineKind: QuoteLineKind.SALE, billingUnit: MeasurementType.AREA, widthMm: 100, heightMm: 100, billedMeasure: 1 } as never)).toBe(1);
+    expect(pricedMeasure({ ...base, lineKind: QuoteLineKind.PROCESSING, billingUnit: MeasurementType.TIME, durationMinutes: 30 } as never)).toBeCloseTo(0.5);
+    expect(pricedMeasure({ ...base, lineKind: QuoteLineKind.SERVICE, quantity: 3, billingUnit: MeasurementType.PIECE } as never)).toBe(3);
+  });
+
+  it('indirim payları orantılı ve toplamı korunur', () => {
+    const m = shareDiscount([{ id: 'a', amount: 100 }, { id: 'b', amount: 200 }], 31);
+    expect(m.get('a')).toBe(10.33);
+    expect((m.get('a') ?? 0) + (m.get('b') ?? 0)).toBeCloseTo(31);
+  });
+
+  it('pencere süresi dolunca kapalı görünür', () => {
+    const now = Date.now();
+    expect(priceEditView(new Date(now + 60_000), 'X', now).open).toBe(true);
+    const closed = priceEditView(new Date(now - 1), 'X', now);
+    expect(closed.open).toBe(false);
+    expect(closed.until).toBeNull();
+  });
+});
