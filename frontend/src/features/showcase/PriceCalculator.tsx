@@ -75,7 +75,7 @@ export function PriceCalculator({ slug, whatsappLink }: { slug: string; whatsapp
       {tier && <p className="text-xs text-slate-500">{tier.name}: {formatMoney(tier.price, tier.currency)} / {unit}</p>}
       {t.measureLabel && measure !== '' && !tier && <p className="text-xs text-amber-700">Bu ölçü için fiyat yok; işletmeye sorun.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-xs text-slate-500">Tahmini fiyattır; malzeme, montaj ve KDV durumuna göre değişebilir.</p>
+        <p className="flex-1 text-xs text-slate-500">Tahmini fiyattır; malzeme, montaj ve KDV durumuna göre değişebilir. Bağlayıcı teklif değildir; kesin fiyat için işletmeden teklif alın.</p>
         {whatsappLink && msg && (
           <a ref={magnetic} className="btn-success btn-sm" href={`${whatsappLink}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">
             💬 Bu fiyatla teklif iste

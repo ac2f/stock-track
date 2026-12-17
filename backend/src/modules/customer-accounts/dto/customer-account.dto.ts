@@ -1,21 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  Equals,
-  IsBoolean,
-  IsDateString,
-  IsEmail,
-  IsIn,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { ArrayMaxSize, Equals, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { IsAppPassword } from '../../../common/utils/password-policy';
 
@@ -99,6 +83,13 @@ export class RegisterCustomerDto extends CustomerProfileFields {
   @IsOptional()
   @IsBoolean()
   acceptConsent?: boolean;
+
+  /** Kayıtta kabul edilen yayımlanmış müşteri metinleri (sürümleri kayda yazılır). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  acceptedLegal?: string[];
 }
 
 export class UpdateCustomerProfileDto {

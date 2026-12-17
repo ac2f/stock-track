@@ -1,17 +1,40 @@
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity';
 
-/** Yasal metin türleri. `marketing` ve `cookie` isteğe bağlıdır (öntanımlı `required=false`). */
-export const LEGAL_KINDS = ['privacy', 'terms', 'consent', 'cookie', 'marketing'] as const;
+/**
+ * Yasal metin türleri. `marketing` ve `cookie` isteğe bağlıdır (öntanımlı `required=false`).
+ * `dpa`: işletme ile hizmet sağlayıcı arasındaki veri işleme şartları; `customer`: müşteri hesabı
+ * (son müşteri) koşulları ve aydınlatma metni.
+ */
+export const LEGAL_KINDS = ['privacy', 'terms', 'dpa', 'customer', 'consent', 'cookie', 'marketing'] as const;
 export type LegalKind = (typeof LEGAL_KINDS)[number];
 
 export const LEGAL_KIND_LABELS: Record<LegalKind, string> = {
   privacy: 'Aydınlatma metni (KVKK)',
   terms: 'Kullanım şartları',
+  dpa: 'Veri işleme şartları (işletme)',
+  customer: 'Müşteri hesabı koşulları ve aydınlatma',
   consent: 'Açık rıza metni',
   cookie: 'Çerez politikası',
   marketing: 'Pazarlama (ticari ileti) izni',
 };
+
+/** Metni kimin kabul edeceği: işletme hesapları, müşteri hesapları ya da herkes. */
+export type LegalAudience = 'business' | 'customer' | 'all';
+
+export const LEGAL_AUDIENCE: Record<LegalKind, LegalAudience> = {
+  privacy: 'business',
+  terms: 'business',
+  dpa: 'business',
+  customer: 'customer',
+  consent: 'all',
+  cookie: 'all',
+  marketing: 'all',
+};
+
+/** Bu tür, verilen hesap türüne gösterilir mi? */
+export const legalAppliesTo = (kind: LegalKind, account: 'business' | 'customer'): boolean =>
+  LEGAL_AUDIENCE[kind] === 'all' || LEGAL_AUDIENCE[kind] === account;
 
 export type LegalStatus = 'draft' | 'published' | 'retired';
 

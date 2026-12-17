@@ -1,3 +1,4 @@
+import { withDraftNotice } from './einvoice.service';
 import { BadRequestException } from '@nestjs/common';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { EInvoiceService } from './einvoice.service';
@@ -105,5 +106,12 @@ describe('e-Fatura hazırlığı', () => {
   it('builder doğrudan da çağrılabilir (model → XML)', async () => {
     const model = await build(sale()).modelForSale('x');
     expect(buildUblTrInvoice(model)).toContain('<Invoice');
+  });
+
+  it('indirilen taslak XML "geçerli fatura değildir" yorumunu taşır; bildirim başta kalır', () => {
+    const out = withDraftNotice('<?xml version="1.0" encoding="UTF-8"?>\n<Invoice/>');
+    expect(out.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<!-- TASLAK')).toBe(true);
+    expect(out).toContain('geçerli bir fatura değildir');
+    expect(out.endsWith('<Invoice/>')).toBe(true);
   });
 });

@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Spinner, LoadingBlock } from '../../components/ui/Loading';
 import { formatDateTime } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { FOREIGN_CHANNEL_HINT } from '../../lib/disclaimer';
 
 const CHANNELS: { key: NoticeChannel; label: string }[] = [
   { key: 'email', label: 'E-posta' },
@@ -67,6 +68,7 @@ export function CustomerNoticesPanel({ active }: { active: boolean }) {
         Bunlar işinizle ilgili <b>işlemsel bilgilendirmelerdir</b> (teklifiniz hazır, işiniz üretimde …). Reklam, kampanya ya da indirim duyurusu göndermeyin:
         ticari ileti izni (İYS) gerektirir. Müşteri her iletideki bağlantıdan bildirimleri kapatabilir; kapatan müşteriye gönderilmez. Varsayılan: hepsi kapalı.
       </p>
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">WhatsApp: {FOREIGN_CHANNEL_HINT}</p>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

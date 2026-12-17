@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createLegalDraft,
   deleteLegalDraft,
+  draftFromTemplate,
   fetchLegalAdmin,
+  fetchLegalTemplates,
   publishLegal,
   updateLegalDraft,
   type LegalAdminDoc,
@@ -24,6 +26,7 @@ const STATUS: Record<LegalAdminDoc['status'], string> = { draft: 'Taslak', publi
 export function LegalTab() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['platform', 'legal'], queryFn: fetchLegalAdmin });
+  const templates = useQuery({ queryKey: ['platform', 'legal', 'templates'], queryFn: fetchLegalTemplates, staleTime: Infinity });
   const [editing, setEditing] = useState<{ id: string; title: string; body: string; required: boolean } | null>(null);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['platform', 'legal'] });
@@ -58,15 +61,56 @@ export function LegalTab() {
     onError: err('Taslak açılamadı'),
   });
 
+  const fromTemplate = useMutation({
+    mutationFn: (kind: LegalKind) => draftFromTemplate(kind),
+    onSuccess: () => {
+      toast.success('Şablon taslağa yüklendi', 'Köşeli [ALANLARI] doldurup yayımlayın.');
+      refresh();
+    },
+    onError: err('Şablon yüklenemedi'),
+  });
+
   if (isLoading) return <LoadingBlock />;
-  if (!data?.length) return <EmptyState title="Yasal metin yok" />;
 
   return (
     <div className="space-y-3">
       <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
         Şablon metinler genel örnektir ve hukuki danışmanlık değildir. Köşeli [ALANLARI] doldurun, şablon notunu silin ve yayımlamadan önce hukuk danışmanınıza kontrol ettirin.
       </p>
-      {data.map((d) => (
+      {!!templates.data?.length && (
+        <section className="card space-y-2">
+          <h3 className="font-semibold">Güncel örnek şablonlar</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            İşletmeler: Kullanım Koşulları, Veri İşleme Şartları ve Aydınlatma Metni. Müşteri hesapları: ayrı Koşullar ve Aydınlatma Metni.
+            Şablonu yüklemek o türün taslağını açar (taslak varsa üzerine yazar); yayımlanmış metne dokunmaz.
+          </p>
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {templates.data.map((t) => (
+              <li key={t.kind} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="font-medium">{t.title}</span> <span className="text-slate-500">· {t.kindLabel}</span>
+                </span>
+                <button
+                  className="btn-secondary btn-sm"
+                  disabled={fromTemplate.isPending}
+                  onClick={async () => {
+                    const hasDraft = data?.some((d) => d.kind === t.kind && d.status === 'draft');
+                    if (
+                      !hasDraft ||
+                      (await confirmDialog({ title: 'Taslağın üzerine yazılsın mı?', message: 'Bu türün taslağındaki değişiklikler şablonla değiştirilecek.', confirmText: 'Yükle', danger: true }))
+                    )
+                      fromTemplate.mutate(t.kind);
+                  }}
+                >
+                  Şablonu taslağa yükle
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!data?.length && <EmptyState title="Yasal metin yok" />}
+      {(data ?? []).map((d) => (
         <section key={d.id} className="card space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{d.kindLabel}</h3>

@@ -1,3 +1,4 @@
+import { shareQuoteNote } from '../../lib/disclaimer';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -142,6 +143,7 @@ export function PublicQuotePage() {
           </div>
         )}
         {mut.isError && <p className="text-sm text-red-600">{(mut.error as Error).message}</p>}
+        <p className="px-2 text-center text-xs leading-snug text-slate-400">{shareQuoteNote(d.business.name || 'işletme')}</p>
       </main>
 
       {!done && !mode && (d.canRespond || d.status === 'sent') && (

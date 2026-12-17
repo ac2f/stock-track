@@ -1,3 +1,4 @@
+import { CALC_HINT } from '../../lib/disclaimer';
 import { computeVatDocument, STANDARD_VAT_RATES, WITHHOLDING_TENTHS, withholdingLabel } from '../../lib/vatCalc';
 import type { VatMode } from '../../lib/vatCalc';
 import type { FinanceSettings } from '../../api/settings.api';
@@ -128,6 +129,7 @@ export function VatPanel({
           {calc.withholdingTotal > 0 && <Row label="Ödenecek tutar" value={calc.payableTotal} strong />}
         </dl>
       )}
+      <p className="text-[11px] text-slate-400">KDV ve tevkifat: {CALC_HINT} Resmî tutar, faturanın düzenlendiği sistemdekidir.</p>
     </div>
   );
 }

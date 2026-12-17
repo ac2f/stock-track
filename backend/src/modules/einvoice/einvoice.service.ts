@@ -103,8 +103,12 @@ export class EInvoiceService {
     };
   }
 
+  /**
+   * İndirilen taslak XML: bildirim başlığının hemen altına "taslak, geçerli fatura değildir" yorumu eklenir
+   * (gönderim yolu bu yorumu taşımaz).
+   */
   async xmlForSale(saleId: string): Promise<string> {
-    return this.provider.buildXml(await this.modelForSale(saleId));
+    return withDraftNotice(this.provider.buildXml(await this.modelForSale(saleId)));
   }
 
   /** Gönderim: seçili entegratör yoksa 'not_configured' döner (hiçbir şey gönderilmez). */
@@ -112,4 +116,16 @@ export class EInvoiceService {
     const model = await this.modelForSale(saleId);
     return this.provider.send(model, this.provider.buildXml(model));
   }
+}
+
+/** e-Fatura taslağı uyarısı (XML yorumu olarak; şema doğrulamasını etkilemez). */
+export const EINVOICE_DRAFT_NOTICE =
+  'TASLAK: Bu dosya StockTrack tarafından bilgi amaçlı üretilmiştir. Gelir İdaresi Başkanlığına veya bir entegratöre ' +
+  'iletilmemiştir ve geçerli bir fatura değildir. Resmî faturayı yetkili e-Fatura sisteminizden düzenleyin.';
+
+/** XML bildiriminden sonra taslak uyarısını yorum olarak ekler. */
+export function withDraftNotice(xml: string): string {
+  const decl = /^<\?xml[^>]*\?>\n?/.exec(xml);
+  const comment = `<!-- ${EINVOICE_DRAFT_NOTICE} -->\n`;
+  return decl ? decl[0].replace(/\n?$/, '\n') + comment + xml.slice(decl[0].length) : comment + xml;
 }

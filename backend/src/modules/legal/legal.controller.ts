@@ -1,5 +1,5 @@
 import { AnyAccountKind } from '../../common/decorators/account-kind.decorator';
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -20,8 +20,8 @@ export class LegalController {
   /** Herkese açık: yayımlanmış güncel metinler (kayıt formu ve altbilgi bağlantıları). */
   @Public()
   @Get('current')
-  current() {
-    return this.legal.publicCurrent();
+  current(@Query('for') audience?: string) {
+    return this.legal.publicCurrent(audience === 'customer' ? 'customer' : audience === 'business' ? 'business' : undefined);
   }
 
   // ── Oturumdaki kullanıcı ──
@@ -32,7 +32,7 @@ export class LegalController {
   @AnyAccountKind()
   @Get('me/status')
   status(@CurrentUser() user: AuthenticatedUser) {
-    return this.legal.statusFor(user.id);
+    return this.legal.statusFor(user.id, user.kind === 'customer' ? 'customer' : 'business');
   }
 
   @ApiBearerAuth()
@@ -53,7 +53,7 @@ export class LegalController {
   @Put('me/consents/:kind')
   consent(@CurrentUser() user: AuthenticatedUser, @Param('kind') kind: string, @Body() dto: ConsentDto) {
     if (!LEGAL_KINDS.includes(kind as LegalKind)) throw new BadRequestException('Geçersiz metin türü.');
-    return this.legal.setConsent(user.id, kind as LegalKind, dto.granted);
+    return this.legal.setConsent(user.id, kind as LegalKind, dto.granted, user.kind === 'customer' ? 'customer' : 'business');
   }
 
   /** KVKK: kullanıcı kendi verisini dışa aktarır. */
@@ -84,6 +84,27 @@ export class LegalController {
   @Post('admin/documents')
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLegalDocDto) {
     return this.legal.createDraft(dto, user.id);
+  }
+
+  @ApiBearerAuth()
+  @NoShop()
+  @PrimaryOnly()
+  @Roles(UserRole.OWNER)
+  @Get('admin/templates')
+  templates() {
+    return this.legal.templates();
+  }
+
+  /** Güncel örnek şablonu o türün taslağına yükler (taslak yoksa yeni sürüm taslağı açar). */
+  @ApiBearerAuth()
+  @NoShop()
+  @PrimaryOnly()
+  @Roles(UserRole.OWNER)
+  @Post('admin/templates/:kind')
+  @HttpCode(200)
+  fromTemplate(@CurrentUser() user: AuthenticatedUser, @Param('kind') kind: string) {
+    if (!LEGAL_KINDS.includes(kind as LegalKind)) throw new BadRequestException('Geçersiz metin türü.');
+    return this.legal.draftFromTemplate(kind as LegalKind, user.id);
   }
 
   @ApiBearerAuth()

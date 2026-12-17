@@ -1,3 +1,4 @@
+import { FX_HINT } from '../lib/disclaimer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCurrencyTicker, syncCurrencyRates } from '../api/currency.api';
 import { useAuth } from '../context/AuthContext';
@@ -48,8 +49,8 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
       className={`flex items-center gap-1.5 ${compact ? 'flex-col items-end gap-0.5' : 'flex-wrap'} ${className}`}
       title={
         isOwner
-          ? 'Kurları şimdi güncellemek için tıklayın'
-          : 'Güncel döviz kurları'
+          ? `Kurları şimdi güncellemek için tıklayın. ${FX_HINT}`
+          : `Güncel döviz kurları. ${FX_HINT}`
       }
     >
       {data.rates.map((r) => (
@@ -65,7 +66,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
           } ${isOwner ? 'hover:bg-slate-200 dark:hover:bg-slate-700' : ''}`}
           title={`${r.currency}/${data.baseCurrency} · ${ageLabel(r.asOf)}${
             r.source === 'manual' ? ' · elle girildi' : ''
-          }`}
+          } · ${FX_HINT}`}
         >
           {compact ? SYMBOL[r.currency] ?? r.currency : r.currency}{' '}
           {r.rate != null ? (

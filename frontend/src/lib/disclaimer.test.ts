@@ -4,7 +4,10 @@ import { APP_DISCLAIMER, DOC_DISCLAIMER, PAYMENT_NOTE_HINT, PRODUCT_TAGLINE } fr
 describe('ürün konumlandırma metinleri', () => {
   it('ödeme ekranı açıklaması ve belge altbilgisi kararlaştırılan cümlelerdir', () => {
     expect(PAYMENT_NOTE_HINT).toBe('İşletmenizin kendi takip notlarıdır; muhasebe kaydı veya resmî belge yerine geçmez.');
-    expect(DOC_DISCLAIMER).toBe('Bilgi amaçlıdır; mali değeri yoktur, fatura yerine geçmez.');
+    // Backend'deki belge altbilgisiyle (documents/services/document-model.ts) aynı cümle.
+    expect(DOC_DISCLAIMER).toBe(
+      'Bilgi amaçlı iç kayıttır; VUK kapsamında fatura veya fatura yerine geçen belge değildir, mali değeri yoktur.',
+    );
   });
 
   it('giriş ekranı ürünü stok takip aracı olarak tanımlar, sorumluluk reddi muhasebe/fatura değil der', () => {

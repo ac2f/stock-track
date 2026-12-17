@@ -73,14 +73,34 @@ describe('LegalService', () => {
     await expect(service.setConsent('u', 'terms', false)).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('örnek şablonlar yalnız ikidir: Kullanım Koşulları ve KVKK Aydınlatma Metni (açık rıza/çerez/pazarlama yok)', () => {
-    expect(LEGAL_TEMPLATES.map((t) => t.kind).sort()).toEqual(['privacy', 'terms']);
-    const terms = LEGAL_TEMPLATES.find((t) => t.kind === 'terms')!;
-    expect(terms.title).toBe('Kullanım Koşulları');
-    expect(terms.body).toMatch(/muhasebe, fatura/);
-    expect(terms.body).toMatch(/veri işleyen/);
-    expect(terms.body).toMatch(/olduğu gibi/);
-    for (const t of LEGAL_TEMPLATES) expect(t.body).toMatch(/hukuki danışmanlık değildir/);
+  it('örnek şablonlar: işletmeye koşullar + veri işleme + aydınlatma, müşteriye ayrı metin (açık rıza/çerez/pazarlama yok)', () => {
+    expect(LEGAL_TEMPLATES.map((t) => t.kind).sort()).toEqual(['customer', 'dpa', 'privacy', 'terms']);
+    const body = (k: string) => LEGAL_TEMPLATES.find((t) => t.kind === k)!.body;
+    expect(body('terms')).toMatch(/fatura, perakende satış fişi/);
+    expect(body('terms')).toMatch(/mali değeri yoktur/);
+    expect(body('terms')).toMatch(/olduğu gibi/);
+    expect(body('terms')).toMatch(/Kast ve ağır kusur/);
+    expect(body('terms')).toMatch(/tüketici sıfatıyla/);
+    expect(body('dpa')).toMatch(/VERİ İŞLEYENDİR/);
+    expect(body('customer')).toMatch(/taraf, aracı ya da kefil değildir/);
+    for (const t of LEGAL_TEMPLATES) {
+      expect(t.body).toMatch(/hukuki danışmanlık değildir/);
+      expect(hasUnfilledTemplate(t.body)).toBe(true);
+    }
+  });
+
+  it('metinler hesap türüne göre ayrılır: işletme müşteri metnini, müşteri işletme metinlerini görmez', async () => {
+    const docs = [
+      doc({ id: 't', kind: 'terms' }),
+      doc({ id: 'c', kind: 'customer' }),
+      doc({ id: 'm', kind: 'marketing', required: false }),
+    ];
+    const { service } = build(docs);
+    expect((await service.statusFor('u', 'business')).pending.map((d) => d.id)).toEqual(['t']);
+    expect((await service.statusFor('u', 'customer')).pending.map((d) => d.id)).toEqual(['c']);
+    expect((await service.statusFor('u', 'customer')).optional.map((d) => d.id)).toEqual(['m']);
+    await expect(service.assertRegistrationAccepted(['c'], 'customer')).resolves.toBeUndefined();
+    await expect(service.assertRegistrationAccepted(['c'], 'business')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('yayımlanmış zorunlu metin yoksa kayıtta kabul istenmez (kapı yalnız sistem sahibi yayımlayınca çalışır)', async () => {

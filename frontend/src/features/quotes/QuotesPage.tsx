@@ -74,6 +74,7 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { toast, undoToast } from '../../lib/toast';
+import { CALC_HINT } from '../../lib/disclaimer';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
@@ -3753,7 +3754,7 @@ function NewQuoteForm({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300" title={CALC_HINT}>
                 Genel toplam (tahmini) · {items.length} kalem
               </span>
               <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white" aria-live="polite">

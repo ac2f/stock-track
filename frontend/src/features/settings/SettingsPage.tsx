@@ -87,6 +87,7 @@ import {
 } from '../../api/system.api';
 import { useSyncStatus, useSystemInfo } from '../../hooks/useSystemInfo';
 import { PriceEditControl } from '../quotes/PriceEditWindow';
+import { FOREIGN_CHANNEL_HINT } from '../../lib/disclaimer';
 
 /** Etiketli form alanı. */
 function Field({
@@ -1927,6 +1928,7 @@ function TelegramSettings() {
         Bildirimler ve borç hatırlatmaları StockTrack botu üzerinden <b>sizin Telegram grubunuza</b> gider. Bot jetonu girmezsiniz:
         botu grubunuza ekler, grubun kimliğini aşağıya yazarsınız. Değişiklikler <b>anında</b> geçerli olur.
       </p>
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{FOREIGN_CHANNEL_HINT}</p>
 
       {/* Durum + mesajın gideceği sohbet */}
       <div

@@ -104,6 +104,6 @@ describe('satış fişi: belge numarası gösterimi ve altbilgi', () => {
   it('belge altbilgisi her durumda var; "mali değeri yoktur" başlığı korunur', async () => {
     const html = await ShopContext.run({ shopId: SHOP }, () => build(false).saleHtml('x'));
     expect(html).toContain(DOC_DISCLAIMER);
-    expect(html).toContain('SATIŞ FİŞİ — mali değeri yoktur');
+    expect(html).toContain('SATIŞ ÖZETİ — bilgi amaçlıdır');
   });
 });

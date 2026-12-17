@@ -1,3 +1,4 @@
+import { LegalService } from '../../legal/legal.service';
 import {
   BadRequestException,
   ConflictException,
@@ -90,6 +91,7 @@ export class CustomerAccountsService {
     private readonly auth: AuthService,
     private readonly events: EventEmitter2,
     private readonly identity: IdentityService,
+    private readonly legal: LegalService,
   ) {}
 
   private get repo() {
@@ -105,6 +107,8 @@ export class CustomerAccountsService {
     }
     const { province, district } = this.location(dto.province, dto.district);
     this.assertCorporate(dto.accountType, dto.companyName);
+    // Yayımlanmış zorunlu müşteri metinleri (koşullar + aydınlatma) kabul edilmeli.
+    await this.legal.assertRegistrationAccepted(dto.acceptedLegal, 'customer');
 
     const email = dto.email.trim().toLowerCase();
     const taken: unknown[] = await this.dataSource.query(`SELECT 1 FROM users WHERE lower(email) = $1 LIMIT 1`, [email]);
@@ -164,6 +168,11 @@ export class CustomerAccountsService {
       status,
     });
     this.logger.log(`Yeni müşteri hesabı (${province}/${district}) — ${status}`);
+
+    // Kabul kaydı (kullanıcı, sürüm, zaman, IP). Başarısız olsa da kayıt bozulmaz: kullanıcı girişte yeniden onaylar.
+    await this.legal.accept(userId, dto.acceptedLegal ?? [], 'register').catch((err: Error) =>
+      this.logger.warn(`Müşteri kayıt onayı yazılamadı: ${err.message}`),
+    );
 
     // E-posta doğrulama bağlantısı (başarısızlık kaydı bozmaz); hesap çalışır, doğrulanmamış bant gösterilir.
     void this.identity.sendVerification(userId);

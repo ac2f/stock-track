@@ -247,7 +247,7 @@ function RecentSales() {
               </div>
               <button
                 className="btn-secondary btn-sm"
-                title="Satış fişini yazdır"
+                title="Satış özetini yazdır"
                 onClick={() => openPdf(`/sales/${s.id}/print`)}
               >
                 Fiş
@@ -1707,7 +1707,7 @@ function QueueJobCard({
         </button>
         <button
           className="btn-secondary btn-sm"
-          title="İş fişini yazdır"
+          title="İş emri özetini yazdır"
           onClick={() => openPdf(`/processing/${job.id}/print`)}
         >
           Fiş

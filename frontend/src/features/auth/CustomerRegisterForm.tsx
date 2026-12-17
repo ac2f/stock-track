@@ -1,11 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { fetchLegalCurrent } from '../../api/legal.api';
 import { registerCustomer, type RegisterCustomerInput } from '../../api/registration.api';
 import { LocationPicker } from '../../components/network/LocationPicker';
 import { Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage } from '../../lib/toast';
 import { passwordProblem } from '../../lib/passwordPolicy';
+import { LegalText } from '../legal/LegalText';
 
 const EMPTY: RegisterCustomerInput = {
   accountType: 'individual',
@@ -25,9 +27,13 @@ const EMPTY: RegisterCustomerInput = {
 export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'closed' | undefined }) {
   const [f, setF] = useState<RegisterCustomerInput>(EMPTY);
   const set = <K extends keyof RegisterCustomerInput>(k: K, v: RegisterCustomerInput[K]) => setF((x) => ({ ...x, [k]: v }));
+  // Yayımlanmış müşteri metinleri (koşullar + aydınlatma): her zorunlu metin ayrıca işaretlenir, sürümü kayda yazılır.
+  const legal = useQuery({ queryKey: ['legal', 'current', 'customer'], queryFn: () => fetchLegalCurrent('customer'), staleTime: 60_000, retry: false });
+  const legalDocs = legal.data ?? [];
+  const [legalOk, setLegalOk] = useState<Record<string, boolean>>({});
   const mut = useMutation({
     mutationFn: (i: RegisterCustomerInput) =>
-      registerCustomer({ ...i, companyName: i.companyName?.trim() || undefined, taxId: i.taxId?.trim() || undefined, taxOffice: i.taxOffice?.trim() || undefined }),
+      registerCustomer({ ...i, acceptedLegal: legalDocs.filter((d) => legalOk[d.id]).map((d) => d.id), companyName: i.companyName?.trim() || undefined, taxId: i.taxId?.trim() || undefined, taxOffice: i.taxOffice?.trim() || undefined }),
     onSuccess: (r) => {
       if (r.status === 'active') window.location.assign('/');
     },
@@ -41,7 +47,8 @@ export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'cl
     !passwordProblem(f.password) &&
     !!f.province &&
     !!f.district &&
-    f.acceptKvkk;
+    f.acceptKvkk &&
+    legalDocs.every((d) => !d.required || legalOk[d.id]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (ready && !mut.isPending) mut.mutate(f);
@@ -117,6 +124,22 @@ export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'cl
         </div>
         <p className="mt-1 text-xs text-slate-500">Yalnız işletmenin kaydı için; bir işletmeyle paylaşmayı her talepte siz seçersiniz.</p>
       </details>
+      {legalDocs.map((d) => (
+        <div key={d.id} className="space-y-2">
+          <LegalText doc={d} />
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0"
+              checked={!!legalOk[d.id]}
+              onChange={(e) => setLegalOk((o) => ({ ...o, [d.id]: e.target.checked }))}
+            />
+            <span>
+              {d.title} metnini okudum{d.required ? ', kabul ediyorum. *' : ' (isteğe bağlı).'}
+            </span>
+          </label>
+        </div>
+      ))}
       <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50">
         <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={f.acceptKvkk} onChange={(e) => set('acceptKvkk', e.target.checked)} />
         <span>Aydınlatma metnini okudum; taleplerimin ve iletişim bilgilerimin seçtiğim işletmeye iletileceğini anladım. *</span>

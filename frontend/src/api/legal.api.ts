@@ -1,6 +1,6 @@
 import { api } from './client';
 
-export type LegalKind = 'privacy' | 'terms' | 'consent' | 'cookie' | 'marketing';
+export type LegalKind = 'privacy' | 'terms' | 'dpa' | 'customer' | 'consent' | 'cookie' | 'marketing';
 
 export interface LegalDoc {
   id: string;
@@ -24,9 +24,9 @@ export interface LegalAdminDoc extends LegalDoc {
   revoked: number;
 }
 
-/** Herkese açık: yayımlanmış güncel metinler (kayıt formu). */
-export async function fetchLegalCurrent(): Promise<LegalDoc[]> {
-  const { data } = await api.get<LegalDoc[]>('/legal/current');
+/** Herkese açık: yayımlanmış güncel metinler (kayıt formu). `audience`: işletme ya da müşteri hesabına gösterilenler. */
+export async function fetchLegalCurrent(audience?: 'business' | 'customer'): Promise<LegalDoc[]> {
+  const { data } = await api.get<LegalDoc[]>('/legal/current', { params: audience ? { for: audience } : undefined });
   return data;
 }
 
@@ -45,6 +45,22 @@ export async function setConsent(kind: LegalKind, granted: boolean): Promise<Leg
 }
 
 // ── Sistem sahibi ──
+export interface LegalTemplateInfo {
+  kind: LegalKind;
+  kindLabel: string;
+  title: string;
+}
+
+export async function fetchLegalTemplates(): Promise<LegalTemplateInfo[]> {
+  const { data } = await api.get<LegalTemplateInfo[]>('/legal/admin/templates');
+  return data;
+}
+
+/** Güncel örnek şablonu o türün taslağına yükler (taslak varsa üzerine yazar). */
+export async function draftFromTemplate(kind: LegalKind) {
+  const { data } = await api.post(`/legal/admin/templates/${kind}`);
+  return data;
+}
 export async function fetchLegalAdmin(): Promise<LegalAdminDoc[]> {
   const { data } = await api.get<LegalAdminDoc[]>('/legal/admin/documents');
   return data;

@@ -2,13 +2,17 @@
 
 Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinleri yayımlamadan önce bir hukuk danışmanına kontrol ettirin.
 
-> **Konumlandırma:** StockTrack bir stok takip hizmetidir; yasal metinler yalnız iki örnek şablona indirildi: **Kullanım Koşulları**
-> (muhasebe/fatura/finansal hizmet değildir, veri sorumlusu işletme, "olduğu gibi" sunum, sorumluluk sınırı, yedekleme, hesap
-> kapatma ve dışa aktarma) ve **KVKK Aydınlatma Metni** (yalnız hesap sahiplerinin verisi). Açık rıza, çerez ve ticari ileti
-> şablonları örnek olarak EKLENMEZ (tür kodda kalır; sistem sahibi gerekirse elle ekler). Zorunlu onay kapısı (LegalGate) ve kayıtta
-> zorunlu kabul yalnız sistem sahibi bir metni **yayımladıysa** çalışır. Müşteri hesabı kaydında açık rıza şartı kaldırıldı
-> (talebin işletmeye iletilmesi hizmetin gereğidir; yalnız aydınlatma onayı). Tüm yazdırılan/indirilen belgelerde
-> "Bilgi amaçlıdır; mali değeri yoktur, fatura yerine geçmez." altbilgisi vardır. Mali/ek özellikler varsayılan kapalıdır ([MALI.md](MALI.md)).
+> **Konumlandırma:** StockTrack, işletmelere kiralanan (SaaS) bir stok takip ve iş yönetimi hizmetidir. Örnek şablonlar:
+> işletmelere **Kullanım Koşulları ve Hizmet Sözleşmesi** (muhasebe/fatura/finansal hizmet değildir; belgeler VUK kapsamında fatura
+> değildir; ticari kullanım; teklif/online onay/vitrinde taraf olmama; hesaplamalar yardımcıdır; üçüncü kişi hizmetleri; "olduğu gibi";
+> sorumluluk sınırı (kast/ağır kusur saklı, TBK m.115); tazmin; ücret; fesih; HMK m.193 delil sözleşmesi), **Veri İşleme Şartları**
+> (işletme veri sorumlusu, hizmet sağlayıcı veri işleyen; alt işleyenler; Telegram/WhatsApp yurt dışı aktarımı işletmenin kararı) ve
+> **KVKK Aydınlatma Metni (işletme hesapları)**; müşteri hesaplarına ayrı **Müşteri Hesabı Koşulları ve Aydınlatma Metni**.
+> Metinler hesap türüne göre ayrılır (`LEGAL_AUDIENCE`): işletme müşteri metnini, müşteri işletme metinlerini görmez.
+> Açık rıza, çerez ve ticari ileti şablonları EKLENMEZ. Zorunlu onay kapısı (LegalGate) ve kayıtta zorunlu kabul yalnız sistem sahibi
+> bir metni **yayımladıysa** çalışır. Tüm yazdırılan/indirilen belgelerde "Bilgi amaçlı iç kayıttır; VUK kapsamında fatura veya fatura
+> yerine geçen belge değildir, mali değeri yoktur." altbilgisi vardır; satış belgesinin başlığı "SATIŞ ÖZETİ", iş belgesininki
+> "İŞ EMRİ ÖZETİ"dir (VUK'taki "fiş" adlarıyla karışmasın). İndirilen e-Fatura XML taslağı "geçerli fatura değildir" yorumu taşır. Mali/ek özellikler varsayılan kapalıdır ([MALI.md](MALI.md)).
 
 ## 1. Denetim kaydı (`audit_logs`)
 
@@ -26,9 +30,10 @@ Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinler
 
 ## 3. Yasal metinler
 
-- Türler: `privacy` (aydınlatma), `terms` (kullanım şartları), `consent` (açık rıza), `cookie`, `marketing` (ticari ileti izni). Örnek şablon yalnız `terms` ve `privacy` için gelir.
+- Türler: `privacy` (işletme hesapları aydınlatma), `terms` (kullanım koşulları), `dpa` (veri işleme şartları), `customer` (müşteri hesabı koşulları + aydınlatma), `consent` (açık rıza), `cookie`, `marketing` (ticari ileti izni). Örnek şablon `terms`, `dpa`, `privacy`, `customer` için gelir.
+- **Hedef kitle:** `privacy`, `terms`, `dpa` → işletme hesapları; `customer` → müşteri hesapları; diğerleri herkes. `GET /legal/current?for=business|customer`, kapı ve kayıt bu ayrıma göre çalışır. Müşteri kaydı yayımlanmış `customer` metnini ayrıca kabul ettirir ve kabul kaydı yazar.
 - **Sürümleme:** sistem sahibi Platform › Yasal metinler'den taslak açar, düzenler, yayımlar. Yayımlanan değişmez; düzeltme yeni sürümdür. Bir türün en son yayımlanan sürümü geçerlidir.
-- **İlk kurulum:** iki örnek Türkçe şablon (Kullanım Koşulları, KVKK Aydınlatma Metni) TASLAK olarak eklenir ("hukuki danışmanlık değildir" notlu). Şablon notu ya da `[BÜYÜK HARFLİ]` boş alan varken yayımlanamaz.
+- **İlk kurulum / yeni tür:** hiç metni olmayan her tür için örnek şablon TASLAK olarak eklenir; var olan türün güncel şablonu Platform › Yasal metinler › "Şablonu taslağa yükle" ile alınır (`POST /legal/admin/templates/:kind`) ("hukuki danışmanlık değildir" notlu). Şablon notu ya da `[BÜYÜK HARFLİ]` boş alan varken yayımlanamaz.
 - **Zorunlu** metinler (`required`, öntanımlı aydınlatma + kullanım şartları): kayıtta ayrı onay kutusuyla istenir (yoksa 400); yeni sürüm yayımlanınca kullanıcı girişte tam ekran onay (LegalGate) görür. **İsteğe bağlı** rızalar (pazarlama, çerez, açık rıza) ayrı kutudur, hizmetin şartı değildir; Veri ve gizlilik sayfasından geri alınır (`revoked_at`, kayıt silinmez).
 - **Kabul kaydı:** kullanıcı, belge, tür, sürüm, kaynak (`register`/`gate`/`settings`), zaman, IP, tarayıcı.
 

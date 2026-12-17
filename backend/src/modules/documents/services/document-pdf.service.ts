@@ -56,7 +56,7 @@ const PAD_X = 6;
 const PAD_Y = 5;
 
 /**
- * Belge modelinden (cari ekstre, satış fişi, rapor…) A4 PDF üretir.
+ * Belge modelinden (cari ekstre, satış özeti, rapor…) A4 PDF üretir.
  *
  * - Türkçe karakterler için gömülü yazı tipi.
  * - Tablo sütun genişlikleri içeriğe göre hesaplanır; uzun açıklamalar sarılır.
@@ -109,7 +109,7 @@ export function describePdfError(e: unknown): string {
 }
 
 /**
- * Belge modelinden (cari ekstre, satış fişi, rapor…) A4 PDF üretir.
+ * Belge modelinden (cari ekstre, satış özeti, rapor…) A4 PDF üretir.
  *
  * - Türkçe karakterler için gömülü yazı tipi; bulunamaz ya da yüklenemezse
  *   PDF yine üretilir (Helvetica, Türkçe harfler sadeleşir) ve uyarı yazılır.

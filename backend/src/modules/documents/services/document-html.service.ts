@@ -35,7 +35,7 @@ const UNIT_LABELS: Record<string, string> = {
 };
 
 /**
- * Tüm belgeleri (satış fişi, işleme fişi, cari ekstre, gider/işletme raporu)
+ * Tüm belgeleri (satış özeti, iş emri özeti, cari ekstre, gider/işletme raporu)
  * TEK TİP, düzenlenebilir HTML olarak üretir. Tarayıcıda açılır; sağ üstteki
  * "Yazdır / PDF" düğmesi (Ctrl+P) ile PDF olarak kaydedilir. UTF-8 olduğundan
  * Türkçe karakter/yazı tipi sorunu yaşanmaz (pdfkit'in yerini alır).
@@ -59,7 +59,7 @@ export class DocumentHtmlService {
     });
   }
 
-  // ── Satış fişi ──────────────────────────────────────────────────────
+  // ── Satış özeti ──────────────────────────────────────────────────────
   async saleHtml(saleId: string): Promise<string> {
     const business = await this.settings.getBusinessWithLogo();
     const sale = await this.salesService.findOne(saleId);
@@ -98,7 +98,7 @@ export class DocumentHtmlService {
 
     return this.layout({
       business,
-      docTitle: 'SATIŞ FİŞİ — mali değeri yoktur',
+      docTitle: 'SATIŞ ÖZETİ — bilgi amaçlıdır',
       pageTitle: `Satış ${sale.id.slice(0, 8)}`,
       meta: [
         // Resmî biçimli numara (SAT-…) yalnız gelişmiş mali özellikler açıkken gösterilir.
@@ -118,7 +118,7 @@ export class DocumentHtmlService {
     });
   }
 
-  // ── İşleme fişi ─────────────────────────────────────────────────────
+  // ── İş emri özeti ─────────────────────────────────────────────────────
   async processingHtml(jobId: string): Promise<string> {
     const business = await this.settings.getBusinessWithLogo();
     const job = await this.processingService.findOne(jobId);
@@ -136,7 +136,7 @@ export class DocumentHtmlService {
 
     return this.layout({
       business,
-      docTitle: 'İŞLEME FİŞİ',
+      docTitle: 'İŞ EMRİ ÖZETİ',
       pageTitle: `İşleme ${job.id.slice(0, 8)}`,
       meta: [
         ['Belge No', `#${job.id.slice(0, 8)}`],

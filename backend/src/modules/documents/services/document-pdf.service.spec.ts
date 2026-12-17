@@ -274,7 +274,7 @@ describe('Cari ekstre belgesi', () => {
   it('cari ekstre HTML belgesinde "mali değeri yoktur" altbilgisi var', async () => {
     const h = await html.customerStatementHtml('c1', { scope: 'all' });
     expect(h).toContain(DOC_DISCLAIMER);
-    expect(h).toContain('fatura yerine geçmez');
+    expect(h).toContain('fatura yerine geçen belge değildir');
   });
 
   it('HTML ve PDF aynı modelden üretilir', async () => {

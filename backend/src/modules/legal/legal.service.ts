@@ -9,6 +9,7 @@ import {
   LEGAL_KINDS,
   LegalDocument,
   LegalKind,
+  legalAppliesTo,
 } from './entities/legal-document.entity';
 import { LEGAL_TEMPLATES } from './legal-templates';
 
@@ -58,14 +59,19 @@ export class LegalService implements OnModuleInit {
     private readonly audit: AuditService,
   ) {}
 
-  /** İlk kurulumda örnek şablonlar TASLAK olarak eklenir (yayımlanana dek kimseden onay istenmez). */
+  /**
+   * Hiç metni olmayan her tür için örnek şablon TASLAK olarak eklenir (yayımlanana dek kimseden onay istenmez).
+   * Var olan türlere dokunulmaz; güncel şablon, Platform › Yasal metinler'den taslağa yüklenir.
+   */
   async onModuleInit(): Promise<void> {
     try {
-      if ((await this.docs.count()) > 0) return;
+      let added = 0;
       for (const t of LEGAL_TEMPLATES) {
+        if ((await this.docs.count({ where: { kind: t.kind } })) > 0) continue;
         await this.docs.save(this.docs.create({ ...t, version: 1, status: 'draft' }));
+        added++;
       }
-      this.logger.log('Örnek yasal metin şablonları taslak olarak eklendi (Platform › Yasal metinler).');
+      if (added) this.logger.log(`${added} örnek yasal metin şablonu taslak olarak eklendi (Platform › Yasal metinler).`);
     } catch (err) {
       this.logger.warn(`Yasal metin şablonları eklenemedi: ${(err as Error).message}`);
     }
@@ -73,20 +79,21 @@ export class LegalService implements OnModuleInit {
 
   // ── Okuma ──
 
-  /** Her türün yayımlanmış en son sürümü. */
-  async currentDocs(): Promise<LegalDocument[]> {
+  /** Her türün yayımlanmış en son sürümü; hesap türü verilirse yalnız o hesaba gösterilenler. */
+  async currentDocs(account?: 'business' | 'customer'): Promise<LegalDocument[]> {
     const published = await this.docs.find({ where: { status: 'published' }, order: { version: 'DESC' } });
     const seen = new Set<string>();
-    return published.filter((d) => (seen.has(d.kind) ? false : (seen.add(d.kind), true)));
+    const latest = published.filter((d) => (seen.has(d.kind) ? false : (seen.add(d.kind), true)));
+    return account ? latest.filter((d) => legalAppliesTo(d.kind, account)) : latest;
   }
 
-  async publicCurrent(): Promise<LegalDocView[]> {
-    return (await this.currentDocs()).map(view);
+  async publicCurrent(account?: 'business' | 'customer'): Promise<LegalDocView[]> {
+    return (await this.currentDocs(account)).map(view);
   }
 
-  /** Kullanıcının bekleyen zorunlu onayları ve isteğe bağlı rıza durumu. */
-  async statusFor(userId: string) {
-    const current = await this.currentDocs();
+  /** Kullanıcının (hesap türüne göre) bekleyen zorunlu onayları ve isteğe bağlı rıza durumu. */
+  async statusFor(userId: string, account: 'business' | 'customer' = 'business') {
+    const current = await this.currentDocs(account);
     const mine = await this.accepts.find({ where: { userId } });
     const active = mine.filter((a) => !a.revokedAt);
     const accepted = new Set(active.map((a) => a.documentId));
@@ -142,8 +149,8 @@ export class LegalService implements OnModuleInit {
   }
 
   /** İsteğe bağlı rıza ver / geri al. Zorunlu metinler bu yoldan geri alınamaz. */
-  async setConsent(userId: string, kind: LegalKind, granted: boolean) {
-    const doc = (await this.currentDocs()).find((d) => d.kind === kind);
+  async setConsent(userId: string, kind: LegalKind, granted: boolean, account: 'business' | 'customer' = 'business') {
+    const doc = (await this.currentDocs(account)).find((d) => d.kind === kind);
     if (!doc) throw new NotFoundException('Bu tür için yayımlanmış metin yok.');
     if (doc.required) throw new BadRequestException('Zorunlu metinler geri alınamaz.');
     if (granted) {
@@ -164,15 +171,15 @@ export class LegalService implements OnModuleInit {
         actor: { userId },
       });
     }
-    return this.statusFor(userId);
+    return this.statusFor(userId, account);
   }
 
   // ── Kayıt akışı ──
 
-  /** Kayıtta zorunlu her güncel metin işaretlenmiş olmalı. */
-  async assertRegistrationAccepted(documentIds: string[] | undefined): Promise<void> {
+  /** Kayıtta, o hesap türüne gösterilen zorunlu her güncel metin işaretlenmiş olmalı. */
+  async assertRegistrationAccepted(documentIds: string[] | undefined, account: 'business' | 'customer' = 'business'): Promise<void> {
     const ids = new Set(documentIds ?? []);
-    const missing = (await this.currentDocs()).filter((d) => d.required && !ids.has(d.id));
+    const missing = (await this.currentDocs(account)).filter((d) => d.required && !ids.has(d.id));
     if (missing.length) {
       throw new BadRequestException(`Devam etmek için şunları kabul etmelisiniz: ${missing.map((d) => d.title).join(', ')}.`);
     }
@@ -211,6 +218,20 @@ export class LegalService implements OnModuleInit {
         createdById: actorId,
       }),
     );
+  }
+
+  /** Örnek şablonlar (sistem sahibi bunları taslağa yükleyebilir). */
+  templates() {
+    return LEGAL_TEMPLATES.map((t) => ({ kind: t.kind, kindLabel: LEGAL_KIND_LABELS[t.kind], title: t.title }));
+  }
+
+  /** Güncel örnek şablonu taslağa yükler: taslak varsa üzerine yazar, yoksa yeni sürüm taslağı açar. */
+  async draftFromTemplate(kind: LegalKind, actorId: string) {
+    const t = LEGAL_TEMPLATES.find((x) => x.kind === kind);
+    if (!t) throw new NotFoundException('Bu tür için örnek şablon yok.');
+    const draft = await this.docs.findOne({ where: { kind, status: 'draft' } });
+    if (draft) return this.updateDraft(draft.id, { title: t.title, body: t.body, required: t.required });
+    return this.createDraft({ kind, title: t.title, body: t.body, required: t.required }, actorId);
   }
 
   async updateDraft(id: string, patch: { title?: string; body?: string; required?: boolean }) {

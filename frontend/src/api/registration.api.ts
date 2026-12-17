@@ -67,6 +67,8 @@ export interface RegisterCustomerInput {
   district: string;
   addressLine?: string;
   acceptKvkk: boolean;
+  /** Kabul edilen yayımlanmış müşteri metinleri. */
+  acceptedLegal?: string[];
 }
 
 export interface CustomerRegistrationResult {

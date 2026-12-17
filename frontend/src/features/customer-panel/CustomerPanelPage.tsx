@@ -751,7 +751,7 @@ function ProfileTab() {
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={f.notifyWhatsapp} onChange={(e) => setF({ ...f, notifyWhatsapp: e.target.checked })} /> WhatsApp ile al
           </label>
-          <p className="text-xs text-slate-400">Yalnız siparişinizle ilgili bilgilendirmeler gönderilir; kampanya/reklam mesajı gönderilmez.</p>
+          <p className="text-xs text-slate-400">Yalnız siparişinizle ilgili bilgilendirmeler gönderilir; kampanya/reklam mesajı gönderilmez. WhatsApp iletileri yurt dışındaki sunuculardan geçer.</p>
         </fieldset>
         <button className="btn-primary w-full" disabled={save.isPending}>
           {save.isPending && <Spinner />} Kaydet

@@ -1,3 +1,4 @@
+import { CALC_HINT } from '../lib/disclaimer';
 import { Chevron } from './motion/SlideIn';
 import { useState } from 'react';
 
@@ -50,7 +51,7 @@ export function UnitConverter() {
             </select>
           </div>
           {valid ? (
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200" title={CALC_HINT}>
               = {fmt(mm)} mm · {fmt(mm / 10)} cm · {fmt(mm / 1000)} m
             </p>
           ) : (

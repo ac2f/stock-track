@@ -41,7 +41,7 @@ export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [kind, setKind] = useState<'business' | 'customer'>('business');
   // Yasal metinler (sistem sahibi yayımlar): zorunlular ayrı onay kutusuyla, isteğe bağlılar (pazarlama) ayrıca.
-  const legal = useQuery({ queryKey: ['legal', 'current'], queryFn: fetchLegalCurrent, staleTime: 60_000, retry: false });
+  const legal = useQuery({ queryKey: ['legal', 'current', 'business'], queryFn: () => fetchLegalCurrent('business'), staleTime: 60_000, retry: false });
   const [legalOk, setLegalOk] = useState<Record<string, boolean>>({});
   const legalDocs = legal.data ?? [];
   useEffect(() => {
