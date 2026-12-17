@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useUrlField } from '../../hooks/useUrlState';
 import { useEffect, useState } from 'react';
@@ -124,7 +125,7 @@ function DocumentsSection({
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Belge listesi">
+        <div ref={slideTabs} className="flex flex-wrap gap-1" role="tablist" aria-label="Belge listesi">
           {tabs
             .filter((x) => x.show)
             .map((x) => (
@@ -283,7 +284,7 @@ export function ShopTransfersPage() {
         }
       />
 
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 pb-2 dark:border-slate-700" role="tablist" aria-label="Bölümler">
+      <div ref={slideTabs} className="flex flex-wrap gap-1 border-b border-slate-200 pb-2 dark:border-slate-700" role="tablist" aria-label="Bölümler">
         {sections
           .filter((s) => visible[s.id])
           .map((s) => (

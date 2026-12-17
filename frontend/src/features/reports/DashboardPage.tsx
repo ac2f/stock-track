@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -20,6 +21,9 @@ const fmt = (currency: string) =>
 interface Kpi {
   label: string;
   value: string;
+  /** Sayaç için ham değer ve biçimi (03): değişince sayarak gelir. */
+  num?: number;
+  format?: (n: number) => string;
   tone: string;
   icon: string;
 }
@@ -162,15 +166,16 @@ export function DashboardPage() {
 /** KPI'ları anlamlarına göre gruplar; etiketler ve renk kuralları korunur. */
 function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
   const money = fmt(kpi.baseCurrency);
+  const m = (n: number) => ({ value: money.format(n), num: n, format: (v: number) => money.format(v) });
   return [
     {
       title: 'Alacak ve borç',
       icon: '⚖️',
       iconBg: 'bg-rose-50 dark:bg-rose-900/30',
       cards: [
-        { icon: '📥', label: 'Toplam Alacak', value: money.format(kpi.totalReceivable), tone: 'text-red-600' },
-        { icon: '📤', label: 'Ödenecek (borç + sürekli gider)', value: money.format(kpi.totalPayable), tone: 'text-amber-600' },
-        { icon: '⏰', label: 'Bekleyen Sürekli Gider', value: money.format(kpi.pendingExpenses), tone: kpi.pendingExpenses > 0 ? 'text-amber-600' : 'text-slate-900' },
+        { icon: '📥', label: 'Toplam Alacak', ...m(kpi.totalReceivable), tone: 'text-red-600' },
+        { icon: '📤', label: 'Ödenecek (borç + sürekli gider)', ...m(kpi.totalPayable), tone: 'text-amber-600' },
+        { icon: '⏰', label: 'Bekleyen Sürekli Gider', ...m(kpi.pendingExpenses), tone: kpi.pendingExpenses > 0 ? 'text-amber-600' : 'text-slate-900' },
       ],
     },
     {
@@ -178,8 +183,8 @@ function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
       icon: '💰',
       iconBg: 'bg-emerald-50 dark:bg-emerald-900/30',
       cards: [
-        { icon: '📅', label: 'Bugün Tahsilat', value: money.format(kpi.todayCollected), tone: 'text-emerald-600' },
-        { icon: '🗓️', label: `${periodPrefix} Tahsilat`, value: money.format(kpi.monthCollected), tone: 'text-emerald-600' },
+        { icon: '📅', label: 'Bugün Tahsilat', ...m(kpi.todayCollected), tone: 'text-emerald-600' },
+        { icon: '🗓️', label: `${periodPrefix} Tahsilat`, ...m(kpi.monthCollected), tone: 'text-emerald-600' },
       ],
     },
     {
@@ -187,7 +192,7 @@ function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
       icon: '📦',
       iconBg: 'bg-amber-50 dark:bg-amber-900/30',
       cards: [
-        { icon: '⚠️', label: 'Kritik Stok', value: String(kpi.criticalStockCount), tone: kpi.criticalStockCount > 0 ? 'text-red-600' : 'text-slate-900' },
+        { icon: '⚠️', label: 'Kritik Stok', value: String(kpi.criticalStockCount), num: kpi.criticalStockCount, format: (v: number) => String(Math.round(v)), tone: kpi.criticalStockCount > 0 ? 'text-red-600' : 'text-slate-900' },
       ],
     },
     {
@@ -195,9 +200,9 @@ function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
       icon: '📈',
       iconBg: 'bg-blue-50 dark:bg-blue-900/30',
       cards: [
-        { icon: '⚙️', label: `${periodPrefix} İşleme Cirosu`, value: money.format(kpi.monthProcessingRevenue), tone: 'text-slate-900' },
-        { icon: '🧾', label: `${periodPrefix} Satış Cirosu`, value: money.format(kpi.monthSalesTurnover), tone: 'text-slate-900' },
-        { icon: '💹', label: `${periodPrefix} Satış Kârı`, value: money.format(kpi.monthSalesMargin), tone: 'text-slate-900' },
+        { icon: '⚙️', label: `${periodPrefix} İşleme Cirosu`, ...m(kpi.monthProcessingRevenue), tone: 'text-slate-900' },
+        { icon: '🧾', label: `${periodPrefix} Satış Cirosu`, ...m(kpi.monthSalesTurnover), tone: 'text-slate-900' },
+        { icon: '💹', label: `${periodPrefix} Satış Kârı`, ...m(kpi.monthSalesMargin), tone: 'text-slate-900' },
       ],
     },
   ];
@@ -228,7 +233,7 @@ function KpiGroups({ groups }: { groups: KpiGroup[] }) {
                   <p className="min-w-0 pt-0.5 text-xs font-medium leading-snug text-slate-500">{c.label}</p>
                 </div>
                 <p className={`mt-2 text-lg font-bold leading-tight tabular-nums [overflow-wrap:anywhere] sm:text-xl ${c.tone}`}>
-                  {c.value}
+                  {c.num !== undefined && c.format ? <AnimatedNumber value={c.num} format={c.format} /> : c.value}
                 </p>
               </div>
             ))}

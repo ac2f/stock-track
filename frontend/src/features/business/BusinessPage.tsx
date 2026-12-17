@@ -1,3 +1,5 @@
+import { SlideIn } from '../../components/motion/SlideIn';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,7 +58,7 @@ export function BusinessPage() {
         subtitle="Diğer işletmeler sizi il/ilçe, iş kolu ve makinelerinize göre bulabilir. Neyin görüneceğini siz belirlersiniz."
       />
       {isShopAdmin && (
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+        <div ref={slideTabs} className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
           {(
             [
               ['profile', '🪪 Profil ve makineler'],
@@ -77,16 +79,18 @@ export function BusinessPage() {
           ))}
         </div>
       )}
-      {showcaseTab ? (
-        <ShowcaseTab />
-      ) : (
-        <>
-          {can('settings') && <ProfileCard />}
-          {can('settings') && <LogoCard />}
-          <MyRequestsCard />
-          {can('catalog') && <MachinesCard />}
-        </>
-      )}
+      <SlideIn index={showcaseTab ? 1 : 0} className="space-y-6">
+        {showcaseTab ? (
+          <ShowcaseTab />
+        ) : (
+          <>
+            {can('settings') && <ProfileCard />}
+            {can('settings') && <LogoCard />}
+            <MyRequestsCard />
+            {can('catalog') && <MachinesCard />}
+          </>
+        )}
+      </SlideIn>
     </div>
   );
 }

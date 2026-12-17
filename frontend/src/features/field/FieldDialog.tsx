@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import type { ParentKind } from '../../api/field.api';
@@ -34,7 +35,7 @@ export function FieldDialog({ kind, id, title, onClose }: { kind: ParentKind; id
           <h2 className="text-base font-bold">{title}</h2>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Kapat">✕</button>
         </div>
-        <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+        <div ref={slideTabs} className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`min-h-[36px] shrink-0 rounded-lg px-3 text-sm font-medium ${tab === t.id ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>
               {t.label}

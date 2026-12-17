@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -162,6 +163,7 @@ export function BankReconciliationPage() {
 
       {/* Durum sekmeleri: segmentli düğme, her birinde kayıt sayısı. */}
       <div
+        ref={slideTabs}
         role="tablist"
         aria-label="Hareket durumu"
         className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:inline-grid sm:min-w-[24rem]"

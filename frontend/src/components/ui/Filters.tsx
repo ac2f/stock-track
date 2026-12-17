@@ -1,3 +1,5 @@
+import { Collapse } from '../motion/Collapse';
+import { Chevron } from '../motion/SlideIn';
 import { useState, type ReactNode } from 'react';
 
 /**
@@ -35,12 +37,16 @@ export function Filters({
               {activeCount > 0 && (
                 <span className="rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white">{activeCount}</span>
               )}
-              <span className="text-xs">{open ? '▲' : '▼'}</span>
+              <Chevron open={open} />
             </button>
           )}
         </div>
       )}
-      {children && <div className={`${open ? 'block' : 'hidden'} space-y-2`}>{children}</div>}
+      {children && (
+        <Collapse open={open}>
+          <div className="space-y-2">{children}</div>
+        </Collapse>
+      )}
       {onClear && activeCount > 0 && (
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
           <span>{activeCount} filtre etkin</span>

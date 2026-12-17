@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -123,7 +124,7 @@ function ReviewQueue() {
     <section className="card space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Yorum kuyruğu</h2>
-        <div className="flex gap-1" role="tablist">
+        <div ref={slideTabs} className="flex gap-1" role="tablist">
           {(Object.keys(STATUS_LABEL) as AdminReviewStatus[]).map((s) => (
             <button
               key={s}

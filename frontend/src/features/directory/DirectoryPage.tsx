@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useMemo, useState } from 'react';
 import { useUrlField } from '../../hooks/useUrlState';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -120,7 +121,7 @@ export function DirectoryPage() {
         subtitle="İhtiyacınız olan makineye ya da iş koluna sahip işletmeleri bulun; il ve ilçeye göre yakındakileri görün."
       />
 
-      <div className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+      <div ref={slideTabs} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {(
           [
             ['shops', '🏭 İşletmeler'],

@@ -1,3 +1,4 @@
+import { SwapIcon } from '../components/motion/SlideIn';
 import {
   createContext,
   useContext,
@@ -131,7 +132,8 @@ export function DensityToggle({
       title={mini ? 'Detaylı görünüme geç' : 'Mini görünüme geç'}
       aria-pressed={mini}
     >
-      {mini ? '⊞ Detaylı' : '≡ Mini'}
+      <SwapIcon icon={mini ? '⊞' : '≡'} />
+      {mini ? 'Detaylı' : 'Mini'}
     </button>
   );
 }

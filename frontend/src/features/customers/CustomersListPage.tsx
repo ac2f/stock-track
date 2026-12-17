@@ -1,9 +1,13 @@
+import { flipList } from '../../components/motion/flipList';
+import { Collapse } from '../../components/motion/Collapse';
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUrlState } from '../../hooks/useUrlState';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -300,6 +304,8 @@ export function CustomersListPage() {
     queryFn: () => fetchCustomers(applied!),
     // Sorgula'ya basılmadan hiçbir istek atılmaz.
     enabled: applied !== null,
+    // Sıralama/süzgeç değişirken eski liste yerinde kalır; satırlar yeni yerlerine kayar (10).
+    placeholderData: keepPreviousData,
   });
 
   // Hızlı arama (Ctrl+K) bağlantıları — kullanıcının kendi isteği olduğundan
@@ -494,7 +500,7 @@ export function CustomersListPage() {
       ) : isLoading ? (
         <LoadingBlock rows={3} />
       ) : (
-        <div className="space-y-2">
+        <div ref={flipList} className="space-y-2">
           {meta && data?.items.length ? (
             <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
               <span>
@@ -1016,7 +1022,7 @@ function CustomerRow({
             </h3>
           </div>
           <span className={`whitespace-nowrap font-bold ${balanceTone(balance)}`}>
-            {formatMoney(balance)}
+            <AnimatedNumber value={balance} format={formatMoney} />
           </span>
           {actions}
         </div>
@@ -1043,7 +1049,7 @@ function CustomerRow({
             </div>
             <div className="shrink-0 text-right">
               <div className={`text-lg font-bold leading-tight ${balanceTone(balance)}`}>
-                {formatMoney(balance)}
+                <AnimatedNumber value={balance} format={formatMoney} />
               </div>
               <div className="text-xs text-slate-500">{balanceLabel(balance)}</div>
             </div>
@@ -1051,18 +1057,20 @@ function CustomerRow({
           {actions}
         </>
       )}
-      {portalOpen && <PortalLinkPanel customer={customer} />}
-      {editing && (
+      <Collapse open={portalOpen}>
+        <PortalLinkPanel customer={customer} />
+      </Collapse>
+      <Collapse open={editing}>
         <EditCustomerForm customer={customer} onDone={() => setEditing(false)} />
-      )}
+      </Collapse>
       {(openStatement || editing) && customer.phone && (
         <div className="mt-3 empty:hidden">
           <CustomerNetworkWarnings customerId={customer.id} />
         </div>
       )}
-      {openStatement && (
+      <Collapse open={openStatement}>
         <CustomerStatement customerId={customer.id} customerName={customer.name} />
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -1694,6 +1702,7 @@ function CustomerStatement({
           {paidNum > 0 && (
             <div className="space-y-2">
               <div
+                ref={slideTabs}
                 className="grid grid-cols-3 gap-2"
                 role="group"
                 aria-label="Ödeme yöntemi"

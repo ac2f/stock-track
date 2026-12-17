@@ -1,3 +1,5 @@
+import { SlideIn } from '../../components/motion/SlideIn';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,7 +44,7 @@ export function IncomingRequestsPage() {
   return (
     <div>
       <PageHeader icon="📥" title="Gelen talepler" subtitle="Müşteri hesaplarından gelen teklif talepleri; tek tıkla teklif taslağına çevrilir." />
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+      <div ref={slideTabs} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -56,13 +58,15 @@ export function IncomingRequestsPage() {
           </button>
         ))}
       </div>
-      {tab === 'requests' && <RequestsList />}
-      {tab === 'activity' && <Activity />}
-      {tab === 'links' && (
-        <Can module="customers" fallback={<NoAccess what="Hesap bağlama" />}>
-          <Links />
-        </Can>
-      )}
+      <SlideIn index={tabs.findIndex((t) => t.id === tab)}>
+        {tab === 'requests' && <RequestsList />}
+        {tab === 'activity' && <Activity />}
+        {tab === 'links' && (
+          <Can module="customers" fallback={<NoAccess what="Hesap bağlama" />}>
+            <Links />
+          </Can>
+        )}
+      </SlideIn>
     </div>
   );
 }

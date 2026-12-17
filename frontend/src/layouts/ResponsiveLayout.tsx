@@ -1,3 +1,4 @@
+import { BurgerIcon } from '../components/motion/SlideIn';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { customerRequests } from '../api/customerRequests.api';
@@ -268,7 +269,9 @@ export function ResponsiveLayout() {
               menuOpen || (page && !primary.includes(page)) ? 'text-blue-600' : 'text-slate-500'
             }`}
           >
-            <span className="text-lg leading-none">☰</span>
+            <span className="flex h-[1.125rem] items-center">
+              <BurgerIcon open={menuOpen} />
+            </span>
             Menü
           </button>
         </nav>

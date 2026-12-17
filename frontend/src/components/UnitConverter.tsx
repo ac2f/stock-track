@@ -1,3 +1,4 @@
+import { Chevron } from './motion/SlideIn';
 import { useState } from 'react';
 
 /**
@@ -25,7 +26,7 @@ export function UnitConverter() {
         onClick={() => setOpen((o) => !o)}
       >
         <span>📐 Birim çevirici (mm ⇄ cm ⇄ m)</span>
-        <span>{open ? '▲' : '▼'}</span>
+        <Chevron open={open} />
       </button>
       {open && (
         <div className="space-y-1 border-t border-slate-200 p-2 dark:border-slate-700">

@@ -1,3 +1,5 @@
+import { flipList } from '../../components/motion/flipList';
+import { Chevron } from '../../components/motion/SlideIn';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
@@ -1854,7 +1856,7 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
           onKeyDown={onKey}
         >
           {pick}
-          <span className="shrink-0 text-slate-400">{open ? '▾' : '▸'}</span>
+          <Chevron side open={open} className="shrink-0 text-slate-400" />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 break-words font-semibold">{displayPlateName(plate)}</span>
             {partial ? (
@@ -1956,12 +1958,15 @@ function StackedPlates({ plates, mini, className = '' }: { plates: Plate[]; mini
   );
   return mini ? (
     <div
+      ref={flipList}
       className={`divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700 ${className}`}
     >
       {items}
     </div>
   ) : (
-    <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>{items}</div>
+    <div ref={flipList} className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 ${className}`}>
+      {items}
+    </div>
   );
 }
 
@@ -2344,7 +2349,7 @@ function MaterialGroupRow({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="shrink-0 text-slate-400">
-          {plates.length > 1 ? (open ? '▾' : '▸') : '•'}
+          {plates.length > 1 ? <Chevron side open={open} /> : '•'}
         </span>
         <span className="min-w-0 flex-1">
           {/* Başlıktaki "—" yer tutucuları yalnız gösterimde temizlenir. */}

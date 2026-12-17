@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchProfitAnalysis, type ProfitRow } from '../../api/reports.api';
@@ -62,10 +63,12 @@ export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: st
     enabled: open,
   });
   const t = data?.totals;
-  const stat = (label: string, value: string, tone = '') => (
+  const stat = (label: string, value: number, tone = '') => (
     <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <p className="text-xs text-slate-500">{label}</p>
-      <p className={`text-lg font-bold tabular-nums ${tone}`}>{value}</p>
+      <p className={`text-lg font-bold tabular-nums ${tone}`}>
+        <AnimatedNumber value={value} format={formatMoney} />
+      </p>
     </div>
   );
   return (
@@ -82,11 +85,11 @@ export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: st
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-              {stat('Ciro', formatMoney(t.revenue))}
-              {stat('Malzeme maliyeti', formatMoney(t.materialCost))}
-              {stat(`Brüt kâr${t.grossMarginPct != null ? ` · %${t.grossMarginPct}` : ''}`, formatMoney(t.grossProfit), 'text-emerald-700 dark:text-emerald-400')}
-              {stat('Giderler', formatMoney(t.expenses))}
-              {stat('Net kâr', formatMoney(t.netProfit), t.netProfit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400')}
+              {stat('Ciro', t.revenue)}
+              {stat('Malzeme maliyeti', t.materialCost)}
+              {stat(`Brüt kâr${t.grossMarginPct != null ? ` · %${t.grossMarginPct}` : ''}`, t.grossProfit, 'text-emerald-700 dark:text-emerald-400')}
+              {stat('Giderler', t.expenses)}
+              {stat('Net kâr', t.netProfit, t.netProfit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400')}
             </div>
             {t.unknownCostRevenue > 0 && (
               <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">

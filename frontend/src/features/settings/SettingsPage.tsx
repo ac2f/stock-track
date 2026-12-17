@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { CustomerPricingPanel } from './CustomerPricingPanel';
 import { RunnerPanel } from '../../components/RunnerStatus';
 import { useAuth } from '../../context/AuthContext';
@@ -226,7 +227,7 @@ function OnOffBadge({ on, onText = 'Açık', offText = 'Kapalı' }: { on: boolea
 function SectionNav({ sections, readOnly }: { sections: SectionMeta[]; readOnly: boolean }) {
   const [active, setActive] = useState<SectionId | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement | null>(null);
   // Çipe tıklanınca yumuşak kaydırma bitene kadar gözlemci vurguyu değiştirmesin.
   const lockRef = useRef(0);
   const key = sections.map((s) => s.id).join(',');
@@ -288,7 +289,12 @@ function SectionNav({ sections, readOnly }: { sections: SectionMeta[]; readOnly:
       aria-label="Ayar bölümleri"
       className="no-print sticky top-0 z-20 -mx-3 border-b border-slate-200 bg-slate-50/95 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 md:-mx-6 md:px-6 dark:bg-slate-900/95"
     >
-      <div ref={rowRef} className="relative flex gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
+      <div
+        ref={(el) => {
+          rowRef.current = el;
+          slideTabs(el);
+        }}
+        className="relative flex gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
         {readOnly && (
           <span
             className="badge min-h-[36px] shrink-0 bg-amber-100 px-3 text-amber-800"

@@ -1,3 +1,5 @@
+import { SlideIn } from '../../components/motion/SlideIn';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { ImportKind } from '../../api/stock.api';
@@ -22,7 +24,7 @@ export function StockToolsPage() {
   return (
     <div>
       <PageHeader icon="🧮" title="Stok hareketleri, sayım ve içe aktarma" help="stok-hareketleri" />
-      <div className="mb-3 flex gap-1 overflow-x-auto" role="tablist">
+      <div ref={slideTabs} className="mb-3 flex gap-1 overflow-x-auto" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -35,9 +37,11 @@ export function StockToolsPage() {
           </button>
         ))}
       </div>
-      {tab === 'movements' && <MovementsPanel key={plateId ?? 'all'} plateId={plateId} />}
-      {tab === 'counts' && <CountsPanel />}
-      {tab === 'import' && <ImportPanel initialKind={kind ?? undefined} />}
+      <SlideIn index={TABS.findIndex((t) => t.key === tab)}>
+        {tab === 'movements' && <MovementsPanel key={plateId ?? 'all'} plateId={plateId} />}
+        {tab === 'counts' && <CountsPanel />}
+        {tab === 'import' && <ImportPanel initialKind={kind ?? undefined} />}
+      </SlideIn>
     </div>
   );
 }

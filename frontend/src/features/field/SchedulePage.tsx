@@ -1,3 +1,5 @@
+import { SlideIn } from '../../components/motion/SlideIn';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { field, KIND_LABEL, type Appointment } from '../../api/field.api';
@@ -43,7 +45,7 @@ export function SchedulePage() {
         actions={canWrite && !form ? <button className="btn btn-primary btn-sm" onClick={() => setForm({})}>＋ Randevu</button> : undefined}
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+        <div ref={slideTabs} className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
           {([['mine', 'Bugünkü işlerim'], ['day', 'Gün'], ['week', 'Hafta']] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`min-h-[36px] rounded-lg px-3 text-sm font-medium ${view === id ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'}`}>{label}</button>
           ))}
@@ -63,6 +65,8 @@ export function SchedulePage() {
       {form && <div className="mb-3"><AppointmentForm initial={form.edit} onDone={() => setForm(null)} onCancel={() => setForm(null)} /></div>}
       {isLoading && <LoadingBlock rows={3} />}
       {view === 'mine' && data?.length === 0 && <EmptyState icon="🌤️" title="Bugün size atanmış randevu yok" />}
+      {/* 09: ileri/geri gün ve hafta, görünüm değişimi yönüne göre kayarak gelir. */}
+      <SlideIn index={(['mine', 'day', 'week'] as const).indexOf(view) * 1e6 + Math.round(anchor.getTime() / 864e5)}>
       <div className={view === 'week' ? 'grid gap-2 md:grid-cols-2 xl:grid-cols-4' : 'space-y-2'}>
         {days.map((d) => {
           const items = byDay.get(dayKey(d)) ?? [];
@@ -76,6 +80,7 @@ export function SchedulePage() {
           );
         })}
       </div>
+      </SlideIn>
       <p className="mt-3 text-xs text-slate-500">Türler: {Object.values(KIND_LABEL).join(', ')}. Çalışan yalnız kendisine atanan randevunun zamanını, notunu ve durumunu düzenler.</p>
     </div>
   );

@@ -1,3 +1,7 @@
+import { flipList } from '../../components/motion/flipList';
+import { Chevron } from '../../components/motion/SlideIn';
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { Can } from '../../components/Can';
@@ -660,6 +664,8 @@ export function QuotesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['quotes', filters],
     queryFn: () => fetchQuotes(filters),
+    // Süzgeç değişirken eski liste yerinde kalır; kartlar yeni yerlerine kayar (10).
+    placeholderData: keepPreviousData,
     // Yeni dönen ya da klasörü istenen teklif varken klasörün açıldığı
     // kendiliğinden görünsün.
     refetchInterval: (query) =>
@@ -1080,7 +1086,7 @@ export function QuotesPage() {
           {(data?.meta.page ?? 1) > 1 && pagination}
         </>
       ) : (
-        <div className="space-y-2">
+        <div ref={flipList} className="space-y-2">
           <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-1 text-xs text-slate-500">
             <span>
               <span className="font-semibold text-slate-700">{data.meta?.total ?? data.items.length} teklif</span>
@@ -2497,7 +2503,7 @@ function NewQuoteForm({
           </div>
 
           {/* Kaynak: müşterinin konsinye stoğu / işletme stoğu */}
-          <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Stok kaynağı">
+          <div ref={slideTabs} className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Stok kaynağı">
             {(['owner', 'business'] as const).map((src) => (
               <button
                 key={src}
@@ -2590,7 +2596,7 @@ function NewQuoteForm({
                             </span>
                             {m.plates.length > 1 && (
                               <span className="shrink-0 text-xs text-slate-400">
-                                {open ? '▾' : '▸'}
+                                <Chevron side open={open} />
                               </span>
                             )}
                           </button>
@@ -3720,7 +3726,7 @@ function NewQuoteForm({
                 Genel toplam (tahmini) · {items.length} kalem
               </span>
               <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white" aria-live="polite">
-                {money.format(grandTotal)}
+                <AnimatedNumber value={grandTotal} format={(v) => money.format(v)} duration={350} />
               </span>
             </div>
             {(discount > 0 || (hasSale && estimatedSalesProfit > 0)) && (

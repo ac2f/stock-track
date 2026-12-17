@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -96,7 +97,7 @@ function MethodSegment({
   compact?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Ödeme yöntemi">
+    <div ref={slideTabs} className="grid grid-cols-3 gap-2" role="group" aria-label="Ödeme yöntemi">
       {METHODS.map((m) => {
         const active = value === m;
         return (

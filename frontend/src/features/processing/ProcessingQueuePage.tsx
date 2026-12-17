@@ -1,3 +1,5 @@
+import { flipList } from '../../components/motion/flipList';
+import { Chevron } from '../../components/motion/SlideIn';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { QrScanButton } from '../../components/QrScanButton';
@@ -194,7 +196,7 @@ function RecentSales() {
           className="flex min-h-[36px] items-center gap-1.5 text-base font-semibold text-slate-700 hover:text-slate-900"
           title={collapsed ? 'Satışları göster' : 'Satışları katla'}
         >
-          <span className="text-xs text-slate-400">{collapsed ? '▸' : '▾'}</span>
+          <Chevron side open={!collapsed} className="text-xs text-slate-400" />
           🧾 Malzeme satışları
           <span className="text-xs font-normal text-slate-500">(son 30 gün)</span>
         </button>
@@ -1031,11 +1033,16 @@ export function ProcessingQueuePage() {
   // (varsayılan) her iş ayrı kart olarak gösterilir.
   const renderJobs = (jobs: ProcessingJob[]) =>
     miniView ? (
-      <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700">
+      <div
+        ref={flipList}
+        className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700"
+      >
         {jobs.map(renderCard)}
       </div>
     ) : (
-      <>{jobs.map(renderCard)}</>
+      <div ref={flipList} className="space-y-1.5">
+        {jobs.map(renderCard)}
+      </div>
     );
 
   const renderGroup = (node: QueueGroupNode) => {
@@ -1586,7 +1593,7 @@ function QueueJobCard({
             </span>
           )}
         </span>
-        <span>{optsOpen ? '▲' : '▼'}</span>
+        <Chevron open={optsOpen} />
       </button>
       <div
         className={`${optsOpen ? 'grid' : 'hidden'} grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 md:grid lg:grid-cols-4 dark:bg-slate-900/40`}

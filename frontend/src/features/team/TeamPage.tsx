@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -899,7 +900,7 @@ function AddMemberForm({
     <div className="card space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Yeni kişi{shopName ? ` — ${shopName}` : ''}</h3>
-        <div role="group" aria-label="Hesap türü" className="inline-flex rounded-xl bg-slate-100 p-1">
+        <div ref={slideTabs} role="group" aria-label="Hesap türü" className="inline-flex rounded-xl bg-slate-100 p-1">
           {(
             [
               ['new', 'Yeni hesap'],

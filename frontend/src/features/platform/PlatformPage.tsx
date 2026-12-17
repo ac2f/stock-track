@@ -1,3 +1,5 @@
+import { SlideIn } from '../../components/motion/SlideIn';
+import { slideTabs } from '../../components/motion/slideTabs';
 import { useUrlField } from '../../hooks/useUrlState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { BusinessesTab } from './BusinessesTab';
@@ -46,7 +48,7 @@ export function PlatformPage() {
         subtitle="Kiralanan işletmeler, onay bekleyen değişiklikler, iş kolu etiketleri, makine türleri ve kayıt ayarları."
       />
       <PlatformSecurityBanners />
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
+      <div ref={slideTabs} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -64,12 +66,14 @@ export function PlatformPage() {
           </button>
         ))}
       </div>
-      {tab === 'businesses' && <BusinessesTab />}
-      {tab === 'customers' && <CustomerAccountsTab />}
-      {tab === 'approvals' && <ChangeRequestsTab />}
-      {tab === 'plans' && <PlansTab />}
-      {tab === 'labels' && <LabelsTab />}
-      {tab === 'machines' && <MachineTypesTab />}
+      <SlideIn index={TABS.findIndex((t) => t.id === tab)}>
+        {tab === 'businesses' && <BusinessesTab />}
+        {tab === 'customers' && <CustomerAccountsTab />}
+        {tab === 'approvals' && <ChangeRequestsTab />}
+        {tab === 'plans' && <PlansTab />}
+        {tab === 'labels' && <LabelsTab />}
+        {tab === 'machines' && <MachineTypesTab />}
+      </SlideIn>
       {tab === 'settings' && <PlatformSettingsTab />}
       {tab === 'showcase' && <ShowcaseModerationTab />}
       {tab === 'license' && <LicenseTab />}

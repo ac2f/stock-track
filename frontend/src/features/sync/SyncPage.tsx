@@ -1,3 +1,4 @@
+import { slideTabs } from '../../components/motion/slideTabs';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -214,7 +215,7 @@ export function SyncPage() {
           Son hata: {s.lastError}
         </p>
       )}
-      <div className="flex flex-wrap gap-1" role="tablist">
+      <div ref={slideTabs} className="flex flex-wrap gap-1" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
