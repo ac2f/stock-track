@@ -358,14 +358,126 @@ html:not(.dark) .text-slate-400 {
   animation: st-icon-in 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
+/* 11 Sürükle-bırak: tutamak sayfa kaydırmasını engellemez, taşınan öğe havaya kalkar. */
+.st-drag-handle {
+  touch-action: none;
+}
+.st-dragging {
+  position: relative;
+  z-index: 20;
+}
+.st-dragging > * {
+  box-shadow: 0 12px 28px -8px rgb(15 23 42 / 0.35);
+  transform: scale(1.015);
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.18s ease;
+}
+
+/* 08 Genişleyen "＋": kısayollar sırayla yaylanarak çıkar, artı dönüp çarpı olur. */
+.st-quick-item {
+  opacity: 0;
+  transform: translateY(14px) scale(0.85);
+  transform-origin: bottom right;
+  transition:
+    opacity 0.18s ease,
+    transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.st-quick-item[data-open='true'] {
+  opacity: 1;
+  transform: none;
+}
+.st-plus {
+  display: inline-block;
+  transition: transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.st-plus[data-open='true'] {
+  transform: rotate(135deg);
+}
+/* ⋯ → ✕: ✕ zaten çarpı, 90° dönerek gelir (135° onu "+" gibi gösterirdi). */
+.st-plus.st-plus-90[data-open='true'] {
+  transform: rotate(90deg);
+}
+/* "⋯" menüsü düğmeden açılır (yayla büyüyerek), öğeler sırayla belirir. */
+@keyframes st-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes st-menu-item-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.st-menu-expand {
+  transform-origin: top right;
+  animation: st-menu-in 0.26s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.st-menu-expand > * {
+  animation: st-menu-item-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 05 Mıknatıslı düğme: imlece doğru kayar (--mx/--my), bırakınca yaylanarak döner. */
+.st-magnetic {
+  transform: translate(var(--mx, 0px), var(--my, 0px));
+}
+.st-magnetic:active:not(:disabled) {
+  transform: translate(var(--mx, 0px), var(--my, 0px)) scale(0.95);
+}
+
+/* 06 İmleç ışığı: kartta imlecin altında hafif parıltı (yalnızca fareli cihazlar). */
+@media (hover: hover) and (pointer: fine) {
+  .st-spotlight[data-lit] {
+    background-image: radial-gradient(
+      260px circle at var(--sx, 50%) var(--sy, 50%),
+      rgb(59 130 246 / 0.09),
+      transparent 65%
+    );
+  }
+  .dark .st-spotlight[data-lit] {
+    background-image: radial-gradient(
+      260px circle at var(--sx, 50%) var(--sy, 50%),
+      rgb(147 197 253 / 0.1),
+      transparent 65%
+    );
+  }
+}
+
+/* 13 Geri al bildirimindeki geri sayım çubuğu. */
+@keyframes st-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.st-countdown {
+  animation: st-countdown linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pop,
   .animate-fade,
   .animate-slide-up,
   .st-slide-1,
   .st-slide--1,
-  .st-icon-swap {
+  .st-icon-swap,
+  .st-menu-expand,
+  .st-menu-expand > * {
     animation: none;
+  }
+  .st-quick-item,
+  .st-plus {
+    transition: none !important;
   }
   .btn,
   .st-collapse,

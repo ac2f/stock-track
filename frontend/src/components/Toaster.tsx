@@ -29,8 +29,16 @@ export function Toaster() {
         <div
           key={t.id}
           role={t.tone === 'error' ? 'alert' : 'status'}
-          className={`animate-pop pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-3 py-2.5 shadow-lg ${TONE[t.tone].box}`}
+          className={`animate-pop pointer-events-auto relative flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-xl border px-3 py-2.5 shadow-lg ${TONE[t.tone].box}`}
         >
+          {t.duration && (
+            // Geri sayım: çubuk süre boyunca soldan sağa erir.
+            <span
+              aria-hidden
+              className="st-countdown absolute inset-x-0 bottom-0 h-1 origin-left bg-sky-500/70"
+              style={{ animationDuration: `${t.duration}ms` }}
+            />
+          )}
           <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ICON_BG[t.tone]}`}>
             {TONE[t.tone].icon}
           </span>
@@ -38,6 +46,15 @@ export function Toaster() {
             <div className="font-medium">{t.message}</div>
             {t.detail && <div className="mt-0.5 text-xs opacity-80">{t.detail}</div>}
           </div>
+          {t.action && (
+            <button
+              type="button"
+              className="btn btn-sm shrink-0 bg-sky-600 px-3 font-semibold text-white hover:bg-sky-700"
+              onClick={t.action.run}
+            >
+              ↶ {t.action.label}
+            </button>
+          )}
           <button
             className="-mr-1 rounded-md px-1.5 text-lg leading-none opacity-60 hover:opacity-100"
             onClick={() => dismissToast(t.id)}

@@ -11,6 +11,10 @@ export interface ToastItem {
   message: string;
   /** Kısa açıklama satırı (isteğe bağlı). */
   detail?: string;
+  /** Bildirimdeki düğme (ör. "Geri al"). */
+  action?: { label: string; run: () => void };
+  /** Geri sayım çubuğu için süre (ms); verilirse bildirim bu sürede kapanır. */
+  duration?: number;
 }
 
 type Listener = (items: ToastItem[]) => void;
@@ -52,6 +56,61 @@ export const toast = {
   info: (message: string, detail?: string) => push('info', message, detail),
   warning: (message: string, detail?: string) => push('warning', message, detail),
 };
+
+/**
+ * 13 Geri alınabilir silme: kayıt ekrandan hemen kalkar, bildirimde geri sayım çubuğu ve
+ * "Geri al" düğmesi çıkar. Süre dolunca `commit` çalışır (sunucuya o zaman gider); "Geri al"a
+ * basılırsa `undo` çalışır ve hiçbir şey silinmez. Sayfa kapanırken bekleyen silmeler hemen
+ * gönderilir (kullanıcının niyeti silmekti).
+ */
+const pending = new Map<number, () => void>();
+
+export function undoToast(
+  message: string,
+  { commit, undo, ms = 5000 }: { commit: () => void; undo: () => void; ms?: number },
+): number {
+  const id = ++seq;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    pending.delete(id);
+    dismissToast(id);
+    commit();
+  };
+  const timer = setTimeout(finish, ms);
+  pending.set(id, finish);
+  items = [
+    ...items.slice(-3),
+    {
+      id,
+      tone: 'info',
+      message,
+      duration: ms,
+      action: {
+        label: 'Geri al',
+        run: () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          pending.delete(id);
+          dismissToast(id);
+          undo();
+        },
+      },
+    },
+  ];
+  emit();
+  return id;
+}
+
+/** Bekleyen geri alınabilir işlemleri hemen uygular (sayfa kapanırken). */
+export function flushUndoToasts(): void {
+  for (const f of [...pending.values()]) f();
+}
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', flushUndoToasts);
 
 /** Sunucu hatasından okunur ileti (class-validator dizilerini de birleştirir). */
 export function apiErrorMessage(error: unknown, fallback = 'İşlem tamamlanamadı.'): string {

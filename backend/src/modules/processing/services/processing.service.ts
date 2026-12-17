@@ -591,6 +591,23 @@ export class ProcessingService {
    * Üretim kuyruğu: aktif (PENDING/IN_PROGRESS) işleri makineye göre gruplar.
    * `status` verilirse o duruma filtreler; `machineId` ile tek makine.
    */
+  /**
+   * Kuyruk sırasını kaydeder (sürükle-bırak): verilen işler dizideki sırayla 0,1,2… alır.
+   * Yalnızca bu dükkânın bulunan işleri güncellenir; bilinmeyen kimlikler yok sayılır.
+   */
+  async reorderQueue(ids: string[]): Promise<{ updated: number }> {
+    const unique = [...new Set(ids)];
+    const found = await this.jobsRepo.find({ where: { id: In(unique) }, select: { id: true } });
+    const known = new Set(found.map((j) => j.id));
+    const ordered = unique.filter((id) => known.has(id));
+    await this.dataSource.transaction(async (m) => {
+      for (const [i, id] of ordered.entries()) {
+        await m.getRepository(ProcessingJob).update({ id }, { queueOrder: i });
+      }
+    });
+    return { updated: ordered.length };
+  }
+
   async queue(query: QueryProcessingJobDto): Promise<ProcessingQueueGroup[]> {
     const statuses = query.status
       ? [query.status]
@@ -612,7 +629,9 @@ export class ProcessingService {
       .leftJoinAndSelect("j.customer", "customer")
       .where("j.status IN (:...statuses)", { statuses })
       .andWhere("j.deleted_at IS NULL")
-      .orderBy("j.processed_at", "ASC");
+      // Elle verilen sıra önce (sürükle-bırak); sırası olmayanlar giriş zamanına göre sonda.
+      .orderBy("j.queue_order", "ASC", "NULLS LAST")
+      .addOrderBy("j.processed_at", "ASC");
     if (query.machineId) {
       qb.andWhere("j.machine_id = :machineId", { machineId: query.machineId });
     }

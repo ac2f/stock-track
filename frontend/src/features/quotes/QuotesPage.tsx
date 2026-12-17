@@ -1,3 +1,5 @@
+import { magnetic } from '../../components/motion/pointerEffects';
+import { SortableList } from '../../components/motion/SortableList';
 import { flipList } from '../../components/motion/flipList';
 import { Chevron } from '../../components/motion/SlideIn';
 import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
@@ -71,7 +73,7 @@ import { useCutPricing, useMaterialCategories, useMaterialTemplates } from '../.
 import { useDebounced } from '../../hooks/useDebounced';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { toast } from '../../lib/toast';
+import { toast, undoToast } from '../../lib/toast';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
@@ -618,6 +620,10 @@ const STATUS: Record<QuoteStatus, { label: string; cls: string; bar: string }> =
 
 // (müşteri süzgeci adrese yazılmaz: seçici yalnız adla açılabilir, kimlikten seçili müşteriyi gösteremez)
 const QUOTE_URL_KEYS = ['status', 'categoryId', 'from', 'to', 'search', 'page'] as const;
+
+
+/** Form kalemlerinin sürükle-bırak kimliği: sıra numarası (kalemler sırayla anahtarlanır). */
+const lineId = (x: { i: number }) => String(x.i);
 
 export function QuotesPage() {
   const qc = useQueryClient();
@@ -2068,9 +2074,21 @@ function NewQuoteForm({
   const patch = (i: number, p: Partial<FormItem>) =>
     setItems((it) => it.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
   const remove = (i: number) => {
+    const gone = items[i];
     setItems((it) => it.filter((_, idx) => idx !== i));
     // Sıra numaraları kaydığından seçim sıfırlanır.
     setSelected(new Set());
+    // 13 Kalem hemen kalkar; 5 sn içinde "Geri al" ile aynı sıraya geri döner.
+    if (gone)
+      undoToast(`${i + 1}. kalem kaldırıldı`, {
+        commit: () => undefined,
+        undo: () =>
+          setItems((it) => {
+            const n = [...it];
+            n.splice(Math.min(i, n.length), 0, gone);
+            return n;
+          }),
+      });
   };
 
   // Plaka seçimi (sahibe göre filtreli olabilir): seçilen plakayı önbelleğe al,
@@ -2750,11 +2768,22 @@ function NewQuoteForm({
         </p>
       )}
 
-      {items.map((item, i) => {
+      {/* 11 Kalemler ⠿ tutamağından sürüklenerek yeniden sıralanır. */}
+      <SortableList
+        controlled
+        className="space-y-3"
+        items={items.map((item, i) => ({ item, i }))}
+        getId={lineId}
+        onReorder={(ids) => {
+          setItems((it) => ids.map((id) => it[Number(id)]).filter(Boolean));
+          setSelected(new Set());
+        }}
+        render={({ item, i }, handle) => {
         if (item.lineKind === 'service') {
           return (
             <ServiceLineCard
               key={i}
+              handle={handle}
               index={i}
               item={item}
               catalog={serviceCatalog}
@@ -2801,6 +2830,7 @@ function NewQuoteForm({
           {/* Kalem başlığı: seç · sıra no · tür · malzeme · satır tutarı · sil */}
           <div className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-xs">
+              {handle}
               <input
                 type="checkbox"
                 className="h-4 w-4 shrink-0"
@@ -3550,7 +3580,8 @@ function NewQuoteForm({
           )}
         </div>
         );
-      })}
+        }}
+      />
 
       {/* Hizmet kombinasyonu indirimi: kalemlerin altında ayrı satır (kaldırılabilir). */}
       {bundleHit && (
@@ -3746,6 +3777,7 @@ function NewQuoteForm({
               Vazgeç
             </button>
             <button
+              ref={magnetic}
               type="button"
               className="btn-primary flex-[2] sm:min-w-[200px] sm:flex-none"
               disabled={!canSubmit || createMut.isPending}

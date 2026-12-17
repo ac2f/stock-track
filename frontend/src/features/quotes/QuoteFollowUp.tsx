@@ -1,3 +1,4 @@
+import { flipList } from '../../components/motion/flipList';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,7 +17,7 @@ import {
   type QuoteTemplate,
 } from '../../api/quotes.api';
 import { formatMoney } from '../../lib/format';
-import { apiErrorMessage, toast } from '../../lib/toast';
+import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote, QuoteItemInput } from '../../types';
 
@@ -272,7 +273,7 @@ export function QuoteTemplateBar({
   onApply: (tpl: QuoteTemplate) => void;
 }) {
   const qc = useQueryClient();
-  const { data: templates = [] } = useQuery({ queryKey: ['quotes', 'templates'], queryFn: fetchQuoteTemplates, staleTime: 60_000 });
+  const { data: allTemplates = [] } = useQuery({ queryKey: ['quotes', 'templates'], queryFn: fetchQuoteTemplates, staleTime: 60_000 });
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   const save = useMutation({
@@ -291,10 +292,23 @@ export function QuoteTemplateBar({
     },
     onError: (e) => toast.error(apiErrorMessage(e, 'Şablon kaydedilemedi.')),
   });
+  // 13 Geri alınabilir silme: şablon listeden hemen kalkar, 5 sn içinde geri alınabilir.
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const unhide = (id: string) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      n.delete(id);
+      return n;
+    });
   const del = useMutation({
     mutationFn: (id: string) => deleteQuoteTemplate(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['quotes', 'templates'] }),
+    onError: (e, id) => {
+      unhide(id);
+      toast.error(apiErrorMessage(e, 'Şablon silinemedi.'));
+    },
   });
+  const templates = allTemplates.filter((t) => !hidden.has(t.id));
   const [pick, setPick] = useState('');
   return (
     <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 p-2 dark:border-slate-600">
@@ -338,13 +352,19 @@ export function QuoteTemplateBar({
       {templates.length > 0 && (
         <details className="w-full text-xs text-slate-500">
           <summary className="cursor-pointer">Şablonları yönet</summary>
-          <ul className="mt-1 space-y-1">
+          <ul ref={flipList} className="mt-1 space-y-1">
             {templates.map((t) => (
               <li key={t.id} className="flex items-center gap-2">
                 <span className="flex-1">
                   {t.name} · {t.items.length} kalem · {t.usageCount} kez kullanıldı
                 </span>
-                <button className="btn-ghost btn-sm text-red-600" onClick={() => del.mutate(t.id)}>
+                <button
+                  className="btn-ghost btn-sm text-red-600"
+                  onClick={() => {
+                    setHidden((h) => new Set(h).add(t.id));
+                    undoToast(`"${t.name}" şablonu silindi`, { commit: () => del.mutate(t.id), undo: () => unhide(t.id) });
+                  }}
+                >
                   Sil
                 </button>
               </li>

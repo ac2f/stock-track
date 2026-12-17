@@ -1,3 +1,4 @@
+import { QuickAdd } from '../components/motion/QuickAdd';
 import { BurgerIcon } from '../components/motion/SlideIn';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -260,12 +261,16 @@ export function ResponsiveLayout() {
           className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 pb-safe-bottom backdrop-blur md:hidden"
           aria-label="Ana menü"
         >
-          {primary.map((item) => (
+          {primary.slice(0, 2).map((item) => (
+            <BottomLink key={item.to} item={item} badge={badges[item.to]} />
+          ))}
+          <QuickAdd />
+          {primary.slice(2).map((item) => (
             <BottomLink key={item.to} item={item} badge={badges[item.to]} />
           ))}
           <button
             onClick={() => setMenuOpen(true)}
-            className={`relative flex min-w-[64px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
+            className={`relative flex min-w-[56px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
               menuOpen || (page && !primary.includes(page)) ? 'text-blue-600' : 'text-slate-500'
             }`}
           >
@@ -368,7 +373,7 @@ function BottomLink({ item, badge }: { item: NavItem; badge?: number }) {
     <NavLink
       to={item.to}
       className={({ isActive }) =>
-        `relative flex min-w-[64px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
+        `relative flex min-w-[56px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
           isActive ? 'font-semibold text-blue-600' : 'text-slate-500'
         }`
       }

@@ -1,3 +1,4 @@
+import { flipList } from '../../components/motion/flipList';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -9,9 +10,8 @@ import {
   type RecurringJob,
 } from '../../api/processing.api';
 import { CustomerPicker } from '../../components/CustomerPicker';
-import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
-import { apiErrorMessage, toast } from '../../lib/toast';
+import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 
 const UNIT_LABEL: Record<string, string> = { piece: 'adet', area: 'm²', length: 'm', time: 'saat', weight: 'kg' };
 
@@ -30,7 +30,15 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const { data } = useQuery({ queryKey: ['recurring-jobs'], queryFn: fetchRecurringJobs });
-  const list = data ?? [];
+  // 13 Geri alınabilir silme: silinen satır hemen gizlenir, 5 sn içinde geri alınabilir.
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const list = (data ?? []).filter((r) => !hidden.has(r.id));
+  const unhide = (id: string) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      n.delete(id);
+      return n;
+    });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['recurring-jobs'] });
     qc.invalidateQueries({ queryKey: ['queue'] });
@@ -51,8 +59,15 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
   const del = useMutation({
     mutationFn: (id: string) => deleteRecurringJob(id),
     onSuccess: refresh,
-    onError: (e) => toast.error(apiErrorMessage(e)),
+    onError: (e, id) => {
+      unhide(id);
+      toast.error(apiErrorMessage(e));
+    },
   });
+  const removeWithUndo = (r: RecurringJob) => {
+    setHidden((h) => new Set(h).add(r.id));
+    undoToast(`"${r.title}" silindi`, { commit: () => del.mutate(r.id), undo: () => unhide(r.id) });
+  };
   const activeCount = list.filter((r) => r.active).length;
 
   return (
@@ -62,7 +77,7 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
         <span className="text-sm text-indigo-600">{open ? 'Gizle' : 'Göster'}</span>
       </button>
       {open && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-2" ref={flipList}>
           {list.length === 0 && <p className="text-sm text-slate-500">Henüz yok. Aylık bakım, haftalık afiş değişimi gibi işleri ekleyin; günü gelince sabah kuyruğa düşer.</p>}
           {list.map((r) => (
             <div key={r.id} className={`flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm dark:border-slate-700 ${r.active ? '' : 'opacity-60'}`}>
@@ -85,10 +100,8 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
                   <button
                     type="button"
                     className="btn-danger-soft btn-sm"
-                    onClick={async () => {
-                      if (await confirmDialog({ title: 'Tekrarlayan iş silinsin mi?', message: `${r.title} (${r.customer?.name ?? ''}) bundan sonra oluşturulmaz. Kuyruktaki işler kalır.`, confirmText: 'Sil', cancelText: 'Vazgeç', danger: true }))
-                        del.mutate(r.id);
-                    }}
+                    title="Bundan sonra oluşturulmaz; kuyruktaki işler kalır. 5 sn içinde geri alınabilir."
+                    onClick={() => removeWithUndo(r)}
                   >
                     Sil
                   </button>

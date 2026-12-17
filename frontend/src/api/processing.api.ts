@@ -28,6 +28,12 @@ export async function fetchQueue(
 }
 
 /** Kuyruktaki (bekleyen/işlenen) iş sayısı — menü rozeti için hafif uç. */
+/** 11 Kuyruk sırasını kaydet (sürükle-bırak): işler bu sırayla dizilir. */
+export async function reorderQueue(ids: string[]): Promise<{ updated: number }> {
+  const { data } = await api.patch<{ updated: number }>('/processing/queue/order', { ids });
+  return data;
+}
+
 export async function fetchQueueCount(): Promise<{ count: number }> {
   const { data } = await api.get<{ count: number }>('/processing/queue/count');
   return data;

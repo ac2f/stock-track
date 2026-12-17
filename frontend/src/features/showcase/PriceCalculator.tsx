@@ -1,3 +1,4 @@
+import { magnetic } from '../../components/motion/pointerEffects';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { publicShowcase, type PublicPriceTier, type PublicPriceType } from '../../api/showcase.api';
@@ -76,7 +77,7 @@ export function PriceCalculator({ slug, whatsappLink }: { slug: string; whatsapp
       <div className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-xs text-slate-500">Tahmini fiyattır; malzeme, montaj ve KDV durumuna göre değişebilir.</p>
         {whatsappLink && msg && (
-          <a className="btn-success btn-sm" href={`${whatsappLink}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">
+          <a ref={magnetic} className="btn-success btn-sm" href={`${whatsappLink}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">
             💬 Bu fiyatla teklif iste
           </a>
         )}

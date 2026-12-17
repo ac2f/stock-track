@@ -18,6 +18,7 @@ import { BulkUpdateProcessingJobsDto } from '../dto/bulk-update-processing-jobs.
 import { UpdateProcessingStatusDto } from '../dto/update-processing-status.dto';
 import { UpdateProcessingJobDto } from '../dto/update-processing-job.dto';
 import { ProcessingService } from '../services/processing.service';
+import { ReorderQueueDto } from '../dto/reorder-queue.dto';
 import { ShopScope } from '../../../common/shop/shop-access.decorator';
 
 @ApiTags('processing')
@@ -46,6 +47,12 @@ export class ProcessingController {
   @Get('queue/count')
   queueCount() {
     return this.processingService.queueCount();
+  }
+
+  /** Kuyruk sırasını kaydet (sürükle-bırak) → `{ updated }`. */
+  @Patch('queue/order')
+  reorderQueue(@Body() dto: ReorderQueueDto) {
+    return this.processingService.reorderQueue(dto.ids);
   }
 
   /** Kuyruktaki işlerin plaka kimlikleri → `string[]` (teklif formu uyarısı). */

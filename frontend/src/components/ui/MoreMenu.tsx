@@ -52,17 +52,20 @@ export function MoreMenu({ items, label = 'Diğer işlemler', className = '' }: 
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        ⋯
+        <span className="st-plus st-plus-90" data-open={open} aria-hidden>
+          {open ? '✕' : '⋯'}
+        </span>
       </button>
       {open && (
         <div
           id={id}
           role="menu"
-          className="animate-pop absolute right-0 z-30 mt-1 min-w-[11rem] overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          className="st-menu-expand absolute right-0 z-30 mt-1 min-w-[11rem] overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
-          {items.map((it) => (
+          {items.map((it, i) => (
             <button
               key={it.label}
+              style={{ animationDelay: `${40 + i * 30}ms` }}
               type="button"
               role="menuitem"
               disabled={it.disabled}

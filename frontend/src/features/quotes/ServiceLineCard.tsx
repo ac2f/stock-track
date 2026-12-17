@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { MeasurementType, QuoteItemInput } from '../../types';
 import type { ServiceCatalog, ServiceType } from '../../api/services.api';
 import { pickTier, tierRange, UNIT_SHORT } from '../../lib/services';
@@ -16,7 +16,10 @@ export function ServiceLineCard({
   catalog,
   onChange,
   onRemove,
+  handle,
 }: {
+  /** 11 Sürükle-bırak tutamağı. */
+  handle?: ReactNode;
   index: number;
   item: QuoteItemInput;
   catalog: ServiceCatalog | undefined;
@@ -53,6 +56,7 @@ export function ServiceLineCard({
     <div className="space-y-3 rounded-xl border border-l-4 border-slate-200 !border-l-amber-500 bg-white p-3 dark:border-slate-700">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 text-xs">
+          {handle}
           <span className="shrink-0 rounded-full bg-slate-200 px-1.5 py-0.5 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
             {index + 1}
           </span>

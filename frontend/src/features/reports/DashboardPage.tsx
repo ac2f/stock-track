@@ -221,7 +221,7 @@ function KpiGroups({ groups }: { groups: KpiGroup[] }) {
             {g.cards.map((c, i) => (
               <div
                 key={c.label}
-                className={`card min-w-0 !p-3 sm:!p-4 ${g.cards.length === 3 && i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}
+                className={`card st-spotlight min-w-0 !p-3 sm:!p-4 ${g.cards.length === 3 && i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}
               >
                 <div className="flex items-start gap-2">
                   <span

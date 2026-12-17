@@ -88,6 +88,10 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ name: 'stage_changed_at', type: 'timestamptz', nullable: true })
   stageChangedAt?: Date | null;
 
+  /** Kuyrukta elle verilen sıra (sürükle-bırak). Boşsa kuyruğa giriş zamanına göre sonda. */
+  @Column({ name: 'queue_order', type: 'int', nullable: true })
+  queueOrder?: number | null;
+
   /** Üretim/atölye durumu (kuyruk). */
   @Column({
     type: 'enum',

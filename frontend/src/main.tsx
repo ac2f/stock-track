@@ -12,6 +12,7 @@ import { ConfirmHost } from './components/ConfirmDialog';
 import { installClientErrorReporting } from './lib/clientErrors';
 import { startSync } from './offline/sync';
 import './styles/index.css';
+import { installSpotlight } from './components/motion/pointerEffects';
 
 // Tema ve yazı boyutunu render'dan önce uygula (flash önlemek için).
 applyTheme(resolveInitialTheme());
@@ -27,6 +28,8 @@ const queryClient = new QueryClient({
 
 // Yakalanmamış tarayıcı hataları sunucuya bildirilir (kişisel veri yok).
 installClientErrorReporting();
+// İmleç ışığı (06): masaüstünde kartlarda.
+installSpotlight();
 
 // Çevrimdışı mod: kuyruğu bağlantı gelince gönderir, sağlığı izler.
 startSync(queryClient);

@@ -1,4 +1,4 @@
-import { flipList } from '../../components/motion/flipList';
+import { SortableList } from '../../components/motion/SortableList';
 import { Chevron } from '../../components/motion/SlideIn';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WaNotifyButton } from '../../components/WaNotifyButton';
@@ -12,6 +12,7 @@ import {
   deleteProcessingJob,
   fetchProcessingHistory,
   fetchQueue,
+  reorderQueue,
   setProcessingStatus,
   updateProcessingJob,
   type CompleteOptions,
@@ -900,6 +901,15 @@ export function ProcessingQueuePage() {
   const qc = useQueryClient();
   const { can } = useAuth();
   const canBulk = can('processing', 'write');
+  const canReorder = canBulk;
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => reorderQueue(ids),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['queue'] }),
+    onError: (e) => {
+      toast.error(apiErrorMessage(e, 'Sıra kaydedilemedi.'));
+      qc.invalidateQueries({ queryKey: ['queue'] });
+    },
+  });
   const { mini: miniView, toggle: toggleMini } = useListDensity();
   // Gruplama: makine / müşteri / ürün türü / malzeme / müşteri › ürün türü.
   const [groupBy, setGroupByState] = useState<QueueGroupBy>(loadGroupBy);
@@ -1018,9 +1028,10 @@ export function ProcessingQueuePage() {
     if (ok) bulkComplete.mutate(allJobs.map((j) => ({ id: j.id, plateId: j.plateId })));
   };
 
-  const renderCard = (job: ProcessingJob) => (
+  const renderCard = (job: ProcessingJob, handle?: ReactNode) => (
     <QueueJobCard
       key={job.id}
+      handle={handle}
       job={job}
       pending={mut.isPending}
       mini={miniView}
@@ -1031,19 +1042,21 @@ export function ProcessingQueuePage() {
   );
   // Mini modda işler sıkışık, çizgiyle ayrılmış bir liste olarak; detaylı modda
   // (varsayılan) her iş ayrı kart olarak gösterilir.
-  const renderJobs = (jobs: ProcessingJob[]) =>
-    miniView ? (
-      <div
-        ref={flipList}
-        className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700"
-      >
-        {jobs.map(renderCard)}
-      </div>
-    ) : (
-      <div ref={flipList} className="space-y-1.5">
-        {jobs.map(renderCard)}
-      </div>
-    );
+  // 11 Grubun içinde iş sırası sürükle-bırakla değişir (yazma yetkisi olana); sıra sunucuya kaydedilir.
+  const renderJobs = (jobs: ProcessingJob[]) => (
+    <SortableList
+      items={jobs}
+      getId={jobId}
+      disabled={!canReorder}
+      onReorder={(ids) => reorder.mutate(ids)}
+      className={
+        miniView
+          ? 'divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700'
+          : 'space-y-1.5'
+      }
+      render={(job, handle) => renderCard(job, handle)}
+    />
+  );
 
   const renderGroup = (node: QueueGroupNode) => {
     const total = groupTotal(node.jobs);
@@ -1423,6 +1436,8 @@ function QueueBulkBar({ jobs, onClear }: { jobs: ProcessingJob[]; onClear: () =>
  * NİHAİ fiyat girilebilir; girilirse faturalama o tutar üzerinden yapılır ve işin
  * güncel ücreti olarak görünür. Boş bırakılırsa hesaplanan ücret kullanılır.
  */
+const jobId = (j: ProcessingJob) => j.id;
+
 function QueueJobCard({
   job,
   pending,
@@ -1430,10 +1445,13 @@ function QueueJobCard({
   selected = false,
   onToggle,
   onAction,
+  handle,
 }: {
   job: ProcessingJob;
   pending: boolean;
   mini?: boolean;
+  /** 11 Sürükle-bırak tutamağı (yetkili kullanıcıda). */
+  handle?: ReactNode;
   /** Toplu seçim: yalnız onToggle verilirse (yetkili kullanıcı) kutu görünür. */
   selected?: boolean;
   onToggle?: () => void;
@@ -1497,6 +1515,7 @@ function QueueJobCard({
           selected ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''
         }`}
       >
+        {handle}
         {pick}
         <div className="min-w-0 flex-1 basis-48">
           <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
@@ -1552,6 +1571,7 @@ function QueueJobCard({
   return (
     <div className={`card space-y-3 ${selected ? 'ring-2 ring-blue-400' : ''}`}>
       <div className="flex items-start justify-between gap-3">
+        {handle}
         {pick}
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold">{jobName(job)}</p>
