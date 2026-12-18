@@ -363,6 +363,8 @@ export interface DashboardSummary {
   monthProcessingRevenue: number;
   monthSalesTurnover: number;
   monthSalesMargin: number;
+  /** Malzeme maliyeti bilinmediği için Satış Kârı'na katılmayan satış tutarı. */
+  salesUnknownCostRevenue: number;
   criticalStockCount: number;
 }
 

@@ -26,6 +26,8 @@ interface Kpi {
   format?: (n: number) => string;
   tone: string;
   icon: string;
+  /** Kartın altındaki küçük açıklama. */
+  note?: string;
 }
 interface KpiGroup {
   title: string;
@@ -202,7 +204,16 @@ function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
       cards: [
         { icon: '⚙️', label: `${periodPrefix} İşleme Cirosu`, ...m(kpi.monthProcessingRevenue), tone: 'text-slate-900' },
         { icon: '🧾', label: `${periodPrefix} Satış Cirosu`, ...m(kpi.monthSalesTurnover), tone: 'text-slate-900' },
-        { icon: '💹', label: `${periodPrefix} Satış Kârı`, ...m(kpi.monthSalesMargin), tone: 'text-slate-900' },
+        {
+          icon: '💹',
+          label: `${periodPrefix} Satış Kârı`,
+          ...m(kpi.monthSalesMargin),
+          tone: 'text-slate-900',
+          note:
+            kpi.salesUnknownCostRevenue > 0
+              ? `Maliyeti bilinmeyen ${money.format(kpi.salesUnknownCostRevenue)} satış hariç`
+              : undefined,
+        },
       ],
     },
   ];
@@ -233,8 +244,9 @@ function KpiGroups({ groups }: { groups: KpiGroup[] }) {
                   <p className="min-w-0 pt-0.5 text-xs font-medium leading-snug text-slate-500">{c.label}</p>
                 </div>
                 <p className={`mt-2 text-lg font-bold leading-tight tabular-nums [overflow-wrap:anywhere] sm:text-xl ${c.tone}`}>
-                  {c.num !== undefined && c.format ? <AnimatedNumber value={c.num} format={c.format} /> : c.value}
+                  {c.num !== undefined && c.format ? <AnimatedNumber value={c.num} format={c.format} fromZero /> : c.value}
                 </p>
+                {c.note && <p className="mt-1 text-[11px] leading-snug text-slate-500">{c.note}</p>}
               </div>
             ))}
           </div>

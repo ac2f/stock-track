@@ -142,7 +142,7 @@ export class FinancialReportsService {
       .createQueryBuilder('j')
       .select('COALESCE(SUM(j.base_total_cost), 0)', 'v')
       .where('j.is_billed = true');
-    this.applyDateRange(jobsQb, 'j.processed_at', from, to);
+    this.applyDateRange(jobsQb, '(CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END)', from, to);
     const processing = await jobsQb.getRawOne<{ v: string }>();
 
     const salesQb = this.salesRepo
@@ -206,7 +206,8 @@ export class FinancialReportsService {
     to?: Date,
   ): void {
     if (from) qb.andWhere(`${col} >= :from`, { from });
-    if (to) qb.andWhere(`${col} <= :to`, { to });
+    // `to` hariç üst sınırdır (bitiş gününün ertesi 00:00, bkz. reportPeriod).
+    if (to) qb.andWhere(`${col} < :to`, { to });
   }
 
   private bucketize(

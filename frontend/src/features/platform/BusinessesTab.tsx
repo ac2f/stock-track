@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveBusiness,
@@ -164,6 +164,18 @@ export function BusinessesTab() {
 
 function BusinessCard({ b, limits, onChanged }: { b: BusinessRow; limits: BusinessLimitRow | undefined; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const limitsRef = useRef<HTMLDivElement>(null);
+  const [focusLimits, setFocusLimits] = useState(false);
+  const editLimits = () => {
+    setOpen(true);
+    setFocusLimits(true);
+  };
+  useEffect(() => {
+    if (!open || !focusLimits || !limitsRef.current) return;
+    limitsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    limitsRef.current.querySelector('input')?.focus({ preventScroll: true });
+    setFocusLimits(false);
+  }, [open, focusLimits]);
   const [until, setUntil] = useState(b.subscriptionUntil ?? '');
   const [plan, setPlan] = useState(b.plan);
   const [note, setNote] = useState(b.adminNote ?? '');
@@ -224,7 +236,7 @@ function BusinessCard({ b, limits, onChanged }: { b: BusinessRow; limits: Busine
           </p>
         </div>
       </div>
-      <LimitBadges row={limits} />
+      <LimitBadges row={limits} onEdit={limits ? editLimits : undefined} />
       {b.labels.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {b.labels.map((l) => (
@@ -265,6 +277,11 @@ function BusinessCard({ b, limits, onChanged }: { b: BusinessRow; limits: Busine
         <button className="btn-secondary btn-sm" disabled={busy} onClick={() => patch.mutate({ extendDays: 365 })}>
           +1 yıl
         </button>
+        {limits && (
+          <button className="btn-secondary btn-sm" onClick={editLimits}>
+            📏 Limitler
+          </button>
+        )}
         <button className="btn-ghost btn-sm" onClick={() => setOpen((o) => !o)}>
           {open ? 'Kapat' : 'Ayrıntı / not'}
         </button>
@@ -306,7 +323,11 @@ function BusinessCard({ b, limits, onChanged }: { b: BusinessRow; limits: Busine
             Rehberde göster
           </label>
 
-          {limits && <LimitsPanel row={limits} />}
+          {limits && (
+            <div ref={limitsRef} className="scroll-mt-4">
+              <LimitsPanel row={limits} />
+            </div>
+          )}
 
           {/* Bu işletmenin kullanabileceği hizmetler: yalnız siz açıp kapatırsınız; işletme kendisi açamaz. */}
           <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">

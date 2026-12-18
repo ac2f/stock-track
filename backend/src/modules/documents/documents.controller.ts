@@ -22,6 +22,7 @@ import {
   describePdfError,
 } from './services/document-pdf.service';
 import { DocModel } from './services/document-model';
+import { reportPeriod } from '../reports/report-period';
 import { isDatabaseDown } from '../../common/filters/all-exceptions.filter';
 import { ShopAccess } from '../../common/shop/shop-access.decorator';
 
@@ -199,10 +200,9 @@ export class DocumentsController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ): Promise<StreamableFile> {
-    const buf = await this.exports.profitLossXlsx(
-      from ? new Date(from) : undefined,
-      to ? new Date(to) : undefined,
-    );
+    // `to` günü dahil (Türkiye saati); profitLoss bitişi hariç tutar.
+    const period = reportPeriod(from, to);
+    const buf = await this.exports.profitLossXlsx(from ? period.start : undefined, period.end);
     return this.stream(res, buf, XLSX, 'kar-zarar.xlsx');
   }
 

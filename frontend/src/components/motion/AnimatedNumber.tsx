@@ -4,21 +4,26 @@ import { prefersReducedMotion, tween } from '../../lib/motion';
 /**
  * 03 Sayı sayacı: değer değişince eski değerden yenisine kısa sürede sayarak gelir.
  * Sayım sürerken yeni değer gelirse o anda ekranda görünen sayıdan devam eder (yarıda kesilebilir).
- * İlk gösterimde sayılmaz (sayfa açılışında tutarlar hemen okunur).
+ * İlk gösterimde sayılmaz (sayfa açılışında tutarlar hemen okunur); `fromZero` verilirse
+ * her açılışta 0'dan sayarak gelir (rapor KPI'ları). Hareket azaltma tercihinde sayım yapılmaz.
  */
 export function AnimatedNumber({
   value,
   format,
-  duration = 550,
+  duration,
   className,
+  fromZero = false,
 }: {
   value: number;
   format: (n: number) => string;
   duration?: number;
   className?: string;
+  fromZero?: boolean;
 }) {
-  const [shown, setShown] = useState(value);
-  const shownRef = useRef(value);
+  const initial = fromZero && !prefersReducedMotion() ? 0 : value;
+  const [shown, setShown] = useState(initial);
+  const shownRef = useRef(initial);
+  const ms = duration ?? (fromZero ? 900 : 550);
   const raf = useRef(0);
 
   useEffect(() => {
@@ -32,7 +37,7 @@ export function AnimatedNumber({
     const start = performance.now();
     cancelAnimationFrame(raf.current);
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+      const t = Math.min(1, (now - start) / ms);
       const v = t >= 1 ? value : tween(from, value, t);
       shownRef.current = v;
       setShown(v);
@@ -40,7 +45,7 @@ export function AnimatedNumber({
     };
     raf.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf.current);
-  }, [value, duration]);
+  }, [value, ms]);
 
   return (
     <span className={className}>

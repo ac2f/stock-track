@@ -67,7 +67,7 @@ export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: st
     <div className="st-spotlight rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <p className="text-xs text-slate-500">{label}</p>
       <p className={`text-lg font-bold tabular-nums ${tone}`}>
-        <AnimatedNumber value={value} format={formatMoney} />
+        <AnimatedNumber value={value} format={formatMoney} fromZero />
       </p>
     </div>
   );

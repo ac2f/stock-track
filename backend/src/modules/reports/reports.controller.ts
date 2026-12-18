@@ -9,6 +9,7 @@ import {
 import { DashboardService } from './services/dashboard.service';
 import { FinancialReportsService } from './services/financial-reports.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
+import { reportPeriod } from './report-period';
 import { todayIn } from '../processing/services/recurring-date.util';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
@@ -39,11 +40,7 @@ export class ReportsController {
   @Cached({ group: CacheGroup.SHOP, ttl: 30 })
   @Get('dashboard')
   dashboard(@Query() query: ReportQueryDto) {
-    return this.dashboardService.summary(
-      this.baseCurrency,
-      query.from ? new Date(query.from) : undefined,
-      query.to ? new Date(query.to) : undefined,
-    );
+    return this.dashboardService.summary(this.baseCurrency, query.from, query.to);
   }
 
   @Get('aging')
@@ -61,20 +58,16 @@ export class ReportsController {
   @Get('profit-analysis')
   profitAnalysisReport(@Query() query: ReportQueryDto) {
     // Gün sınırları Türkiye saatine göre (gün başı 00:00 +03:00); `to` günü dahil.
-    const today = todayIn();
-    const fromDay = query.from?.slice(0, 10) ?? `${today.slice(0, 8)}01`;
-    const toDay = query.to?.slice(0, 10) ?? today;
-    const from = new Date(`${fromDay}T00:00:00+03:00`);
-    const to = new Date(new Date(`${toDay}T00:00:00+03:00`).getTime() + 86_400_000);
-    return this.profitAnalysis.analyze(from, to);
+    const { start } = reportPeriod(query.from);
+    const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
+    return this.profitAnalysis.analyze(start, end);
   }
 
   @Get('profit-loss')
   profitLoss(@Query() query: ReportQueryDto) {
-    return this.financialReports.profitLoss(
-      query.from ? new Date(query.from) : undefined,
-      query.to ? new Date(query.to) : undefined,
-    );
+    // `to` günü dahil (Türkiye saati); servis bitişi hariç tutar.
+    const p = reportPeriod(query.from, query.to);
+    return this.financialReports.profitLoss(query.from ? p.start : undefined, p.end);
   }
 
   @Get('top-debtors')

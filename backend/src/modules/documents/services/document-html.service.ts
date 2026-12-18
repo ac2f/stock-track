@@ -16,6 +16,7 @@ import { QueryExpenseDto } from '../../expenses/dto/expense.dto';
 import { SettingsService } from '../../settings/settings.service';
 import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
 import { hasVat, vatFootRows } from './vat-rows';
+import { reportPeriod } from '../../reports/report-period';
 
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
@@ -301,8 +302,10 @@ export class DocumentHtmlService {
   // ── Mali rapor (kâr/zarar + yaşlandırma) ────────────────────────────
   async financialReportHtml(from?: string, to?: string): Promise<string> {
     const business = await this.settings.getBusinessWithLogo();
-    const fromDate = from ? new Date(from) : undefined;
-    const toDate = to ? new Date(to) : undefined;
+    // `to` günü dahil (Türkiye saati); profitLoss bitişi hariç tutar.
+    const period = reportPeriod(from, to);
+    const fromDate = from ? period.start : undefined;
+    const toDate = period.end;
     const pl = await this.financialReports.profitLoss(fromDate, toDate);
     const aging = await this.financialReports.aging(undefined, toDate);
     const cur = business.defaultCurrency;

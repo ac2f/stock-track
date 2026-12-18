@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchBusinessSessions,
+  fetchPlans,
   LIMIT_KEYS,
   LIMIT_LABELS,
   revokeAllBusinessSessions,
@@ -19,18 +20,34 @@ import { SessionList } from './SessionList';
 const KEYS: LimitKey[] = LIMIT_KEYS;
 
 /** İşletme kartındaki kısa özet: "Çalışan 1/1 · Cihaz 2/2 · Şube 0/1" ve limit aşımı uyarısı. */
-export function LimitBadges({ row }: { row: BusinessLimitRow | undefined }) {
+export function LimitBadges({ row, onEdit }: { row: BusinessLimitRow | undefined; onEdit?: () => void }) {
   if (!row) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay'] as LimitKey[]).map((k) => (
-        <span
-          key={k}
-          className={`badge ${row.over.includes(k) ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}
-        >
-          {LIMIT_LABELS[k]} {usageText(row.usage[k], row.limits[k])}
-        </span>
-      ))}
+      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay'] as LimitKey[]).map((k) => {
+        const custom = row.override[k] !== undefined;
+        const tone = row.over.includes(k)
+          ? 'bg-red-100 text-red-800'
+          : custom
+            ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200'
+            : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+        const text = (
+          <>
+            {LIMIT_LABELS[k]} {usageText(row.usage[k], row.limits[k])}
+            {custom && ' · özel'}
+          </>
+        );
+        const title = custom ? 'Bu işletmeye özel limit (paketin değeri yerine geçer)' : 'Paketten gelen limit';
+        return onEdit ? (
+          <button key={k} type="button" className={`badge ${tone} hover:ring-1 hover:ring-blue-400`} title={`${title} — düzenlemek için tıklayın`} onClick={onEdit}>
+            {text}
+          </button>
+        ) : (
+          <span key={k} className={`badge ${tone}`} title={title}>
+            {text}
+          </span>
+        );
+      })}
       {row.over.length > 0 && (
         <span className="badge bg-red-600 text-white" title="Mevcut kullanım limiti aşıyor; yalnız yeni ekleme engellenir, var olan kayıtlar silinmez.">
           ⚠ limit aşımı
@@ -50,6 +67,12 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
       ) as Record<LimitKey, string>,
   );
   const sessions = useQuery({ queryKey: ['platform', 'sessions', row.shopId], queryFn: () => fetchBusinessSessions(row.shopId) });
+  const plans = useQuery({ queryKey: ['platform', 'plans'], queryFn: fetchPlans });
+  const planLimits = plans.data?.find((p) => p.key === row.plan)?.limits;
+  const planText = (k: LimitKey) => {
+    const v = planLimits?.[k];
+    return v === undefined ? 'paketten' : v === null ? 'paketten: ∞' : `paketten: ${v}`;
+  };
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['platform', 'limits'] });
     void qc.invalidateQueries({ queryKey: ['platform', 'sessions', row.shopId] });
@@ -89,20 +112,22 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
 
   return (
     <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-      <legend className="px-1 text-sm font-semibold">Limitler ve cihazlar</legend>
+      <legend className="px-1 text-sm font-semibold">Bu işletmeye özel limitler ve cihazlar</legend>
       <p className="text-xs text-slate-500">
-        Paket: <b>{row.planName ?? row.plan}</b>. Kutuyu boş bırakırsanız paketin değeri geçer; <b>∞</b> sınırsız demektir. Kullanım limitin
-        üstündeyse var olan kayıtlar silinmez, yalnız yeni ekleme engellenir.
+        Paket: <b>{row.planName ?? row.plan}</b>. Buraya yazdığınız sayı yalnız bu işletmeye uygulanır ve paketin değerinin yerine geçer;
+        paket değişse de korunur. Kutuyu boş bırakırsanız paketin değeri geçer; <b>∞</b> sınırsız demektir. Kullanım limitin üstündeyse var
+        olan kayıtlar silinmez, yalnız yeni ekleme engellenir.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {KEYS.map((k) => (
           <label key={k} className="block">
             <span className="label">
               {LIMIT_LABELS[k]} (şu an {usageText(row.usage[k], row.limits[k])})
+              {draft[k].trim() !== '' && <span className="ml-1 text-blue-600 dark:text-blue-300">· özel</span>}
             </span>
             <input
               className="input"
-              placeholder="paketten"
+              placeholder={planText(k)}
               value={draft[k]}
               onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
               inputMode="numeric"
@@ -114,6 +139,16 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
       <button className="btn-primary btn-sm" disabled={save.isPending} onClick={() => save.mutate()}>
         {save.isPending && <Spinner />} Limitleri kaydet
       </button>
+      {Object.keys(row.override).length > 0 && (
+        <button
+          type="button"
+          className="btn-ghost btn-sm ml-2"
+          disabled={save.isPending}
+          onClick={() => setDraft(Object.fromEntries(KEYS.map((k) => [k, ''])) as Record<LimitKey, string>)}
+        >
+          Kutuları boşalt (kaydedince pakete döner)
+        </button>
+      )}
 
       <div>
         <div className="mb-1 flex items-center justify-between">

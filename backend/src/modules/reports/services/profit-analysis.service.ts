@@ -69,7 +69,7 @@ class Acc {
 
 /**
  * Kâr analizi: dönemdeki satışların malzeme maliyeti (satın almalardan) düşülmüş
- * brüt kârı + tamamlanan işlerin geliri, eksi giderler. Müşteriye ve ürün türüne göre.
+ * brüt kârı + cariye borç yazılan işlerin geliri (borç yazıldığı tarihe göre), eksi giderler. Müşteriye ve ürün türüne göre.
  * Konsinye satışta maliyet sahibine ödenen paydır.
  */
 @Injectable()
@@ -141,8 +141,9 @@ export class ProfitAnalysisService {
          LEFT JOIN material_categories cat ON cat.id = t.category_id
          LEFT JOIN service_types st ON st.id = j.service_type_id
          LEFT JOIN service_groups g ON g.id = st.group_id
-        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.status = 'completed'
-          AND j.completed_at >= $2 AND j.completed_at < $3`,
+        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.is_billed = true
+          AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= $2
+          AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END < $3`,
       [shopId, from, to],
     );
     let processingRevenue = 0;
