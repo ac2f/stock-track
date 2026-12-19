@@ -83,3 +83,52 @@ export function deriveTemplateName(t: TemplateNameSource): string {
   ].filter(Boolean);
   return parts.join(' ') || 'Ürün türü';
 }
+
+/** Kalemde kullanılan ebat (mm); tabaka (m²) dışındaki birimlerde ebat ada girmez. */
+export interface UsedSize {
+  widthMm?: Num;
+  heightMm?: Num;
+  /** Kalemin fiyatlama birimi; boşsa malzemenin ölçüm tipi. 'area' dışında ebat yazılmaz. */
+  unit?: string | null;
+}
+
+const positive = (v: Num): number | null => {
+  const n = Number(v);
+  return v == null || v === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+};
+
+/**
+ * Kalemdeki malzemenin adı, KULLANILAN ebatla: 150×300 tabakanın 150×120'si kullanıldıysa ad
+ * "… 3.00x150.00x120.00" olur (stoktaki tabakanın ebadı değil). Teklif, satış, işleme, belge ve cari
+ * ekstresi aynı adı kullanır. Basit katalog kipinde tür adı + ebat ("Pleksi 150×120 mm").
+ */
+export function usedPlateName(
+  plate: PlateNameSource & { measurementType?: string | null },
+  used: UsedSize,
+  simple = false,
+): string {
+  const unit = used.unit ?? plate.measurementType ?? null;
+  const w = positive(used.widthMm);
+  const h = positive(used.heightMm);
+  const type = plate.template?.category?.name?.trim();
+  if (unit !== 'area' || w == null || h == null) {
+    return simple && type ? type : derivePlateName(plate);
+  }
+  if (simple && type) return `${type} ${plain(w)}×${plain(h)} mm`;
+  return derivePlateName(plate, { widthMm: w, heightMm: h });
+}
+
+/**
+ * Stoksuz kalemin ürün türünden adı (saklanmaz, her okunuşta türden üretilir): türün adı, varsayılan
+ * ebat yerine kalemin ebadıyla ("Pleksi Akpolimer Beyaz 3 mm 1500×1200").
+ */
+export function usedTemplateName(t: TemplateNameSource & { name?: string | null }, used: UsedSize): string {
+  const w = positive(used.widthMm);
+  const h = positive(used.heightMm);
+  const area = (used.unit ?? 'area') === 'area';
+  if (!t.category && t.name) {
+    // İlişkiler yüklenmemişse saklı ad + ebat.
+    return area && w != null && h != null ? `${t.name} (${plain(w)}×${plain(h)} mm)` : t.name;
+  }
+  return deriveTemplateName({ ...t, defaultSize: area && w != null && h != null ? { widthMm: w, heightMm: h } : t.defaultSize });
+}

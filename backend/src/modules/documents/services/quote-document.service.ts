@@ -12,6 +12,8 @@ import { Quote } from '../../quotes/entities/quote.entity';
 import { vatBreakdownOf } from '../../../common/money/vat-doc';
 import { hasVat, vatFootRows } from './vat-rows';
 import { QUOTE_DISCLAIMER } from './document-model';
+import { lineMaterialName } from '../../materials/line-name';
+import { sheetSvg } from './sheet-svg';
 
 const STATUS_LABELS: Record<QuoteStatus, string> = {
   [QuoteStatus.DRAFT]: 'Taslak',
@@ -21,6 +23,9 @@ const STATUS_LABELS: Record<QuoteStatus, string> = {
   [QuoteStatus.EXPIRED]: 'Süresi doldu',
   [QuoteStatus.CONVERTED]: 'Dönüştürüldü',
 };
+
+/** Ölçü (mm): 1500 → "1.500", 1220,5 → "1.220,5". */
+const mm = (v: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(v);
 
 const UNIT_LABELS: Record<MeasurementType, string> = {
   [MeasurementType.AREA]: 'm²',
@@ -123,7 +128,7 @@ export class QuoteDocumentService {
       return [
         i + 1,
         KIND_CSV[it.lineKind] ?? it.lineKind,
-        it.plate?.name ?? it.itemName ?? '',
+        lineMaterialName(it, ''),
         UNIT_LABELS[m.unit],
         m.value,
         Number(it.unitPrice),
@@ -167,10 +172,18 @@ export class QuoteDocumentService {
     const kind = KIND_LABELS[it.lineKind] ?? it.lineKind;
     const m = this.measure(it);
     const desc = it.description ? ` — ${esc(it.description)}` : '';
+    // Tabaka (m²) kaleminde stoktaki tabakadan kullanılan kısmın çizimi (işe dönüşmüşse kesim öncesi ölçü).
+    const sheetW = Number(it.sheetWidthMm ?? it.plate?.widthMm) || 0;
+    const sheetH = Number(it.sheetHeightMm ?? it.plate?.heightMm) || 0;
+    const svg =
+      it.plate && it.billingUnit === MeasurementType.AREA
+        ? sheetSvg(sheetW, sheetH, Number(it.widthMm ?? sheetW), Number(it.heightMm ?? sheetH), Number(it.quantity) || 1)
+        : '';
+    const drawing = svg ? `<div class="sheet-wrap">${svg}<span class="muted"> ${mm(sheetW)}×${mm(sheetH)} mm tabakadan</span></div>` : '';
     return [
       '<tr>',
       `<td>${index}</td>`,
-      `<td><strong>${esc(it.plate?.name ?? it.itemName ?? '—')}</strong> <span class="muted">(${kind})</span>${desc}</td>`,
+      `<td><strong>${esc(lineMaterialName(it, '—'))}</strong> <span class="muted">(${kind})</span>${desc}${drawing}</td>`,
       `<td>${UNIT_LABELS[m.unit]}</td>`,
       `<td class="num">${this.money.format(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
       `<td class="num">${this.money.format(Number(it.unitPrice))}</td>`,

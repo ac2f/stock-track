@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { lineMaterialName } from '../../materials/line-name';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import {
   OwnerSettlementType,
@@ -112,4 +113,9 @@ export class SaleItem extends ShopScopedEntity {
 
   @Column({ name: 'vat_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
   vatAmount?: number | null;
+
+  /** API çıktısı: kalemin görünen malzeme adı (kullanılan ebatla / türden) `displayName` olarak eklenir. */
+  toJSON(): Record<string, unknown> {
+    return { ...(this as unknown as Record<string, unknown>), displayName: lineMaterialName(this, '') || null };
+  }
 }

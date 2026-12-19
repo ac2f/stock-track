@@ -1,3 +1,4 @@
+import { UsedSize } from "../../materials/plate-name.util";
 import {
   BadRequestException,
   Injectable,
@@ -255,6 +256,7 @@ export class ProcessingService {
           billingUnit,
           dto.note,
           saved.title,
+          saved,
         ),
         occurredAt: saved.processedAt,
       });
@@ -429,6 +431,7 @@ export class ProcessingService {
               job.billingUnit,
               job.note,
               job.title,
+              job,
             ),
             occurredAt: completionDate,
           });
@@ -979,15 +982,20 @@ export class ProcessingService {
     plate: {
       name?: string;
       template?: { category?: { name?: string } };
+      usedName?: (used: UsedSize) => string;
     } | null,
     quantityValue: number,
     billingUnit: MeasurementType,
     note?: string | null,
     title?: string | null,
+    used?: { widthMm?: number | string | null; heightMm?: number | string | null } | null,
   ): string {
     const type = plate?.template?.category?.name;
     const head = title && !plate ? "Hizmet: " : type ? `İşleme (${type}): ` : "İşleme: ";
-    const name = title && !plate ? title : plate?.name ?? "Malzeme";
+    // Malzeme adı işlenen (kullanılan) ebatla: 150×300 tabakanın 150×120'si işlendiyse 150×120.
+    const sized =
+      plate?.usedName && used ? plate.usedName({ widthMm: used.widthMm, heightMm: used.heightMm, unit: billingUnit }) : null;
+    const name = title && !plate ? title : sized ?? plate?.name ?? "Malzeme";
     const fmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
     const noteStr = note?.trim() ? ` — ${note.trim()}` : "";
     // Süreyle işte saat yerine dakika okunur: "30 dk".

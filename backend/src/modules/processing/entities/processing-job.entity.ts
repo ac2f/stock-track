@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { lineMaterialName } from '../../materials/line-name';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
@@ -230,4 +231,9 @@ export class ProcessingJob extends ShopScopedEntity {
 
   @Column({ type: 'text', nullable: true })
   note?: string;
+
+  /** API çıktısı: işlenen malzemenin adı, işlenen ebatla (`displayName`; malzemesiz hizmet işinde boş). */
+  toJSON(): Record<string, unknown> {
+    return { ...(this as unknown as Record<string, unknown>), displayName: this.plate ? lineMaterialName(this) : null };
+  }
 }

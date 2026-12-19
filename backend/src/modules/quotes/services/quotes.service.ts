@@ -56,6 +56,7 @@ import { foldedWords, sqlFold } from '../../../common/utils/search.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
+import { lineMaterialName } from '../../materials/line-name';
 
 export interface QuoteConversionResult {
   quote: Quote;
@@ -538,7 +539,7 @@ export class QuotesService {
           items: saleLines.map((l) => ({
             plateId: l.plateId ?? undefined,
             // Serbest (stoksuz) kalem: ad + fiyatlama birimi taşınır.
-            itemName: l.plateId ? undefined : l.itemName ?? undefined,
+            itemName: l.plateId ? undefined : lineMaterialName(l),
             // Kalemde seçilen fiyatlandırma türü (tabaka adetle de satılabilir).
             billingUnit:
               l.billingUnit && MATERIAL_MEASUREMENT_TYPES.includes(l.billingUnit)
@@ -829,6 +830,8 @@ export class QuotesService {
           itemName: itemDto.plateId
             ? null
             : itemDto.itemName?.trim() || 'Malzeme',
+          // Ad türden üretilir (saklı ad yalnız yedek); serbest ad yazıldıysa false.
+          nameAuto: !itemDto.plateId && !pending && !!itemDto.templateId && !!itemDto.nameAuto,
           description: itemDto.description,
           quantity: itemDto.quantity,
           unitPrice: itemDto.unitPrice,

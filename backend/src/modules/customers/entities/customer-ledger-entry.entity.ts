@@ -46,6 +46,13 @@ export class CustomerLedgerEntry extends ShopScopedEntity {
   @Column({ nullable: true })
   description?: string;
 
+  /**
+   * Açıklama sonradan (malzeme adı kullanılan ebatla) yeniden yazıldıysa ilk hali; bilgi kaybı olmasın
+   * diye bir kez yazılır, değişmez. Boş: açıklama hiç değişmedi.
+   */
+  @Column({ name: 'original_description', type: 'text', nullable: true, select: false })
+  originalDescription?: string | null;
+
   @Column({ name: 'occurred_at', type: 'timestamptz' })
   occurredAt: Date;
 }

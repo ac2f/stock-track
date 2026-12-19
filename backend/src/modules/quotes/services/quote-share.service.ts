@@ -19,6 +19,7 @@ import { Quote } from '../entities/quote.entity';
 import { QuoteTemplate } from '../entities/quote-template.entity';
 import { SaveQuoteTemplateDto } from '../dto/quote-share.dto';
 import { QuotesService } from './quotes.service';
+import { lineMaterialName } from '../../materials/line-name';
 
 export type PublicDecision = 'accepted' | 'rejected' | 'revision';
 
@@ -149,13 +150,16 @@ export class QuoteShareService {
       items: [...full.items]
         .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
         .map((i) => ({
-          name: i.itemName ?? i.plate?.name ?? 'Kalem',
+          name: lineMaterialName(i, 'Kalem'),
           description: i.description ?? null,
           kind: i.lineKind,
           quantity: num(i.quantity),
           unit: i.billingUnit ?? null,
           widthMm: i.widthMm != null ? num(i.widthMm) : null,
           heightMm: i.heightMm != null ? num(i.heightMm) : null,
+          // Tabaka çizimi için stoktaki tabakanın ebadı (işe dönüşmüşse kesimden önceki ölçü).
+          sheetWidthMm: i.plate && i.billingUnit === 'area' ? num(i.sheetWidthMm ?? i.plate.widthMm) || null : null,
+          sheetHeightMm: i.plate && i.billingUnit === 'area' ? num(i.sheetHeightMm ?? i.plate.heightMm) || null : null,
           unitPrice: num(i.unitPrice),
           lineTotal: num(i.lineTotal),
         })),
@@ -304,7 +308,7 @@ export class QuoteShareService {
     // Yalnız formun kalem alanları saklanır (iç kimlik/tarih/stok bilgisi şablona girmez).
     const KEEP = [
       'lineKind', 'plateId', 'itemName', 'description', 'quantity', 'unitPrice', 'billingUnit', 'widthMm', 'heightMm',
-      'lengthMeters', 'durationMinutes', 'serviceTypeId', 'serviceTierId', 'measureValue', 'templateId', 'minimumMode',
+      'lengthMeters', 'durationMinutes', 'serviceTypeId', 'serviceTierId', 'measureValue', 'templateId', 'nameAuto', 'minimumMode',
       'consumeWhole', 'vatRate', 'withholdingTenths',
     ];
     const items = dto.items.map((it) => Object.fromEntries(Object.entries(it).filter(([k, v]) => KEEP.includes(k) && v != null)));

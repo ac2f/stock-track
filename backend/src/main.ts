@@ -27,6 +27,7 @@ import { migrateToShops } from './modules/shops/shop-migration';
 import { splitAreaLots } from './modules/materials/area-lots-migration';
 import { backfillStockOpening } from './modules/stock/stock-opening-migration';
 import { normalizeCatalogNames } from './modules/materials/catalog-names-migration';
+import { migrateUsedSizeNames } from './modules/materials/used-size-names-migration';
 import { loadCatalogModes } from './modules/shops/catalog-mode-loader';
 import { backfillCustomerPhones } from './modules/customers/customer-phone-backfill';
 import { backfillShopProfiles } from './modules/shops/shop-profile-backfill';
@@ -110,6 +111,10 @@ async function bootstrap(): Promise<void> {
   // İşletmelerin katalog kipi (basit/ayrıntılı) belleğe alınır: ad üreten kod veritabanına gidemez.
   await loadCatalogModes(dataSource).catch((err) =>
     console.error('Katalog kipleri yüklenemedi:', (err as Error).message),
+  );
+  // Eski kayıtlar: stoksuz kalem adları türden, cari açıklamalarında kullanılan ebat (bir kez; kayıpsız).
+  await migrateUsedSizeNames(dataSource).catch((err) =>
+    console.error('Ebatlı ad geçişi yapılamadı:', (err as Error).message),
   );
   // Değişiklik günlüğü tetikleyicileri (her iki rolde).
   await installSyncCapture(dataSource, (m) => console.log(m));

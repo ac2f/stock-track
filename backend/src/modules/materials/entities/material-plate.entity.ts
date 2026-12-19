@@ -11,7 +11,7 @@ import {
   MeasurementType,
   UnitOfMeasure,
 } from '../../../common/enums/measurement-type.enum';
-import { derivePlateName } from '../plate-name.util';
+import { derivePlateName, usedPlateName, UsedSize } from '../plate-name.util';
 import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 import { MaterialTemplate } from './material-template.entity';
 import { SupplierMaterialPrice } from './supplier-material-price.entity';
@@ -56,6 +56,11 @@ export class MaterialPlate extends ShopScopedEntity {
     const type = this.template?.category?.name?.trim();
     if (type && isSimpleCatalog()) return type;
     return derivePlateName(this);
+  }
+
+  /** Kalemde kullanılan ebatla ad (150×300 tabakadan 150×120 → ad 150×120); bkz. usedPlateName. */
+  usedName(used: UsedSize): string {
+    return usedPlateName(this, used, isSimpleCatalog());
   }
 
   /** API çıktısı: görünen `name` döner; eski sütun (`customName`) sızmaz. */

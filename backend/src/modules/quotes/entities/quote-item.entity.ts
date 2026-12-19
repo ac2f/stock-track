@@ -7,7 +7,9 @@ import {
 } from '../../../common/enums/sale-source.enum';
 import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
+import { MaterialTemplate } from '../../materials/entities/material-template.entity';
 import { Quote } from './quote.entity';
+import { lineMaterialName } from '../../materials/line-name';
 
 /**
  * Teklif kalemi. `lineKind` türe göre alanları belirler:
@@ -187,6 +189,21 @@ export class QuoteItem extends ShopScopedEntity {
   @Column({ name: 'template_id', type: 'uuid', nullable: true })
   templateId?: string | null;
 
+  /**
+   * Stoksuz kalemin ürün türü (adı her okunuşta türden + kalemin ebadından üretilir). Yabancı anahtar
+   * kurulmaz: tür silinse de kalem durur (o zaman saklı `itemName` görünür).
+   */
+  @ManyToOne(() => MaterialTemplate, { eager: true, nullable: true, createForeignKeyConstraints: false })
+  @JoinColumn({ name: 'template_id' })
+  template?: MaterialTemplate | null;
+
+  /**
+   * true: ad ürün türünden üretilir (kategori seçilmiş, ad elle değiştirilmemiş); `itemName` yalnız tür
+   * bulunamazsa görünen yedektir. false/boş: `itemName` kullanıcının yazdığı serbest addır.
+   */
+  @Column({ name: 'name_auto', type: 'boolean', default: false })
+  nameAuto: boolean;
+
   // ── SERVICE kalemi (hizmet kataloğu) ──
   @Column({ name: 'service_type_id', type: 'uuid', nullable: true })
   serviceTypeId?: string | null;
@@ -238,4 +255,9 @@ export class QuoteItem extends ShopScopedEntity {
 
   @Column({ name: 'vat_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
   vatAmount?: number | null;
+
+  /** API çıktısı: kalemin görünen malzeme adı (kullanılan ebatla / türden) `displayName` olarak eklenir. */
+  toJSON(): Record<string, unknown> {
+    return { ...(this as unknown as Record<string, unknown>), displayName: lineMaterialName(this, '') || null };
+  }
 }

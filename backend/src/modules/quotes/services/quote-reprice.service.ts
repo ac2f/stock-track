@@ -25,6 +25,7 @@ import { AuditService } from '../../audit/audit.service';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { QuotesService } from './quotes.service';
+import { lineMaterialName } from '../../materials/line-name';
 
 export interface RepriceLineInput {
   itemId: string;
@@ -261,7 +262,7 @@ export class QuoteRepriceService {
       const oldBase = num(job.baseTotalCost);
       jobPlans.push({
         id: job.id,
-        title: job.title ?? it.itemName ?? it.plate?.name ?? 'İş',
+        title: job.title ?? lineMaterialName(it, 'İş'),
         status: job.status,
         billed: job.isBilled,
         oldTotal,
@@ -325,7 +326,7 @@ export class QuoteRepriceService {
       applied: apply && changedAny,
       items: items.map((i) => ({
         id: i.id,
-        name: i.itemName ?? i.plate?.name ?? 'Kalem',
+        name: lineMaterialName(i, 'Kalem'),
         oldUnitPrice: oldPrice.get(i.id)!,
         newUnitPrice: prices.get(i.id) ?? oldPrice.get(i.id)!,
         oldLineTotal: oldLine.get(i.id)!,

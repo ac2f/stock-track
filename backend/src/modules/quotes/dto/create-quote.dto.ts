@@ -53,6 +53,14 @@ export class QuoteItemDto {
   @IsString()
   itemName?: string;
 
+  /**
+   * Stoksuz kalemde ad ürün türünden üretilsin (kategori seçildi, ad elle değiştirilmedi): ad saklanmaz,
+   * her okunuşta türden + ebattan üretilir (`itemName` yalnız yedek).
+   */
+  @IsOptional()
+  @IsBoolean()
+  nameAuto?: boolean;
+
   @IsOptional()
   @IsString()
   description?: string;

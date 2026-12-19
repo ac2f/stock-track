@@ -17,6 +17,7 @@ import { SettingsService } from '../../settings/settings.service';
 import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
 import { hasVat, vatFootRows } from './vat-rows';
 import { reportPeriod } from '../../reports/report-period';
+import { lineMaterialName } from '../../materials/line-name';
 
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
@@ -66,7 +67,7 @@ export class DocumentHtmlService {
     const sale = await this.salesService.findOne(saleId);
     const showDocNo = this.access ? await this.access.advancedFinanceOf(ShopContext.requireShopId()) : true;
     const rows = (sale.items ?? []).map((it) => [
-      it.plate?.name ?? it.itemName ?? it.plateId?.slice(0, 8) ?? '—',
+      it.plate || it.itemName ? lineMaterialName(it) : it.plateId?.slice(0, 8) ?? '—',
       this.num(it.quantity),
       `${this.money.format(Number(it.unitPrice))}`,
       `${this.money.format(Number(it.lineTotal))}`,
@@ -149,7 +150,7 @@ export class DocumentHtmlService {
           headers: ['Malzeme', 'Ölçü', 'Birim Fiyat', 'İşçilik'],
           rows: [
             [
-              job.plate?.name ?? job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
+              job.plate ? lineMaterialName(job) : job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
               `${this.num(job.quantityValue)} ${unit}`,
               `${this.money.format(Number(job.ratePerUnit))}/${unit}`,
               `${this.money.format(Number(job.laborCost))}`,

@@ -45,7 +45,9 @@
         padding: 8px 14px; font-size: 13px; cursor: pointer;
       }
       @media print { .print-btn { display: none; } body { padding: 0; } }
-    </style>
+          .sheet-wrap { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; }
+      .sheet-wrap svg { flex-shrink: 0; }
+</style>
   </head>
   <body>
     <button class="print-btn" onclick="window.print()">Yazdır / PDF</button>

@@ -41,6 +41,7 @@ import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
 import { DOC_KINDS } from '../fiscal/doc-number';
 import { assertCreditLimit } from '../fiscal/credit-limit';
 import { linkMovements } from '../stock/stock-ledger';
+import { lineMaterialName } from '../materials/line-name';
 
 export interface SaleResult {
   sale: Sale;
@@ -771,7 +772,10 @@ export class SalesService {
       // Piyasadan ucuza satıldıysa oranı kaleme iliştir.
       const discount = item.plateId ? discountByPlate?.get(item.plateId) : null;
       const saving = discount ? ` · piyasadan %${discount} uygun` : '';
-      const baseName = plate?.name ?? (item.itemName?.trim() || 'Malzeme');
+      // Ad KULLANILAN ebatla (150×300 tabakanın 150×120'si satıldıysa 150×120).
+      const baseName = plate
+        ? lineMaterialName({ plate, widthMm: item.widthMm ?? plate.widthMm, heightMm: item.heightMm ?? plate.heightMm, billingUnit: item.billingUnit })
+        : item.itemName?.trim() || 'Malzeme';
       // Malzeme TÜRÜ (Pleksi/Kompozit…) ekstrede görünsün.
       const type = plate?.template?.category?.name?.trim();
       // (Kalemin adı zaten türle başlar; basit katalog kipinde adın kendisi türdür: iki kez yazılmaz.)
