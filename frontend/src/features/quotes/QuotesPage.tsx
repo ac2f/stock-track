@@ -47,7 +47,8 @@ import {
 } from '../../api/materials.api';
 import { downloadFile, openPdf } from '../../api/documents.api';
 import { fetchQueuePlateIds } from '../../api/processing.api';
-import { isPartialSheet, platePickSublabel, plateRemainingLabel, stripNamePlaceholders } from '../../lib/plateLabel';
+import { isPartialSheet, platePickSublabel, plateRemainingLabel, stripNamePlaceholders, usedPlateName, usedTemplateName } from '../../lib/plateLabel';
+import { SheetDiagram } from '../../components/SheetDiagram';
 import { groupPlates, plateCategory } from '../../lib/plateGrouping';
 import { SearchSelect } from '../../components/SearchSelect';
 import { minimumSkipped, quoteLinePreview, UNIT_LABEL, type Minimums } from '../../lib/quoteCalc';
@@ -127,8 +128,16 @@ function todayStr(): string {
   return todayIso();
 }
 
-/** Stoksuz kalemin fişte görünen adı: ürün türü adı + (varsa) özel ebat. */
-function adhocDisplayName(it: Pick<FormItem, 'itemName' | 'adhocTemplateId' | 'widthMm' | 'heightMm' | 'billingUnit'>): string {
+/**
+ * Stoksuz kalemin fişte görünen adı. Ürün türü seçili ve ad elle değiştirilmemişse (nameAuto) ad türden
+ * üretilir (türün varsayılan ebadı yerine kalemin ebadı); değilse yazılan serbest ad + (varsa) özel ebat.
+ */
+function adhocDisplayName(
+  it: Pick<FormItem, 'itemName' | 'adhocTemplateId' | 'widthMm' | 'heightMm' | 'billingUnit' | 'nameAuto'>,
+  template?: { name: string; defaultSize?: { widthMm: number; heightMm: number } | null },
+): string {
+  const area = (it.billingUnit ?? 'area') === 'area';
+  if (it.nameAuto && template) return usedTemplateName(template, area ? it.widthMm : null, area ? it.heightMm : null);
   const base = it.itemName?.trim() || 'Malzeme';
   const dims =
     it.adhocTemplateId && (it.billingUnit ?? 'area') === 'area' && it.widthMm && it.heightMm
@@ -1737,6 +1746,7 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     // Serbest (stoksuz) kalem: plakasız, tarifsiz kaydedilmiş satış kalemi; ürün türü saklıysa geri gelir.
     adhoc: it.lineKind === 'sale' && !it.plateId && !nm,
     adhocTemplateId: it.templateId ?? undefined,
+    nameAuto: it.nameAuto ?? undefined,
     // Hizmet kalemi
     serviceTypeId: it.serviceTypeId ?? undefined,
     serviceTierId: it.serviceTierId ?? undefined,
@@ -1980,12 +1990,24 @@ function NewQuoteForm({
           : { lineKind, plateId: '', quantity: 1, unitPrice: 0, billingUnit: 'area' },
     ]);
 
-  // Aynı malzemeyi işleme kalemi olarak ekler (satış kalemindeki soruya "Evet" yanıtı).
-  const addProcessingForPlate = (plateId: string) =>
+  // Aynı malzemeyi işleme kalemi olarak ekler (satış kalemindeki soruya "Evet" yanıtı). İşlenen malzeme
+  // satış kaleminin ebadındadır: 150×300 tabakadan 150×120 satıldıysa işleme de 150×120 (adediyle).
+  const addProcessingForPlate = (plateId: string, from?: FormItem) => {
+    const area = !from || (from.billingUnit ?? 'area') === 'area';
     setItems((it) => [
       ...it,
-      { lineKind: 'processing', plateId, quantity: 1, unitPrice: 0, billingUnit: 'area' },
+      {
+        lineKind: 'processing',
+        plateId,
+        quantity: area && from ? Number(from.quantity) || 1 : 1,
+        unitPrice: 0,
+        billingUnit: 'area',
+        widthMm: area ? from?.widthMm : undefined,
+        heightMm: area ? from?.heightMm : undefined,
+        itemDate: from?.itemDate,
+      },
     ]);
+  };
 
   // "Yeni malzemeli işleme": stokta olmayan / müşterinin getirdiği malzeme için
   // boş bir işleme kalemi ekler ve malzeme panelini açar.
@@ -2030,6 +2052,8 @@ function NewQuoteForm({
     patch(i, {
       adhocTemplateId: templateId,
       itemName: stripNamePlaceholders(t.name) || t.name,
+      // Ad türden üretilir (kaydedilmez); ad kutusu elle değiştirilirse serbest ad olur.
+      nameAuto: true,
       billingUnit: unit,
       quantity: 1,
       linkedProcessing: false,
@@ -2315,7 +2339,8 @@ function NewQuoteForm({
       if (adhoc) {
         return {
           ...base,
-          itemName: adhocDisplayName(it),
+          nameAuto: !!_tpl && !!it.nameAuto,
+          itemName: adhocDisplayName(it, allTemplates?.find((t) => t.id === _tpl)),
           stockSource: undefined,
         };
       }
@@ -2866,7 +2891,11 @@ function NewQuoteForm({
                     : 'italic text-slate-400'
                 }`}
               >
-                {plate?.name ?? (item.itemName || item.material?.label || 'Malzeme seçilmedi')}
+                {plate
+                  ? usedPlateName(plate, item.widthMm, item.heightMm, item.billingUnit ?? plate.measurementType)
+                  : item.adhoc && item.adhocTemplateId
+                    ? adhocDisplayName(item, allTemplates?.find((t) => t.id === item.adhocTemplateId))
+                    : item.itemName || item.material?.label || 'Malzeme seçilmedi'}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1">
@@ -3076,7 +3105,7 @@ function NewQuoteForm({
                   className="input"
                   placeholder="Örn. 3mm Pleksi levha"
                   value={item.itemName ?? ''}
-                  onChange={(e) => patch(i, { itemName: e.target.value })}
+                  onChange={(e) => patch(i, { itemName: e.target.value, nameAuto: false })}
                 />
               </Field>
               <Field
@@ -3130,7 +3159,14 @@ function NewQuoteForm({
           {item.adhoc && item.adhocTemplateId && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs dark:bg-slate-800/50">
               <span className="min-w-0 flex-1 basis-48 text-slate-500">
-                Satırda görünen ad: <b className="text-slate-700 dark:text-slate-200">{adhocDisplayName(item)}</b>
+                Satırda görünen ad: <b className="text-slate-700 dark:text-slate-200">{adhocDisplayName(item, allTemplates?.find((t) => t.id === item.adhocTemplateId))}</b>
+                {item.nameAuto ? (
+                  <span className="ml-1 text-emerald-700 dark:text-emerald-400">· türden otomatik</span>
+                ) : (
+                  <button type="button" className="ml-1 underline" onClick={() => patch(i, { nameAuto: true })}>
+                    türden üret
+                  </button>
+                )}
               </span>
               <button
                 type="button"
@@ -3177,7 +3213,7 @@ function NewQuoteForm({
                     type="button"
                     className="btn-primary btn-sm"
                     onClick={() => {
-                      addProcessingForPlate(item.plateId!);
+                      addProcessingForPlate(item.plateId!, item);
                       setAskFor(null);
                     }}
                   >
@@ -3498,6 +3534,17 @@ function NewQuoteForm({
               </span>
             </Field>
           </div>
+
+          {/* Tabaka çizimi: stoktaki tabakadan kullanılan kısım renkli. */}
+          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && (item.billingUnit ?? 'area') === 'area' && (
+            <SheetDiagram
+              sheetWidthMm={sheet.w}
+              sheetHeightMm={sheet.h}
+              cutWidthMm={item.widthMm ?? sheet.w}
+              cutHeightMm={item.heightMm ?? sheet.h}
+              quantity={Number(item.quantity) || 1}
+            />
+          )}
 
           {/* Tabaka malzemede onayda stoktan düşüm (varsayılan: tamamı). */}
           {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && (

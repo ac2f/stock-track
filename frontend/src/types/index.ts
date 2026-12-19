@@ -412,6 +412,8 @@ export interface NewMaterialInput {
 }
 
 export interface QuoteItemInput {
+  /** Stoksuz kalemde ad ürün türünden üretilsin (kategori seçildi, ad elle değiştirilmedi). */
+  nameAuto?: boolean;
   lineKind: QuoteLineKind;
   // Stoktan seçilen malzemede plaka kimliği; serbest (stoksuz) kalemde boş.
   plateId?: string;
@@ -464,6 +466,8 @@ export interface QuoteItem extends Omit<QuoteItemInput, 'newMaterial' | 'minimum
   /** Stoğa henüz girmemiş (onayda girecek) malzemenin tarifi. */
   newMaterial?: (NewMaterialInput & { measurementType?: MaterialMeasurementType }) | null;
   plate?: PlateBrief | null;
+  /** Sunucunun ürettiği görünen ad: malzeme kullanılan ebatla ya da stoksuz kalemde türden. */
+  displayName?: string | null;
 }
 
 export interface Quote {
@@ -551,6 +555,8 @@ export interface PlateBrief {
 
 export interface ProcessingJob {
   id: string;
+  /** İşlenen malzemenin adı, işlenen ebatla (malzemesiz hizmet işinde boş). */
+  displayName?: string | null;
   /** Hizmet işinde (harf büküm, montaj …) malzeme yok: boş; adı `title`'da. */
   plateId?: string | null;
   plate?: PlateBrief | null;

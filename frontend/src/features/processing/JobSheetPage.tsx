@@ -36,7 +36,7 @@ function SheetBody({ job, showPrice }: { job: SheetJob; showPrice: boolean }) {
     <div className="flex items-start gap-4">
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-xs uppercase tracking-wide text-slate-500">İş föyü · #{job.id.slice(0, 8)}</p>
-        <p className="text-xl font-bold leading-tight">{job.plate?.name ?? job.title ?? 'İş'}</p>
+        <p className="text-xl font-bold leading-tight">{job.displayName ?? job.plate?.name ?? job.title ?? 'İş'}</p>
         <span className={`badge ${st.cls}`}>{st.label}</span>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-slate-500">Müşteri</dt>

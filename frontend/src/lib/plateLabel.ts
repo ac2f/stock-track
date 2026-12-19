@@ -178,3 +178,51 @@ export function platePickSublabel(p: Plate): string {
   parts.push(`👤 ${plateOwnerLabel(p)}`);
   return parts.join(' · ');
 }
+
+const positive = (v: unknown): number | null => {
+  const n = Number(v);
+  return v == null || v === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+};
+const plainNum = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+
+/**
+ * Kalemdeki malzemenin adı KULLANILAN ebatla (sunucudaki usedPlateName ile aynı kural): 150×300
+ * tabakanın 150×120'si kullanıldıysa "… 3.00x150.00x120.00". Tabaka (m²) dışında ad değişmez.
+ * Ayrıntılı adda ebat kısmı değiştirilir / eklenir; basit katalog adına (yalnız tür) "150×120 mm" eklenir.
+ */
+export function usedPlateName(
+  plate: Pick<Plate, 'name' | 'measurementType'>,
+  widthMm?: number | string | null,
+  heightMm?: number | string | null,
+  unit?: string | null,
+): string {
+  const name = plate.name ?? '';
+  const w = positive(widthMm);
+  const h = positive(heightMm);
+  if ((unit ?? plate.measurementType) !== 'area' || w == null || h == null) return name;
+  const size = `x${w.toFixed(2)}x${h.toFixed(2)}`;
+  if (/x[\d.—]+x[\d.—]+$/.test(name)) return name.replace(/x[\d.—]+x[\d.—]+$/, size);
+  if (/(\d+\.\d{2}|—)$/.test(name)) return `${name}${size}`;
+  return `${name} ${plainNum(w)}×${plainNum(h)} mm`;
+}
+
+/**
+ * Stoksuz kalemin ürün türünden adı, kalemin ebadıyla: türün adındaki varsayılan ebat ("1220×2440")
+ * kalemin ebadıyla değişir; adda ebat yoksa sona eklenir.
+ */
+export function usedTemplateName(
+  t: { name: string; defaultSize?: { widthMm: number | string; heightMm: number | string } | null },
+  widthMm?: number | string | null,
+  heightMm?: number | string | null,
+): string {
+  const name = stripNamePlaceholders(t.name) || t.name;
+  const w = positive(widthMm);
+  const h = positive(heightMm);
+  if (w == null || h == null) return name;
+  const next = `${plainNum(w)}×${plainNum(h)}`;
+  const dw = positive(t.defaultSize?.widthMm);
+  const dh = positive(t.defaultSize?.heightMm);
+  const old = dw != null && dh != null ? `${plainNum(dw)}×${plainNum(dh)}` : null;
+  if (old && name.includes(old)) return name.replace(old, next);
+  return `${name} ${next}`;
+}

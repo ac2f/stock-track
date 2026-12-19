@@ -191,7 +191,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                   return (
                     <div key={it.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{it.itemName ?? it.plate?.name ?? 'Kalem'}</div>
+                        <div className="truncate text-sm font-medium">{it.displayName ?? it.itemName ?? it.plate?.name ?? 'Kalem'}</div>
                         <div className="text-xs text-slate-500">
                           {formatNumber(Number(it.quantity), 2)} × {formatMoney(Number(it.unitPrice))} = {formatMoney(Number(it.lineTotal))}
                           {row && row.newLineTotal !== row.oldLineTotal && (

@@ -2,6 +2,8 @@ import { api } from './client';
 import type { Paginated } from '../types';
 
 export interface SaleItemRow {
+  /** Görünen ad: malzeme kullanılan ebatla (sunucu üretir). */
+  displayName?: string | null;
   plateId?: string | null;
   // Serbest (stoksuz) kalemde malzeme adı ve fiyatlama birimi.
   itemName?: string | null;

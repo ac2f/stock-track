@@ -178,13 +178,13 @@ function mm(value: unknown): string | null {
  * Kartta okunur ölçü satırı: "1350×2000 mm · 3 mm kalınlık · 2.70 m²".
  * Eksik ölçüler atlanır (eskiden "0×0×0 mm" görünüyordu).
  */
-function plateDimsText(plate: Plate): string {
-  const w = mm(plate.widthMm);
+function plateDimsText(plate: Plate, skipSize = false): string {
+  const w = skipSize ? null : mm(plate.widthMm);
   const h = mm(plate.heightMm);
   const t = mm(plate.thicknessMm);
-  const m2 = plate.measurementType === 'area' ? areaM2(Number(w), Number(h)) : null;
+  const m2 = plate.measurementType === 'area' ? areaM2(Number(plate.widthMm), Number(plate.heightMm)) : null;
   return [
-    plate.measurementType === 'length'
+    plate.measurementType === 'length' && !skipSize
       ? h
         ? `Yükseklik ${h} mm`
         : ''
@@ -197,6 +197,48 @@ function plateDimsText(plate: Plate): string {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** Tabaka (m²) ve ebadı biliniyor mu? Ebat rozeti yalnız o zaman gösterilir. */
+function hasSheetSize(plate: Plate): boolean {
+  return plate.measurementType === 'area' && Number(plate.widthMm) > 0 && Number(plate.heightMm) > 0;
+}
+
+/** Ebat rozetle gösterildiği için kart başlığında tekrar yazılmaz ("… · 4 mm · 1500×4050 mm" → "… · 4 mm"). */
+function titleName(plate: Plate): string {
+  const name = displayPlateName(plate);
+  const stripped = hasSheetSize(plate) ? name.replace(/\s·\s[\d.,]+[×x][\d.,]+(\s?mm)?$/, '') : name;
+  return stripped || name;
+}
+
+/**
+ * Tabakanın ebadı belirgin rozet olarak: oranında küçük dikdörtgen + kalın "1500×3000 mm". Kesilmiş
+ * (kalan) tabakada turuncu. Tabaka (m²) dışında ya da ebat yoksa çizilmez.
+ */
+function SizeChip({ plate, partial = false, small = false }: { plate: Plate; partial?: boolean; small?: boolean }) {
+  const w = Number(plate.widthMm);
+  const h = Number(plate.heightMm);
+  if (!hasSheetSize(plate)) return null;
+  const k = (small ? 14 : 18) / Math.max(w, h);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-bold tabular-nums ${small ? 'text-xs' : 'text-sm'} ${
+        partial
+          ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+          : 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-100'
+      }`}
+      title={partial ? 'Kesilmiş tabakanın kalan ebadı' : 'Tabaka ebadı (en × boy)'}
+    >
+      <span aria-hidden className="inline-flex h-[18px] w-[18px] items-center justify-center">
+        <span
+          className={`block rounded-[2px] border-2 ${partial ? 'border-amber-600 dark:border-amber-300' : 'border-slate-500 dark:border-slate-300'}`}
+          style={{ width: Math.max(4, Math.round(w * k)), height: Math.max(4, Math.round(h * k)) }}
+        />
+      </span>
+      {partial && <span className="font-semibold">Kalan</span>}
+      {Number(w.toFixed(1))}×{Number(h.toFixed(1))} mm
+    </span>
+  );
 }
 
 function errMessage(error: unknown, fallback: string): string {
@@ -1690,7 +1732,7 @@ function PlateCard({ plate }: { plate: Plate }) {
       <div className="flex items-start justify-between gap-2">
         <PlatePick plates={[plate]} label={`${displayPlateName(plate)} seç`} />
         <h3 className="min-w-0 flex-1 break-words font-semibold leading-snug">
-          {displayPlateName(plate)}
+          {titleName(plate)}
         </h3>
         <QtyBadge plate={plate} />
       </div>
@@ -1705,17 +1747,22 @@ function PlateCard({ plate }: { plate: Plate }) {
         </p>
       )}
       {/* Kesilmiş tabakada KALAN ebat ön planda ve okunaklı; tam tabakada sade. */}
-      {partial ? (
+      {hasSheetSize(plate) ? (
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-sm font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-            {remainingText(plate)}
-          </span>
-          {plate.template?.defaultSize && (
+          <SizeChip plate={plate} partial={partial} />
+          {partial && plate.template?.defaultSize && (
             <span className="text-xs text-slate-400">
               Standart: {Number(plate.template.defaultSize.widthMm)}×
               {Number(plate.template.defaultSize.heightMm)} mm
             </span>
           )}
+          {plateDimsText(plate, true) && <span className="text-xs text-slate-500">{plateDimsText(plate, true)}</span>}
+        </p>
+      ) : partial ? (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-sm font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+            {remainingText(plate)}
+          </span>
         </p>
       ) : (
         dims && <p className="mt-1 text-xs text-slate-500">📐 {dims}</p>
@@ -1753,8 +1800,10 @@ function PlateMiniRow({ plate }: { plate: Plate }) {
       <div className="flex items-center justify-between gap-2">
         <PlatePick plates={[plate]} label={`${displayPlateName(plate)} seç`} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 break-words font-semibold">{displayPlateName(plate)}</span>
-          {isPartialSheet(plate) ? (
+          <span className="min-w-0 break-words font-semibold">{titleName(plate)}</span>
+          {hasSheetSize(plate) ? (
+            <SizeChip plate={plate} partial={isPartialSheet(plate)} small />
+          ) : isPartialSheet(plate) ? (
             <span className="inline-block rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
               {remainingText(plate)}
             </span>
@@ -1858,8 +1907,10 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
           {pick}
           <Chevron side open={open} className="shrink-0 text-slate-400" />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 break-words font-semibold">{displayPlateName(plate)}</span>
-            {partial ? (
+            <span className="min-w-0 break-words font-semibold">{titleName(plate)}</span>
+            {hasSheetSize(plate) ? (
+              <SizeChip plate={plate} partial={partial} small />
+            ) : partial ? (
               <span className="inline-block rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
                 {remainingText(plate)}
               </span>
@@ -1904,7 +1955,7 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
         >
           <div className="flex items-start justify-between gap-2">
             {pick}
-            <h3 className="min-w-0 flex-1 break-words font-semibold leading-snug">{displayPlateName(plate)}</h3>
+            <h3 className="min-w-0 flex-1 break-words font-semibold leading-snug">{titleName(plate)}</h3>
             <span className="flex shrink-0 items-center gap-1">
               {stackBadge}
               <QtyBadge plate={total} />
@@ -1915,7 +1966,12 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
               {specs.length > 0 && <span>{specs.join(' · ')}</span>}
             </p>
           )}
-          {partial ? (
+          {hasSheetSize(plate) ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <SizeChip plate={plate} partial={partial} />
+              {plateDimsText(plate, true) && <span className="text-xs text-slate-500">{plateDimsText(plate, true)}</span>}
+            </p>
+          ) : partial ? (
             <p className="mt-1.5">
               <span className="inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-sm font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
                 {remainingText(plate)}

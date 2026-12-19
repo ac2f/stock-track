@@ -62,7 +62,7 @@ import type { ProcessingJob, ProcessingStatus } from '../../types';
 /** Geçmiş işini "Müşteri · Kategori" ile gruplar (kuyruk kendi gruplamasını kullanır). */
 /** İşin adı: malzemesi (işleme) ya da hizmetin adı (malzemesiz hizmet işi). */
 function jobName(job: ProcessingJob, fallback = '—'): string {
-  return job.plate?.name ?? job.title ?? fallback;
+  return job.displayName ?? job.plate?.name ?? job.title ?? fallback;
 }
 
 function jobGroupKey(job: ProcessingJob): string {
@@ -258,7 +258,7 @@ function RecentSales() {
             {s.items.map((it, idx) => (
               <li key={idx} className="flex justify-between gap-3">
                 <span className="min-w-0">
-                  {it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasure(it)} ×{' '}
+                  {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasure(it)} ×{' '}
                   {money.format(Number(it.unitPrice))}
                   {it.origin && (
                     <span
@@ -1296,7 +1296,7 @@ function QueueBulkBar({ jobs, onClear }: { jobs: ProcessingJob[]; onClear: () =>
     try {
       const res = await runBulk(targets, (j) => setProcessingStatus(j.id, status, { ...opts, silent: true }), {
         serialKey: (j) => j.plateId ?? `job:${j.id}`,
-        label: (j) => j.plate?.name ?? j.title ?? 'İş',
+        label: (j) => jobName(j, 'İş'),
       });
       const rep = bulkReport('iş', verbs, res);
       toast[rep.tone](rep.title, rep.detail);
@@ -1311,7 +1311,7 @@ function QueueBulkBar({ jobs, onClear }: { jobs: ProcessingJob[]; onClear: () =>
   };
 
   const cancelAll = async () => {
-    const names = jobs.slice(0, 4).map((j) => `• ${j.plate?.name ?? 'İş'} (${j.customer?.name ?? 'Müşterisiz'})`);
+    const names = jobs.slice(0, 4).map((j) => `• ${jobName(j, 'İş')} (${j.customer?.name ?? 'Müşterisiz'})`);
     const more = jobs.length > 4 ? `\n… ve ${jobs.length - 4} iş daha` : '';
     const ok = await confirmDialog({
       title: `${jobs.length} iş iptal edilsin mi?`,

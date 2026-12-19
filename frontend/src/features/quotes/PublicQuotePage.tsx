@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPublicQuote, respondPublicQuote, type PublicQuote } from '../../api/quotes.api';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { SheetDiagram } from '../../components/SheetDiagram';
 
 const UNIT: Record<string, string> = { area: 'm²', length: 'm', piece: 'adet', time: 'dk', weight: 'kg' };
 
@@ -89,6 +90,16 @@ export function PublicQuotePage() {
                   {it.unit && it.unit !== 'piece' ? ` / ${UNIT[it.unit] ?? it.unit}` : ''}
                 </div>
                 {it.description && <div className="text-xs italic text-slate-500">{it.description}</div>}
+                {it.sheetWidthMm && it.sheetHeightMm && (
+                  <SheetDiagram
+                    className="mt-2"
+                    sheetWidthMm={it.sheetWidthMm}
+                    sheetHeightMm={it.sheetHeightMm}
+                    cutWidthMm={it.widthMm ?? it.sheetWidthMm}
+                    cutHeightMm={it.heightMm ?? it.sheetHeightMm}
+                    quantity={it.quantity}
+                  />
+                )}
               </div>
               <div className="shrink-0 font-semibold">{money(it.lineTotal)}</div>
             </div>

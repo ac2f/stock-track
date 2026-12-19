@@ -246,7 +246,7 @@ export interface PublicQuote {
   discountLabel: string | null;
   vatTotal: number;
   total: number;
-  items: { name: string; description: string | null; kind: string; quantity: number; unit: string | null; widthMm: number | null; heightMm: number | null; unitPrice: number; lineTotal: number }[];
+  items: { name: string; description: string | null; kind: string; quantity: number; unit: string | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number; lineTotal: number }[];
   decision: 'accepted' | 'rejected' | 'revision' | null;
   decisionNote: string | null;
   decidedAt: string | null;
