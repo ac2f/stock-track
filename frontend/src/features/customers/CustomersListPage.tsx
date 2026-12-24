@@ -46,6 +46,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { statementFileName } from '../../lib/statementFileName';
+import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
 import type { Customer, CustomerLedgerEntry, CustomerSegment, PaymentMethod } from '../../types';
 import {
@@ -1349,8 +1350,6 @@ function CustomerStatement({
       ext,
     });
 
-  const colCount = showUndo ? 6 : 5;
-
   return (
     <div className="mt-3 space-y-3 rounded-xl border border-slate-200 p-3">
       {pdfOpen && (
@@ -1439,141 +1438,67 @@ function CustomerStatement({
           ? ` Öncesinde ${statement.totalCount - statement.entries.length} hareket daha var (devir satırına bakın).`
           : ''}
       </p>
-      {/* Dar ekranda tablo kendi içinde yana kayar; sayfa taşmaz. */}
-      <div className="-mx-3 overflow-x-auto px-3">
-        <table className="w-full min-w-[520px] text-xs sm:text-sm">
-          <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-900/40">
-            <tr>
-              <th className="px-2 py-2 font-medium">Tarih</th>
-              <th className="px-2 py-2 font-medium">Açıklama</th>
-              <th className="px-2 py-2 text-right font-medium">Borç</th>
-              <th className="px-2 py-2 text-right font-medium">Ödeme/Alacak</th>
-              <th className="px-2 py-2 text-right font-medium">Bakiye</th>
-              {showUndo && <th className="px-2 py-2 text-right font-medium">İşlem</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {statementLoading && (
-              <tr>
-                <td colSpan={colCount} className="px-2 py-4 text-center text-slate-400">
-                  <Spinner className="mr-2 align-middle" /> Ekstre yükleniyor…
-                </td>
-              </tr>
-            )}
-            {/* Dönem başı devri — ekstre kendi içinde tutarlı kalsın. */}
-            {statement?.hasEarlier && (
-              <tr className="border-t border-slate-100 bg-slate-50/60 dark:bg-slate-900/30">
-                <td className="whitespace-nowrap px-2 py-2">
-                  {statement.scope === 'since-settlement' && statement.lastSettledAt
-                    ? formatDate(statement.lastSettledAt.slice(0, 10))
-                    : ''}
-                </td>
-                <td className="px-2 py-2 italic text-slate-500">
-                  Devir (önceki dönemden bakiye)
-                </td>
-                <td className="px-2 py-2" />
-                <td className="px-2 py-2" />
-                <td
-                  className={`whitespace-nowrap px-2 py-2 text-right font-semibold ${balanceTone(
-                    Number(statement.openingBalance),
-                  )}`}
-                >
-                  {formatMoney(statement.openingBalance)}
-                </td>
-                {showUndo && <td className="px-2 py-2" />}
-              </tr>
-            )}
-            {computed.map((e) => {
-              const blocked = showUndo ? undoBlockReason(e, isOwner) : null;
-              return (
-                <tr
-                  key={e.id}
-                  className="border-t border-slate-100 align-top hover:bg-slate-50 dark:hover:bg-slate-900/30"
-                >
-                  <td className="whitespace-nowrap px-2 py-2 text-slate-600">
-                    {formatDate(e.occurredAt?.slice(0, 10))}
-                  </td>
-                  <td className="px-2 py-2">
-                    <span
-                      className={`badge mr-1 ${
-                        SOURCE_BADGES[e.sourceType] ?? 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {SOURCE_LABELS[e.sourceType] ?? e.sourceType}
+      {statementLoading && (
+        <p className="py-4 text-center text-sm text-slate-400">
+          <Spinner className="mr-2 align-middle" /> Ekstre yükleniyor…
+        </p>
+      )}
+      {/* Gün → teklif → malzeme türü → kalem; indirilen PDF/CSV aynı düzende. */}
+      {statement && (
+        <StatementView
+          statement={statement}
+          labels={SOURCE_LABELS}
+          badges={SOURCE_BADGES}
+          renderAction={
+            showUndo
+              ? (e) => {
+                  const blocked = undoBlockReason(e, isOwner);
+                  return blocked ? (
+                    <span className="text-slate-300" title={blocked}>
+                      —
                     </span>
-                    {e.description ? (
-                      <span className="break-words text-slate-600">{e.description}</span>
-                    ) : null}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right font-medium text-red-600">
-                    {e.entryType === 'debit' ? formatMoney(e.amount) : ''}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right font-medium text-emerald-700">
-                    {e.entryType === 'credit' ? formatMoney(e.amount) : ''}
-                  </td>
-                  <td
-                    className={`whitespace-nowrap px-2 py-2 text-right font-semibold ${balanceTone(
-                      e.running,
-                    )}`}
-                  >
-                    {formatMoney(e.running)}
-                  </td>
-                  {showUndo && (
-                    <td className="px-2 py-1.5 text-right">
-                      {blocked ? (
-                        <span className="text-slate-300" title={blocked}>
-                          —
-                        </span>
-                      ) : (
-                        <button
-                          className="btn-danger-soft btn-sm"
-                          title="Yanlış girilen bu hareketi geri al (sil)"
-                          disabled={undoMut.isPending}
-                          onClick={() => undoEntry(e)}
-                        >
-                          {undoingId === e.id ? '…' : 'Geri al'}
-                        </button>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-            {!statementLoading && !computed.length && (
-              <tr>
-                <td colSpan={colCount} className="px-2 py-4 text-center text-slate-400">
-                  {statement?.scope === 'since-settlement' && statement.hasEarlier
-                    ? 'Son borç kapatmadan bu yana hareket yok — borç kapalı.'
-                    : 'Hareket yok.'}
-                </td>
-              </tr>
-            )}
-          </tbody>
-          {computed.length > 0 && (
-            <tfoot className="border-t-2 border-slate-200 font-semibold">
-              <tr>
-                <td className="px-2 py-2 text-slate-500" colSpan={2}>
-                  Dönem toplamı / son bakiye
-                </td>
-                <td className="whitespace-nowrap px-2 py-2 text-right text-red-600">
-                  {formatMoney(periodDebit)}
-                </td>
-                <td className="whitespace-nowrap px-2 py-2 text-right text-emerald-700">
-                  {formatMoney(periodCredit)}
-                </td>
-                <td
-                  className={`whitespace-nowrap px-2 py-2 text-right ${balanceTone(
-                    Number(ledgerBalance),
-                  )}`}
-                >
-                  {formatMoney(ledgerBalance)}
-                </td>
-                {showUndo && <td />}
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
+                  ) : (
+                    <button
+                      className="btn-danger-soft btn-sm"
+                      title="Yanlış girilen bu hareketi geri al (sil)"
+                      disabled={undoMut.isPending}
+                      onClick={() => undoEntry(e)}
+                    >
+                      {undoingId === e.id ? '…' : 'Geri al'}
+                    </button>
+                  );
+                }
+              : undefined
+          }
+        />
+      )}
+      {!statementLoading && !computed.length && (
+        <p className="py-4 text-center text-sm text-slate-400">
+          {statement?.scope === 'since-settlement' && statement.hasEarlier
+            ? 'Son borç kapatmadan bu yana hareket yok — borç kapalı.'
+            : 'Hareket yok.'}
+        </p>
+      )}
+      {computed.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 rounded-xl border-2 border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
+          <div>
+            <div className="text-[11px] uppercase tracking-wide text-slate-500">Dönem borç</div>
+            <div className="font-semibold tabular-nums text-red-600">{formatMoney(periodDebit)}</div>
+          </div>
+          <div>
+            <div className="text-[11px] uppercase tracking-wide text-slate-500">Dönem ödeme</div>
+            <div className="font-semibold tabular-nums text-emerald-700">
+              {formatMoney(periodCredit)}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[11px] uppercase tracking-wide text-slate-500">Son bakiye</div>
+            <div className={`font-semibold tabular-nums ${balanceTone(Number(ledgerBalance))}`}>
+              {formatMoney(ledgerBalance)}
+            </div>
+          </div>
+        </div>
+      )}
       {undoMut.isError && (
         <p className="text-xs text-red-600">
           {(undoMut.error as { response?: { data?: { message?: string } } })?.response?.data

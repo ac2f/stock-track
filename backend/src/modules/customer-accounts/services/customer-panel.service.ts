@@ -1,3 +1,5 @@
+import { loadStatementDetails } from '../../customers/services/statement-details';
+import { buildStatementDays, StatementEntryDetail } from '../../customers/services/statement-view';
 import {
   BadRequestException,
   ConflictException,
@@ -532,11 +534,24 @@ export class CustomerPanelService {
     // Bağ etkin değilse (istek bekliyor, reddedildi, kaldırıldı) ekstre YOK.
     if (!rows.length) throw new NotFoundException('Bu işletmede bağlı bir cari hesabınız yok.');
     const r = rows[0];
-    const entries = await ShopContext.forShop(String(r.shop_id), () => this.ledger.listLedger(String(r.customer_id)));
+    const shopId = String(r.shop_id);
+    const entries = (await ShopContext.forShop(shopId, () => this.ledger.listLedger(String(r.customer_id)))).slice(-100);
+    // Gün → teklif → malzeme türü görünümü (işletmenin ekstresiyle aynı; maliyet yok).
+    let details: Record<string, StatementEntryDetail> = {};
+    try {
+      details = await ShopContext.forShop(shopId, () =>
+        loadStatementDetails(this.dataSource.manager, entries, (e) => (e as { sourceId?: string }).sourceId),
+      );
+    } catch {
+      details = {};
+    }
     return {
       shop: this.shopView(r, 'shop_'),
       balance: Number(r.current_balance),
-      entries: entries.slice(-100).map((e) => ({
+      details,
+      days: buildStatementDays(entries, details),
+      entries: entries.map((e) => ({
+        id: e.id,
         date: e.occurredAt,
         type: e.entryType,
         sourceType: e.sourceType,

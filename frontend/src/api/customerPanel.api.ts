@@ -1,3 +1,4 @@
+import type { StatementDay, StatementEntryDetail } from './customers.api';
 import { api } from './client';
 import type { Paginated } from '../types';
 import type { CustomerJobFile, CustomerProof } from './field.api';
@@ -87,7 +88,18 @@ export interface PanelLink {
 export interface PanelStatement {
   shop: PanelShop;
   balance: number;
-  entries: { date: string; type: string; amount: number; balanceAfter: number; description: string | null }[];
+  entries: {
+    id?: string;
+    date: string;
+    type: string;
+    sourceType?: string;
+    amount: number;
+    balanceAfter: number;
+    description: string | null;
+  }[];
+  /** Gün → teklif → malzeme türü görünümü (eski sürüm arka uçta yok). */
+  details?: Record<string, StatementEntryDetail>;
+  days?: StatementDay[];
 }
 
 export interface PanelOrders {

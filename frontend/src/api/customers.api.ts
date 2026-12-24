@@ -122,6 +122,56 @@ export interface CustomerStatement {
   scope: StatementScope;
   hasEarlier: boolean;
   totalCount: number;
+  /** Hareket kimliği → kalem ayrıntısı (eski sürüm arka uçta olmayabilir). */
+  details?: Record<string, StatementEntryDetail>;
+  /** Gün → teklif/satış grubu → malzeme türü görünümü. */
+  days?: StatementDay[];
+}
+
+export interface StatementLine {
+  kind: 'material' | 'processing' | 'adjust';
+  group: string;
+  detail: string;
+  title?: string | null;
+  size?: string | null;
+  pieces?: number | null;
+  measure?: number | null;
+  unit?: string | null;
+  unitPrice?: number | null;
+  amount: number;
+  currency: string;
+  note?: string | null;
+}
+
+export interface StatementQuoteRef {
+  id: string;
+  quoteNo: string;
+  total: number;
+  currency: string;
+}
+
+export interface StatementEntryDetail {
+  quote?: StatementQuoteRef | null;
+  label?: string | null;
+  lines: StatementLine[];
+}
+
+export interface StatementBlock {
+  kind: 'quote' | 'sales' | 'entry';
+  entryIds: string[];
+  quote?: StatementQuoteRef | null;
+  debit: number;
+  credit: number;
+  balanceAfter: number;
+  groups: { group: string; lines: StatementLine[] }[];
+}
+
+export interface StatementDay {
+  date: string;
+  closingBalance: number;
+  debit: number;
+  credit: number;
+  blocks: StatementBlock[];
 }
 
 /**

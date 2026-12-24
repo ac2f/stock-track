@@ -22,6 +22,7 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, validPhone } from './customerLabels';
 import { SecurityPanel } from '../security/SecurityPanel';
 import { EmailVerifyBanner } from '../security/EmailVerifyBanner';
+import { StatementView } from '../customers/StatementView';
 
 type Tab = 'requests' | 'quotes' | 'orders' | 'accounts' | 'profile';
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -646,6 +647,23 @@ function AccountsTab() {
   );
 }
 
+const PANEL_SOURCE_LABELS: Record<string, string> = {
+  opening: 'Açılış',
+  processing: 'İşleme',
+  sale: 'Satış',
+  payment: 'Ödeme',
+  discount: 'İndirim',
+  manual_adjustment: 'Düzeltme',
+};
+const PANEL_SOURCE_BADGES: Record<string, string> = {
+  opening: 'bg-slate-100 text-slate-700',
+  processing: 'bg-blue-100 text-blue-800',
+  sale: 'bg-indigo-100 text-indigo-800',
+  payment: 'bg-emerald-100 text-emerald-800',
+  discount: 'bg-amber-100 text-amber-800',
+  manual_adjustment: 'bg-purple-100 text-purple-800',
+};
+
 function Statement({ id, onBack }: { id: string; onBack: () => void }) {
   const { data } = useQuery({ queryKey: ['cp', 'statement', id], queryFn: () => customerPanel.statement(id) });
   if (!data) return <LoadingBlock rows={4} />;
@@ -659,28 +677,31 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
         <p className="text-sm">
           Bakiye: <b>{formatMoney(data.balance)}</b>
         </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-slate-500">
-                <th className="py-1 pr-2">Tarih</th>
-                <th className="py-1 pr-2">Açıklama</th>
-                <th className="py-1 pr-2 text-right">Tutar</th>
-                <th className="py-1 text-right">Bakiye</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.entries.map((e, n) => (
-                <tr key={n} className="border-b border-slate-100 dark:border-slate-800">
-                  <td className="py-1 pr-2 whitespace-nowrap">{formatDate(e.date)}</td>
-                  <td className="py-1 pr-2">{e.description || e.type}</td>
-                  <td className="py-1 pr-2 text-right">{formatMoney(e.amount)}</td>
-                  <td className="py-1 text-right">{formatMoney(e.balanceAfter)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StatementView
+          statement={{
+            entries: data.entries.map((e, n) => ({
+              id: e.id ?? String(n),
+              occurredAt: e.date,
+              entryType: e.type,
+              sourceType: e.sourceType ?? 'manual_adjustment',
+              amount: e.amount,
+              balanceAfter: e.balanceAfter,
+              description: e.description ?? undefined,
+            })) as never,
+            openingBalance: 0,
+            closingBalance: data.balance,
+            lastSettledAt: null,
+            from: null,
+            to: null,
+            scope: 'all',
+            hasEarlier: false,
+            totalCount: data.entries.length,
+            details: data.details,
+            days: data.days,
+          }}
+          labels={PANEL_SOURCE_LABELS}
+          badges={PANEL_SOURCE_BADGES}
+        />
         {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
         <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
       </div>
