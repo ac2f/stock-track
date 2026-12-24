@@ -214,7 +214,9 @@ export function lineText(l: StatementLine, baseCurrency?: string): string {
   const cur = baseCurrency && l.currency && l.currency !== baseCurrency ? ` ${l.currency}` : '';
   const head =
     l.kind === 'processing'
-      ? `İşleme: ${l.title ?? 'İşleme'}`
+      ? l.title && l.title !== 'İşleme'
+        ? `İşleme: ${l.title}`
+        : 'İşleme'
       : l.kind === 'adjust'
         ? (l.title ?? 'Fark')
         : '';

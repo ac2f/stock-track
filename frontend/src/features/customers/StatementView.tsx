@@ -88,7 +88,7 @@ function Line({ line }: { line: StatementLine }) {
             <span className="font-medium text-slate-800 dark:text-slate-100">{line.detail}</span>
           )}
           {line.size && (
-            <span className="rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span className="rounded bg-slate-100 px-1.5 py-px text-xs tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               {line.size} mm
             </span>
           )}
@@ -99,7 +99,13 @@ function Line({ line }: { line: StatementLine }) {
             <span className="text-slate-600">{line.group}</span>
           )}
         </div>
-        {line.note && <div className="text-[11px] text-slate-400">{line.note}</div>}
+        {line.measure != null && line.unit ? (
+          <div className="text-xs tabular-nums text-slate-500 sm:hidden">
+            {qty.format(line.measure)} {line.unit}
+            {line.unitPrice != null ? ` × ${formatMoney(line.unitPrice, line.currency)}` : ''}
+          </div>
+        ) : null}
+        {line.note && <div className="text-xs italic text-slate-400">{line.note}</div>}
       </div>
       {line.measure != null && line.unit ? (
         <span className="hidden whitespace-nowrap text-xs tabular-nums text-slate-500 sm:inline">
@@ -139,7 +145,7 @@ function GroupedBlock({
       }`}
     >
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm ${
           quote ? 'bg-blue-50 dark:bg-blue-950/40' : 'bg-slate-50 dark:bg-slate-900/40'
         }`}
       >
@@ -164,7 +170,7 @@ function GroupedBlock({
             <span className="ml-2 text-xs text-slate-500">{notes.join(' · ')}</span>
           )}
         </div>
-        <div className="text-right text-sm">
+        <div className="text-right">
           <span className="font-semibold tabular-nums text-red-600">
             Borç {formatMoney(block.debit)}
           </span>

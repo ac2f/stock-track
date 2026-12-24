@@ -163,7 +163,8 @@ export class ExportService {
     const header = ['Tarih', 'Teklif', 'Malzeme', 'Açıklama', 'Kalem tutarı', 'Borç', 'Alacak', 'Bakiye'];
     const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS);
     const rows: (string | number)[][] = flat
-      .filter((r) => r.style !== 'day')
+      // Gün ve tür başlıkları Tarih/Malzeme sütunlarında zaten var.
+      .filter((r) => r.style !== 'day' && r.style !== 'group')
       .map((r) => [
         r.date ? r.date.split('-').reverse().join('.') : '',
         r.quoteNo,

@@ -11,6 +11,8 @@ import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 import { Sale } from '../../sales/entities/sale.entity';
 import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
+import { QuoteItem } from '../../quotes/entities/quote-item.entity';
+import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import type { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import type {
@@ -141,6 +143,29 @@ export function jobLine(job: ProcessingJob, simple: boolean): StatementLine {
   };
 }
 
+/** Satış kalemlerini teklifin satış kalemleriyle (malzeme, ebat, adet, fiyat) eşleştirip notu taşır. */
+export function attachQuoteNotes(
+  items: SaleItem[],
+  lines: StatementLine[],
+  quoteItems: QuoteItem[],
+): void {
+  const pool = quoteItems.filter((q) => q.lineKind === QuoteLineKind.SALE && clean(q.description));
+  const eq = (a: Num, b: Num) => Math.abs(num(a) - num(b)) < 0.005;
+  items.forEach((it, i) => {
+    const k = pool.findIndex(
+      (q) =>
+        (it.plateId ? q.plateId === it.plateId : !q.plateId) &&
+        eq(q.quantity, it.quantity) &&
+        eq(q.unitPrice, it.unitPrice) &&
+        eq(q.widthMm, it.widthMm) &&
+        eq(q.heightMm, it.heightMm),
+    );
+    if (k < 0) return;
+    lines[i].note = clean(pool[k].description);
+    pool.splice(k, 1);
+  });
+}
+
 const quoteRef = (q: Quote): StatementQuoteRef => ({
   id: q.id,
   quoteNo: q.quoteNo,
@@ -194,7 +219,7 @@ export async function loadStatementDetails(
       : [],
   ];
   const quotes = quoteWhere.length
-    ? await manager.find(Quote, { where: quoteWhere, withDeleted: true })
+    ? await manager.find(Quote, { where: quoteWhere, relations: ['items'], withDeleted: true })
     : [];
   const quoteBySale = new Map(quotes.filter((q) => q.convertedSaleId).map((q) => [q.convertedSaleId!, q]));
   const quoteById = new Map(quotes.map((q) => [q.id, q]));
@@ -209,6 +234,8 @@ export async function loadStatementDetails(
       if (!sale?.items?.length) continue;
       const quote = quoteBySale.get(sale.id);
       const lines = sale.items.map((it) => saleItemLine(it, sale.currency, simple));
+      // Satış kalemi not saklamaz: tekliften geldiyse kalem notu teklif kaleminden.
+      if (quote?.items?.length) attachQuoteNotes(sale.items, lines, quote.items);
       // KDV / tevkifat vb. farkı: cariye yazılan tutar kalemlerin toplamından farklıysa
       // (yalnız aynı para biriminde; döviz satışında kur farkı karıştırılmaz).
       const rate = num(sale.exchangeRate) || 1;
@@ -233,7 +260,10 @@ export async function loadStatementDetails(
       const job = jobById.get(id);
       if (!job) continue;
       const quote = job.quoteId ? quoteById.get(job.quoteId) : undefined;
-      out[e.id] = { quote: quote ? quoteRef(quote) : null, lines: [jobLine(job, simple)] };
+      const line = jobLine(job, simple);
+      // "Teklif TKF-…" notu başlıkta zaten var.
+      if (quote && line.note?.includes(quote.quoteNo)) line.note = null;
+      out[e.id] = { quote: quote ? quoteRef(quote) : null, lines: [line] };
     }
   }
   return out;
