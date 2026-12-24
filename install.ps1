@@ -7,10 +7,13 @@
 #
 # Docker Desktop kurulu ve ÇALIŞIR olmalıdır. Gerisini script halleder.
 # ───────────────────────────────────────────────────────────────────────────
-param([switch]$Reset)
+# -Sessiz: ihub'in kullandigi kip. Enter beklemez, parola yazmaz; -Reset ile birlikte calismaz.
+param([switch]$Reset, [switch]$Sessiz)
 $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
 
+if ($Sessiz -and $Reset) { Write-Host '-Sessiz ile -Reset birlikte kullanilamaz.'; exit 1 }
+function Wait-Enter($m) { if (-not $Sessiz) { Read-Host $m | Out-Null } }
 function Say($m) { Write-Host $m -ForegroundColor Cyan }
 function Ok($m)  { Write-Host "[OK] $m" -ForegroundColor Green }
 function Warn($m){ Write-Host "[!] $m" -ForegroundColor Yellow }
@@ -73,11 +76,11 @@ Say 'StockTrack ERP - otomatik kurulum basliyor...'
 # 1) Docker
 try { docker version | Out-Null } catch {
   Fail 'Docker bulunamadi. Docker Desktop kurun: https://www.docker.com/products/docker-desktop/'
-  Read-Host 'Cikmak icin Enter'; exit 1
+  Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 try { docker info | Out-Null } catch {
   Fail 'Docker calismiyor. Docker Desktop uygulamasini baslatip tekrar deneyin.'
-  Read-Host 'Cikmak icin Enter'; exit 1
+  Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 Ok 'Docker hazir.'
 $prod = @('compose', '-f', 'docker-compose.prod.yml')
@@ -137,10 +140,10 @@ for ($try = 1; $try -le 3; $try++) {
 if (-not $built) {
   Fail 'Imajlar derlenemedi.'
   Show-BuildHelp
-  Read-Host 'Cikmak icin Enter'; exit 1
+  Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 docker @prod up -d
-if ($LASTEXITCODE -ne 0) { Fail 'docker compose basarisiz oldu.'; Read-Host 'Cikmak icin Enter'; exit 1 }
+if ($LASTEXITCODE -ne 0) { Fail 'docker compose basarisiz oldu.'; Wait-Enter 'Cikmak icin Enter'; exit 1 }
 Ok 'Container''lar baslatildi.'
 
 # 6) API hazir olana kadar bekle
@@ -166,7 +169,7 @@ if (-not $ready) {
   Write-Host ''
   Write-Host 'Ipucu: DB parolasi eski bir volume ile uyusmuyorsa, SIFIRLAYIP yeniden kurun:' -ForegroundColor Yellow
   Write-Host '  install.bat --reset      (veritabanini siler)' -ForegroundColor Yellow
-  Read-Host 'Cikmak icin Enter'; exit 1
+  Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 Ok 'API hazir.'
 
@@ -180,9 +183,10 @@ Write-Host '============================================================' -Foreg
 Write-Host ' Kurulum tamamlandi!' -ForegroundColor Green
 Write-Host " Arayuz : http://$ip/            (bu bilgisayar: http://localhost/)"
 Write-Host " API    : http://$ip`:3000/api"
-Write-Host " Giris  : $oEmail  /  $oPass"
+if ($Sessiz) { Write-Host " Giris  : $oEmail  (parola: backend/.env, SEED_OWNER_PASSWORD)" }
+else { Write-Host " Giris  : $oEmail  /  $oPass" }
 Write-Host '------------------------------------------------------------' -ForegroundColor Green
 Write-Host ' Durdur : docker compose -f docker-compose.prod.yml down'
 Write-Host ' Sifirla: install.bat --reset   (veritabanini siler)'
 Write-Host '============================================================' -ForegroundColor Green
-Read-Host 'Kapatmak icin Enter'
+Wait-Enter 'Kapatmak icin Enter'

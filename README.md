@@ -476,6 +476,14 @@ npm run build && pm2 start ecosystem.config.js
 
 Frontend için `frontend/README.md` dosyasına bakın.
 
+### ihub ile yönetim
+
+Proje [ihub](https://github.com/ac2f/ihub) ile yönetilebilir (`ihub.toml`): başlatma, durdurma, `.env` dosyalarının ve
+istenirse veritabanının yedeği. ihub hiçbir zaman volume silmez (`down -v`, `-Reset` kullanılmaz). Geri yüklemede eski
+veritabanı `stocktrack_onceki_<tarih>` adıyla kalır; replika olan bilgisayara veritabanı geri yüklenmez.
+`install.ps1 -Sessiz` Enter beklemez ve parolayı ekrana yazmaz. Uygulama içindeki şifreli yedeklerin anahtarı
+`api_backups` volume'ündedir, ihub paketine girmez. ihub olmadan her şey eskisi gibi çalışır.
+
 ## Birden çok işletmeye kiralama (platform)
 
 Tek kurulum **birçok bağımsız işletmeye** kiralanabilir: her işletme `/register` ile kayıt olur ve

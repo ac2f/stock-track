@@ -1,0 +1,72 @@
+sema = 1
+
+[proje]
+kimlik = "stock-track"
+ad = "StockTrack"
+tur = "servis"
+platformlar = ["windows", "linux"]
+surum = { dosya = "backend/package.json", alan = "version" }
+
+[[gereksinim]]
+ad = "docker"
+
+[[gereksinim]]
+ad = "python"
+surum = ">=3.8"
+aciklama = "Yalnızca ihub'ın veritabanı yedeği için (scripts/ihub_veri.py)."
+
+# -Reset / --reset veritabanını siler; burada hiçbir zaman kullanılmaz.
+[kurulum.windows]
+kur = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "install.ps1", "-Sessiz"]
+
+[kurulum.linux]
+kur = ["bash", "install.sh"]
+
+[[ayar]]
+kimlik = "ana"
+tur = "dosya"
+yol = "{proje}/.env"
+bicim = "env"
+gizli = true
+gizli_alanlar = ["DB_PASSWORD", "REDIS_PASSWORD"]
+
+[[ayar]]
+kimlik = "arka-uc"
+tur = "dosya"
+yol = "{proje}/backend/.env"
+bicim = "env"
+gizli = true
+gizli_alanlar = ["DB_PASSWORD", "JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "SEED_OWNER_PASSWORD", "TWO_FACTOR_ENC_KEY", "LICENSE_SIGNING_KEY", "TELEGRAM_BOT_TOKEN", "WHATSAPP_TOKEN", "SMTP_PASSWORD"]
+
+[[ayar]]
+kimlik = "kopya"
+tur = "dosya"
+yol = "{proje}/backend/.env.replica"
+bicim = "env"
+gizli = true
+istege_bagli = true
+
+# Asıl veri uzak sunucuda olabilir; bu yüzden kullanıcı seçmeden pakete girmez.
+[[ayar]]
+kimlik = "veritabani"
+tur = "komut"
+uzanti = ".dump"
+gizli = true
+kullaniciya_sor = true
+disari = ["{python}", "{proje}/scripts/ihub_veri.py", "yedek", "{dosya}"]
+iceri = ["{python}", "{proje}/scripts/ihub_veri.py", "geri-yukle", "{dosya}", "--onayli"]
+
+# Docker kapsayıcıları kendisi yeniden açar (restart: unless-stopped).
+[[servis]]
+kimlik = "ana"
+yonetim = "kendi"
+baslat = ["docker", "compose", "-f", "docker-compose.prod.yml", "up", "-d"]
+durdur = ["docker", "compose", "-f", "docker-compose.prod.yml", "stop"]
+calisma_dizini = "{proje}"
+otomatik_baslat = false
+yeniden_baslat = "asla"
+baslama_suresi_sn = 300
+durdurma_suresi_sn = 120
+port = { varsayilan = 3000 }
+saglik = { tur = "http", adres = "http://127.0.0.1:{port}/api/v1/health" }
+arayuz_adresi = "http://127.0.0.1/"
