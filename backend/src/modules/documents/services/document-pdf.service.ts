@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { statSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
-import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
+import { DOC_DISCLAIMER, DocModel, Party, RowStyle, Section } from './document-model';
 
 // Yazı tipi: Liberation Sans (SIL OFL). Standart PDF yazı tipleri ş/ğ/ı/İ
 // harflerini içermediğinden Türkçe için gömülü TTF gerekir.
@@ -52,6 +52,36 @@ const C = {
 };
 
 const SIZE = { body: 9, small: 8, head: 7.5, title: 13, name: 18 };
+
+/** Gruplu tablo satırının görünümü (ekstre: gün, teklif, malzeme türü, kalem). */
+function rowLook(st?: RowStyle): {
+  bold: boolean;
+  size: number;
+  color: string;
+  bg?: string;
+  indent: number;
+  rule: boolean;
+  padY?: number;
+} {
+  switch (st) {
+    case 'day':
+      return { bold: true, size: SIZE.body, color: '#0f172a', bg: '#e2e8f0', indent: 0, rule: false };
+    case 'opening':
+      return { bold: false, size: SIZE.body, color: C.muted, bg: C.zebra, indent: 0, rule: true };
+    case 'block':
+      return { bold: true, size: SIZE.body, color: '#1e3a8a', bg: '#eff6ff', indent: 0, rule: false };
+    case 'entry':
+      return { bold: true, size: SIZE.body, color: C.ink, indent: 0, rule: true };
+    case 'group':
+      return { bold: true, size: SIZE.small, color: C.muted, indent: 10, rule: false, padY: 3 };
+    case 'line':
+      return { bold: false, size: SIZE.body, color: '#334155', indent: 20, rule: true, padY: 3 };
+    case 'sub':
+      return { bold: false, size: SIZE.small, color: C.muted, indent: 14, rule: false, padY: 2 };
+    default:
+      return { bold: false, size: SIZE.body, color: C.ink, indent: 0, rule: true };
+  }
+}
 const PAD_X = 6;
 const PAD_Y = 5;
 
@@ -207,6 +237,7 @@ export class DocumentPdfService implements OnModuleInit {
             rows: (s.rows ?? []).map((r) => headers.map((_, i) => t(r?.[i]))),
             foot: s.foot?.map(([l, v]): [string, string] => [t(l), t(v)]),
             emphasizeLast: s.emphasizeLast,
+            rowStyles: s.rowStyles,
           };
         }),
       note: m.note ? t(m.note) : null,
@@ -375,33 +406,41 @@ export class DocumentPdfService implements OnModuleInit {
 
     s.rows.forEach((row, ri) => {
       const cells = row.map((c) => String(c));
-      const bold = (i: number) => !!s.emphasizeLast && i === cells.length - 1;
+      const st = s.rowStyles?.[ri];
+      const look = rowLook(st);
+      const bold = (i: number) => look.bold || (!!s.emphasizeLast && i === cells.length - 1);
+      // Girinti yalnız ilk (açıklama) sütununda.
+      const indent = (i: number) => (i === 0 ? look.indent : 0);
+      const padY = look.padY ?? PAD_Y;
       const h =
         Math.max(
           ...cells.map((t, i) => {
-            doc.font(bold(i) ? 'Sans-Bold' : 'Sans').fontSize(SIZE.body);
-            return doc.heightOfString(t || ' ', { width: widths[i] - PAD_X * 2 });
+            doc.font(bold(i) ? 'Sans-Bold' : 'Sans').fontSize(look.size);
+            return doc.heightOfString(t || ' ', { width: widths[i] - PAD_X * 2 - indent(i) });
           }),
         ) +
-        PAD_Y * 2;
+        padY * 2;
 
       if (y + h > limit) {
         doc.addPage();
         y = drawHeader(M.top);
       }
-      if (ri % 2 === 1) doc.rect(M.left, y, CONTENT_W, h).fill(C.zebra);
-      doc
-        .moveTo(M.left, y + h)
-        .lineTo(A4.w - M.right, y + h)
-        .lineWidth(0.5)
-        .strokeColor(C.rule)
-        .stroke();
+      if (look.bg) doc.rect(M.left, y, CONTENT_W, h).fill(look.bg);
+      else if (!s.rowStyles && ri % 2 === 1) doc.rect(M.left, y, CONTENT_W, h).fill(C.zebra);
+      if (look.rule) {
+        doc
+          .moveTo(M.left + look.indent, y + h)
+          .lineTo(A4.w - M.right, y + h)
+          .lineWidth(0.5)
+          .strokeColor(C.rule)
+          .stroke();
+      }
 
       let x = M.left;
       cells.forEach((t, i) => {
-        doc.font(bold(i) ? 'Sans-Bold' : 'Sans').fontSize(SIZE.body).fillColor(C.ink);
-        doc.text(t, x + PAD_X, y + PAD_Y, {
-          width: widths[i] - PAD_X * 2,
+        doc.font(bold(i) ? 'Sans-Bold' : 'Sans').fontSize(look.size).fillColor(look.color);
+        doc.text(st === 'group' && i === 0 ? t.toLocaleUpperCase('tr-TR') : t, x + PAD_X + indent(i), y + padY, {
+          width: widths[i] - PAD_X * 2 - indent(i),
           align: aligns[i],
         });
         x += widths[i];

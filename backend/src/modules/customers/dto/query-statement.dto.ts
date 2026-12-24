@@ -1,5 +1,6 @@
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
+import type { StatementDay, StatementEntryDetail } from '../services/statement-view';
 
 /** Ekstrenin hangi dönemi kapsadığı. */
 export type StatementScope = 'since-settlement' | 'all' | 'custom';
@@ -42,4 +43,8 @@ export interface CustomerStatement {
   hasEarlier: boolean;
   /** Caride toplam hareket sayısı ("tümünü göster" için ipucu). */
   totalCount: number;
+  /** Hareket kimliği → kaynağından çözülen kalem ayrıntısı (teklif, kalemler). */
+  details: Record<string, StatementEntryDetail>;
+  /** Gün → teklif/satış grubu → malzeme türü görünümü (ekran, PDF ve CSV aynı). */
+  days: StatementDay[];
 }

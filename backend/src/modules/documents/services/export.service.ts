@@ -1,3 +1,4 @@
+import { flattenStatement } from '../../customers/services/statement-view';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { FinancialReportsService } from '../../reports/services/financial-reports.service';
@@ -158,35 +159,23 @@ export class ExportService {
       customerId,
       query,
     );
-    const header = ['Tarih', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'];
-    const rows: (string | number)[][] = statement.entries.map((e) => {
-      const label = LEDGER_SOURCE_LABELS[e.sourceType] ?? e.sourceType;
-      const desc = e.description ? `${label} · ${e.description}` : label;
-      return [
-        new Date(e.occurredAt).toLocaleDateString('tr-TR'),
-        desc,
-        e.entryType === 'debit' ? Number(e.amount) : '',
-        e.entryType === 'credit' ? Number(e.amount) : '',
-        Number(e.balanceAfter),
-      ];
-    });
-    if (statement.hasEarlier) {
-      rows.unshift([
-        '',
-        'Devir (önceki dönemden bakiye)',
-        '',
-        '',
-        statement.openingBalance,
+    // Kalem başına bir satır: Excel'de teklif/malzemeye göre süzülebilir.
+    const header = ['Tarih', 'Teklif', 'Malzeme', 'Açıklama', 'Kalem tutarı', 'Borç', 'Alacak', 'Bakiye'];
+    const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS);
+    const rows: (string | number)[][] = flat
+      .filter((r) => r.style !== 'day')
+      .map((r) => [
+        r.date ? r.date.split('-').reverse().join('.') : '',
+        r.quoteNo,
+        r.group,
+        r.style === 'line' || r.style === 'sub' ? `  ${r.text}` : r.text,
+        r.lineAmount ?? '',
+        r.debit ?? '',
+        r.credit ?? '',
+        r.balance ?? '',
       ]);
-    }
-    rows.push([
-      '',
-      `${customer.name} — Dönem sonu bakiye`,
-      '',
-      '',
-      statement.closingBalance,
-    ]);
-    rows.push(['', DOC_DISCLAIMER, '', '', '']);
+    rows.push(['', '', '', `${customer.name} — Dönem sonu bakiye`, '', '', '', statement.closingBalance]);
+    rows.push(['', '', '', DOC_DISCLAIMER, '', '', '', '']);
     return (
       '﻿' +
       [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n')

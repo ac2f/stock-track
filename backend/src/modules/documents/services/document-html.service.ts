@@ -1,3 +1,7 @@
+import {
+  dayLabel,
+  flattenStatement,
+} from '../../customers/services/statement-view';
 import { Injectable, Optional } from '@nestjs/common';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -185,28 +189,17 @@ export class DocumentHtmlService {
       query,
     );
 
-    const rows = statement.entries.map((e) => {
-      const label = LEDGER_SOURCE_LABELS[e.sourceType] ?? e.sourceType;
-      const desc = e.description ? `${label} · ${e.description}` : label;
-      return [
-        this.date(e.occurredAt),
-        desc,
-        e.entryType === 'debit' ? this.money.format(Number(e.amount)) : '',
-        e.entryType === 'credit' ? this.money.format(Number(e.amount)) : '',
-        this.money.format(Number(e.balanceAfter)),
-      ];
-    });
-    if (statement.hasEarlier) {
-      rows.unshift([
-        statement.lastSettledAt && statement.scope === 'since-settlement'
-          ? this.date(statement.lastSettledAt)
-          : '',
-        'Devir (önceki dönemden bakiye)',
-        '',
-        '',
-        this.money.format(statement.openingBalance),
-      ]);
-    }
+    // Gün → teklif/satış grubu → malzeme türü → kalem (ekrandakiyle aynı yapı).
+    const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS, business.defaultCurrency);
+    const m = (v: number | null) => (v == null ? '' : this.money.format(v));
+    const rows = flat.map((r) => [
+      r.style === 'opening' && r.date ? `${r.text} · ${dayLabel(r.date).split(' ')[0]}` : r.text,
+      m(r.lineAmount),
+      m(r.debit),
+      m(r.credit),
+      m(r.balance),
+    ]);
+    const rowStyles = flat.map((r) => r.style);
 
     // Dönemin toplam borç/alacağı (devir satırı hariç).
     const sum = (type: 'debit' | 'credit') =>
@@ -226,9 +219,10 @@ export class DocumentHtmlService {
       parties: [this.partyOf('Cari', customer)],
       sections: [
         {
-          headers: ['Tarih', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'],
-          aligns: ['left', 'left', 'right', 'right', 'right'],
+          headers: ['Açıklama', 'Kalem', 'Borç', 'Alacak', 'Bakiye'],
+          aligns: ['left', 'right', 'right', 'right', 'right'],
           rows,
+          rowStyles,
           emphasizeLast: true,
           foot: [
             ['Dönem borç toplamı', this.cur(sum('debit'), cur)],
@@ -421,6 +415,15 @@ export class DocumentHtmlService {
       tfoot td { border: 0; padding-top: 6px; }
       .total-row td { font-weight: 700; font-size: 15px; border-top: 2px solid #1e293b; }
       .disclaimer { margin-top: 28px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; }
+      tr.rs-day td { background: #e2e8f0; font-weight: 700; color: #0f172a; border-bottom: 0; padding-top: 7px; padding-bottom: 7px; }
+      tr.rs-opening td { background: #f8fafc; font-style: italic; color: #475569; }
+      tr.rs-block td { font-weight: 700; color: #1e3a8a; background: #eff6ff; border-bottom: 0; }
+      tr.rs-entry td { font-weight: 600; }
+      tr.rs-group td { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #475569; border-bottom: 0; padding: 6px 6px 2px 18px; }
+      tr.rs-line td { border-bottom: 1px dotted #e2e8f0; padding-top: 4px; padding-bottom: 4px; color: #334155; }
+      tr.rs-line td:first-child { padding-left: 30px; }
+      tr.rs-sub td { font-size: 12px; color: #64748b; border-bottom: 0; padding-top: 2px; padding-bottom: 2px; }
+      tr.rs-sub td:first-child { padding-left: 24px; }
       .note { margin-top: 18px; color: #475569; white-space: pre-wrap; }
       .print-btn { position: fixed; top: 16px; right: 16px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
       @media print { .print-btn { display: none; } body { padding: 0; } }
@@ -462,8 +465,8 @@ export class DocumentHtmlService {
     const body = s.rows.length
       ? s.rows
           .map(
-            (r) =>
-              `<tr>${r
+            (r, ri) =>
+              `<tr${s.rowStyles?.[ri] ? ` class="rs-${s.rowStyles[ri]}"` : ''}>${r
                 .map(
                   (c, i) =>
                     `<td class="${aligns[i] === 'right' ? 'num' : ''}"${

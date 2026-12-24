@@ -36,6 +36,8 @@ import {
   StatementScope,
 } from '../dto/query-statement.dto';
 import { CustomerAccountService } from './customer-account.service';
+import { loadStatementDetails } from './statement-details';
+import { buildStatementDays, StatementEntryDetail } from './statement-view';
 import {
   EDIT_WINDOW_DAYS,
   isUnrestrictedActor,
@@ -305,6 +307,17 @@ export class CustomersService {
     const closingBalance = entries.length
       ? Number(entries[entries.length - 1].balanceAfter)
       : openingBalance;
+    // Kalem ayrıntıları ve gruplu görünüm; çözülemezse ekstre yine düz listelenir.
+    let details: Record<string, StatementEntryDetail> = {};
+    try {
+      details = await loadStatementDetails(
+        this.dataSource.manager,
+        entries,
+        (e) => (e as CustomerLedgerEntry).sourceId,
+      );
+    } catch {
+      details = {};
+    }
 
     return {
       entries,
@@ -316,6 +329,8 @@ export class CustomersService {
       scope,
       hasEarlier: startIndex > 0,
       totalCount: all.length,
+      details,
+      days: buildStatementDays(entries, details),
     };
   }
 

@@ -1,0 +1,343 @@
+/**
+ * Cari ekstresinin GÖRÜNÜMÜ: hareketler gün → teklif/satış grubu → malzeme
+ * türü olarak toplanır. Ekran, yazdırılan HTML, PDF ve CSV aynı yapıyı kullanır
+ * (tek kaynak), böylece indirilen ekstre ekrandakiyle aynı görünür.
+ *
+ * Kalem ayrıntıları hareketin kaynağından (satış kalemleri / işleme işi) gelir;
+ * kaynağı bulunamayan eski hareketler kayıtlı açıklamalarıyla tek satır kalır
+ * (veri kaybı olmaz).
+ */
+import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+import { roundMoney } from '../../../common/utils/area.util';
+
+type Num = number | string | null | undefined;
+
+/** Bir ekstre kalemi (satılan malzeme ya da işleme/hizmet). */
+export interface StatementLine {
+  kind: 'material' | 'processing' | 'adjust';
+  /** Malzeme türü (Pleksi, Kompozit…) — grup başlığı. */
+  group: string;
+  /** Türden sonra kalan ayrıntı (marka, renk, kalınlık); boş olabilir. */
+  detail: string;
+  /** İşleme/hizmet adı (Lazer kesim…). */
+  title?: string | null;
+  /** Kullanılan ebat "1500×1200" (mm). */
+  size?: string | null;
+  /** Adet (1'den fazlaysa gösterilir). */
+  pieces?: number | null;
+  /** Faturalanan ölçü ve birimi: 1,8 m² / 3 adet / 30 dk. */
+  measure?: number | null;
+  unit?: string | null;
+  unitPrice?: number | null;
+  amount: number;
+  currency: string;
+  note?: string | null;
+}
+
+export interface StatementQuoteRef {
+  id: string;
+  quoteNo: string;
+  total: number;
+  currency: string;
+}
+
+/** Bir hareketin kaynağından çözülen ayrıntı. */
+export interface StatementEntryDetail {
+  quote?: StatementQuoteRef | null;
+  /** Satış notu ("Teklif TKF-… → satış") vb. — başlıkta küçük yazılır. */
+  label?: string | null;
+  lines: StatementLine[];
+}
+
+export interface StatementMaterialGroup {
+  group: string;
+  lines: StatementLine[];
+}
+
+/** Gün içindeki bir kutu: teklif grubu, teklifsiz satış/işlemeler ya da tek hareket. */
+export interface StatementBlock {
+  kind: 'quote' | 'sales' | 'entry';
+  /** Kutudaki hareketler (kronolojik). */
+  entryIds: string[];
+  quote?: StatementQuoteRef | null;
+  /** Kutudan cariye yazılan borç / alacak (ana para birimi). */
+  debit: number;
+  credit: number;
+  /** Kutudaki son hareketten sonraki bakiye. */
+  balanceAfter: number;
+  groups: StatementMaterialGroup[];
+}
+
+export interface StatementDay {
+  /** Türkiye saatine göre gün (YYYY-AA-GG). */
+  date: string;
+  closingBalance: number;
+  debit: number;
+  credit: number;
+  blocks: StatementBlock[];
+}
+
+export interface StatementEntryLike {
+  id: string;
+  entryType: string;
+  sourceType: string;
+  amount: Num;
+  balanceAfter: Num;
+  occurredAt: Date | string;
+  description?: string | null;
+}
+
+const TZ = 'Europe/Istanbul';
+const dayFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Hareketin Türkiye saatine göre günü. */
+export function statementDayOf(at: Date | string): string {
+  return dayFmt.format(new Date(at));
+}
+
+const n = (v: Num): number => {
+  const x = Number(v);
+  return Number.isFinite(x) ? x : 0;
+};
+
+/** Kalemleri malzeme türüne göre (ilk görünüş sırasıyla) toplar; işlemeler türün sonunda. */
+export function groupLines(lines: StatementLine[]): StatementMaterialGroup[] {
+  const map = new Map<string, StatementLine[]>();
+  for (const l of lines) {
+    const key = l.group || 'Diğer';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(l);
+  }
+  const rank = (l: StatementLine) => (l.kind === 'material' ? 0 : l.kind === 'processing' ? 1 : 2);
+  return [...map.entries()].map(([group, ls]) => ({
+    group,
+    lines: ls
+      .map((l, i) => ({ l, i }))
+      .sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i)
+      .map((x) => x.l),
+  }));
+}
+
+/**
+ * Hareketleri günlere, gün içinde teklif / teklifsiz satış-işleme kutularına,
+ * kutu içinde malzeme türüne göre toplar. Ödeme, indirim, açılış, manuel
+ * düzeltme ve ayrıntısı olmayan (eski) hareketler kendi tek satırlık kutusunda.
+ */
+export function buildStatementDays(
+  entries: StatementEntryLike[],
+  details: Record<string, StatementEntryDetail | undefined>,
+): StatementDay[] {
+  const days: StatementDay[] = [];
+  let day: StatementDay | null = null;
+  for (const e of entries) {
+    const date = statementDayOf(e.occurredAt);
+    if (!day || day.date !== date) {
+      day = { date, closingBalance: 0, debit: 0, credit: 0, blocks: [] };
+      days.push(day);
+    }
+    const amount = n(e.amount);
+    const debit = e.entryType === 'debit' ? amount : 0;
+    const credit = e.entryType === 'credit' ? amount : 0;
+    day.debit = roundMoney(day.debit + debit);
+    day.credit = roundMoney(day.credit + credit);
+    day.closingBalance = roundMoney(n(e.balanceAfter));
+
+    const d = debit > 0 ? details[e.id] : undefined;
+    const groupable =
+      !!d?.lines.length &&
+      (e.sourceType === LedgerSourceType.SALE || e.sourceType === LedgerSourceType.PROCESSING);
+    let block: StatementBlock | undefined;
+    if (groupable && d!.quote) {
+      block = day.blocks.find((b) => b.kind === 'quote' && b.quote?.id === d!.quote!.id);
+      if (!block) {
+        block = { kind: 'quote', entryIds: [], quote: d!.quote, debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+        day.blocks.push(block);
+      }
+    } else if (groupable) {
+      block = day.blocks.find((b) => b.kind === 'sales');
+      if (!block) {
+        block = { kind: 'sales', entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+        day.blocks.push(block);
+      }
+    } else {
+      block = { kind: 'entry', entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+      day.blocks.push(block);
+    }
+    block.entryIds.push(e.id);
+    block.debit = roundMoney(block.debit + debit);
+    block.credit = roundMoney(block.credit + credit);
+    block.balanceAfter = roundMoney(n(e.balanceAfter));
+    if (groupable) {
+      const all = [...block.groups.flatMap((g) => g.lines), ...d!.lines];
+      block.groups = groupLines(all);
+    }
+  }
+  return days;
+}
+
+// ── Yazdırma / PDF / CSV için düz satırlar ─────────────────────────────
+
+export type StatementRowStyle = 'opening' | 'day' | 'block' | 'group' | 'line' | 'sub' | 'entry';
+
+export interface StatementFlatRow {
+  style: StatementRowStyle;
+  text: string;
+  /** Kalem tutarı (yalnız kalem satırlarında). */
+  lineAmount: number | null;
+  debit: number | null;
+  credit: number | null;
+  balance: number | null;
+  /** CSV için: gün, teklif no, malzeme türü. */
+  date: string;
+  quoteNo: string;
+  group: string;
+}
+
+const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+const money2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+/** "2026-12-12" → "12.12.2026 Cumartesi" */
+export function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y} ${wd}`;
+}
+
+/** Kalemin tek satırlık okunur metni: "Beyaz 3 mm · 1500×1200 mm · 2 adet · 1,8 m² × 2.400,00". */
+export function lineText(l: StatementLine, baseCurrency?: string): string {
+  const cur = baseCurrency && l.currency && l.currency !== baseCurrency ? ` ${l.currency}` : '';
+  const head =
+    l.kind === 'processing'
+      ? `İşleme: ${l.title ?? 'İşleme'}`
+      : l.kind === 'adjust'
+        ? (l.title ?? 'Fark')
+        : '';
+  const measure =
+    l.measure != null && l.unit
+      ? `${qty.format(l.measure)} ${l.unit}${l.unitPrice != null ? ` × ${money2.format(l.unitPrice)}${cur}` : ''}`
+      : '';
+  const parts = [
+    head,
+    l.detail,
+    l.size ? `${l.size} mm` : '',
+    l.pieces ? `${qty.format(l.pieces)} adet` : '',
+    measure,
+  ].filter(Boolean);
+  const text = parts.join(' · ') || l.group;
+  return l.note ? `${text} — ${l.note}` : text;
+}
+
+export interface FlattenInput {
+  entries: StatementEntryLike[];
+  days?: StatementDay[];
+  details?: Record<string, StatementEntryDetail | undefined>;
+  hasEarlier: boolean;
+  openingBalance: number;
+  lastSettledAt: string | null;
+  scope: string;
+}
+
+/** Kutunun başlık metni (ekranla aynı). */
+export function blockTitle(
+  b: StatementBlock,
+  entriesById: Map<string, StatementEntryLike>,
+  details: Record<string, StatementEntryDetail | undefined>,
+): string {
+  const labels = [
+    ...new Set(b.entryIds.map((id) => details[id]?.label).filter((x): x is string => !!x)),
+  ];
+  const tail = labels.length ? ` · ${labels.join(' · ')}` : '';
+  if (b.kind === 'quote' && b.quote) {
+    return `Teklif ${b.quote.quoteNo} · teklif toplamı ${money2.format(b.quote.total)} ${b.quote.currency}${tail}`;
+  }
+  const kinds = new Set(b.entryIds.map((id) => entriesById.get(id)?.sourceType));
+  const title =
+    kinds.size === 1 && kinds.has(LedgerSourceType.SALE)
+      ? 'Satış'
+      : kinds.size === 1 && kinds.has(LedgerSourceType.PROCESSING)
+        ? 'İşleme'
+        : 'Satış ve işlemeler';
+  return `${title}${tail}`;
+}
+
+/**
+ * Ayrıntısı olmayan (eski) satış/işleme açıklamasını okunur parçalara böler:
+ * "Satış (Teklif TKF-1 → satış): A 1 m²; B 2 adet" → başlık + kalem satırları.
+ */
+export function splitLegacyDescription(desc: string): { head: string; items: string[] } {
+  const m = /^([^:]{1,80}):\s*(.+)$/s.exec(desc.trim());
+  if (!m) return { head: desc.trim(), items: [] };
+  const items = m[2].split(/;\s+/).map((s) => s.trim()).filter(Boolean);
+  return items.length > 1 ? { head: m[1].trim(), items } : { head: desc.trim(), items: [] };
+}
+
+export function flattenStatement(
+  s: FlattenInput,
+  sourceLabels: Record<string, string>,
+  baseCurrency?: string,
+): StatementFlatRow[] {
+  const byId = new Map(s.entries.map((e) => [e.id, e]));
+  const details = s.details ?? {};
+  const days = s.days ?? buildStatementDays(s.entries, details);
+  const rows: StatementFlatRow[] = [];
+  const row = (r: Partial<StatementFlatRow> & Pick<StatementFlatRow, 'style' | 'text'>): void => {
+    rows.push({ lineAmount: null, debit: null, credit: null, balance: null, date: '', quoteNo: '', group: '', ...r });
+  };
+  if (s.hasEarlier) {
+    row({
+      style: 'opening',
+      text: 'Devir (önceki dönemden bakiye)',
+      balance: s.openingBalance,
+      date: s.lastSettledAt && s.scope === 'since-settlement' ? statementDayOf(s.lastSettledAt) : '',
+    });
+  }
+  for (const day of days) {
+    row({ style: 'day', text: dayLabel(day.date), balance: day.closingBalance, date: day.date });
+    for (const b of day.blocks) {
+      if (b.kind === 'entry') {
+        const e = byId.get(b.entryIds[0]);
+        if (!e) continue;
+        const label = sourceLabels[e.sourceType] ?? e.sourceType;
+        const legacy =
+          e.description &&
+          (e.sourceType === LedgerSourceType.SALE || e.sourceType === LedgerSourceType.PROCESSING)
+            ? splitLegacyDescription(e.description)
+            : null;
+        const text = legacy ? legacy.head : e.description ? `${label} · ${e.description}` : label;
+        row({ style: 'entry', text, debit: b.debit || null, credit: b.credit || null, balance: b.balanceAfter, date: day.date });
+        for (const it of legacy?.items ?? []) row({ style: 'sub', text: it, date: day.date });
+        continue;
+      }
+      const quoteNo = b.quote?.quoteNo ?? '';
+      row({
+        style: 'block',
+        text: blockTitle(b, byId, details),
+        debit: b.debit || null,
+        credit: b.credit || null,
+        balance: b.balanceAfter,
+        date: day.date,
+        quoteNo,
+      });
+      for (const g of b.groups) {
+        row({ style: 'group', text: g.group, date: day.date, quoteNo, group: g.group });
+        for (const l of g.lines) {
+          row({
+            style: 'line',
+            text: lineText(l, baseCurrency),
+            lineAmount: l.amount,
+            date: day.date,
+            quoteNo,
+            group: g.group,
+          });
+        }
+      }
+    }
+  }
+  return rows;
+}

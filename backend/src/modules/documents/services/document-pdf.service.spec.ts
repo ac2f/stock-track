@@ -268,7 +268,10 @@ describe('Cari ekstre belgesi', () => {
     expect(foot[0][1]).toBe('1.050,50 TRY');
     expect(foot[1][1]).toBe('400,00 TRY');
     expect(foot[2][1]).toBe('650,50 TRY');
-    expect(doc.sections[0].rows).toHaveLength(3);
+    // Gün başlığı (gün sonu bakiyesiyle) + üç hareket.
+    expect(doc.sections[0].rows).toHaveLength(4);
+    expect(doc.sections[0].rowStyles).toEqual(['day', 'entry', 'entry', 'entry']);
+    expect(doc.sections[0].rows[0][4]).toBe('650,50');
   });
 
   it('cari ekstre HTML belgesinde "mali değeri yoktur" altbilgisi var', async () => {

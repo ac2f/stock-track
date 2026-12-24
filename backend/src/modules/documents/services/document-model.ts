@@ -27,7 +27,15 @@ export interface Section {
   foot?: [string, string][];
   /** Son sütun (ör. bakiye) kalın yazılsın. */
   emphasizeLast?: boolean;
+  /**
+   * Satır başına görünüm (rows ile aynı sırada): gün başlığı, grup başlığı,
+   * malzeme türü, girintili kalem… Verilmezse düz (zebra) tablo.
+   */
+  rowStyles?: (RowStyle | undefined)[];
 }
+
+/** Gruplu tablolarda satır görünümü (ekstre). */
+export type RowStyle = 'opening' | 'day' | 'block' | 'group' | 'line' | 'sub' | 'entry';
 
 /**
  * Bir belgenin yapısı. HTML (`DocumentHtmlService`) ve PDF
