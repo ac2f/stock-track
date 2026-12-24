@@ -18,6 +18,11 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KAP = "stocktrack-postgres"
 BILESIM = ["compose", "-f", os.path.join(KOK, "docker-compose.prod.yml")]
 
+# Çıktı dosyaya yönlendirilince Windows'un kod sayfası Türkçe harfte hata vermesin.
+for akis in (sys.stdout, sys.stderr):
+    if hasattr(akis, "reconfigure"):
+        akis.reconfigure(encoding="utf-8", errors="replace")
+
 
 class Hata(Exception):
     pass
