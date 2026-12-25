@@ -27,6 +27,7 @@ import { PaymentDirection } from '../../../common/enums/payment-direction.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
+import { priceWithoutVat } from '../../../common/money/vat-calc';
 import { BankAccountsService } from '../../bank-accounts/bank-accounts.service';
 import { UsersService } from '../../users/users.service';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -42,6 +43,19 @@ import { ShopContext } from '../../../common/shop/shop-context';
 
 /** Fazla ödemeyi borç kapatmada sıfırlayan düzeltmenin açıklaması. */
 export const OVERPAY_DESC = 'Fazla ödeme (borç kapatma — alacak bakiyesi oluşturulmadı)';
+
+/** Baz tutarın cariye işlenecek kısmı: KDV'li tahsilatta KDV hariç, değilse tamamı. */
+export function ledgerAmountOf(baseAmount: number, vatRate?: number | null): number {
+  return vatRate && vatRate > 0 ? priceWithoutVat(baseAmount, vatRate) : baseAmount;
+}
+
+/** Cari açıklamasına eklenen KDV notu: "KDV dahil 1.200,00 · KDV %20: 200,00". */
+export function vatNote(baseAmount: number, vatRate?: number | null): string {
+  if (!vatRate || vatRate <= 0) return '';
+  const tr = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const vat = roundMoney(baseAmount - ledgerAmountOf(baseAmount, vatRate));
+  return ` — KDV dahil ${tr(baseAmount)} (KDV %${vatRate.toLocaleString('tr-TR')}: ${tr(vat)})`;
+}
 
 export interface PaymentResult {
   payment: Payment;
@@ -117,6 +131,9 @@ export class PaymentsService {
       );
 
     const closeDebt = dto.closeDebt === true;
+    // KDV'li tahsilat: para tam girer, cari (KDV hariç işlediği için) yalnız KDV hariç kısım kadar düşer.
+    const vatRate = this.resolveVatRate(dto.vatRate, direction);
+    const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
 
     const result = await this.dataSource.transaction(async (manager) => {
       const payment = manager.create(Payment, {
@@ -126,6 +143,8 @@ export class PaymentsService {
         currency,
         exchangeRate,
         baseAmount,
+        vatRate,
+        ledgerAmount: vatRate ? ledgerAmount : null,
         method: dto.method,
         paymentDate: occurredAt,
         receivedById:
@@ -146,10 +165,10 @@ export class PaymentsService {
       // Tahsilat → CREDIT (borç azalır); sahibe ödeme → DEBIT (alacağı azalır).
       const movement = {
         customerId,
-        amount: baseAmount,
+        amount: ledgerAmount,
         sourceType: LedgerSourceType.PAYMENT,
         sourceId: saved.id,
-        description: this.describe(dto, direction, closeDebt),
+        description: this.describe(dto, direction, closeDebt) + vatNote(baseAmount, vatRate),
         occurredAt,
       };
       let balanceAfter =
@@ -170,7 +189,7 @@ export class PaymentsService {
             amount: -remaining,
             sourceType: LedgerSourceType.MANUAL_ADJUSTMENT,
             sourceId: saved.id,
-            description: `${OVERPAY_DESC} — tahsilat ${roundMoney(baseAmount)}`,
+            description: `${OVERPAY_DESC} — tahsilat ${roundMoney(ledgerAmount)}`,
             occurredAt,
           });
         }
@@ -180,7 +199,7 @@ export class PaymentsService {
             amount: remaining,
             sourceType: LedgerSourceType.DISCOUNT,
             sourceId: saved.id,
-            description: `İndirim (borç kapatma — tahsilat ${roundMoney(baseAmount)})`,
+            description: `İndirim (borç kapatma — tahsilat ${roundMoney(ledgerAmount)})`,
             occurredAt,
           });
         }
@@ -339,6 +358,15 @@ export class PaymentsService {
     }
   }
 
+  /** KDV'li seçeneği yalnız tahsilatta (para girişi) geçerlidir; 0/boş → KDV'siz (null). */
+  private resolveVatRate(rate: number | null | undefined, direction: PaymentDirection): number | null {
+    if (rate == null || Number(rate) <= 0) return null;
+    if (direction !== PaymentDirection.INCOMING) {
+      throw new BadRequestException("KDV'li seçeneği yalnız müşteriden tahsilatta kullanılabilir.");
+    }
+    return Number(rate);
+  }
+
   private async validateMethod(dto: {
     method: PaymentMethod;
     receivedById?: string | null;
@@ -448,7 +476,14 @@ export class PaymentsService {
         occurredAt,
       );
 
-    const previousBaseAmount = Number(payment.baseAmount);
+    const vatRate =
+      dto.vatRate !== undefined
+        ? this.resolveVatRate(dto.vatRate, payment.direction)
+        : payment.vatRate != null
+          ? Number(payment.vatRate)
+          : null;
+    const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
+    const previousLedgerAmount = Number(payment.ledgerAmount ?? payment.baseAmount);
 
     const currentBalance = await this.dataSource.transaction(async (manager) => {
       payment.method = method;
@@ -456,6 +491,8 @@ export class PaymentsService {
       payment.currency = currency;
       payment.exchangeRate = exchangeRate;
       payment.baseAmount = baseAmount;
+      payment.vatRate = vatRate;
+      payment.ledgerAmount = vatRate ? ledgerAmount : null;
       payment.paymentDate = occurredAt;
       payment.receivedById =
         method === PaymentMethod.CASH ? receivedById ?? undefined : undefined;
@@ -474,13 +511,14 @@ export class PaymentsService {
         LedgerSourceType.PAYMENT,
         payment.id,
         {
-          amount: baseAmount,
+          amount: ledgerAmount,
           occurredAt,
-          description: this.describe(
-            { method, cardBusinessName, referenceNo: payment.referenceNo },
-            payment.direction,
-            payment.isDebtClose,
-          ),
+          description:
+            this.describe(
+              { method, cardBusinessName, referenceNo: payment.referenceNo },
+              payment.direction,
+              payment.isDebtClose,
+            ) + vatNote(baseAmount, vatRate),
         },
       );
 
@@ -491,8 +529,8 @@ export class PaymentsService {
         await this.rebalanceDebtCloseDiscount(
           manager,
           payment.id,
-          roundMoney(baseAmount - previousBaseAmount),
-          { occurredAt, paidBaseAmount: baseAmount, customerId },
+          roundMoney(ledgerAmount - previousLedgerAmount),
+          { occurredAt, paidBaseAmount: ledgerAmount, customerId },
         );
       }
 

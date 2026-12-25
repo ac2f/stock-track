@@ -9,6 +9,8 @@ import type {
 
 export interface CreatePaymentInput {
   amount: number;
+  /** KDV'li tahsilat oranı (yüzde): bakiyeden KDV hariç kısım düşer. */
+  vatRate?: number;
   method: PaymentMethod;
   direction?: PaymentDirection;
   currency?: string;
@@ -54,6 +56,8 @@ export async function createPayment(
 
 export interface UpdatePaymentInput {
   amount?: number;
+  /** KDV'li tahsilat oranı (yüzde): bakiyeden KDV hariç kısım düşer; 0 → KDV'siz yapar. */
+  vatRate?: number;
   method?: PaymentMethod;
   paymentDate?: string;
   receivedById?: string;

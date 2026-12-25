@@ -237,6 +237,8 @@ export async function applyCustomerDiscount(
 
 export interface SettleDebtInput {
   paidAmount: number;
+  /** KDV'li tahsilat oranı (yüzde): bakiyeden KDV hariç kısım düşer. */
+  vatRate?: number;
   method?: PaymentMethod;
   paymentDate?: string;
   receivedById?: string;

@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   Min,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
@@ -22,6 +23,13 @@ export class CreatePaymentDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
+
+  // KDV'li tahsilat: tutar bu oranda KDV içerir; cariden KDV hariç kısmı düşer (0 → KDV'siz).
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
 
   @IsEnum(PaymentMethod)
   method: PaymentMethod;

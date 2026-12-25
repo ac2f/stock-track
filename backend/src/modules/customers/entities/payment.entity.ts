@@ -50,6 +50,17 @@ export class Payment extends ShopScopedEntity {
   @Column({ name: 'base_amount', type: 'numeric', precision: 14, scale: 2 })
   baseAmount: number;
 
+  /**
+   * KDV'li tahsilat: alınan tutarın içindeki KDV oranı (yüzde). Boşsa tahsilat KDV'siz sayılır.
+   * Cari KDV hariç işler: kasaya/bankaya giren `amount` tam kalır, cari yalnız {@link ledgerAmount} kadar düşer.
+   */
+  @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })
+  vatRate?: number | null;
+
+  // Cariye işlenen baz tutar (KDV hariç); boşsa `baseAmount` ile aynıdır.
+  @Column({ name: 'ledger_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  ledgerAmount?: number | null;
+
   @Column({ name: 'payment_date', type: 'timestamptz' })
   paymentDate: Date;
 

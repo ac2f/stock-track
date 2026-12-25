@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
@@ -35,6 +36,13 @@ export class SettleDebtDto {
   @IsNumber()
   @Min(0)
   paidAmount: number;
+
+  // KDV'li tahsilat: tutar bu oranda KDV içerir; cariden KDV hariç kısmı düşer (0 → KDV'siz).
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
 
   @IsOptional()
   @IsEnum(PaymentMethod)

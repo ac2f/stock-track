@@ -98,6 +98,19 @@ Kararlar ve sınırlar:
 - Denetlenmeyenler (bilinçli): dükkânlar arası aktarım, geriye dönük "kaydet ve dönüştür" girişi, işleme faturalaması, elle cari hareketi.
 - Limit baz para (TRY) üzerindedir.
 
+## KDV'li tahsilat
+
+Cari (borç/bakiye) **KDV hariç** işler. Müşteri KDV dahil öderse tahsilatta **KDV'li** seçilir ve oran girilir (varsayılan %20):
+
+- Kasaya/bankaya giren para tam kaydedilir (`payments.amount`, `base_amount`); çalışan kasası, banka mutabakatı ve tahsilat
+  toplamları bu tutarı kullanır.
+- Cariden yalnız KDV hariç kısım düşer: `ledger_amount = base_amount / (1 + oran)` (kuruşa yuvarlanır, `priceWithoutVat`).
+  Örnek: borç 2.000, KDV'li %20 tahsilat 1.200 → bakiye 1.000. Ekstre açıklaması: `KDV dahil 1.200,00 (KDV %20: 200,00)`.
+- `vat_rate` ve `ledger_amount` boşsa (eski kayıtlar ve KDV'siz tahsilat) tutarın tamamı düşer.
+- Borç kapatmada indirim KDV hariç kısma göre hesaplanır. Düzeltmede oran değişebilir; `vatRate: 0` KDV'siz yapar.
+- Yalnız tahsilatta (para girişi) geçerlidir ve gelişmiş mali özellikten bağımsızdır. Satışlar cariye KDV **dahil** işleniyorsa
+  (KDV açık işletme) kullanılmamalıdır; yoksa KDV borçta kalır.
+
 ## Çek / senet
 
 - Müşteriden alınan evrak portföye girer; **alınınca müşteri alacaklanır** (borcu düşer, cari ekstrede ödeme olarak görünür).

@@ -28,6 +28,10 @@ export interface Payment {
   customerId: string;
   direction: PaymentDirection;
   amount: number;
+  /** KDV'li tahsilat: tutarın içindeki KDV oranı (yüzde); boşsa KDV'siz. */
+  vatRate?: number | string | null;
+  /** Cariye işlenen (KDV hariç) baz tutar; boşsa tutarın tamamı. */
+  ledgerAmount?: number | string | null;
   currency: string;
   paymentDate: string;
   method: PaymentMethod;

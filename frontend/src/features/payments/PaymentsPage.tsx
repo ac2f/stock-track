@@ -36,6 +36,8 @@ import {
 } from '../../api/payments.api';
 import { useAuth } from '../../context/AuthContext';
 import type { BankAccount, Payment, PaymentMethod } from '../../types';
+import { priceWithVat } from '../../lib/vatCalc';
+import { ledgerAmountOf, VatIncludedField } from './VatIncludedField';
 
 /**
  * Bir ödeme, kaydından sonra en fazla bu kadar gün düzenlenebilir/silinebilir.
@@ -263,6 +265,11 @@ export function PaymentsPage() {
         ? 'Banka hesabını seçin.'
         : null;
 
+  // KDV'li tahsilatta bakiyeden yalnız KDV hariç kısım düşer (kapatma tahminleri buna göre).
+  const creditAmount = ledgerAmountOf(form.amount, form.vatRate);
+  const fullDebtAmount =
+    displayBalance != null && form.vatRate ? priceWithVat(displayBalance, form.vatRate) : displayBalance;
+
   const histActive = (histFrom || histTo ? 1 : 0) + (histMethod ? 1 : 0);
 
   return (
@@ -356,7 +363,11 @@ export function PaymentsPage() {
                 className="input"
                 value={form.direction}
                 onChange={(e) =>
-                  setForm({ ...form, direction: e.target.value as 'incoming' | 'outgoing' })
+                  setForm({
+                    ...form,
+                    direction: e.target.value as 'incoming' | 'outgoing',
+                    vatRate: e.target.value === 'incoming' ? form.vatRate : undefined,
+                  })
                 }
               >
                 <option value="incoming">Para girişi — müşteriden tahsilat (borç azalır)</option>
@@ -380,14 +391,22 @@ export function PaymentsPage() {
                 />
               </label>
               {/* Tek dokunuşla borcun tamamını yaz. */}
-              {form.direction === 'incoming' && displayBalance != null && displayBalance > 0 && (
+              {form.direction === 'incoming' && displayBalance != null && fullDebtAmount != null && displayBalance > 0 && (
                 <button
                   type="button"
                   className="mt-1 text-xs font-medium text-blue-600 hover:underline"
-                  onClick={() => setForm({ ...form, amount: displayBalance })}
+                  onClick={() => setForm({ ...form, amount: fullDebtAmount })}
                 >
-                  Borcun tamamı: {formatMoney(displayBalance)}
+                  Borcun tamamı: {formatMoney(fullDebtAmount)}
+                  {form.vatRate ? " (KDV'li)" : ''}
                 </button>
+              )}
+              {form.direction === 'incoming' && (
+                <VatIncludedField
+                  amount={form.amount}
+                  rate={form.vatRate}
+                  onChange={(vatRate) => setForm({ ...form, vatRate })}
+                />
               )}
             </div>
           </div>
@@ -496,16 +515,16 @@ export function PaymentsPage() {
                 <span className="block text-xs text-slate-500">
                   Bu tahsilattan sonra kalan borç varsa, kalan fark <b>indirim</b>{' '}
                   olarak yazılıp cari borcu sıfırlanır.
-                  {displayBalance != null && form.amount > 0 && displayBalance - form.amount > 0
+                  {displayBalance != null && form.amount > 0 && displayBalance - creditAmount > 0
                     ? ` Tahmini indirim: ${formatMoney(
-                        Math.round((displayBalance - form.amount) * 100) / 100,
+                        Math.round((displayBalance - creditAmount) * 100) / 100,
                       )}`
                     : ''}
                 </span>
-                {displayBalance != null && form.closeDebt && form.amount > Math.max(0, displayBalance) && (
+                {displayBalance != null && form.closeDebt && creditAmount > Math.max(0, displayBalance) && (
                   <span className="mt-1 block rounded-lg bg-white/70 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
                     Not: Fazla ödenen{' '}
-                    {formatMoney(Math.round((form.amount - Math.max(0, displayBalance)) * 100) / 100)}{' '}
+                    {formatMoney(Math.round((creditAmount - Math.max(0, displayBalance)) * 100) / 100)}{' '}
                     alacak olarak görünmeyecek, bakiye 0 TL olacak.
                   </span>
                 )}
@@ -522,6 +541,12 @@ export function PaymentsPage() {
                   <b className="text-slate-800">{formatMoney(form.amount)}</b>{' '}
                   {form.direction === 'incoming' ? 'tahsil edilecek' : 'ödenecek'} ·{' '}
                   {METHOD_LABELS[form.method]}
+                  {form.vatRate ? (
+                    <>
+                      {' '}
+                      · bakiyeden <b className="text-slate-800">{formatMoney(creditAmount)}</b> düşecek
+                    </>
+                  ) : null}
                 </>
               )}
             </p>
@@ -747,6 +772,7 @@ function PaymentRow({
   const startEdit = () => {
     setForm({
       amount: Number(p.amount),
+      vatRate: p.vatRate != null && Number(p.vatRate) > 0 ? Number(p.vatRate) : undefined,
       method: p.method,
       paymentDate: p.paymentDate?.slice(0, 10),
       receivedById: p.receivedBy?.id,
@@ -768,7 +794,12 @@ function PaymentRow({
   };
 
   const updateMut = useMutation({
-    mutationFn: () => updatePayment(customerId, p.id, form),
+    mutationFn: () => 
+      updatePayment(customerId, p.id, {
+        ...form,
+        // İşaret kaldırıldıysa sunucuya 0 gider (KDV'siz yapar); para çıkışında KDV seçeneği yoktur.
+        vatRate: incoming ? form.vatRate ?? 0 : undefined,
+      }),
     onSuccess: (res) => {
       invalidate(res.currentBalance);
       setEditing(false);
@@ -828,6 +859,9 @@ function PaymentRow({
             {p.isDebtClose && (
               <span className="badge bg-amber-100 text-amber-800">borç kapama</span>
             )}
+            {Number(p.vatRate) > 0 && (
+              <span className="badge bg-sky-100 text-sky-800">KDV&apos;li %{Number(p.vatRate).toLocaleString('tr-TR')}</span>
+            )}
           </p>
           <p className="mt-1 text-sm text-slate-500">
             {formatDate(p.paymentDate?.slice(0, 10))}
@@ -835,6 +869,12 @@ function PaymentRow({
           </p>
           {/* #6 Her ödemeden sonra kalan bakiye */}
           <p className="text-xs text-slate-500">
+            {p.ledgerAmount != null && Number(p.vatRate) > 0 && (
+              <>
+                Bakiyeden düşen:{' '}
+                <span className="font-medium text-slate-700">{formatMoney(Number(p.ledgerAmount))}</span> ·{' '}
+              </>
+            )}
             Kalan bakiye:{' '}
             <span className={`font-medium ${balanceTone(Number(p.balanceAfter))}`}>
               {formatMoney(p.balanceAfter)}
@@ -896,6 +936,15 @@ function PaymentRow({
                 onChange={(e) => setForm({ ...form, paymentDate: e.target.value || undefined })}
               />
             </label>
+            {incoming && (
+              <div className="min-w-0 sm:col-span-2">
+                <VatIncludedField
+                  amount={form.amount ?? 0}
+                  rate={form.vatRate}
+                  onChange={(vatRate) => setForm({ ...form, vatRate })}
+                />
+              </div>
+            )}
             <div className="min-w-0 sm:col-span-2">
               <span className="label">Yöntem</span>
               <MethodSegment

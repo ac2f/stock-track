@@ -467,6 +467,7 @@ export class CustomersService {
       // Gerçek ödeme + kalan farkın indirimi tek transaction'da (closeDebt=true).
       await this.paymentsService.create(id, {
         amount: paid,
+        vatRate: dto.vatRate,
         method: dto.method,
         receivedById: dto.receivedById,
         bankAccountId: dto.bankAccountId,

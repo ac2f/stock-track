@@ -1,3 +1,5 @@
+import { priceWithVat } from '../../lib/vatCalc';
+import { ledgerAmountOf, VatIncludedField } from '../payments/VatIncludedField';
 import { flipList } from '../../components/motion/flipList';
 import { Collapse } from '../../components/motion/Collapse';
 import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
@@ -1268,15 +1270,18 @@ function CustomerStatement({
   // görünür), kalan fark "İndirim" olarak ekstreye işlenir ve borç kapanır.
   // Hiç para almadan kapatmak için tutarı 0 (boş) bırakın → tamamı indirim.
   const [paid, setPaid] = useState('');
+  // KDV'li tahsilat: borçtan yalnız KDV hariç kısım düşer, kalanı indirimdir.
+  const [settleVat, setSettleVat] = useState<number | undefined>(undefined);
   const [settleMethod, setSettleMethod] = useState<PaymentMethod>('cash');
   const [settleReceivedById, setSettleReceivedById] = useState('');
   const [settleBankAccountId, setSettleBankAccountId] = useState('');
   const [settleCardBusiness, setSettleCardBusiness] = useState('');
   const [settleDate, setSettleDate] = useState(today);
   const paidNum = Number(paid) || 0;
+  const paidCredit = ledgerAmountOf(paidNum, settleVat);
   const discountAmount = Math.max(
     0,
-    Math.round((currentBalance - paidNum) * 100) / 100,
+    Math.round((currentBalance - paidCredit) * 100) / 100,
   );
   // Çalışan/banka listeleri yalnız borç kapatma formunda tahsil edilen tutar
   // girilip ilgili yöntem seçilince gerekir (ekstre her açılışta istemez).
@@ -1302,6 +1307,7 @@ function CustomerStatement({
         paymentDate: settleDate || undefined,
         ...(paidNum > 0
           ? {
+              vatRate: settleVat || undefined,
               method: settleMethod,
               receivedById:
                 settleMethod === 'cash' ? settleReceivedById : undefined,
@@ -1322,6 +1328,7 @@ function CustomerStatement({
       qc.invalidateQueries({ queryKey: ['customers', 'one', customerId] });
       qc.invalidateQueries({ queryKey: ['payments', customerId] });
       setPaid('');
+      setSettleVat(undefined);
       setSettleDate(todayIso());
       setSettleReceivedById('');
       setSettleBankAccountId('');
@@ -1593,7 +1600,9 @@ function CustomerStatement({
                 <button
                   className="btn-secondary shrink-0"
                   title="Kalan borcun tamamını tahsilat olarak yaz (indirim yok)"
-                  onClick={() => setPaid(String(currentBalance))}
+                  onClick={() =>
+                    setPaid(String(settleVat ? priceWithVat(currentBalance, settleVat) : currentBalance))
+                  }
                 >
                   Tümü
                 </button>
@@ -1615,10 +1624,11 @@ function CustomerStatement({
               </span>
             </div>
           </div>
-          {paidNum > currentBalance && (
+          <VatIncludedField amount={paidNum} rate={settleVat} onChange={setSettleVat} />
+          {paidCredit > currentBalance && (
             <p className="rounded-lg bg-white/70 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
               Not: Fazla ödenen{' '}
-              {formatMoney(Math.round((paidNum - currentBalance) * 100) / 100)} alacak olarak
+              {formatMoney(Math.round((paidCredit - currentBalance) * 100) / 100)} alacak olarak
               görünmeyecek, bakiye 0 TL olacak.
             </p>
           )}

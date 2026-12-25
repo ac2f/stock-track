@@ -272,6 +272,73 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(overpays[0].removed).toBeUndefined();
   });
 
+  describe("KDV'li tahsilat", () => {
+    it('para tam kaydedilir, cariden yalnız KDV hariç kısım düşer (1200 → 1000)', async () => {
+      const { service, credits } = buildService({ creditBalances: [1000] });
+      const res = await service.create(CUSTOMER, {
+        amount: 1200,
+        vatRate: 20,
+        method: PaymentMethod.CASH,
+        receivedById: 'u1',
+      } as never);
+      expect(credits).toHaveLength(1);
+      expect(credits[0].amount).toBe(1000);
+      expect((credits[0] as unknown as { description: string }).description).toBe(
+        'Nakit tahsilat — KDV dahil 1.200,00 (KDV %20: 200,00)',
+      );
+      expect(res.payment).toMatchObject({ amount: 1200, baseAmount: 1200, vatRate: 20, ledgerAmount: 1000 });
+      expect(res.currentBalance).toBe(1000);
+    });
+
+    it('oran 0/boşsa davranış değişmez', async () => {
+      const { service, credits } = buildService({ creditBalances: [800] });
+      const res = await service.create(CUSTOMER, { amount: 1200, vatRate: 0, method: PaymentMethod.CARD } as never);
+      expect(credits[0].amount).toBe(1200);
+      expect(res.payment.vatRate).toBeNull();
+      expect(res.payment.ledgerAmount).toBeNull();
+    });
+
+    it('para çıkışında kabul edilmez', async () => {
+      const { service } = buildService();
+      await expect(
+        service.create(CUSTOMER, { amount: 100, vatRate: 20, direction: 'outgoing', method: PaymentMethod.CARD } as never),
+      ).rejects.toThrow("KDV'li");
+    });
+
+    it("borç kapatma: indirim KDV hariç tahsilata göre dengelenir (oran kaldırılınca indirim küçülür)", async () => {
+      // 2000 borç: 1200 KDV'li → 1000 düşer + 1000 indirim. KDV'siz yapılırsa 1200 + 800.
+      const { service, paymentsRepo, discounts, accountService } = buildService({ discounts: [{ amount: 1000 }] });
+      paymentsRepo.findOne.mockResolvedValue({
+        ...payment(0, 1200),
+        direction: 'incoming',
+        vatRate: '20.00',
+        ledgerAmount: '1000.00',
+      } as never);
+      await service.update(CUSTOMER, PAYMENT_ID, { vatRate: 0 });
+      expect(discounts[0].amount).toBe(800);
+      const patch = (accountService.updateBySource.mock.calls as unknown as unknown[][])[0][3] as { amount: number };
+      expect(patch.amount).toBe(1200);
+    });
+
+    it('oran verilmeden tutar düzeltilirse kayıtlı oran korunur', async () => {
+      const { service, paymentsRepo, accountService } = buildService();
+      paymentsRepo.findOne.mockResolvedValue({
+        ...payment(0, 1200),
+        isDebtClose: false,
+        direction: 'incoming',
+        vatRate: '20.00',
+        ledgerAmount: '1000.00',
+      } as never);
+      await service.update(CUSTOMER, PAYMENT_ID, { amount: 600 });
+      const patch = (accountService.updateBySource.mock.calls as unknown as unknown[][])[0][3] as {
+        amount: number;
+        description: string;
+      };
+      expect(patch.amount).toBe(500);
+      expect(patch.description).toContain('KDV %20: 100,00');
+    });
+  });
+
   it('çalışan eski ödemeyi silemez, işletme sahibi silebilir', async () => {
     const { service, paymentsRepo } = buildService();
     paymentsRepo.findOne.mockResolvedValue(payment(10));
