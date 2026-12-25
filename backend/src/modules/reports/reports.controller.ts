@@ -63,6 +63,14 @@ export class ReportsController {
     return this.profitAnalysis.analyze(start, end);
   }
 
+  /** Makine kazancı: dönemde cariye yansıyan iş ve satışlar bağlı oldukları makineye göre (varsayılan bu ay). */
+  @Get('machine-earnings')
+  machineEarnings(@Query() query: ReportQueryDto) {
+    const { start } = reportPeriod(query.from);
+    const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
+    return this.profitAnalysis.machineEarnings(start, end);
+  }
+
   @Get('profit-loss')
   profitLoss(@Query() query: ReportQueryDto) {
     // `to` günü dahil (Türkiye saati); servis bitişi hariç tutar.

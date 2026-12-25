@@ -297,6 +297,7 @@ export class SalesService {
         ownerSettlement: item.ownerSettlement ?? null,
         commissionPercent: item.commissionPercent ?? null,
         ownerAmount: computedItems[idx].ownerAmount,
+        machineId: item.machineId ?? null,
         // Stok iadesi için fiilen düşülen miktar (yukarıda hesaplandı).
         consumedWidthMm: consumed[idx].widthMm,
         consumedHeightMm: consumed[idx].heightMm,

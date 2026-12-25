@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CreateQuoteDto } from './dto/create-quote.dto';
+import { QuoteMachineDto } from './dto/quote-machine.dto';
 import { ConvertQuoteDto } from './dto/convert-quote.dto';
 import { QueryQuoteDto } from './dto/query-quote.dto';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto';
@@ -155,6 +156,12 @@ export class QuotesController {
     @CurrentUser('id') userId: string,
   ) {
     return this.quotesService.update(id, dto, userId);
+  }
+
+  /** Teklifi makineye bağlar (yalnız rapor/kuyruk; onaylı ve dönüşmüş teklifte de çalışır). */
+  @Patch(':id/machine')
+  setMachine(@Param('id', ParseUUIDPipe) id: string, @Body() dto: QuoteMachineDto) {
+    return this.quotesService.setMachine(id, dto);
   }
 
   @Patch(':id/status')

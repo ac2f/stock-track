@@ -48,6 +48,11 @@ import { CreateProcessingJobDto } from '../../processing/dto/create-processing-j
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { CreateQuoteDto, QuoteItemDto } from '../dto/create-quote.dto';
+import { QuoteMachineDto } from '../dto/quote-machine.dto';
+import { matchQuoteRecords } from '../quote-machine.util';
+import { Machine } from '../../processing/entities/machine.entity';
+import { ProcessingJob } from '../../processing/entities/processing-job.entity';
+import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
 import { bestBundle, bundleLabel } from '../../service-catalog/service-catalog.util';
@@ -385,6 +390,55 @@ export class QuotesService {
     return quote;
   }
 
+  /**
+   * Teklifi makineye bağlar (yalnız rapor ve üretim kuyruğu). Her durumda çalışır: dönüşmüş teklifte doğan satış
+   * kalemleri ve işler de aynı makineyi alır. Fiyat, stok, cari ve müşteriye giden çıktılar değişmez.
+   */
+  setMachine(id: string, dto: QuoteMachineDto): Promise<Quote> {
+    return this.withQuoteLock(id, async () => {
+      const quote = await this.findOne(id);
+      const machineId = dto.machineId ?? null;
+      const byItem = new Map((dto.items ?? []).map((i) => [i.id, i.machineId ?? null]));
+      if ([...byItem.keys()].some((itemId) => !quote.items.some((i) => i.id === itemId))) {
+        throw new BadRequestException('Kalem bu teklife ait değil.');
+      }
+      const wanted = [...new Set([machineId, ...byItem.values()].filter((v): v is string => !!v))];
+      await this.dataSource.transaction(async (manager) => {
+        if (wanted.length) {
+          const found = await manager.count(Machine, { where: { id: In(wanted) } });
+          if (found !== wanted.length) throw new BadRequestException('Makine bulunamadı.');
+        }
+        await manager.update(Quote, quote.id, { machineId });
+        const own = new Map(quote.items.map((i) => [i.id, byItem.has(i.id) ? byItem.get(i.id)! : i.machineId ?? null]));
+        for (const itemId of byItem.keys()) {
+          await manager.update(QuoteItem, itemId, { machineId: own.get(itemId) ?? null });
+        }
+        if (quote.status !== QuoteStatus.CONVERTED) return;
+        const jobs = await manager.find(ProcessingJob, {
+          where: { quoteId: quote.id },
+          order: { createdAt: 'ASC' },
+          loadEagerRelations: false,
+        });
+        const saleItems = quote.convertedSaleId
+          ? await manager.find(SaleItem, {
+              where: { saleId: quote.convertedSaleId },
+              order: { createdAt: 'ASC' },
+              loadEagerRelations: false,
+            })
+          : [];
+        const match = matchQuoteRecords(quote.items, jobs, saleItems);
+        const machineOf = (itemId?: string) => (itemId ? own.get(itemId) : null) ?? machineId;
+        for (const j of jobs) {
+          await manager.update(ProcessingJob, j.id, { machineId: machineOf(match.jobs.get(j.id)) });
+        }
+        for (const s of saleItems) {
+          await manager.update(SaleItem, s.id, { machineId: machineOf(match.saleItems.get(s.id)) });
+        }
+      });
+      return this.findOne(id);
+    });
+  }
+
   /** Durum değiştirir (CONVERTED hariç; o yalnızca convert ile ayarlanır). */
   setStatus(
     id: string,
@@ -551,6 +605,7 @@ export class QuotesService {
             consumeWhole: !!l.consumeWhole,
             quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice),
+            machineId: l.machineId ?? quote.machineId ?? undefined,
             vatRate: l.vatRate != null ? Number(l.vatRate) : undefined,
             withholdingTenths: l.withholdingTenths || undefined,
             // Kalem notu → cari ekstrede satış açıklamasına eklenir.
@@ -606,6 +661,8 @@ export class QuotesService {
           // Dönüşen işler kuyruğa PENDING girer, tamamlanınca faturalanır.
           billOnCompletion: true,
           quoteId: quote.id,
+          // Kuyruk "Makineye göre" ve makine kazancı raporu için.
+          machineId: l.machineId ?? quote.machineId ?? undefined,
           // Kaleme özel işlenme tarihi (yoksa teklif tarihi) işe yansır.
           processedAt: lineDateIso(l.itemDate, quote.quoteDate),
           // Teklif notu (tümü) ve kalem notu → işleme tamamlanınca cari ekstre
@@ -643,6 +700,7 @@ export class QuotesService {
             currency: quote.currency,
             billOnCompletion: true,
             quoteId: quote.id,
+            machineId: l.machineId ?? quote.machineId ?? undefined,
             processedAt: lineDateIso(l.itemDate, quote.quoteDate),
             note: [
               quote.note?.trim()
@@ -802,6 +860,7 @@ export class QuotesService {
             serviceTypeId: type.id,
             serviceTierId: tier?.id ?? null,
             measureValue: itemDto.measureValue ?? null,
+            machineId: itemDto.machineId ?? null,
           }),
         );
         continue;
@@ -851,6 +910,7 @@ export class QuotesService {
           commissionPercent: itemDto.commissionPercent ?? null,
           ownerAmount: itemDto.ownerAmount ?? null,
           minimumMode: itemDto.minimumMode ?? null,
+          machineId: itemDto.machineId ?? null,
           billedMeasure,
           consumeWhole: sheet ? itemDto.consumeWhole ?? true : null,
         }),
@@ -904,6 +964,7 @@ export class QuotesService {
       fields: {
         buyerCustomerId: dto.buyerCustomerId,
         ownerCustomerId: dto.ownerCustomerId ?? null,
+        machineId: dto.machineId ?? null,
         warehouseId: dto.warehouseId ?? null,
         validUntil: dto.validUntil ? new Date(dto.validUntil) : null,
         quoteDate: dto.quoteDate ? new Date(dto.quoteDate) : null,

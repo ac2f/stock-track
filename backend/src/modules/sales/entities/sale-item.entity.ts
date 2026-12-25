@@ -98,6 +98,10 @@ export class SaleItem extends ShopScopedEntity {
   @Column({ name: 'consumed_quantity', type: 'numeric', precision: 12, scale: 2, default: 0 })
   consumedQuantity: number;
 
+  /** İşin yapıldığı makine (yalnız "makine kazancı" raporu; müşteriye gösterilmez). */
+  @Column({ name: 'machine_id', type: 'uuid', nullable: true })
+  machineId?: string | null;
+
   // ── KDV (işletmede KDV açıksa dolar; kapalıyken boş/0 kalır) ──
   /** KDV oranı (yüzde). Boş: KDV uygulanmamış kalem. */
   @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })

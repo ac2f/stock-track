@@ -165,13 +165,15 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
   stock_movements: { owner_customer_id: 'customers', warehouse_id: 'warehouses' },
   stock_counts: { warehouse_id: 'warehouses', category_id: 'material_categories' },
   stock_count_lines: { warehouse_id: 'warehouses' },
-  quotes: { warehouse_id: 'warehouses', converted_sale_id: 'sales', discount_bundle_id: 'service_bundles' },
+  quotes: { warehouse_id: 'warehouses', converted_sale_id: 'sales', discount_bundle_id: 'service_bundles', machine_id: 'machines' },
   quote_items: {
     material_owner_id: 'customers',
     template_id: 'material_templates',
     service_type_id: 'service_types',
     service_tier_id: 'service_tiers',
+    machine_id: 'machines',
   },
+  sale_items: { machine_id: 'machines' },
   processing_jobs: { quote_id: 'quotes', service_type_id: 'service_types', stage_id: 'job_stages' },
   recurring_jobs: { service_type_id: 'service_types' },
   // Saha ve üretim (modules/field): teklife/işe/aşamaya düz başvurular

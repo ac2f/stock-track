@@ -34,6 +34,32 @@ export interface ProfitAnalysis {
   byCategory: ProfitRow[];
 }
 
+export interface MachineEarningRow {
+  /** null → makineye bağlanmamış satış ve işler. */
+  machineId: string | null;
+  name: string;
+  /** Dönemde cariye yansıyan tutarı olan teklif sayısı. */
+  quotes: number;
+  /** İşleme + hizmet geliri. */
+  processing: number;
+  /** Malzeme satışı geliri. */
+  sales: number;
+  materialCost: number;
+  /** Alış maliyeti bilinmeyen satış (kazanca sayılmaz). */
+  unknownCostRevenue: number;
+  /** İşleme + satış − maliyet (maliyeti bilinmeyen satış hariç). */
+  earning: number;
+}
+
+export interface MachineEarnings {
+  from: string;
+  to: string;
+  machines: MachineEarningRow[];
+  /** Makineye bağlanmamış kayıtlar; yoksa null. */
+  unassigned: MachineEarningRow | null;
+  totals: Omit<MachineEarningRow, 'machineId' | 'name'>;
+}
+
 /** Satış kaleminin maliyet ölçüsü: m² / metre / adet. */
 export function saleMeasure(unit: string | null, qty: number, w: number | null, h: number | null): number {
   if (unit === MeasurementType.AREA) {
@@ -41,6 +67,24 @@ export function saleMeasure(unit: string | null, qty: number, w: number | null, 
     return area * Math.max(1, qty || 1);
   }
   return Math.max(0, qty || 0);
+}
+
+interface SaleCostRow {
+  plate_id: string | null;
+  stock_source: string | null;
+  owner_amount: string;
+  quantity: string;
+  width_mm: string | null;
+  height_mm: string | null;
+  unit: string | null;
+  rate: string;
+}
+
+/** Satış kaleminin malzeme maliyeti: konsinyede sahibin payı, kendi malında son alış; bilinmiyorsa null. */
+export function saleCost(r: SaleCostRow, unitCosts: Record<string, { unitCost: number | null } | undefined>): number | null {
+  if ((r.stock_source ?? 'business') !== 'business') return Number(r.owner_amount) * (Number(r.rate) || 1);
+  const uc = r.plate_id ? unitCosts[r.plate_id]?.unitCost : null;
+  return uc != null ? uc * saleMeasure(r.unit, Number(r.quantity), Number(r.width_mm), Number(r.height_mm)) : null;
 }
 
 class Acc {
@@ -116,15 +160,8 @@ export class ProfitAnalysisService {
     let materialCost = 0;
     let unknown = 0;
     for (const r of sales) {
-      const rate = Number(r.rate) || 1;
-      const revenue = Number(r.line_total) * rate;
-      let cost: number | null;
-      if ((r.stock_source ?? 'business') !== 'business') {
-        cost = Number(r.owner_amount) * rate; // konsinye: sahibin payı
-      } else {
-        const uc = r.plate_id ? unitCosts[r.plate_id]?.unitCost : null;
-        cost = uc != null ? uc * saleMeasure(r.unit, Number(r.quantity), Number(r.width_mm), Number(r.height_mm)) : null;
-      }
+      const revenue = Number(r.line_total) * (Number(r.rate) || 1);
+      const cost = saleCost(r, unitCosts);
       salesRevenue += revenue;
       if (cost == null) unknown += revenue;
       else materialCost += cost;
@@ -180,6 +217,88 @@ export class ProfitAnalysisService {
       },
       byCustomer: byCustomer.rows(15),
       byCategory: byCategory.rows(20),
+    };
+  }
+
+  /**
+   * Makine kazancı: dönemde cariye yansıyan işler (işleme/hizmet) ve malzeme satışları, bağlı oldukları makineye göre.
+   * Tarih ve maliyet kuralı kâr analiziyle aynıdır; bağ yalnız bu rapor içindir (fiyat ve cari değişmez).
+   */
+  async machineEarnings(from: Date, to: Date): Promise<MachineEarnings> {
+    const shopId = ShopContext.requireShopId();
+    const [sales, jobs, machines]: [
+      (SaleCostRow & { line_total: string; machine_id: string | null; quote_id: string | null })[],
+      { v: string; machine_id: string | null; quote_id: string | null }[],
+      { id: string; name: string; deleted: boolean }[],
+    ] = await Promise.all([
+      this.ds.query(
+        `SELECT si.plate_id, si.stock_source, si.line_total, si.owner_amount, si.quantity, si.width_mm, si.height_mm,
+                COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit, s.exchange_rate AS rate,
+                si.machine_id, q.id AS quote_id
+           FROM sale_items si
+           JOIN sales s ON s.id = si.sale_id AND s.deleted_at IS NULL
+           LEFT JOIN material_plates p ON p.id = si.plate_id
+           LEFT JOIN quotes q ON q.converted_sale_id = s.id AND q.shop_id = s.shop_id AND q.deleted_at IS NULL
+          WHERE s.shop_id = $1 AND si.deleted_at IS NULL AND s.sale_date >= $2 AND s.sale_date < $3`,
+        [shopId, from, to],
+      ),
+      this.ds.query(
+        `SELECT j.base_total_cost AS v, j.machine_id, j.quote_id
+           FROM processing_jobs j
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.is_billed = true
+            AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= $2
+            AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END < $3`,
+        [shopId, from, to],
+      ),
+      this.ds.query(`SELECT id, name, deleted_at IS NOT NULL AS deleted FROM machines WHERE shop_id = $1`, [shopId]),
+    ]);
+    const unitCosts = await this.costs.forPlates(
+      sales.filter((r) => r.plate_id && (r.stock_source ?? 'business') === 'business').map((r) => r.plate_id as string),
+    );
+    const known = new Map(machines.map((m) => [m.id, m]));
+
+    type Sum = { quotes: Set<string>; processing: number; sales: number; cost: number; unknown: number };
+    const empty = (): Sum => ({ quotes: new Set(), processing: 0, sales: 0, cost: 0, unknown: 0 });
+    const acc = new Map<string | null, Sum>();
+    const all = empty();
+    /** Kaydı hem makinesinin hem genel toplamın hanesine yazar. */
+    const add = (machineId: string | null, quoteId: string | null, apply: (t: Sum) => void) => {
+      const key = machineId && known.has(machineId) ? machineId : null;
+      if (!acc.has(key)) acc.set(key, empty());
+      for (const t of [acc.get(key)!, all]) {
+        if (quoteId) t.quotes.add(quoteId);
+        apply(t);
+      }
+    };
+    for (const r of sales) {
+      const revenue = Number(r.line_total) * (Number(r.rate) || 1);
+      const cost = saleCost(r, unitCosts);
+      add(r.machine_id, r.quote_id, (t) => {
+        t.sales += revenue;
+        if (cost == null) t.unknown += revenue;
+        else t.cost += cost;
+      });
+    }
+    for (const j of jobs) add(j.machine_id, j.quote_id, (t) => (t.processing += Number(j.v) || 0));
+
+    const figures = (t: Sum) => ({
+      quotes: t.quotes.size,
+      processing: roundMoney(t.processing),
+      sales: roundMoney(t.sales),
+      materialCost: roundMoney(t.cost),
+      unknownCostRevenue: roundMoney(t.unknown),
+      earning: roundMoney(t.processing + t.sales - t.unknown - t.cost),
+    });
+    const rows = [...acc.entries()].map(([machineId, t]) => {
+      const m = machineId ? known.get(machineId)! : null;
+      return { machineId, name: m ? `${m.name}${m.deleted ? ' (silinmiş)' : ''}` : 'Makinesiz', ...figures(t) };
+    });
+    return {
+      from: from.toISOString(),
+      to: to.toISOString(),
+      machines: rows.filter((r) => r.machineId).sort((a, b) => b.earning - a.earning || a.name.localeCompare(b.name, 'tr')),
+      unassigned: rows.find((r) => !r.machineId) ?? null,
+      totals: figures(all),
     };
   }
 }

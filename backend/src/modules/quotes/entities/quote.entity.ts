@@ -227,6 +227,13 @@ export class Quote extends ShopScopedEntity {
   })
   items: QuoteItem[];
 
+  /**
+   * İşin yapıldığı makine: yalnız iç rapor ("makine kazancı") ve üretim kuyruğu için. Müşteriye giden hiçbir çıktıda
+   * (yazdırma, paylaşım bağlantısı, ekstre, müşteri paneli) yer almaz; fiyatı ve cariyi değiştirmez.
+   */
+  @Column({ name: 'machine_id', type: 'uuid', nullable: true })
+  machineId?: string | null;
+
   // ── KDV (docs/MALI.md) ──
   /** Fiyat biçimi: 'none' (KDV yok, eski davranış) | 'excluded' (KDV hariç) | 'included' (KDV dahil). */
   @Column({ name: 'vat_mode', type: 'varchar', length: 10, default: 'none' })

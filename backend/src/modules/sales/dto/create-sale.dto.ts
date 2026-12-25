@@ -103,6 +103,11 @@ export class SaleItemDto {
   @IsBoolean()
   consumeWhole?: boolean;
 
+  // İşin yapıldığı makine (yalnız rapor ve üretim kuyruğu; fiyatı/cariyi değiştirmez).
+  @IsOptional()
+  @IsUUID()
+  machineId?: string;
+
   // Üçüncü kişi malzemesinde (stockSource != business) gereklidir.
   @IsOptional()
   @IsEnum(OwnerSettlementType)

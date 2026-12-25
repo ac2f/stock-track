@@ -204,6 +204,10 @@ export class QuoteItem extends ShopScopedEntity {
   @Column({ name: 'name_auto', type: 'boolean', default: false })
   nameAuto: boolean;
 
+  /** Bu kaleme özel makine (yalnız rapor/kuyruk); boş → teklifin makinesi. */
+  @Column({ name: 'machine_id', type: 'uuid', nullable: true })
+  machineId?: string | null;
+
   // ── SERVICE kalemi (hizmet kataloğu) ──
   @Column({ name: 'service_type_id', type: 'uuid', nullable: true })
   serviceTypeId?: string | null;

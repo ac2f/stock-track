@@ -39,6 +39,11 @@ export class QuoteItemDto {
   @Max(10)
   withholdingTenths?: number;
 
+  // Bu kaleme özel makine; boş → teklifin makinesi (yalnız rapor ve üretim kuyruğu; fiyatı/cariyi değiştirmez).
+  @IsOptional()
+  @IsUUID()
+  machineId?: string;
+
   @IsEnum(QuoteLineKind)
   lineKind: QuoteLineKind;
 
@@ -188,6 +193,11 @@ export class CreateQuoteDto {
 
   @IsUUID()
   buyerCustomerId: string;
+
+  // İşin yapıldığı makine (yalnız rapor ve üretim kuyruğu; fiyatı/cariyi değiştirmez).
+  @IsOptional()
+  @IsUUID()
+  machineId?: string;
 
   @IsOptional()
   @IsUUID()
