@@ -10,6 +10,8 @@ import { Can } from '../../components/Can';
 import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
 import { TargetPricePanel } from './TargetPricePanel';
+import { MachineSelect, QuoteMachineDialog, QuoteMachineField } from './QuoteMachine';
+import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
 import { bestBundle, bundleLabel } from '../../lib/services';
@@ -670,6 +672,10 @@ export function QuotesPage() {
   const [repricingId, setRepricingId] = useState<string | null>(null);
   // Reddetme: kayıp nedeni penceresi.
   const [rejecting, setRejecting] = useState<Quote | null>(null);
+  // 🛠️ Makineye bağlanan teklif (yalnız rapor/kuyruk).
+  const [machineFor, setMachineFor] = useState<Quote | null>(null);
+  const { data: machines } = useMachines();
+  const machineNames = new Map((machines ?? []).map((m) => [m.id, m.name]));
   // Corel/runner/klasör: yalnız sistem sahibinin açtığı işletmelerde (kapalıysa ad bile görünmez).
   const corel = hasFeature('corel');
   useUrlParam('new', () => {
@@ -914,6 +920,7 @@ export function QuotesPage() {
       <PriceEditBanner />
       <QuoteStatsPanel />
       {rejecting && <RejectQuoteDialog q={rejecting} onClose={() => setRejecting(null)} />}
+      {machineFor && <QuoteMachineDialog q={machineFor} onClose={() => setMachineFor(null)} />}
       {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
       {convertMsg && (
@@ -1170,6 +1177,15 @@ export function QuotesPage() {
                       {q.items.length} kalem{kinds && ` (${kinds})`} · {formatDate(q.quoteDate ?? q.createdAt)}
                       {!mini && q.validUntil && ` · geçerlilik ${formatDate(q.validUntil)}`}
                     </p>
+                    {(() => {
+                      const ids = [...new Set([q.machineId, ...q.items.map((it) => it.machineId)].filter((v): v is string => !!v))];
+                      if (!ids.length) return null;
+                      return (
+                        <p className="truncate text-xs text-slate-500" title="Makine (yalnız rapor için; müşteri görmez)">
+                          🛠️ {ids.map((id) => machineNames.get(id) ?? 'Silinmiş makine').join(', ')}
+                        </p>
+                      );
+                    })()}
                     {pendingMaterial > 0 && undecided && (
                       <p className="text-xs text-indigo-700 dark:text-indigo-300" title="Teklif kabul edilince stoğa eklenir; reddedilirse stoğa hiç girmez">
                         📦 {pendingMaterial} yeni malzeme onayda stoğa girecek
@@ -1300,6 +1316,15 @@ export function QuotesPage() {
                       💲 Fiyatları düzelt
                     </button>
                   )}
+                  {can('quotes', 'write') && (
+                    <button
+                      className="btn-secondary btn-sm hidden sm:inline-flex"
+                      title="Teklifi makineye bağla (yalnız rapor için; müşteri görmez, fiyat değişmez)"
+                      onClick={() => setMachineFor(q)}
+                    >
+                      🛠️ Makine
+                    </button>
+                  )}
                   <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />
                   {q.buyerCustomerId && <WaNotifyButton relatedType="quote" relatedId={q.id} />}
                   {/* Dar ekranda ikincil işlemler "⋯" menüsünde: kart iki satır düğmeyle uzamasın. */}
@@ -1310,6 +1335,7 @@ export function QuotesPage() {
                       ...(undecided
                         ? [{ label: 'Reddet', disabled: statusMut.isPending, onSelect: () => setRejecting(q) }]
                         : []),
+                      ...(can('quotes', 'write') ? [{ label: '🛠️ Makine', onSelect: () => setMachineFor(q) }] : []),
                       { label: 'Yazdır / PDF', onSelect: () => openPdf(`/quotes/${q.id}/print`) },
                       { label: 'CSV indir', onSelect: () => downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo}.csv`) },
                       { label: 'Sil', danger: true, disabled: deleteMut.isPending, onSelect: () => handleDeleteQuote(q.id, q.quoteNo) },
@@ -1758,6 +1784,7 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     consumeWhole: it.consumeWhole ?? undefined,
     itemName: it.itemName ?? undefined,
     description: it.description,
+    machineId: it.machineId ?? undefined,
     quantity: Number(it.quantity),
     unitPrice: Number(it.unitPrice),
     // Kaydedilen tarih (ISO) → tarih input'u için YYYY-MM-DD.
@@ -1803,6 +1830,9 @@ function NewQuoteForm({
     editQuote?.buyerCustomer?.name ?? '',
   );
   const [quoteNote, setQuoteNote] = useState(editQuote?.note ?? '');
+  // 🛠️ İşin yapıldığı makine (yalnız rapor/kuyruk); istenirse kalem kalem.
+  const [machineId, setMachineId] = useState<string | null>(editQuote?.machineId ?? null);
+  const [machinePerLine, setMachinePerLine] = useState(() => !!editQuote?.items.some((i) => i.machineId));
   // Geriye dönük giriş: teklif tarihi, kaydederken ilerletme ve klasör.
   const [quoteDate, setQuoteDate] = useState(() => editQuote?.quoteDate?.slice(0, 10) ?? todayStr());
   const [finalizeMode, setFinalizeMode] = useState<'none' | 'convert' | 'complete'>('none');
@@ -2309,6 +2339,20 @@ function NewQuoteForm({
     if (it.adhoc && it.adhocTemplateId) return adhocDisplayName(it, allTemplates?.find((t) => t.id === it.adhocTemplateId));
     return it.itemName || it.material?.label || (it.lineKind === 'service' ? 'Hizmet seçilmedi' : 'Malzeme seçilmedi');
   };
+  /** Kaleme özel makine satırı ("Kalemlere ayrı makine seç" açıkken). */
+  const lineMachine = (it: FormItem, i: number) =>
+    machinePerLine && (
+      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <span>🛠️ Makine</span>
+        <MachineSelect
+          className="input !w-full sm:!w-64"
+          label={`${i + 1}. kalemin makinesi`}
+          emptyLabel="Teklifin makinesi"
+          value={it.machineId}
+          onChange={(id) => patch(i, { machineId: id ?? undefined })}
+        />
+      </div>
+    );
   /** Kalem başlığındaki kilit: fiyatı nihai fiyat hesabında sabit kalsın. */
   const lockButton = (it: FormItem, i: number) => (
     <button
@@ -2387,6 +2431,7 @@ function NewQuoteForm({
       const base: QuoteItemInput = {
         ...rest,
         plateId: it.plateId || undefined,
+        machineId: machinePerLine ? it.machineId || undefined : undefined,
         // Yeni malzeme: tarifi teklifte durur, teklif ONAYLANINCA stoğa eklenir (geliş tarihiyle);
         // o zamana kadar kalemde ürün türünün adı görünür.
         newMaterial: material ? draftToInput(material) : undefined,
@@ -2421,6 +2466,7 @@ function NewQuoteForm({
     createMut.mutate({
       buyerCustomerId,
       ownerCustomerId: ownerCustomerId || undefined,
+      machineId: machineId || undefined,
       currency: 'TRY',
       note: quoteNote.trim() || undefined,
       // Teklif tarihi yalnız geçmişe girildiyse gönderilir (bugünse kayıt anı
@@ -2479,6 +2525,8 @@ function NewQuoteForm({
           initialName={editQuote?.buyerCustomer?.name}
         />
       </Field>
+
+      <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
 
       {/* Teklif tarihi + geriye dönük kayıt: eski bir işi sisteme sonradan girerken
           gerçek tarih yazılır; kaydederken tek adımda tamamlanmış eklenebilir ve
@@ -2877,6 +2925,7 @@ function NewQuoteForm({
               onChange={(p) => patch(i, p)}
               onRemove={() => remove(i)}
               actions={lockButton(item, i)}
+              footer={lineMachine(item, i)}
             />
           );
         }
@@ -3642,6 +3691,8 @@ function NewQuoteForm({
               onChange={(v) => patch(i, { minimumMode: v })}
             />
           )}
+
+          {lineMachine(item, i)}
 
           {/* Satır tutarı önizleme (teklif oluşturulmadan) */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">

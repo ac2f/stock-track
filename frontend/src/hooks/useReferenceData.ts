@@ -4,6 +4,7 @@ import { fetchSuppliers } from '../api/suppliers.api';
 import { fetchWarehouses } from '../api/warehouses.api';
 import { fetchStaff } from '../api/shops.api';
 import { fetchBankAccounts } from '../api/bank-accounts.api';
+import { fetchMachines } from '../api/businessProfile.api';
 import {
   fetchBusinessSettings,
   fetchCutPricing,
@@ -26,6 +27,15 @@ export function useMaterialCategories(opts: Opts = {}) {
   return useQuery({
     queryKey: ['material-categories'],
     queryFn: fetchMaterialCategories,
+    staleTime: REFERENCE_STALE_MS,
+    ...opts,
+  });
+}
+
+export function useMachines(opts: Opts = {}) {
+  return useQuery({
+    queryKey: ['machines'],
+    queryFn: fetchMachines,
     staleTime: REFERENCE_STALE_MS,
     ...opts,
   });

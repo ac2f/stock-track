@@ -48,6 +48,33 @@ export interface ProfitAnalysis {
   byCategory: ProfitRow[];
 }
 
+export interface MachineEarningRow {
+  /** null → makineye bağlanmamış kayıtlar. */
+  machineId: string | null;
+  name: string;
+  quotes: number;
+  processing: number;
+  sales: number;
+  materialCost: number;
+  /** Alış maliyeti bilinmeyen satış; kazanca sayılmaz. */
+  unknownCostRevenue: number;
+  earning: number;
+}
+
+export interface MachineEarnings {
+  from: string;
+  to: string;
+  machines: MachineEarningRow[];
+  unassigned: MachineEarningRow | null;
+  totals: Omit<MachineEarningRow, 'machineId' | 'name'>;
+}
+
+/** Makine kazancı: dönemde cariye yansıyan iş ve satışlar, bağlı oldukları makineye göre. */
+export async function fetchMachineEarnings(range: { from?: string; to?: string }): Promise<MachineEarnings> {
+  const { data } = await api.get<MachineEarnings>('/reports/machine-earnings', { params: range });
+  return data;
+}
+
 /** Malzeme maliyeti düşülmüş kâr; müşteriye ve ürün türüne göre (`from`/`to` YYYY-MM-DD). */
 export async function fetchProfitAnalysis(range: { from?: string; to?: string }): Promise<ProfitAnalysis> {
   const { data } = await api.get<ProfitAnalysis>('/reports/profit-analysis', { params: range });

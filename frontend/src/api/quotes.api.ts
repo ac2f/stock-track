@@ -35,6 +35,8 @@ export async function fetchQuote(id: string): Promise<Quote> {
 export interface CreateQuoteInput {
   buyerCustomerId: string;
   ownerCustomerId?: string;
+  /** İşin yapıldığı makine (yalnız rapor/kuyruk). */
+  machineId?: string;
   currency?: string;
   note?: string;
   validUntil?: string;
@@ -69,6 +71,15 @@ export async function updateQuote(
   input: CreateQuoteInput,
 ): Promise<Quote> {
   const { data } = await api.patch<Quote>(`/quotes/${id}`, input);
+  return data;
+}
+
+/** Teklifi (onaylı/dönüşmüş de olsa) makineye bağlar; fiyat, stok ve cari değişmez. */
+export async function setQuoteMachine(
+  id: string,
+  input: { machineId: string | null; items?: { id: string; machineId: string | null }[] },
+): Promise<Quote> {
+  const { data } = await api.patch<Quote>(`/quotes/${id}/machine`, input);
   return data;
 }
 

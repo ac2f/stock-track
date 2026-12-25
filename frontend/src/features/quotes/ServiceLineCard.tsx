@@ -18,7 +18,10 @@ export function ServiceLineCard({
   onRemove,
   handle,
   actions,
+  footer,
 }: {
+  /** Kartın altındaki ek satır (kaleme özel makine). */
+  footer?: ReactNode;
   /** Tutarın yanındaki ek düğme (🔒 fiyat sabit). */
   actions?: ReactNode;
   /** 11 Sürükle-bırak tutamağı. */
@@ -178,6 +181,7 @@ export function ServiceLineCard({
           </label>
         </div>
       )}
+      {footer}
       <p className="text-xs text-slate-500">Teklif onaylanınca iş olarak kuyruğa düşer; tamamlanınca tutarı müşterinin carisine yazılır.</p>
     </div>
   );

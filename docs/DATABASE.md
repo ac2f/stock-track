@@ -593,6 +593,8 @@ Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var ol
 | `app_settings` | `vat_enabled` (bool, **false**), `vat_default_rate` (numeric(5,2), 20), `vat_price_mode` (`excluded`\|`included`), `default_payment_term_days` (int, 0) |
 | `quotes`, `sales`, `purchase_orders` | `vat_mode` (`none` varsayılan), `net_total`, `vat_total`, `withholding_total` (numeric(14,2), 0), `payment_term_days` (int, boş), `due_date` (date, boş). `sales` ve `purchase_orders`: `doc_no` (varchar(30), boş) + `UNIQUE (shop_id, doc_no)` (boşlar çakışmaz) |
 | `quote_items`, `sale_items`, `purchase_order_items` | `vat_rate` (numeric(5,2), boş), `withholding_tenths` (smallint, 0), `net_amount`, `vat_amount` (numeric(14,2), boş) |
+| `payments` | `vat_rate` (numeric(5,2), boş) ve `ledger_amount` (numeric(14,2), boş): KDV'li tahsilatta cariye işlenen KDV hariç tutar; boşsa `base_amount` işlenir (docs/MALI.md) |
+| `quotes`, `quote_items`, `sale_items` | `machine_id` (uuid, boş): işin makinesi; yalnız makine kazancı raporu ve kuyruk. Kalemde boşsa teklifin makinesi geçerlidir |
 | `customers` | `payment_term_days` (int, boş), `credit_limit` (numeric(14,2), boş = sınırsız) |
 | `cheques` (yeni) | Müşteriden alınan çek/senet: `customer_id` (CASCADE), `kind`, `serial_no`, `bank_name`, `drawer`, `amount`, `received_date`, `due_date`, `status` (`in_portfolio`\|`collected`\|`endorsed`\|`bounced`), `status_date`, `endorsed_to`, `bank_account_id`, `note` |
 | `installment_plans`, `installments` (yeni) | Taksit planı (`customer_id` CASCADE, `sale_id`, `total_amount`, `status`) ve taksitleri (`seq`, `due_date`, `amount`, `paid_amount`, `paid_at`, `payment_id`) |

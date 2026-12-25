@@ -553,6 +553,7 @@ Sahibe ödeme (OUTGOING): `POST /customers/:ownerId/payments` gövdesine `"direc
 | GET | `/reports/dashboard` | KPI özeti (alacak/borç, tahsilat, ciro, kritik stok) |
 | GET | `/reports/aging` | Cari yaşlandırma (0–30/31–60/61–90/90+) |
 | GET | `/reports/profit-loss?from=&to=` | Gelir-gider / kâr-zarar |
+| GET | `/reports/machine-earnings?from=&to=` | Makine kazancı: dönemde cariye yansıyan iş ve satışlar makineye göre (teklif sayısı, işleme, satış, maliyet, kazanç); makinesizler `unassigned` |
 | GET | `/reports/stock-value?warehouseId=` | Stok değeri (depo + konsinye sahip kırılımı). Tabaka değeri = alış maliyeti × kalan m² (kayıt maliyeti yoksa ürün türünün maliyeti); maliyeti bilinmeyen kalemler `unvaluedItems` ile sayılır, değere katılmaz |
 | GET | `/reports/top-debtors`, `/reports/top-creditors` | En borçlu/alacaklı |
 
@@ -647,6 +648,7 @@ ister.
 | PATCH | `/quotes/:id` | 🧑‍🔧 | Teklifi yeniden yazar (DRAFT/SENT iken) |
 | PATCH | `/quotes/:id/status` | 🧑‍🔧 | `{ status: draft\|sent\|accepted\|rejected\|expired }` |
 | POST | `/quotes/:id/convert` | 🧑‍🔧 | ACCEPTED teklifi gerçeğe döker: SALE kalemleri → 1 Satış (anında borç), PROCESSING kalemleri → üretim kuyruğuna PENDING iş (tamamlanınca faturalanır) |
+| PATCH | `/quotes/:id/machine` | 🧑‍🔧 | `{ machineId?: uuid\|null, items?: [{ id, machineId?: uuid\|null }] }` — teklifi (onaylı/dönüşmüş de olsa) makineye bağlar; doğan işler ve satış kalemleri de aynı makineyi alır. Yalnız rapor ve kuyruk içindir: fiyat, stok, cari ve müşteri çıktıları değişmez |
 | GET | `/quotes/:id/print` | 🧑‍🔧 | Düzenlenebilir HTML şablondan (`templates/quote.html`) yazdırılabilir teklif (UTF-8; Ctrl+P ile PDF) |
 | GET | `/quotes/:id/csv` | 🧑‍🔧 | Teklif kalemlerinin CSV (tablo) çıktısı |
 

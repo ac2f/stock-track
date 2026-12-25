@@ -454,6 +454,8 @@ export interface QuoteItemInput {
   minimumMode?: 'apply' | 'skip';
   /** Tabaka malzemede onayda tabakanın tamamı mı (varsayılan) yalnız kesilen parça mı düşülsün. */
   consumeWhole?: boolean;
+  /** Bu kaleme özel makine (yalnız rapor/kuyruk); boş → teklifin makinesi. */
+  machineId?: string | null;
   // Konsinye (sahibin malı) satışında sahip payı yöntemi.
   ownerSettlement?: 'manual_amount' | 'commission_percent';
   ownerAmount?: number;
@@ -480,6 +482,8 @@ export interface Quote {
   buyerCustomerId: string;
   buyerCustomer?: Customer;
   ownerCustomerId?: string | null;
+  /** İşin yapıldığı makine (yalnız rapor/kuyruk; müşteri görmez). */
+  machineId?: string | null;
   status: QuoteStatus;
   currency: string;
   subtotal: number;
