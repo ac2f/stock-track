@@ -17,7 +17,10 @@ export function ServiceLineCard({
   onChange,
   onRemove,
   handle,
+  actions,
 }: {
+  /** Tutarın yanındaki ek düğme (🔒 fiyat sabit). */
+  actions?: ReactNode;
   /** 11 Sürükle-bırak tutamağı. */
   handle?: ReactNode;
   index: number;
@@ -67,6 +70,7 @@ export function ServiceLineCard({
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <span className="text-base font-bold text-slate-900">{money.format(total)}</span>
+          {actions}
           <button
             type="button"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"

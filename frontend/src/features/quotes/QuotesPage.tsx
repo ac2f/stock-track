@@ -9,6 +9,7 @@ import { WaNotifyButton } from '../../components/WaNotifyButton';
 import { Can } from '../../components/Can';
 import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
+import { TargetPricePanel } from './TargetPricePanel';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
 import { bestBundle, bundleLabel } from '../../lib/services';
@@ -121,6 +122,8 @@ type FormItem = QuoteItemInput & {
   linkedProcessing?: boolean;
   /** Yeni malzeme: teklif onaylanınca stoğa eklenir, kalemin plakası olur. */
   material?: NewMaterialDraft;
+  /** 🔒 Nihai fiyat hesabında birim fiyatı sabit kalır (yalnız arayüz durumu). */
+  priceLocked?: boolean;
 };
 
 /** Bugünün yerel tarihi (YYYY-MM-DD) — tarih alanları için. */
@@ -2267,6 +2270,63 @@ function NewQuoteForm({
       : null;
   const grandTotal = vatDoc ? vatDoc.grandTotal : subTotal - discount;
 
+  // 🎯 Nihai fiyat: KDV hariç toplam istenen tutara getirilir (sabit kalemler değişmez).
+  /** Verilen kalemlerin KDV hariç toplamı (yukarıdaki toplamla aynı kural: asgariler, kombinasyon indirimi, KDV biçimi). */
+  const netTotalOf = (list: FormItem[]): number => {
+    const totals = list.map((it) => linePreview(it).lineTotal);
+    const sum = totals.reduce((a, b) => a + b, 0);
+    const off =
+      serviceCatalog && !discountOff
+        ? bestBundle(serviceCatalog.bundles, list.map((it, i) => ({ serviceTypeId: it.serviceTypeId, lineTotal: totals[i] })))?.amount ?? 0
+        : 0;
+    if (!(finance?.vatEnabled && vat.mode !== 'none')) return Math.round((sum - off) * 100) / 100;
+    return computeVatDocument(
+      vat.mode,
+      list.map((it, i) => ({
+        amount: totals[i],
+        vatRate: vat.rate,
+        withholdingTenths: vat.tenths,
+        discountable: off > 0 ? !!it.serviceTypeId : true,
+      })),
+      off,
+    ).netTotal;
+  };
+  const netTotal = netTotalOf(items);
+  const [targetOpen, setTargetOpen] = useState(false);
+  const [targetText, setTargetText] = useState('');
+  // Uygulanan nihai fiyat: ölçü/adet sonradan değişirse fiyatlar kendiliğinden oynamaz, yeniden uygulama önerilir.
+  const [appliedTarget, setAppliedTarget] = useState<{ value: number; total: number } | null>(null);
+  const targetDrift = !!appliedTarget && Math.abs(netTotal - appliedTarget.total) >= 0.005;
+  const targetRef = useRef<HTMLDivElement>(null);
+  const openTarget = (value?: number) => {
+    if (value != null) setTargetText(String(value));
+    setTargetOpen(true);
+    requestAnimationFrame(() => targetRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+  const itemName = (it: FormItem): string => {
+    const p = getPlate(it.plateId);
+    if (p) return usedPlateName(p, it.widthMm, it.heightMm, it.billingUnit ?? p.measurementType);
+    if (it.adhoc && it.adhocTemplateId) return adhocDisplayName(it, allTemplates?.find((t) => t.id === it.adhocTemplateId));
+    return it.itemName || it.material?.label || (it.lineKind === 'service' ? 'Hizmet seçilmedi' : 'Malzeme seçilmedi');
+  };
+  /** Kalem başlığındaki kilit: fiyatı nihai fiyat hesabında sabit kalsın. */
+  const lockButton = (it: FormItem, i: number) => (
+    <button
+      type="button"
+      className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm ${
+        it.priceLocked
+          ? 'bg-indigo-600 text-white'
+          : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+      }`}
+      aria-pressed={!!it.priceLocked}
+      aria-label={`${i + 1}. kalemin fiyatı nihai fiyatta sabit kalsın`}
+      title={it.priceLocked ? 'Fiyat sabit: nihai fiyat hesabında değişmez' : 'Nihai fiyat hesabında bu kalemin fiyatını sabit tut'}
+      onClick={() => patch(i, { priceLocked: !it.priceLocked })}
+    >
+      {it.priceLocked ? '🔒' : '🔓'}
+    </button>
+  );
+
   // #D Tahmini kâr (yalnızca MALZEME SATIŞLARINDAN): konsinye ise komisyon geliri,
   // işletmenin kendi malıysa satış tutarının tamamı (maliyet ayrı/giderde tutulur).
   const estimatedSalesProfit = items.reduce((sum, it) => {
@@ -2320,6 +2380,7 @@ function NewQuoteForm({
         adhoc,
         adhocTemplateId: _tpl,
         linkedProcessing: _linked,
+        priceLocked: _locked,
         material,
         ...rest
       } = it;
@@ -2815,6 +2876,7 @@ function NewQuoteForm({
               catalog={serviceCatalog}
               onChange={(p) => patch(i, p)}
               onRemove={() => remove(i)}
+              actions={lockButton(item, i)}
             />
           );
         }
@@ -2891,17 +2953,14 @@ function NewQuoteForm({
                     : 'italic text-slate-400'
                 }`}
               >
-                {plate
-                  ? usedPlateName(plate, item.widthMm, item.heightMm, item.billingUnit ?? plate.measurementType)
-                  : item.adhoc && item.adhocTemplateId
-                    ? adhocDisplayName(item, allTemplates?.find((t) => t.id === item.adhocTemplateId))
-                    : item.itemName || item.material?.label || 'Malzeme seçilmedi'}
+                {itemName(item)}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1">
               <span className="text-base font-bold text-slate-900">
                 {money.format(preview.lineTotal)}
               </span>
+              {lockButton(item, i)}
               <button
                 type="button"
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
@@ -3796,6 +3855,34 @@ function NewQuoteForm({
         />
       </Field>
 
+      {targetOpen && items.length > 0 && (
+        <div ref={targetRef}>
+          <TargetPricePanel
+            rows={items.map((it) => {
+              const p = linePreview(it);
+              return {
+                name: itemName(it),
+                unitPrice: Number(it.unitPrice) || 0,
+                unitLabel: UNIT_LABEL[p.unit],
+                measure: p.billedMeasure ?? p.measure ?? 0,
+                locked: !!it.priceLocked,
+              };
+            })}
+            currentTotal={netTotal}
+            target={targetText}
+            onTarget={setTargetText}
+            totalOf={(prices) => netTotalOf(items.map((it, i) => ({ ...it, unitPrice: prices[i] })))}
+            onToggleLock={(i) => patch(i, { priceLocked: !items[i].priceLocked })}
+            onApply={(prices, value, total) => {
+              setItems((its) => its.map((it, i) => (it.priceLocked ? it : { ...it, unitPrice: prices[i] ?? it.unitPrice })));
+              setAppliedTarget({ value, total });
+              setTargetOpen(false);
+            }}
+            onClose={() => setTargetOpen(false)}
+          />
+        </div>
+      )}
+
       {/* Genel toplam + kaydet: kaydırırken ekranın altında sabit kalır (telefonda alt menünün üstünde). */}
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3.7rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -3821,6 +3908,17 @@ function NewQuoteForm({
             )}
           </div>
           <div className="flex w-full gap-2 sm:w-auto">
+            {items.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary shrink-0 !px-3"
+                aria-expanded={targetOpen}
+                title="Teklifin KDV hariç toplamını belirleyin; sabit olmayan kalemlerin fiyatı ona göre değişir"
+                onClick={() => (targetOpen ? setTargetOpen(false) : openTarget())}
+              >
+                🎯 <span className="max-[419px]:sr-only">Nihai fiyat</span>
+              </button>
+            )}
             <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={onCancel}>
               Vazgeç
             </button>
@@ -3836,6 +3934,19 @@ function NewQuoteForm({
             </button>
           </div>
         </div>
+        {appliedTarget && targetDrift && !targetOpen && (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-800 dark:text-amber-300" role="status">
+            <span>
+              Nihai fiyat {money.format(appliedTarget.value)} idi, KDV hariç toplam şimdi {money.format(netTotal)}.
+            </span>
+            <button type="button" className="min-h-[32px] font-semibold underline" onClick={() => openTarget(appliedTarget.value)}>
+              Yeniden uygula
+            </button>
+            <button type="button" className="min-h-[32px] underline" onClick={() => setAppliedTarget(null)}>
+              Böyle kalsın
+            </button>
+          </p>
+        )}
         {submitHint && !createMut.isPending && (
           <p className="text-center text-xs text-slate-500 sm:text-right">{submitHint}</p>
         )}
