@@ -49,6 +49,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { statementFileName } from '../../lib/statementFileName';
+import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
 import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
 import type { Customer, CustomerLedgerEntry, CustomerSegment, PaymentMethod } from '../../types';
@@ -935,6 +936,7 @@ function CustomerRow({
   onAutoOpened?: () => void;
 }) {
   const [openStatement, setOpenStatement] = useState(false);
+  const [openMaterials, setOpenMaterials] = useState(false);
   const [editing, setEditing] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
   const [flash, setFlash] = useState(false);
@@ -970,6 +972,16 @@ function CustomerRow({
       >
         {openStatement ? 'Kapat' : 'Ekstre'}
       </button>
+      <Can module="stock">
+        <button
+          className={openMaterials ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+          title="Müşterinin sizdeki malzemesi: ne geldi, ne kullanıldı, ne kaldı"
+          aria-expanded={openMaterials}
+          onClick={() => setOpenMaterials((o) => !o)}
+        >
+          📦 Malzemesi
+        </button>
+      </Can>
       <Can module="payments" level="write">
         <Link
           className="btn-secondary btn-sm"
@@ -1074,6 +1086,9 @@ function CustomerRow({
       )}
       <Collapse open={openStatement}>
         <CustomerStatement customerId={customer.id} customerName={customer.name} />
+      </Collapse>
+      <Collapse open={openMaterials}>
+        <OwnerMaterialsPanel customerId={customer.id} />
       </Collapse>
     </div>
   );

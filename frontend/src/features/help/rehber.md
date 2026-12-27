@@ -343,6 +343,10 @@ Müşterinin getirdiği ya da sizde emanet duran malzeme **Sahiplik: Müşteriye
 - Bir teklifte yalnız **tek bir malzeme sahibi** olabilir; farklı sahiplerin malları ayrı tekliflerde satılır.
 - Sahibine ödeme yapmak için **Tahsilat** ekranında **İşlem yönü**nü ödeme (para verme) seçin ([Tahsilat](#tahsilat)).
 - Malzemeyi sonradan işletmeye devralırsanız stokta toplu seçimle **Sahiplik aktar** kullanılır.
+- **Müşterinin malından ne kaldı?** **Cari**'de müşterinin satırındaki **📦 Malzemesi** düğmesine dokunun (stok izni
+  gerekir). Üstte elinizde kalan mallar, altta hareketleri durur: ne zaman ne geldi, hangi işte ne kadar düştü,
+  sonra ne kaldı. Bir mala dokununca yalnız onun hareketleri kalır. Tabakada düşen kısım "boydan 1525 mm" gibi yazar.
+  İptal edilen ya da silinen iş görünmez. Tutar yazmaz.
 
 <a id="kalan-parca"></a>
 ### 4.3 Kalan parça (fire) ve tabaka kesimi
@@ -840,6 +844,7 @@ Müşteri satırından:
 - **Borç kapatma:** tahsil edilen tutarı ve yöntemini girin; kalan fark "İndirim" olarak yazılır. Hiç para almadan
   kapatmak için tutarı boş/0 bırakın.
 - Yanlış hareket **Geri al** ile silinir (ödeme hareketiyse ödeme kaydı da silinir).
+- **📦 Malzemesi:** müşterinin sizdeki malı ve hareketleri ([Müşteri malı](#musteri-mali)).
 - **Tahsilat** düğmesi, **🔗 Portal**, bilgileri düzenleme.
 
 **Bakiye nasıl okunur?** Artı bakiye: müşteri size **borçlu**. Eksi bakiye: müşterinin size **alacağı** var

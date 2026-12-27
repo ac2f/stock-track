@@ -12,6 +12,7 @@ import { ImportController } from './import/import.controller';
 import { ImportService } from './import/import.service';
 import { ShopSetupController } from './shop-setup.controller';
 import { ShopSetupService } from './shop-setup.service';
+import { OwnerMaterialsService } from './owner-materials.service';
 import { StockController } from './stock.controller';
 import { StockCountsService } from './stock-counts.service';
 import { StockLedgerService } from './stock-ledger.service';
@@ -35,6 +36,7 @@ const IMPORT_TO_USAGE = { plates: 'stock', customers: 'customer', suppliers: nul
   controllers: [StockController, ImportController, ShopSetupController],
   providers: [
     StockLedgerService,
+    OwnerMaterialsService,
     StockCountsService,
     ImportService,
     ShopSetupService,

@@ -12,6 +12,7 @@ import {
   SaveCountLinesDto,
 } from './dto/stock.dto';
 import { CountActor, StockCountsService } from './stock-counts.service';
+import { OwnerMaterialsService } from './owner-materials.service';
 import { StockLedgerService } from './stock-ledger.service';
 
 const actorOf = (shop: ShopAccessInfo, user: AuthenticatedUser): CountActor => ({
@@ -28,6 +29,7 @@ export class StockController {
   constructor(
     private readonly ledger: StockLedgerService,
     private readonly counts: StockCountsService,
+    private readonly owners: OwnerMaterialsService,
   ) {}
 
   @Get('movements')
@@ -43,6 +45,12 @@ export class StockController {
       'Content-Disposition': 'attachment; filename="stok-hareketleri.csv"',
     });
     return csv;
+  }
+
+  /** Müşterinin sizdeki malzemesi: kalan ve hareketler (tutar yok). */
+  @Get('owners/:customerId/materials')
+  ownerMaterials(@Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.owners.forCustomer(customerId);
   }
 
   @Get('counts')

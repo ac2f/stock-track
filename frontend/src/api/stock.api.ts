@@ -237,3 +237,46 @@ export async function reopenSetup(): Promise<SetupState> {
   const { data } = await api.post<SetupState>('/shop-setup/reopen');
   return data;
 }
+
+/** Müşterinin sizdeki malından kalan; eş tabakalar tek satırdır (`plateIds`). */
+export interface OwnerStock {
+  plateIds: string[];
+  name: string;
+  isSheet: boolean;
+  unit: string;
+  widthMm: number;
+  heightMm: number;
+  quantity: number;
+}
+
+/** Müşteri malının bir hareketi: geldi, işte kullanıldı, satıldı … (tutar yok). */
+export interface OwnerEntry {
+  plateIds: string[];
+  name: string;
+  at: string;
+  day: string | null;
+  type: MovementType;
+  label: string;
+  refId: string | null;
+  isSheet: boolean;
+  unit: string;
+  quantity: number;
+  cutWidthMm: number;
+  cutHeightMm: number;
+  leftQuantity: number;
+  leftWidthMm: number;
+  leftHeightMm: number;
+  jobName: string | null;
+  quoteNo: string | null;
+  forCustomer: string | null;
+}
+
+export interface OwnerMaterials {
+  remaining: OwnerStock[];
+  entries: OwnerEntry[];
+}
+
+export async function fetchOwnerMaterials(customerId: string): Promise<OwnerMaterials> {
+  const { data } = await api.get<OwnerMaterials>(`/stock/owners/${customerId}/materials`);
+  return data;
+}

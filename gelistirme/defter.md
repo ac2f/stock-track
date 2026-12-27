@@ -298,7 +298,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 2. Dökümde kesimden çöpe giden alan (fire) ayrı yazsın mı? a) Hayır, yalnız düşen ve kalan. b) Evet. Önerim: a, fire müşteriyle tartışma çıkarabilir; siz fire raporunda zaten görüyorsunuz.
 
 **Parçalar:**
-- [ ] 1: Müşteri sayfasında malzemesi ve hareketleri
+- [x] 1: Müşteri sayfasında malzemesi ve hareketleri (28.12.2026)
 - [ ] 2: Yazdırılan ve gönderilen döküm
 - [ ] 3: Müşteri panelinde görünme
 
