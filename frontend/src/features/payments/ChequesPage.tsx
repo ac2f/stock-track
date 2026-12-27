@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   CHEQUE_STATUS_LABELS,
@@ -14,9 +14,11 @@ import {
 import { Can } from '../../components/Can';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { CustomerPicker } from '../../components/CustomerPicker';
+import { Pagination } from '../../components/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { usePageSize } from '../../hooks/usePageSize';
 import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
@@ -31,12 +33,29 @@ export function ChequesPage() {
   const [status, setStatus] = useState<ChequeStatus | ''>('in_portfolio');
   const [overdue, setOverdue] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('cheques', 50);
+  // Vadesi geçen evrak yalnız portföyde olur: öbür durumlarla birlikte seçilirse liste hep boş kalırdı.
+  const pickStatus = (st: ChequeStatus | '') => {
+    setStatus(st);
+    if (st && st !== 'in_portfolio') setOverdue(false);
+    setPage(1);
+  };
+  const pickOverdue = (on: boolean) => {
+    setOverdue(on);
+    if (on && status && status !== 'in_portfolio') setStatus('in_portfolio');
+    setPage(1);
+  };
 
   const summary = useQuery({ queryKey: ['cheques', 'summary'], queryFn: fetchChequeSummary });
   const list = useQuery({
-    queryKey: ['cheques', 'list', status, overdue],
-    queryFn: () => fetchCheques({ status: status || undefined, overdue }),
+    queryKey: ['cheques', 'list', status, overdue, page, pageSize],
+    queryFn: () => fetchCheques({ status: status || undefined, overdue, page, limit: pageSize }),
+    placeholderData: keepPreviousData,
   });
+  // Son sayfanın son evrakı da işlem görünce boş sayfada kalınmasın.
+  const pages = Math.max(1, list.data?.meta.pageCount ?? 1);
+  if (list.data && !list.isPlaceholderData && page > pages) setPage(pages);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['cheques'] });
     qc.invalidateQueries({ queryKey: ['customers'] });
@@ -118,20 +137,20 @@ export function ChequesPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button className={`btn-sm ${status === '' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setStatus('')}>
+        <button className={`btn-sm ${status === '' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => pickStatus('')}>
           Tümü
         </button>
         {STATUSES.map((st) => (
           <button
             key={st}
             className={`btn-sm ${status === st ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setStatus(st)}
+            onClick={() => pickStatus(st)}
           >
             {CHEQUE_STATUS_LABELS[st]}
           </button>
         ))}
         <label className="ml-2 flex items-center gap-1 text-sm">
-          <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />
+          <input type="checkbox" checked={overdue} onChange={(e) => pickOverdue(e.target.checked)} />
           Yalnız vadesi geçmiş
         </label>
       </div>
@@ -218,6 +237,19 @@ export function ChequesPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {!!list.data?.items.length && (
+        <Pagination
+          page={page}
+          pageCount={pages}
+          total={list.data.meta.total}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(n) => {
+            setPageSize(n);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

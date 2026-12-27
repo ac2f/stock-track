@@ -4,6 +4,7 @@ import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum'
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { Payment } from '../entities/payment.entity';
+import { Cheque } from '../../fiscal/entities/cheque.entity';
 import { CustomersService } from './customers.service';
 
 /**
@@ -14,7 +15,7 @@ import { CustomersService } from './customers.service';
 describe('CustomersService — cari hareketi geri alma', () => {
   const CUSTOMER = 'c1';
 
-  function buildService(entry: Partial<CustomerLedgerEntry> | null) {
+  function buildService(entry: Partial<CustomerLedgerEntry> | null, cheque: Partial<Cheque> | null = null) {
     const deleted: unknown[] = [];
     const manager = {
       delete: (entity: unknown, criteria: unknown) => {
@@ -52,6 +53,7 @@ describe('CustomersService — cari hareketi geri alma', () => {
       paymentsService as never,
       {
         transaction: (cb: (m: unknown) => Promise<unknown>) => cb(manager),
+        manager: { findOne: jest.fn(async () => cheque) },
       } as never,
     );
 
@@ -100,6 +102,15 @@ describe('CustomersService — cari hareketi geri alma', () => {
     );
     expect(deleted).toEqual([]); // defter satırı ödeme silinirken kalkar
     expect(result.currentBalance).toBe(999);
+  });
+
+  it('çek/senet hareketinde "ödeme bulunamadı" demez, evrakın yerini söyler', async () => {
+    const entry = { sourceType: LedgerSourceType.PAYMENT, sourceId: 'k1' };
+    const open = buildService(entry, { kind: 'cheque', serialNo: 'A1', status: 'in_portfolio' });
+    await expect(open.service.removeLedgerEntry(CUSTOMER, 'e1', UserRole.OWNER)).rejects.toThrow(/çek \(No A1\).*Çek\/Senet sayfasından silin/);
+    expect(open.paymentsService.remove).not.toHaveBeenCalled();
+    const done = buildService(entry, { kind: 'note', serialNo: 'B2', status: 'bounced' });
+    await expect(done.service.removeLedgerEntry(CUSTOMER, 'e1', UserRole.OWNER)).rejects.toThrow(/senet \(No B2\).*silinemez/);
   });
 
   it('işleme/satış kaynaklı hareketi silmeyi reddeder', async () => {

@@ -1,3 +1,5 @@
+import { Pagination } from '../../components/Pagination';
+import { usePageSize } from '../../hooks/usePageSize';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCustomerAccountStats, fetchCustomerAccounts, updateCustomerAccount, type CustomerAccountRow } from '../../api/platform.api';
@@ -15,13 +17,17 @@ export function CustomerAccountsTab() {
   const qc = useQueryClient();
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('customer-accounts', 50);
   const term = useDebounced(search, 300);
   const { data: stats } = useQuery({ queryKey: ['platform', 'customer-stats'], queryFn: fetchCustomerAccountStats });
-  const { data, isLoading } = useQuery({
-    queryKey: ['platform', 'customer-accounts', status, term],
-    queryFn: () => fetchCustomerAccounts({ status: status || undefined, search: term || undefined, limit: 50 }),
+  const { data, isLoading, isPlaceholderData } = useQuery({
+    queryKey: ['platform', 'customer-accounts', status, term, page, pageSize],
+    queryFn: () => fetchCustomerAccounts({ status: status || undefined, search: term || undefined, page, limit: pageSize }),
     placeholderData: keepPreviousData,
   });
+  const pages = Math.max(1, data?.meta.pageCount ?? 1);
+  if (data && !isPlaceholderData && page > pages) setPage(pages);
   const upd = useMutation({
     mutationFn: (p: { id: string; status: 'active' | 'suspended' }) => updateCustomerAccount(p.id, { status: p.status }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform'] }),
@@ -35,8 +41,8 @@ export function CustomerAccountsTab() {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <input className="input !w-auto flex-1" placeholder="Ad, e-posta, telefon ara…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input !w-auto" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Durum">
+        <input className="input !w-auto flex-1" placeholder="Ad, e-posta, telefon ara…" value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} />
+        <select className="input !w-auto" value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))} aria-label="Durum">
           <option value="">Tüm durumlar</option>
           <option value="active">Etkin</option>
           <option value="pending">Onay bekliyor</option>
@@ -77,6 +83,19 @@ export function CustomerAccountsTab() {
           </li>
         ))}
       </ul>
+      {!!data?.items.length && (
+        <Pagination
+          page={page}
+          pageCount={pages}
+          total={data.meta.total}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(n) => {
+            setPageSize(n);
+            setPage(1);
+          }}
+        />
+      )}
     </div>
   );
 }

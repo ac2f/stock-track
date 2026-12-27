@@ -52,9 +52,9 @@ export interface ChequeList {
   meta: { total: number; page: number; limit: number; pageCount: number };
 }
 
-export async function fetchCheques(params: { status?: ChequeStatus; overdue?: boolean; page?: number; search?: string }): Promise<ChequeList> {
+export async function fetchCheques(params: { status?: ChequeStatus; overdue?: boolean; page?: number; limit?: number; search?: string }): Promise<ChequeList> {
   const { data } = await api.get<ChequeList>('/cheques', {
-    params: { ...params, overdue: params.overdue ? 'true' : undefined, limit: 50 },
+    params: { ...params, overdue: params.overdue ? 'true' : undefined },
   });
   return data;
 }

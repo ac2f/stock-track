@@ -119,7 +119,7 @@ Cari (borç/bakiye) **KDV hariç** işler. Müşteri KDV dahil öderse tahsilatt
 - Durumlar: `in_portfolio` → `collected` (tahsil) | `endorsed` (ciro; kime yazılmalı) | `bounced` (karşılıksız). `endorsed` → `collected` | `bounced`.
   Tahsil ve karşılıksız son durumdur.
 - `bounced` → müşteri aynı tutarla **yeniden borçlanır**. Tahsil ve ciro cariyi değiştirmez.
-- Yalnız portföydeki evrak silinebilir (cari hareketi geri alınır). Tutar baz para birimindedir (kur yok).
+- Yalnız portföydeki evrak silinebilir, Çek/Senet sayfasından (cari hareketi geri alınır; ekstreden silinmez). Tutar baz para birimindedir (kur yok).
 - Portföy özeti: duruma göre adet/tutar, vadesi geçen, 7 gün içinde gelen. Arayüz: **Çek/Senet** sayfası (`payments` izni).
 - Bu pakette bankaya tahsile verme/hesaba işleme ve **kendi düzenlediğimiz** çek/senet yok (yalnız alınan evrak).
 

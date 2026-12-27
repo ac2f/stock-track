@@ -456,6 +456,19 @@ export class CustomersService {
 
     // Gerçek bir ödemeye bağlı hareket → ödemeyi sil (bağlı indirim dahil).
     if (entry.sourceType === LedgerSourceType.PAYMENT && entry.sourceId) {
+      // Çek/senet hareketi de "ödeme" kaynaklıdır ama tahsilat kaydı yoktur: evrak kendi sayfasından yönetilir.
+      const cheque = await this.dataSource.manager.findOne(Cheque, {
+        where: { id: entry.sourceId, customerId },
+        loadEagerRelations: false,
+      });
+      if (cheque) {
+        const name = `${cheque.kind === 'cheque' ? 'çek' : 'senet'} (No ${cheque.serialNo})`;
+        throw new BadRequestException(
+          cheque.status === 'in_portfolio'
+            ? `Bu hareket portföydeki bir evraktan doğdu: ${name}. Geri almak için evrakı Çek/Senet sayfasından silin.`
+            : `Bu hareket işlem görmüş bir evraktan doğdu: ${name}. Tahsil, ciro veya karşılıksız işlenen evrakın hareketi ekstreden silinemez.`,
+        );
+      }
       return this.paymentsService.remove(customerId, entry.sourceId, actorRole);
     }
 
