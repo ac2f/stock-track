@@ -11,9 +11,9 @@ import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { Customer } from '../../customers/entities/customer.entity';
 import { CustomerLedgerEntry } from '../../customers/entities/customer-ledger-entry.entity';
-import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { PurchaseOrder } from '../../purchases/entities/purchase-order.entity';
-import { Sale } from '../../sales/entities/sale.entity';
+import { todayPeriod } from '../report-period';
+import { ProfitAnalysisService } from './profit-analysis.service';
 
 export interface AgingBuckets {
   current: number; // 0–30 gün
@@ -33,10 +33,16 @@ export interface ProfitLoss {
   to?: string;
   processingRevenue: number;
   salesTurnover: number;
+  /** Satılan malın alış maliyeti (konsinyede sahibin payı). */
+  materialCost: number;
+  /** Alış fiyatı bilinmediği için kâra katılmayan satış tutarı. */
+  unknownCostRevenue: number;
+  /** Satış cirosu − malzeme maliyeti (maliyeti bilinmeyen satış hariç). */
   salesMargin: number;
+  /** Dönemdeki satın almalar; yalnız bilgi, nete girmez (mal satıldıkça maliyet sayılır). */
   purchaseCost: number;
   income: number; // işleme geliri + satış kârı
-  expense: number; // alış maliyeti
+  expense: number; // gider kayıtları (kira, elektrik …)
   net: number;
 }
 
@@ -47,12 +53,9 @@ export class FinancialReportsService {
     private readonly customersRepo: Repository<Customer>,
     @InjectRepository(CustomerLedgerEntry)
     private readonly ledgerRepo: Repository<CustomerLedgerEntry>,
-    @InjectRepository(ProcessingJob)
-    private readonly jobsRepo: Repository<ProcessingJob>,
-    @InjectRepository(Sale)
-    private readonly salesRepo: Repository<Sale>,
     @InjectRepository(PurchaseOrder)
     private readonly purchasesRepo: Repository<PurchaseOrder>,
+    private readonly profitAnalysis: ProfitAnalysisService,
   ) {}
 
   /**
@@ -66,12 +69,18 @@ export class FinancialReportsService {
    * edilir (eskiden boşa düşüyor, yaşlandırma toplamı bakiyeyi aşabiliyordu).
    * Ham SQL dükkân süzgecinden geçmez; koşul elle yazılır.
    */
-  async aging(customerId?: string, asOf = new Date()): Promise<CustomerAging[]> {
+  async aging(customerId?: string, asOf?: Date): Promise<CustomerAging[]> {
     const params: unknown[] = [ShopContext.requireShopId()];
-    let customerCond = 'c.current_balance > 0';
+    // Geçmiş bir güne göre: o günden sonraki hareketler sayılmaz, bugünkü bakiyeye bakılmaz.
+    let customerCond = asOf ? 'TRUE' : 'c.current_balance > 0';
+    let dateCond = '';
+    if (asOf) {
+      params.push(asOf);
+      dateCond = `AND e.occurred_at <= $${params.length}`;
+    }
     if (customerId) {
       params.push(customerId);
-      customerCond = 'c.id = $2';
+      customerCond = `c.id = $${params.length}`;
     }
     const rows: {
       customer_id: string;
@@ -88,7 +97,7 @@ export class FinancialReportsService {
          SELECT e.id, e.customer_id, e.entry_type, e.amount, e.occurred_at
            FROM customer_ledger_entries e
            JOIN cust ON cust.id = e.customer_id
-          WHERE e.shop_id = $1 AND e.deleted_at IS NULL
+          WHERE e.shop_id = $1 AND e.deleted_at IS NULL ${dateCond}
        ),
        credit AS (
          SELECT customer_id, SUM(amount) AS total
@@ -129,7 +138,7 @@ export class FinancialReportsService {
 
     const result: CustomerAging[] = [];
     for (const [id, { name, open }] of byCustomer) {
-      const buckets = this.bucketize(open, asOf);
+      const buckets = this.bucketize(open, asOf ?? new Date());
       if (buckets.total > 0.009) {
         result.push({ customerId: id, customerName: name, ...buckets });
       }
@@ -138,20 +147,8 @@ export class FinancialReportsService {
   }
 
   async profitLoss(from?: Date, to?: Date): Promise<ProfitLoss> {
-    const jobsQb = this.jobsRepo
-      .createQueryBuilder('j')
-      .select('COALESCE(SUM(j.base_total_cost), 0)', 'v')
-      .where('j.is_billed = true');
-    this.applyDateRange(jobsQb, '(CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END)', from, to);
-    const processing = await jobsQb.getRawOne<{ v: string }>();
-
-    const salesQb = this.salesRepo
-      .createQueryBuilder('s')
-      .select('COALESCE(SUM(s.base_sale_total), 0)', 'turnover')
-      .addSelect('COALESCE(SUM(s.base_sale_total - s.base_owner_amount), 0)', 'margin')
-      .where('1 = 1');
-    this.applyDateRange(salesQb, 's.sale_date', from, to);
-    const sales = await salesQb.getRawOne<{ turnover: string; margin: string }>();
+    // Ekrandaki kâr analiziyle aynı kaynak: iki yerde iki ayrı "net" görünmesin.
+    const { totals: t } = await this.profitAnalysis.analyze(from ?? new Date(0), to ?? todayPeriod().end);
 
     const purchasesQb = this.purchasesRepo
       .createQueryBuilder('po')
@@ -160,23 +157,19 @@ export class FinancialReportsService {
     this.applyDateRange(purchasesQb, 'po.purchase_date', from, to);
     const purchases = await purchasesQb.getRawOne<{ v: string }>();
 
-    const processingRevenue = Number(processing?.v ?? 0);
-    const salesTurnover = Number(sales?.turnover ?? 0);
-    const salesMargin = Number(sales?.margin ?? 0);
-    const purchaseCost = Number(purchases?.v ?? 0);
-    const income = roundMoney(processingRevenue + salesMargin);
-    const expense = roundMoney(purchaseCost);
-
+    const salesMargin = roundMoney(t.salesRevenue - t.unknownCostRevenue - t.materialCost);
     return {
       from: from?.toISOString(),
       to: to?.toISOString(),
-      processingRevenue: roundMoney(processingRevenue),
-      salesTurnover: roundMoney(salesTurnover),
-      salesMargin: roundMoney(salesMargin),
-      purchaseCost: expense,
-      income,
-      expense,
-      net: roundMoney(income - expense),
+      processingRevenue: t.processingRevenue,
+      salesTurnover: t.salesRevenue,
+      materialCost: t.materialCost,
+      unknownCostRevenue: t.unknownCostRevenue,
+      salesMargin,
+      purchaseCost: roundMoney(Number(purchases?.v ?? 0)),
+      income: roundMoney(t.processingRevenue + salesMargin),
+      expense: t.expenses,
+      net: t.netProfit,
     };
   }
 

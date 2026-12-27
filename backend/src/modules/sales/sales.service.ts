@@ -643,17 +643,15 @@ export class SalesService {
     const qb = this.salesRepo
       .createQueryBuilder('s')
       .select('COUNT(*)', 'count')
-      .addSelect('COALESCE(SUM(s.sale_total), 0)', 'saleTotal')
-      .addSelect('COALESCE(SUM(s.business_margin), 0)', 'businessMargin');
+      .addSelect('COALESCE(SUM(s.base_sale_total), 0)', 'saleTotal')
+      .addSelect('COALESCE(SUM(s.base_sale_total - s.base_owner_amount), 0)', 'businessMargin');
     if (query.buyerCustomerId) {
       qb.andWhere('s.buyer_customer_id = :buyer', { buyer: query.buyerCustomerId });
     }
     if (query.from && query.to) {
-      const toEnd = new Date(query.to);
-      toEnd.setHours(23, 59, 59, 999);
       qb.andWhere('s.sale_date BETWEEN :from AND :to', {
-        from: new Date(query.from),
-        to: toEnd,
+        from: filterFrom(query.from),
+        to: filterTo(query.to),
       });
     }
     const row = await qb.getRawOne<{

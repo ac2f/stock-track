@@ -9,6 +9,7 @@ import {
 import { DashboardService } from './services/dashboard.service';
 import { FinancialReportsService } from './services/financial-reports.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
+import { filterTo } from '../../common/utils/tr-day.util';
 import { reportPeriod } from './report-period';
 import { todayIn } from '../processing/services/recurring-date.util';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
@@ -47,7 +48,7 @@ export class ReportsController {
   aging(@Query() query: AgingQueryDto) {
     return this.financialReports.aging(
       query.customerId,
-      query.asOf ? new Date(query.asOf) : undefined,
+      query.asOf ? filterTo(query.asOf) : undefined,
     );
   }
 

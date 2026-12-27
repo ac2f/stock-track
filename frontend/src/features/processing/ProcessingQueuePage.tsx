@@ -39,7 +39,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
-import { formatDate, formatMoney, relativeDay, todayIso, daysAgoIso } from '../../lib/format';
+import { formatDate, formatMoney, relativeDay, todayIso, daysAgoIso, formatNumber } from '../../lib/format';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -116,7 +116,7 @@ function saleItemMeasure(it: {
     const m2 = (w / 1000) * (h / 1000) * Number(it.quantity);
     return `${m2.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m²`;
   }
-  return `${it.quantity} adet`;
+  return `${formatNumber(it.quantity)} adet`;
 }
 
 /** Tabakanın kalan ebadı: kesilmişse (parça) sarı rozetle vurgulanır. */
@@ -165,7 +165,7 @@ function RecentSales() {
     queryFn: () => fetchSales({ from: monthAgo, to: today, page: 1, limit: 100 }),
   });
   const sales: Sale[] = data?.items ?? [];
-  // #D Son 30 günün adet/ciro/kârı sunucuda toplanır (listedeki en çok 100
+  // #D Son 30 günün adet/ciro/payı sunucuda toplanır (listedeki en çok 100
   // satışla sınırlı kalmaz). İşletme payı = satış − sahip payı (kendi malında
   // tüm satış, konsinyede komisyon).
   const { data: summary } = useQuery({
@@ -177,7 +177,7 @@ function RecentSales() {
     summary?.businessMargin ?? sales.reduce((s, x) => s + Number(x.businessMargin || 0), 0);
   const totalSales = summary?.saleTotal ?? sales.reduce((s, x) => s + Number(x.saleTotal || 0), 0);
   // Katla/aç tercihi localStorage'da kalıcıdır → sayfa yenilense de korunur.
-  // Katlıyken yalnızca adet, ciro ve kâr özeti görünür (kartlar gizlenir).
+  // Katlıyken yalnızca adet, ciro ve işletme payı özeti görünür (kartlar gizlenir).
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem('st_sales_collapsed') === '1',
   );
@@ -204,7 +204,7 @@ function RecentSales() {
         {totalCount > 0 && (
           <span className="text-xs text-slate-500">
             {totalCount} satış · Ciro:{' '}
-            <span className="font-semibold text-slate-800">{money.format(totalSales)}</span> · Kâr:{' '}
+            <span className="font-semibold text-slate-800">{money.format(totalSales)}</span> · İşletme payı:{' '}
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               {money.format(totalProfit)}
             </span>
@@ -242,7 +242,7 @@ function RecentSales() {
                   {money.format(Number(s.saleTotal))}
                 </span>
                 <span className="block text-xs text-emerald-700 dark:text-emerald-400">
-                  kâr {money.format(Number(s.businessMargin || 0))}
+                  payınız {money.format(Number(s.businessMargin || 0))}
                 </span>
               </div>
               <button
@@ -889,7 +889,7 @@ function jobMeasure(job: ProcessingJob): string {
   if (job.billingUnit === 'time' && job.durationMinutes != null) {
     return `${Number(job.durationMinutes).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} dk`;
   }
-  return `${job.quantityValue} ${unitLabel[job.billingUnit] ?? ''}`;
+  return `${formatNumber(job.quantityValue, 4)} ${unitLabel[job.billingUnit] ?? ''}`;
 }
 
 /**

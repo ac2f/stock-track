@@ -13,7 +13,7 @@ import { MachineEarningsPanel } from './MachineEarningsPanel';
 import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatDate } from '../../lib/format';
+import { formatDate, todayIso } from '../../lib/format';
 import type { CustomerAging, DashboardSummary } from '../../types';
 
 const fmt = (currency: string) =>
@@ -80,17 +80,17 @@ export function DashboardPage() {
     ? `${range.from ? formatDate(range.from) : '…'} – ${range.to ? formatDate(range.to) : 'bugün'}`
     : 'içinde bulunulan ay';
 
+  // Dışa aktarılan rapor ekrandaki dönemi kapsar; dönem seçilmediyse ekranda da olduğu gibi bu ay.
+  const periodQuery = new URLSearchParams({
+    from: range.from || `${todayIso().slice(0, 8)}01`,
+    to: range.to || todayIso(),
+  }).toString();
+
   const exportButtons = (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Dışa aktar">
       <button
         className="btn-secondary btn-sm"
-        onClick={() => {
-          const q = new URLSearchParams();
-          if (range.from) q.set('from', range.from);
-          if (range.to) q.set('to', range.to);
-          const s = q.toString();
-          openPdf(`/reports/financial/print${s ? `?${s}` : ''}`);
-        }}
+        onClick={() => openPdf(`/reports/financial/print?${periodQuery}`)}
       >
         🖨 Yazdır / PDF
       </button>
@@ -102,7 +102,7 @@ export function DashboardPage() {
       </button>
       <button
         className="btn-secondary btn-sm"
-        onClick={() => downloadFile('/reports/profit-loss.xlsx', 'kar-zarar.xlsx')}
+        onClick={() => downloadFile(`/reports/profit-loss.xlsx?${periodQuery}`, 'kar-zarar.xlsx')}
       >
         ⬇ Kâr-Zarar
       </button>

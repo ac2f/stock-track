@@ -17,7 +17,7 @@ import { LocationPicker } from '../../components/network/LocationPicker';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { useUrlField } from '../../hooks/useUrlState';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, validPhone } from './customerLabels';
 import { SecurityPanel } from '../security/SecurityPanel';
@@ -464,7 +464,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
                   {i.name}
                   {i.description && <span className="block text-xs text-slate-500">{i.description}</span>}
                 </td>
-                <td className="py-1 pr-2 text-right">{i.quantity}</td>
+                <td className="py-1 pr-2 text-right">{formatNumber(i.quantity)}</td>
                 <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency)}</td>
                 <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>
               </tr>
@@ -547,7 +547,7 @@ function OrdersTab() {
               <Badge tone="bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">{JOB_STATUS[j.status] ?? j.status}</Badge>
             </div>
             <p className="text-xs text-slate-500">
-              {shopLine(j.shop)} · {j.quantity} adet · {formatDate(j.date)}
+              {shopLine(j.shop)} · {formatNumber(j.quantity)} adet · {formatDate(j.date)}
               {j.quoteNo ? ` · ${j.quoteNo}` : ''}
             </p>
             {j.stage && <p className="mt-1 text-xs">Aşama: <strong>{j.stage}</strong></p>}

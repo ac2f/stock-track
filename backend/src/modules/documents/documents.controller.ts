@@ -22,6 +22,7 @@ import {
   describePdfError,
 } from './services/document-pdf.service';
 import { DocModel } from './services/document-model';
+import { filterTo } from '../../common/utils/tr-day.util';
 import { reportPeriod } from '../reports/report-period';
 import { isDatabaseDown } from '../../common/filters/all-exceptions.filter';
 import { ShopAccess } from '../../common/shop/shop-access.decorator';
@@ -188,7 +189,7 @@ export class DocumentsController {
   ): Promise<StreamableFile> {
     const buf = await this.exports.agingXlsx(
       customerId,
-      asOf ? new Date(asOf) : undefined,
+      asOf ? filterTo(asOf) : undefined,
     );
     return this.stream(res, buf, XLSX, 'yaslandirma.xlsx');
   }

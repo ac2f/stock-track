@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { todayIn } from '../processing/services/recurring-date.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -173,8 +174,10 @@ export class ExpensesService {
     const recurring = await this.categoriesRepo.find({
       where: { isRecurring: true, isActive: true },
     });
-    const year = asOf.getFullYear();
-    const month = asOf.getMonth(); // 0-index
+    // Ay ve gün Türkiye saatine göre: UTC sunucuda ayın ilk 3 saati önceki ay sayılmasın.
+    const today = todayIn('Europe/Istanbul', asOf);
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7)) - 1; // 0-index
     const monthStart = `${year}-${String(month + 1).padStart(2, '0')}-01`;
     const next = new Date(year, month + 1, 1);
     const nextMonthStart = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
@@ -203,7 +206,7 @@ export class ExpensesService {
         name: c.name,
         amount: Number(c.recurringAmount),
         dueDate,
-        overdue: asOf.toISOString().slice(0, 10) > dueDate,
+        overdue: today > dueDate,
       });
     }
     return pending;

@@ -9,6 +9,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 |---|---|---|---|
 | 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
 | 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Karar bekliyor |
+| 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -69,6 +70,38 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Değişmeyecekler:** Kuyruğu elle dizme, işi bitirme, borç ve stok hesabı, takvimdeki randevular. Gün yazmadığınız işler bugünkü gibi görünür.
 **Zor yanı:** Günü yazmazsanız program bir şey söyleyemez. Program işin yetişip yetişmeyeceğini de hesaplamaz, yalnız günün geçtiğini söyler. Kayıtlara yeni bir alan eklenmesi gerekir; eski işlerde boş kalır.
+**Büyüklük:** orta
+
+**Değişiklikler:**
+
+## 3. Fire hesabı
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Tabakadan kesilip satılamayan parçanın her ay kaç metrekare ve kaç lira tuttuğunu görürsünüz.
+
+**Bugün nasıl:** 1500×3050 tabakadan 1000×2000 kesince program stoktan 1500×2000 düşüyor. Yanda kalan 500×2000'lik şerit stokta görünmüyor. Kâr hesabı da yalnız sattığınız ölçünün maliyetini sayıyor. Yani o şeridin parası hiçbir yerde yazmıyor ve kâr olduğundan yüksek görünüyor. Program kaç milimetre düştüğünü zaten kaydediyor, yalnız size söylemiyor.
+
+**Nasıl çalışacak:**
+1. Rapor ekranında "Fire" bölümü açılır. Seçtiğiniz dönemde stoktan düşen, satılan ya da işlenen ve boşa giden metrekare yan yana durur.
+2. Boşa giden kısmın parası son alış fiyatınızla hesaplanır.
+3. Altında hangi malzemede ve hangi işte en çok fire verdiğiniz sıralanır.
+4. İş bitirirken "Kalan parçayı stoğa ekle" derseniz o parça fireden düşer.
+
+**Örnek:** Tabakanın metrekaresini 400 TL'ye aldınız. Yukarıdaki kesimde 3 m² düştü, 2 m² sattınız. Rapor "1 m² fire, 400 TL" yazar.
+
+**Sizden beklenen kararlar:**
+1. Fire kârdan düşülsün mü? a) Hayır, yanında ayrı satır olarak görünür. b) Evet, net kâr fire kadar azalır. Önerim: önce a, çünkü alıştığınız kâr sayıları bir anda değişmez; rakamlara güvenince b'ye geçilir.
+2. İşlenen müşteri malzemesinin firesi de sayılsın mı? a) Hayır, yalnız sizin malınız. b) Evet, ama parasız, yalnız metrekare. Önerim: a, çünkü o malzemenin parası sizden çıkmıyor.
+3. Teklif hazırlarken uyarsın mı ("bu kesim 1 m² fire verir")? a) Evet, ikinci adımda. b) Hayır, yalnız rapor. Önerim: a, çünkü fiyatı vermeden önce bilmek raporu sonradan görmekten faydalı.
+
+**Parçalar:**
+- [ ] 1: Raporda dönemin firesi, metrekare ve lira
+- [ ] 2: Malzemeye ve işe göre sıralama
+- [ ] 3: Teklifte kesim ölçüsü yazılınca fire bilgisi (3. karara bağlı)
+- [ ] 4: Net kârdan düşme (1. karara bağlı)
+
+**Değişmeyecekler:** Stoktan düşme kuralı, fiyatlar, müşterinin gördüğü belgeler, borçlar.
+**Zor yanı:** Hesap, programın kesim kuralına dayanır. Yandan artan şeridi elle kenara ayırıp stoğa eklemezseniz program onu fire sayar. Alış fiyatı girilmemiş malzemede yalnız metrekare görünür. Yalnız tabakada çalışır; metre ve adetle satılan malzemede fire bilgisi yok. Eski kayıtlarda sonuç yaklaşık olabilir. Örnek verilerde hesabın çıktığını denedim, gerçek kayıtlarınızda denenmedi.
 **Büyüklük:** orta
 
 **Değişiklikler:**

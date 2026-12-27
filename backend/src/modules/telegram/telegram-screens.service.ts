@@ -7,6 +7,7 @@ import { CustomersService } from '../customers/services/customers.service';
 import { PaymentsService } from '../customers/services/payments.service';
 import { PlatesService } from '../materials/services/plates.service';
 import { MaterialCategoriesService } from '../materials/services/material-categories.service';
+import { reportPeriod, todayPeriod } from '../reports/report-period';
 import { FinancialReportsService } from '../reports/services/financial-reports.service';
 import { TelegramBackupService } from '../backups/telegram-backup.service';
 import { UsersService } from '../users/users.service';
@@ -633,18 +634,19 @@ export class TelegramScreensService {
   }
 
   async profitLoss(): Promise<Screen> {
-    const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    const pl = await this.reports.profitLoss(from, now);
+    // Ayın başı ve bugünün sonu Türkiye saatine göre (sunucu UTC olabilir).
+    const { start } = reportPeriod();
+    const pl = await this.reports.profitLoss(start, todayPeriod().end);
+    const day = (d: Date) => d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
     const row = (label: string, value: number) =>
       `${label}: <b>${money.format(value)}</b>`;
     return {
       text:
-        `<b>💹 Kâr-zarar</b>\n${from.toLocaleDateString('tr-TR')} — ${now.toLocaleDateString('tr-TR')}\n\n` +
+        `<b>💹 Kâr-zarar</b>\n${day(start)} — ${day(new Date())}\n\n` +
         [
-          row('Gelir', Number(pl.income ?? 0)),
-          row('Gider', Number(pl.expense ?? 0)),
-          row('Net', Number(pl.net ?? 0)),
+          row('Gelir (işleme + satış kârı)', Number(pl.income ?? 0)),
+          row('Giderler', Number(pl.expense ?? 0)),
+          row('Net kâr', Number(pl.net ?? 0)),
         ].join('\n'),
       keyboard: [
         [

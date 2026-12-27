@@ -302,16 +302,21 @@ export class DocumentHtmlService {
     const fromDate = from ? period.start : undefined;
     const toDate = period.end;
     const pl = await this.financialReports.profitLoss(fromDate, toDate);
-    const aging = await this.financialReports.aging(undefined, toDate);
+    // Geçmiş dönemde yaşlandırma o dönemin son anına göredir; dönem sürüyorsa bugüne göre (ekranla aynı).
+    const lastMoment = toDate && toDate.getTime() <= Date.now() ? new Date(toDate.getTime() - 1) : undefined;
+    const aging = await this.financialReports.aging(undefined, lastMoment);
     const cur = business.defaultCurrency;
 
     const plRows: [string, number][] = [
       ['İşleme geliri', pl.processingRevenue],
       ['Satış cirosu', pl.salesTurnover],
+      ['Satılan malın maliyeti', pl.materialCost],
+      ...(pl.unknownCostRevenue > 0
+        ? [['Maliyeti bilinmeyen satış (kâra katılmaz)', pl.unknownCostRevenue] as [string, number]]
+        : []),
       ['Satış kârı', pl.salesMargin],
-      ['Alış maliyeti', pl.purchaseCost],
       ['Gelir (işleme + satış kârı)', pl.income],
-      ['Gider (alış)', pl.expense],
+      ['Giderler', pl.expense],
     ];
 
     const sections: Section[] = [
@@ -323,7 +328,13 @@ export class DocumentHtmlService {
           label,
           this.money.format(value),
         ]),
-        foot: [['Net', this.cur(pl.net, cur)]],
+        foot: [['Net kâr', this.cur(pl.net, cur)]],
+      },
+      {
+        title: 'Satın almalar',
+        headers: ['Kalem', 'Tutar'],
+        aligns: ['left', 'right'],
+        rows: [['Dönemde alınan malzeme (nete girmez; satıldıkça maliyet sayılır)', this.money.format(pl.purchaseCost)]],
       },
     ];
     if (aging.length) {

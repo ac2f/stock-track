@@ -17,7 +17,6 @@ describe('FinancialReportsService.aging', () => {
       ledgerRepo as never,
       {} as never,
       {} as never,
-      {} as never,
     );
     return { service, ledgerRepo };
   }
@@ -39,14 +38,13 @@ describe('FinancialReportsService.aging', () => {
     // Tek sorgu, dükkân elle süzülür (ham SQL).
     expect(ledgerRepo.query).toHaveBeenCalledTimes(1);
     const [sql, params] = ledgerRepo.query.mock.calls[0] as unknown as [string, unknown[]];
-    expect(params).toEqual([SHOP]);
-    expect(sql).toContain('c.current_balance > 0');
+    expect(params[0]).toBe(SHOP);
     expect(sql).toContain('e.shop_id = $1');
   });
 
   it('tek müşteri istenirse kimliğe göre süzer', async () => {
     const { service, ledgerRepo } = build([]);
-    const rows = await ShopContext.forShop(SHOP, () => service.aging('cust-1', asOf));
+    const rows = await ShopContext.forShop(SHOP, () => service.aging('cust-1'));
     expect(rows).toEqual([]);
     const [sql, params] = ledgerRepo.query.mock.calls[0] as unknown as [string, unknown[]];
     expect(params).toEqual([SHOP, 'cust-1']);
@@ -60,5 +58,23 @@ describe('FinancialReportsService.aging', () => {
     ]);
     const rows = await ShopContext.forShop(SHOP, () => service.aging(undefined, asOf));
     expect(rows).toEqual([]);
+  });
+
+  it('geçmiş bir güne göre istenince o günden sonraki hareketler sayılmaz', async () => {
+    const { service, ledgerRepo } = build([]);
+    await ShopContext.forShop(SHOP, () => service.aging(undefined, asOf));
+    const [sql, params] = (ledgerRepo.query as jest.Mock).mock.calls[0];
+    expect(sql).toContain('e.occurred_at <= $2');
+    expect(params).toEqual([SHOP, asOf]);
+    // Bugün borcu kapanmış müşteri o gün borçlu olabilir: bugünkü bakiye süzgeci uygulanmaz.
+    expect(sql).not.toContain('current_balance > 0');
+  });
+
+  it('tarih verilmezse bugünkü bakiyesi borçlu müşterilere bakar', async () => {
+    const { service, ledgerRepo } = build([]);
+    await ShopContext.forShop(SHOP, () => service.aging());
+    const [sql, params] = (ledgerRepo.query as jest.Mock).mock.calls[0];
+    expect(sql).toContain('current_balance > 0');
+    expect(params).toEqual([SHOP]);
   });
 });

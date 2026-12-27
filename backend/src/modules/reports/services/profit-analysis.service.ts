@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
+import { todayIn } from '../../processing/services/recurring-date.util';
 import { PlateCostService } from '../../materials/services/plate-cost.service';
 
 export interface ProfitRow {
@@ -195,7 +196,9 @@ export class ProfitAnalysisService {
     const [exp]: { v: string }[] = await this.ds.query(
       `SELECT COALESCE(SUM(amount), 0) AS v FROM expenses
         WHERE shop_id = $1 AND deleted_at IS NULL AND expense_date >= $2::date AND expense_date < $3::date`,
-      [shopId, from, to],
+      // Gider günü saatsizdir: sınırlar Türkiye günü olarak verilir. `Date` verilince UTC sunucuda gün
+      // bir geri kayıyor, son günün gideri düşüp bir önceki dönemin son günü sayılıyordu.
+      [shopId, todayIn('Europe/Istanbul', from), todayIn('Europe/Istanbul', to)],
     );
     const expenses = Number(exp?.v ?? 0);
     const revenue = salesRevenue + processingRevenue;

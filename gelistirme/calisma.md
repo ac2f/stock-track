@@ -30,7 +30,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; saha ve tekrar eden işler bakılmadı |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | bakılmadı (şüphe 1) |
-| Raporlar | Pano, kâr, makine kazancı | `reports` | az | orta | bakılmadı |
+| Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | az | yüksek | bakılmadı |
@@ -72,6 +72,18 @@ Sağlam bulunan: sıralı işlemlerde bakiye = defter toplamı = ekstre; KDV'li 
 Çalıştırılan: sunucu 1.102 test, ön yüz testleri, eslint, tsc, rastgele 269 dizi (UTC; hepsi geri alınınca stok ve borç başa döndü), 12 canlı örnek önce ve sonra.
 Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla düzeltilir.
 
+### T3 (27.12.2026): raporlar
+18. Kâr analizinde dönemin son gününün gideri sayılmıyor, bir önceki dönemin son günü sayılıyordu (yalnız UTC sunucuda; `Date` → `::date`).
+19. Aynı ay ekranda net 50 kâr, Excel/PDF/Telegram'da −400 zarar: onlar malzeme maliyetini ve giderleri saymıyor, alışların tamamını düşüyordu. `profitLoss` artık `ProfitAnalysisService.analyze` kullanır; alışlar bilgi satırı.
+20. Kâr-zarar Excel'i ekranda seçili dönemi değil bütün zamanları indiriyordu; dönem seçilmeyince PDF de öyleydi (ekran: bu ay).
+21. Geçmiş dönemin mali raporundaki yaşlandırma sonraki ayların borçlarını "0-30" gösteriyordu. `aging(asOf)` o günden sonrasını saymaz.
+22. Kuyruktaki son 30 gün satış özeti dövizli satışı TL gibi topluyordu (100 USD → 100 TL); "kâr" yazan sayı malzeme maliyetini düşmüyordu → "İşletme payı".
+23. Bekleyen sürekli gider ve Telegram kâr-zararı ay sınırını sunucu saatinden alıyordu.
+24. Kuyruk, pano ve müşteri panelinde "8.0000 adet" → "8 adet".
+
+Çalıştırılan: sunucu ve ön yüz testlerinin tamamı, eslint, tsc, rastgele iş/teklif/silme dizileri (tohum 3 ve 1, tek süreç, UTC): işleme cirosu, satış cirosu ve alacak dört raporda ve caride aynı. Rapor ve kuyruk ekranına masaüstü ve telefonda bakıldı.
+Sağlam bulunan: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma toplamı = toplam alacak; sabah özeti dünkü ciro = pano. Dövizli satışta kalem kalem yuvarlamadan 1 kuruş fark olabilir.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -83,15 +95,21 @@ Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla d
 7. İş tamamlanırken nihai tutar dövizde bugünün kuruyla çevriliyor, tamamlanma gününkiyle değil.
 8. Banka hareketi ve gider listelerinde bitiş günü (`<= :to`) saatli kayıtta dışarıda kalabilir.
 
+9. Dövizli alış ve gider raporda kura çevrilmeden toplanıyor (`po.total_amount`, `expenses.amount`); ekrandan dövizli girilemiyor, yalnız API.
+10. Gece 00:00-03:00 arasında (UTC sunucu) vade tarihi, belge numarası yılı, giderin varsayılan günü ve teklifte "bugün" bir gün geri kalabilir: `dueDateOf`, `allocateDocNo`, `startOfToday`, `cheques.today`.
+
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
 **2. Teslim günü:** `processing_jobs` içinde termin sütunu yok (`processed_at`, `completed_at`, `queue_order` var). `quote_items.item_date` işin `processed_at`'ine gidiyor, termin değil. `field_appointments` türü `delivery` ayrı kalır. Yeni sütun: işte ve teklifte `promised_date date null`. Özet: `morning-summary.service.ts`.
+**3. Fire:** `sale_items` ve `processing_jobs` içinde `consumed_width_mm`/`consumed_height_mm` var; düşen alan = düşen eksen × tabakanın öteki kenarı (`material_plates`, tükenende yalnız düşen eksen 0'lanır), satılan alan = kalem ebadı × adet. Yaklaşık: tabaka sonradan öteki yönde kesildiyse kenar değişmiştir; kesin olsun diye yeni kayıtta düşen alan saklanabilir (yeni sütun). Kalan parça (`offcut`) işten sonra yeni plaka açar, işe bağı yok: bağ gerekir. Örnek veride: satış 4,68 → 8,21 m², iş 9 → 27 m². Maliyet `PlateCostService`.
+Elenen adaylar (T3): yaşlandırmadan toplu borç hatırlatma (hatırlatma zaten var), rapor ay karşılaştırması (küçük).
 Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar eden işlerde otomatik malzeme siparişi (dayanağı zayıf).
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
 
 ## Tur geçmişi
 - T1 · 27.12.2026 · harita çıkarıldı; cari ve banka · 9 hata düzeltildi, 1 fikir yazıldı.
-- T2 · 27.12.2026 · stok ve üretim kuyruğu · 8 hata düzeltildi, 1 fikir yazıldı (mutabakat dışı). Sıradaki: raporlar ya da yetki.
+- T2 · 27.12.2026 · stok ve üretim kuyruğu · 8 hata düzeltildi, 1 fikir yazıldı (mutabakat dışı).
+- T3 · 27.12.2026 · raporlar · 7 hata düzeltildi, 1 fikir yazıldı (fire hesabı). Sıradaki: yetki ve müşteri paneli (yetki ve gizlilik yolu).

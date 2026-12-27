@@ -58,17 +58,21 @@ export class ExportService {
     const wb = new Workbook();
     const ws = wb.addWorksheet('Kar-Zarar');
     ws.columns = [
-      { header: 'Kalem', key: 'label', width: 32 },
+      { header: 'Kalem', key: 'label', width: 42 },
       { header: 'Tutar', key: 'value', width: 18, style: this.money },
     ];
     const rows: [string, number][] = [
       ['İşleme geliri', pl.processingRevenue],
       ['Satış cirosu', pl.salesTurnover],
+      ['Satılan malın maliyeti', pl.materialCost],
+      ...(pl.unknownCostRevenue > 0
+        ? [['Maliyeti bilinmeyen satış (kâra katılmaz)', pl.unknownCostRevenue] as [string, number]]
+        : []),
       ['Satış kârı', pl.salesMargin],
-      ['Alış maliyeti', pl.purchaseCost],
       ['Gelir (işleme + satış kârı)', pl.income],
-      ['Gider (alış)', pl.expense],
-      ['Net', pl.net],
+      ['Giderler', pl.expense],
+      ['Net kâr', pl.net],
+      ['Dönemdeki satın almalar (bilgi)', pl.purchaseCost],
     ];
     rows.forEach(([label, value]) => ws.addRow({ label, value }));
     this.styleHeader(ws);

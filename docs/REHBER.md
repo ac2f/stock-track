@@ -893,6 +893,8 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 - **Ciro ve kâr:** dönem işleme cirosu, satış cirosu, satış kârı.
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
+  Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:
+  satış − satılan malın alış maliyeti + işleme geliri − giderler. Dönemde aldığınız malzeme ayrıca bilgi olarak yazılır.
 
 ---
 
