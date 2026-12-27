@@ -60,6 +60,7 @@ describe('PurchasesService.create — stok hareketi belgesine bağlanır', () =>
   it('metre/adet girişi de (sonradan yazılan) alışa bağlanır', async () => {
     const updates: unknown[][] = [];
     const manager = {
+      findOne: async (_e: unknown, q: { where: { id: string } }) => (q.where.id === 's' ? { id: 's' } : null),
       create: (_e: unknown, v: object) => ({ ...v }),
       save: async (v: object) => ({ ...v, id: 'alis' }),
       update: async (...a: unknown[]) => void updates.push(a),
@@ -83,5 +84,9 @@ describe('PurchasesService.create — stok hareketi belgesine bağlanır', () =>
     );
     expect(updates).toHaveLength(1);
     expect(updates[0][2]).toEqual({ refType: 'purchase', refId: 'alis' });
+    // Silinmiş (bulunamayan) tedarikçiye alım yazılamaz: borcu hiçbir ekranda görünmezdi.
+    await expect(
+      ShopContext.run({}, () => service.create({ supplierId: 'silinen', items: [{ plateId: 'p', quantity: 2, unitPrice: 5 }] } as never, 'u')),
+    ).rejects.toThrow('Tedarikçi bulunamadı');
   });
 });

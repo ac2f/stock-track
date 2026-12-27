@@ -11,9 +11,9 @@ export function purchaseChanges(
   const day = changedDay(order.purchaseDate, form.day);
   if (day) out.purchaseDate = day;
   if (form.onCredit !== undefined && form.onCredit !== !!order.onCredit) out.onCredit = form.onCredit;
-  // Vade yalnız borçta sorulur; boşaltılan vade 0 gider (kaldırılır).
+  // Vade yalnız borçta sorulur (peşin alımda duran vade ayardan gelir, sayılmaz); boşaltılan vade 0 gider (kaldırılır).
   const term = Math.round(Number(form.term || 0));
-  if (form.onCredit && form.term !== undefined && term !== (order.paymentTermDays ?? 0)) out.paymentTermDays = term;
+  if (form.onCredit && form.term !== undefined && term !== (order.onCredit ? order.paymentTermDays ?? 0 : 0)) out.paymentTermDays = term;
   // Boşaltılan not boş metin gider: gönderilmezse eskisi kalırdı.
   if (form.note.trim() !== (order.note ?? '').trim()) out.note = form.note.trim();
   const changed = (typed: string | undefined, now: number) => {

@@ -9,6 +9,55 @@ import { SupplierPayment } from './entities/supplier-payment.entity';
 import { Supplier } from './entities/supplier.entity';
 import { openDues, StatementRow, SupplierBalance, SupplierDebt, supplierBalances, withRunningBalance } from './supplier-balance';
 
+async function loadAccounts(db: Pick<EntityManager, 'query'>, supplierId?: string): Promise<Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>> {
+  const args = [ShopContext.requireShopId(), supplierId ?? null];
+  const debts: { sid: string; currency: string; amount: string; due: string | null }[] = await db.query(
+    `SELECT supplier_id AS sid, currency, (total_amount - withholding_total) AS amount, due_date::text AS due
+       FROM purchase_orders
+      WHERE shop_id = $1 AND deleted_at IS NULL AND on_credit AND ($2::uuid IS NULL OR supplier_id = $2::uuid)`,
+    args,
+  );
+  const manual: { sid: string; kind: string; currency: string; amount: string }[] = await db.query(
+    `SELECT supplier_id AS sid, kind, currency, SUM(amount) AS amount FROM supplier_payments
+      WHERE shop_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR supplier_id = $2::uuid)
+      GROUP BY supplier_id, kind, currency`,
+    args,
+  );
+  const by = new Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>();
+  const of = (id: string) => by.get(id) ?? by.set(id, { debts: [], payments: [] }).get(id)!;
+  for (const d of debts) of(d.sid).debts.push({ currency: d.currency, amount: Number(d.amount), dueDate: d.due });
+  for (const m of manual) {
+    if (m.kind === 'opening') of(m.sid).debts.push({ currency: m.currency, amount: Number(m.amount), dueDate: null, opening: true });
+    else of(m.sid).payments.push({ currency: m.currency, amount: Number(m.amount) });
+  }
+  return by;
+}
+
+/** Alım ve ödeme yazılırken tedarikçi durur: aynı anda silinirse borç hiçbir ekranda görünmezdi. */
+export async function requireSupplier(manager: EntityManager, id: string): Promise<Supplier> {
+  const supplier = await manager.findOne(Supplier, { where: { id }, lock: { mode: 'pessimistic_read' } });
+  if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı. Silinmiş olabilir; listeden yeniden seçin.');
+  return supplier;
+}
+
+/**
+ * Hesabı kapanınca silinmiş tedarikçinin eski alımı düzeltilir ya da geri alınırsa hesap yeniden açılır. Tedarikçi listeye
+ * geri gelir; gelmezse borç toplamda görünür ama ödenecek yeri olmaz. Geri gelenlerin adını döner.
+ */
+export async function reopenUnsettled(manager: EntityManager, ids: string[]): Promise<string[]> {
+  const names: string[] = [];
+  for (const id of new Set(ids)) {
+    const supplier = await manager.findOne(Supplier, { where: { id }, withDeleted: true });
+    if (!supplier?.deletedAt) continue;
+    const acc = (await loadAccounts(manager, id)).get(id);
+    if (!acc || supplierBalances(acc.debts, acc.payments).every((b) => b.balance === 0)) continue;
+    supplier.deletedAt = null;
+    await manager.save(supplier);
+    names.push(supplier.name);
+  }
+  return names;
+}
+
 /**
  * Tedarikçi borcu: açılış borcu artı "borç yaz" ile girilen alımlar eksi ödemeler. Borç ayrıca saklanmaz, alımdan okunur; alım
  * düzeltilince ya da geri alınınca borç da değişir. Tevkifat tedarikçiye değil vergi dairesine ödenir, borçtan düşülür.
@@ -19,7 +68,7 @@ export class SupplierAccountsService {
 
   /** Borcu ya da ödemesi olan tedarikçiler. */
   async accounts(supplierId?: string): Promise<{ supplierId: string; balances: SupplierBalance[] }[]> {
-    return [...(await this.load(supplierId))].map(([id, x]) => ({ supplierId: id, balances: supplierBalances(x.debts, x.payments) }));
+    return [...(await loadAccounts(this.ds, supplierId))].map(([id, x]) => ({ supplierId: id, balances: supplierBalances(x.debts, x.payments) }));
   }
 
   /** Bütün tedarikçilere toplam borç, para birimi başına. Fazla ödenen tedarikçi başkasının borcunu azaltmaz. */
@@ -32,7 +81,7 @@ export class SupplierAccountsService {
 
   /** `until` gününe kadar (dahil) vadesi gelen ve geçmiş ödenmemiş borçlar, eskiden yeniye. */
   async dues(until: string): Promise<{ supplier: string; currency: string; date: string; amount: number }[]> {
-    const loaded = await this.load();
+    const loaded = await loadAccounts(this.ds);
     if (!loaded.size) return [];
     const names = new Map((await this.ds.getRepository(Supplier).find({ where: { id: In([...loaded.keys()]) } })).map((s) => [s.id, s.name]));
     return [...loaded]
@@ -46,30 +95,6 @@ export class SupplierAccountsService {
       )
       .filter((d) => d.date <= until)
       .sort((a, b) => a.date.localeCompare(b.date) || a.supplier.localeCompare(b.supplier, 'tr'));
-  }
-
-  private async load(supplierId?: string): Promise<Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>> {
-    const args = [ShopContext.requireShopId(), supplierId ?? null];
-    const debts: { sid: string; currency: string; amount: string; due: string | null }[] = await this.ds.query(
-      `SELECT supplier_id AS sid, currency, (total_amount - withholding_total) AS amount, due_date::text AS due
-         FROM purchase_orders
-        WHERE shop_id = $1 AND deleted_at IS NULL AND on_credit AND ($2::uuid IS NULL OR supplier_id = $2::uuid)`,
-      args,
-    );
-    const manual: { sid: string; kind: string; currency: string; amount: string }[] = await this.ds.query(
-      `SELECT supplier_id AS sid, kind, currency, SUM(amount) AS amount FROM supplier_payments
-        WHERE shop_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR supplier_id = $2::uuid)
-        GROUP BY supplier_id, kind, currency`,
-      args,
-    );
-    const by = new Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>();
-    const of = (id: string) => by.get(id) ?? by.set(id, { debts: [], payments: [] }).get(id)!;
-    for (const d of debts) of(d.sid).debts.push({ currency: d.currency, amount: Number(d.amount), dueDate: d.due });
-    for (const m of manual) {
-      if (m.kind === 'opening') of(m.sid).debts.push({ currency: m.currency, amount: Number(m.amount), dueDate: null, opening: true });
-      else of(m.sid).payments.push({ currency: m.currency, amount: Number(m.amount) });
-    }
-    return by;
   }
 
   /** Borç ya da alacak dururken tedarikçi silinirse hesap ekrandan kaybolurdu. */
@@ -104,8 +129,10 @@ export class SupplierAccountsService {
   }
 
   async pay(supplierId: string, dto: CreateSupplierPaymentDto, userId: string): Promise<SupplierPayment> {
-    await this.supplier(supplierId);
-    return this.add(this.ds.manager, 'payment', supplierId, dto, userId);
+    return this.ds.transaction(async (manager) => {
+      await requireSupplier(manager, supplierId);
+      return this.add(manager, 'payment', supplierId, dto, userId);
+    });
   }
 
   /** Programa geçmeden önceki borç. İki kez yazılırsa borç ikiye katlanırdı; tedarikçi satırı kilitlenerek bakılır. */

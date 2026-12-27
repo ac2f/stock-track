@@ -23,6 +23,7 @@ import { applyPurchaseTotals } from './purchase-totals';
 import { assertNotTransfer, PurchaseUndoService } from './purchase-undo.service';
 import { AuditService } from '../audit/audit.service';
 import { SupplierMaterialPrice } from '../materials/entities/supplier-material-price.entity';
+import { reopenUnsettled, requireSupplier } from '../suppliers/supplier-accounts.service';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
 import { DOC_KINDS } from '../fiscal/doc-number';
@@ -68,6 +69,7 @@ export class PurchasesService {
     purchasedById: string,
   ): Promise<PurchaseOrder> {
     return this.dataSource.transaction(async (manager) => {
+      await requireSupplier(manager, dto.supplierId);
       const warehouse = dto.warehouseId
         ? await this.warehousesService.findOne(dto.warehouseId)
         : await this.warehousesService.resolveDefault(
@@ -245,6 +247,11 @@ export class PurchasesService {
     if (dto.onCredit !== undefined && dto.onCredit !== order.onCredit) {
       changes.push(dto.onCredit ? 'ödeme: peşin → borç' : 'ödeme: borç → peşin');
       order.onCredit = dto.onCredit;
+      // Peşin alımda duran vade işletmenin müşteri ayarından gelir; kimse yazmadıysa borcun vadesi olmaz.
+      if (dto.onCredit && dto.paymentTermDays === undefined) {
+        order.paymentTermDays = null;
+        order.dueDate = null;
+      }
     }
     if (dto.paymentTermDays !== undefined && dto.paymentTermDays !== (order.paymentTermDays ?? 0)) {
       changes.push(`vade: ${order.paymentTermDays ?? 0} → ${dto.paymentTermDays} gün`);
@@ -259,7 +266,11 @@ export class PurchasesService {
       }
     }
     if (dto.items?.length) changes.push(...(await this.applyItems(manager, order, oldSupplierId, dto.items)));
-    if (changes.length) await manager.save(order);
+    if (changes.length) {
+      await manager.save(order);
+      const back = await reopenUnsettled(manager, [oldSupplierId, order.supplierId]);
+      changes.push(...back.map((name) => `hesabı yeniden açıldı, ${name} listeye geri geldi`));
+    }
     return changes;
   }
 

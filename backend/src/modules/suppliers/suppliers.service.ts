@@ -40,8 +40,12 @@ export class SuppliersService {
   }
 
   async remove(id: string): Promise<void> {
-    const supplier = await this.findOne(id);
-    await this.accounts.assertSettled(id);
-    await this.suppliersRepo.softRemove(supplier);
+    await this.suppliersRepo.manager.transaction(async (manager) => {
+      // Kilit: bu sırada yazılan alım ya da ödeme bitmeden hesaba bakılmaz.
+      const supplier = await manager.findOne(Supplier, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı.');
+      await this.accounts.assertSettled(id);
+      await manager.softRemove(supplier);
+    });
   }
 }

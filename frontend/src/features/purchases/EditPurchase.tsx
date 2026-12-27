@@ -16,6 +16,7 @@ const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 
 /** Alım düzeltilince değişebilen listeler: alış maliyeti, kâr, fiyat önerisi, raporlar. */
 const AFTER_EDIT_KEYS = [
   'purchases',
+  'suppliers', // hesabı yeniden açılan silinmiş tedarikçi listeye döner
   'supplier-accounts',
   'morning-summary-preview',
   'plate-costs',
@@ -38,7 +39,7 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
   const [day, setDay] = useState(isoDay(order.purchaseDate) ?? '');
   const [note, setNote] = useState(order.note ?? '');
   const [onCredit, setOnCredit] = useState(!!order.onCredit);
-  const [term, setTerm] = useState(order.paymentTermDays ? String(order.paymentTermDays) : '');
+  const [term, setTerm] = useState(order.onCredit && order.paymentTermDays ? String(order.paymentTermDays) : '');
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.unitPrice))])),
   );

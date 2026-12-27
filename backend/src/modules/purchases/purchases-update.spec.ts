@@ -10,7 +10,7 @@ import { PurchasesService } from './purchases.service';
 /** Yanlış girilen alımı düzeltme: fiyat, tedarikçi, tarih, not. Stok hiç değişmez. */
 describe('PurchasesService.update', () => {
   const createdAt = new Date('2026-01-10T09:00:00Z');
-  function build(o: { vat?: boolean; transfer?: boolean; listPrice?: { price: number; at: Date } } = {}) {
+  function build(o: { vat?: boolean; transfer?: boolean; removed?: boolean; debt?: number; listPrice?: { price: number; at: Date } } = {}) {
     const order: Record<string, unknown> = {
       id: 'a1', warehouseId: 'd1', supplierId: 's1', purchaseDate: createdAt, createdAt, note: 'irsaliye 5', currency: 'TRY',
       totalAmount: 180000, vatMode: o.vat ? 'excluded' : 'none', netTotal: 0, vatTotal: 0, withholdingTotal: 0,
@@ -21,15 +21,18 @@ describe('PurchasesService.update', () => {
     ];
     const list = o.listPrice ? [{ price: String(o.listPrice.price), priceUpdatedAt: o.listPrice.at, currency: 'TRY', plate: { templateId: 't1' } }] : [];
     const saved: unknown[] = [];
+    const supplier = { id: 's1', name: 'Yanlış Malzeme', deletedAt: o.removed ? new Date() : null };
     const manager = {
       findOne: jest.fn(async (e: unknown, q: { where: { id: string } }) => {
         if (e === PurchaseOrder) return q.where.id === 'a1' ? order : null;
-        if (e === Supplier) return q.where.id === 's2' ? { id: 's2', name: 'Doğru Malzeme' } : { id: 's1', name: 'Yanlış Malzeme' };
+        if (e === Supplier) return q.where.id === 's2' ? { id: 's2', name: 'Doğru Malzeme' } : supplier;
         return null;
       }),
       find: jest.fn(async (e: unknown) => (e === PurchaseOrderItem ? items : e === SupplierMaterialPrice ? list : [])),
       query: jest.fn(async (sql: string) =>
-        sql.includes('shop_transfers') ? (o.transfer ? [{ n: 1 }] : []) : sql.includes('stock_levels') ? [{ quantity: '6.00' }] : []),
+        sql.includes('shop_transfers') ? (o.transfer ? [{ n: 1 }] : [])
+        : sql.includes('on_credit') ? (o.debt ? [{ sid: 's1', currency: 'TRY', amount: String(o.debt), due: null }] : [])
+        : sql.includes('stock_levels') ? [{ quantity: '6.00' }] : []),
       softRemove: jest.fn(async (_e: unknown, v: unknown) => v),
       save: jest.fn(async (v: unknown) => (saved.push(v), v)),
     };
@@ -45,8 +48,9 @@ describe('PurchasesService.update', () => {
       audit as never,
       new PurchaseUndoService({} as never, plates as never, audit as never),
     );
-    const run = (dto: object, id = 'a1') => ShopContext.run({}, () => service.update(id, dto as never));
-    return { run, order, items, list, plates, audit, saved };
+    const run = (dto: object, id = 'a1') =>
+      ShopContext.forShop('11111111-1111-4111-8111-111111111111', () => service.update(id, dto as never));
+    return { run, order, items, list, plates, audit, saved, supplier };
   }
 
   it('fiyatı düzeltir: kalem ve belge toplamı yeni fiyattan; stok değişmez', async () => {
@@ -79,6 +83,25 @@ describe('PurchasesService.update', () => {
     expect((audit.record.mock.calls as unknown as { summary: string }[][])[0][0].summary).toContain('ödeme: peşin → borç · vade: 30 → 45 gün');
     await run({ paymentTermDays: 0 });
     expect(order).toMatchObject({ onCredit: true, paymentTermDays: null, dueDate: null });
+  });
+
+  it('peşin alımın varsayılan vadesi, borca çevrilince kendiliğinden borcun vadesi olmaz', async () => {
+    const { run, order } = build();
+    order.onCredit = false;
+    await run({ onCredit: true });
+    expect(order).toMatchObject({ onCredit: true, paymentTermDays: null, dueDate: null });
+  });
+
+  it('silinmiş tedarikçinin hesabı düzeltmeyle yeniden açılırsa tedarikçi listeye döner; kapalı kalırsa dönmez', async () => {
+    const inShop = async (b: ReturnType<typeof build>) => {
+      await b.run({ items: [{ id: 'k1', unitPrice: 1800 }] });
+      return b;
+    };
+    const open = await inShop(build({ removed: true, debt: 500 }));
+    expect(open.supplier.deletedAt).toBeNull();
+    expect(open.saved).toContain(open.supplier);
+    expect((open.audit.record.mock.calls as unknown as { summary: string }[][])[0][0].summary).toContain('Yanlış Malzeme listeye geri geldi');
+    expect((await inShop(build({ removed: true }))).supplier.deletedAt).not.toBeNull();
   });
 
   it('kimin neyi değiştirdiği yazılır: eski ve yeni değer', async () => {

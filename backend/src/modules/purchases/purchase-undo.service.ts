@@ -6,6 +6,7 @@ import { trDay } from '../../common/utils/tr-day.util';
 import { roundMoney } from '../../common/utils/area.util';
 import { AuditService } from '../audit/audit.service';
 import { PlatesService } from '../materials/services/plates.service';
+import { reopenUnsettled } from '../suppliers/supplier-accounts.service';
 import { MovementMeta } from '../stock/stock-ledger';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
@@ -122,6 +123,7 @@ export class PurchaseUndoService {
         await manager.save(PurchaseOrderItem, left);
         await manager.save(PurchaseOrder, order);
       }
+      await reopenUnsettled(manager, [order.supplierId]);
       const parts = lines
         .filter((l) => l.returnable > 0)
         .map((l) => (full ? `${l.name}: ${l.quantity}` : `${l.name} adedi: ${l.quantity} → ${round2(l.quantity - l.returnable)}`));

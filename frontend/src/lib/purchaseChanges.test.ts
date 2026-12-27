@@ -37,5 +37,9 @@ describe('purchaseChanges', () => {
     expect(purchaseChanges(order, { ...same, onCredit: true, term: '30' })).toEqual({ onCredit: true, paymentTermDays: 30 });
     expect(purchaseChanges({ ...order, onCredit: true, paymentTermDays: 30 }, { ...same, onCredit: true, term: '' })).toEqual({ paymentTermDays: 0 });
     expect(purchaseChanges(order, { ...same, onCredit: false, term: '30' })).toBeNull();
+    // Peşin alımda duran varsayılan vade sayılmaz: yazılan vade, aynı sayı olsa da gider.
+    const cash = { ...order, onCredit: false, paymentTermDays: 30 };
+    expect(purchaseChanges(cash, { ...same, onCredit: true, term: '30' })).toEqual({ onCredit: true, paymentTermDays: 30 });
+    expect(purchaseChanges(cash, { ...same, onCredit: true, term: '' })).toEqual({ onCredit: true });
   });
 });
