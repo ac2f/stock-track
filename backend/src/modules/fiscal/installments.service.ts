@@ -15,6 +15,7 @@ import {
   QueryDueInstallmentsDto,
   QueryInstallmentPlanDto,
 } from './dto/installment.dto';
+import { trDay } from '../../common/utils/tr-day.util';
 
 /** Taksitleri sıra numarasına göre dizer (ilişkili sıralama sayfalı sorguda güvenilmez). */
 function sortInstallments(p: InstallmentPlan): InstallmentPlan {
@@ -88,7 +89,7 @@ export class InstallmentsService {
 
   /** Vadesi gelmiş (ya da `until` gününe kadar) ödenmemiş taksitler — tahsilat takibi için. */
   async due(q: QueryDueInstallmentsDto): Promise<Installment[]> {
-    const until = (q.until ?? ShopContext.now().toISOString()).slice(0, 10);
+    const until = q.until ? q.until.slice(0, 10) : trDay(ShopContext.now());
     return this.rows
       .createQueryBuilder('i')
       .innerJoinAndSelect('i.plan', 'p')

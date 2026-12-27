@@ -10,6 +10,7 @@ import { PlatesService } from '../materials/services/plates.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { AddCountLineDto, CreateStockCountDto, SaveCountLinesDto } from './dto/stock.dto';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
+import { trDay } from '../../common/utils/tr-day.util';
 
 /** Bir sayım oturumundaki en çok satır (mobilde kullanılabilir kalsın; kapsam kategori/depo ile daraltılır). */
 export const MAX_COUNT_LINES = 3000;
@@ -51,7 +52,7 @@ export class StockCountsService {
           `Sayım kapsamı ${MAX_COUNT_LINES} satırı aşıyor (${levels.length}); depo ya da kategori seçerek daraltın.`,
         );
       }
-      const stamp = ShopContext.now().toISOString().slice(0, 10);
+      const stamp = trDay(ShopContext.now());
       const count = await manager.save(
         manager.create(StockCount, {
           title: dto.title?.trim() || `Sayım ${stamp}`,

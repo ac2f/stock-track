@@ -30,7 +30,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; saha ve tekrar eden işler bakılmadı |
-| Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | bakılmadı (şüphe 1) |
+| Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); KDV hesabı okundu, rastgele denenmedi |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 parça 1 ve 2 bitti (T5, T6). Sıradaki tur T7 hata araması, sonra fikir 2 parça 3 (güne göre sıralama).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 parça 1 ve 2 bitti (T5, T6). Sıradaki: fikir 2 parça 3 (güne göre sıralama), T8.
 
 ## Commit bekleyenler
 Yok.
@@ -105,11 +105,14 @@ Sağlam bulunan (canlı): oturumsuz 574 uç; izinsiz çalışan; müşteri hesab
 8. Banka hareketi ve gider listelerinde bitiş günü (`<= :to`) saatli kayıtta dışarıda kalabilir.
 
 9. Dövizli alış ve gider raporda kura çevrilmeden toplanıyor (`po.total_amount`, `expenses.amount`); ekrandan dövizli girilemiyor, yalnız API.
-10. Gece 00:00-03:00 arasında (UTC sunucu) vade tarihi, belge numarası yılı, giderin varsayılan günü ve teklifte "bugün" bir gün geri kalabilir: `dueDateOf`, `allocateDocNo`, `startOfToday`, `cheques.today`.
+10. (kanıtlandı ve düzeltildi, T7, hata 28)
+11. Mutabakat puanında gün farkı sunucu saatine göre (`daysBetween`); gece girilen tahsilatta 1 gün kayabilir, etkisi yalnız sıralama puanı.
+12. Borç hatırlatma saati (`DEBT_REMINDER_CRON`), kur ve yedek zamanı dilimsiz: Docker'da 09:00 yerine Türkiye 12:00'de çalışır (cron ifadesinden; canlı beklenmedi).
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
 2. Hiç izni olmayan çalışan tedarikçi telefonunu, banka IBAN'ını ve varsayılan kâr oranını okuyabiliyor (formlar için açık). Kapatılsın mı?
+3. Ayın 29-31'ine kurulan aylık tekrarlayan iş Şubat'tan sonra 28'inde kalıyor (31.01 → 28.02 → 28.03 → 28.04, kanıtlı). Düzeltmek için ayın günü saklanmalı: `recurring_jobs` içine yeni sütun. Eklensin mi?
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
@@ -128,3 +131,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T4 · 27.12.2026 · yetki ve müşteri paneli · 2 hata düzeltildi, sızıntı bulunmadı; fikir 2 ve 3 onaylandı. Sıradaki: fikir 2 parça 1.
 - T5 · 27.12.2026 · fikir 2, parça 1 (işe söz verilen gün, kuyrukta uyarı ve süzgeç) · sunucu 1.117, ön yüz 240 test, eslint, tsc; tarayıcıda telefon, masaüstü, koyu tema. Onaylı fikir uzun sürerse üç turdan biri hata araması: T7.
 - T6 · 27.12.2026 · fikir 2, parça 2 (teklifte gün, işlere geçmesi) + hata 27: limitten muaf sistem sahibine "Yeni kayıt eklenemez" yazıyordu (`UsageLimitNotice`, testi `licensing.api.test.ts`) · sunucu 1.120, ön yüz 240 test, eslint, tsc; canlı: bağlantı, panel, siparişler, belge ve CSV'de gün yok; tarayıcıda telefon ve masaüstü.
+- T7 · 27.12.2026 · mali işler ve gün hesabı · hata 28: 00:00-03:00 arasında (Docker, UTC) stok girişi, kalan parça, gider, sayım, çek günü bir gün geri; vade bir gün eksik; yılbaşı gecesi teklif/satış/alış/transfer numarası eski yılda; dünkü teklif geriye dönük sayılmıyor. Neden: `toISOString().slice(0,10)` ve `getFullYear()`. Ortak yardımcı `trDay` (`tr-day.util.ts`); yeni kodda "bugün" için hep o. Deneme yolu: `node -r` ile saati kaydırılmış ikinci sunucu ve veritabanı kopyası; 11'de 11 yanlış → gece ve gündüz 11'de 11 doğru. Sunucu 1.123 test, eslint, tsc; ön yüz değişmedi, testleri çalıştırılmadı.

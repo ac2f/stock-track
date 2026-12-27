@@ -24,7 +24,7 @@ import {
   PaginatedResult,
 } from '../../../common/dto/paginated-result';
 import { roundMoney } from '../../../common/utils/area.util';
-import { filterFrom, filterTo } from '../../../common/utils/tr-day.util';
+import { filterFrom, filterTo, trDay } from '../../../common/utils/tr-day.util';
 import { lineTotalOf } from '../../sales/sale-calc.util';
 import { FiscalService, dueDateOf } from '../../fiscal/fiscal.service';
 import { allocateDocNo, DOC_KINDS } from '../../fiscal/doc-number';
@@ -82,13 +82,6 @@ function lineDateIso(
 ): string | undefined {
   const d = itemDate ?? quoteDate;
   return d ? new Date(d).toISOString() : undefined;
-}
-
-/** Bugünün başlangıcı (dükkân saati): bundan önceki teklif tarihi "geriye dönük". */
-function startOfToday(): Date {
-  const d = ShopContext.now();
-  d.setHours(0, 0, 0, 0);
-  return d;
 }
 
 @Injectable()
@@ -250,7 +243,7 @@ export class QuotesService {
             copies: 1,
             addedAt:
               m.addedAt ??
-              (quote.quoteDate ? new Date(quote.quoteDate).toISOString().slice(0, 10) : undefined),
+              (quote.quoteDate ? trDay(quote.quoteDate) : undefined),
           },
         ],
       });
@@ -977,7 +970,7 @@ export class QuotesService {
         // "bugün" için klasör açmaz. Açıkça verilirse o değer geçerlidir.
         skipFolders:
           dto.skipFolders ??
-          (!!dto.quoteDate && new Date(dto.quoteDate) < startOfToday()),
+          (!!dto.quoteDate && trDay(dto.quoteDate) < trDay(ShopContext.now())),
         currency,
         exchangeRate: conv.rate,
         subtotal,

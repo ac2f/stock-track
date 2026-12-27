@@ -51,6 +51,7 @@ import { PartnerGrantsService } from './partner-grants.service';
 import { StockSharesService } from './stock-shares.service';
 import { ShopTransferItem } from './entities/shop-transfer-item.entity';
 import { ShopTransfer, ShopTransferStatus } from './entities/shop-transfer.entity';
+import { trDay } from '../../common/utils/tr-day.util';
 
 /** Aynı işletmeye aynı anda bekleyebilecek en çok teklif (spam koruması). */
 const MAX_PENDING_PER_PARTNER = 25;
@@ -1186,7 +1187,7 @@ export class ShopTransfersService {
       this.defaultWarehouseCode,
       manager,
     );
-    const addedAt = opts.transferDate.toISOString().slice(0, 10);
+    const addedAt = trDay(opts.transferDate);
     const orderItems: PurchaseOrderItem[] = [];
     const items: Partial<ShopTransferItem>[] = [];
 
@@ -1292,7 +1293,7 @@ export class ShopTransfersService {
       );
       if (!n) return preferred;
     }
-    const prefix = `DA-${ShopContext.now().getFullYear()}-`;
+    const prefix = `DA-${trDay(ShopContext.now()).slice(0, 4)}-`;
     const rows: { transfer_no: string }[] = await manager.query(
       `SELECT transfer_no FROM shop_transfers WHERE transfer_no LIKE $1
         ORDER BY transfer_no DESC LIMIT 1`,

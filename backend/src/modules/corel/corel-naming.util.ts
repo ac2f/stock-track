@@ -9,6 +9,8 @@
  * sorun çıkarır, VBA'nın MkDir/Dir'i de ANSI'dir. Türkçe harfler en yakın
  * Latin harfine katlanır (ş → s, ı → i, İ → I ...).
  */
+import { trDay } from '../../common/utils/tr-day.util';
+
 
 const TR_FOLD: Record<string, string> = {
   ç: 'c',
@@ -279,7 +281,7 @@ export function quoteLine(q: CorelQuoteLike, sheetLines: number): string {
   return tsvLine([
     q.id,
     q.quoteNo,
-    (q.quoteDate ?? q.createdAt).toISOString().slice(0, 10),
+    trDay(q.quoteDate ?? q.createdAt),
     q.status,
     sheetLines,
   ]);

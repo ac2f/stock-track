@@ -25,6 +25,7 @@ import {
 import { BankTxMatchType } from '../bank-reconciliation/entities/bank-transaction.entity';
 import { releaseBankMatch } from '../bank-reconciliation/release-match';
 import { ShopContext } from '../../common/shop/shop-context';
+import { trDay } from '../../common/utils/tr-day.util';
 
 export interface ExpenseSummary {
   total: number;
@@ -101,7 +102,7 @@ export class ExpensesService {
       projectId: dto.projectId ?? null,
       amount: dto.amount,
       currency: (dto.currency ?? 'TRY').toUpperCase(),
-      expenseDate: dto.expenseDate ?? ShopContext.now().toISOString().slice(0, 10),
+      expenseDate: dto.expenseDate ?? trDay(ShopContext.now()),
       description: dto.description,
     });
     return this.expensesRepo.save(expense);

@@ -3,6 +3,7 @@ import { InjectDataSource } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { PlatesService } from "./plates.service";
+import { trDay } from '../../../common/utils/tr-day.util';
 
 /** Parça (W×H) bir tabakaya (w×h) sığar mı — döndürerek de. */
 export function fitsSheet(w: number, h: number, needW: number, needH: number): boolean {
@@ -224,7 +225,7 @@ export class PlateSuggestService {
         suggestedQty: suggested,
         lastUnitPrice: price,
         lastPurchaseDate: r.purchase_date
-          ? new Date(r.purchase_date).toISOString().slice(0, 10)
+          ? trDay(r.purchase_date)
           : null,
       });
       if (price != null) g.estimatedTotal = Math.round((g.estimatedTotal + price * suggested) * 100) / 100;

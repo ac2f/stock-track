@@ -20,6 +20,7 @@ import {
   parseCsv,
   parseRow,
 } from './statement-parser.util';
+import { trDay } from '../../../common/utils/tr-day.util';
 
 export interface ImportResult {
   batchId: string;
@@ -223,7 +224,7 @@ export class BankReconciliationService {
           label: `${p.customer?.name ?? 'Müşteri'} · ${
             p.direction === 'incoming' ? 'tahsilat' : 'ödeme'
           }`,
-          date: new Date(p.paymentDate).toISOString().slice(0, 10),
+          date: trDay(p.paymentDate),
           amount: Number(p.amount),
           score: scored.score,
           reasons: scored.reasons,

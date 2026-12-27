@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
+import { trDay } from '../../common/utils/tr-day.util';
 
 export interface DocNoKind {
   /** Belgenin tablosu (yeniden oynatmada istenen numara bu adla gelir). */
@@ -39,7 +40,7 @@ export function formatDocNo(prefix: string, year: number, seq: number, pad: numb
  */
 export async function allocateDocNo(manager: EntityManager, kind: DocNoKind, at?: Date): Promise<string> {
   const shopId = ShopContext.requireShopId();
-  const year = (at ?? ShopContext.now()).getFullYear();
+  const year = Number(trDay(at ?? ShopContext.now()).slice(0, 4));
   const head = `${kind.prefix}-${year}-`;
 
   const preferred = ShopContext.preferredDocNo(kind.table);

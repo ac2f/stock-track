@@ -10,6 +10,11 @@ export function trDayIndex(at: Date | string): number {
   return Math.floor((new Date(at).getTime() + TR_OFFSET_MS) / DAY_MS);
 }
 
+/** Anın Türkiye'deki günü (`YYYY-MM-DD`). "Bugün" için `trDay(ShopContext.now())`: `toISOString()` gece 03:00'e dek dünü verir. */
+export function trDay(at: Date | string): string {
+  return new Date(trDayIndex(at) * DAY_MS).toISOString().slice(0, 10);
+}
+
 /** `YYYY-MM-DD` gününün (ya da bir anın düştüğü günün) başı. */
 export function trDayStartOf(day: string): Date {
   const index = /^\d{4}-\d{2}-\d{2}$/.test(day)

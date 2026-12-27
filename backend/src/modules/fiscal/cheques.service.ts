@@ -9,8 +9,9 @@ import { CustomerAccountService } from '../customers/services/customer-account.s
 import { CustomersService } from '../customers/services/customers.service';
 import { Cheque, CHEQUE_TRANSITIONS, ChequeStatus } from './entities/cheque.entity';
 import { CreateChequeDto, QueryChequeDto, UpdateChequeStatusDto } from './dto/cheque.dto';
+import { trDay } from '../../common/utils/tr-day.util';
 
-const today = (): string => ShopContext.now().toISOString().slice(0, 10);
+const today = (): string => trDay(ShopContext.now());
 
 export interface PortfolioSummary {
   byStatus: Record<ChequeStatus, { count: number; amount: number }>;

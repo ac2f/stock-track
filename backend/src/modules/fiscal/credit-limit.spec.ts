@@ -73,5 +73,7 @@ describe('Vade tarihi', () => {
     expect(dueDateOf(d, 0)).toBeNull();
     expect(dueDateOf(d, null)).toBeNull();
     expect(dueDateOf(d, 60)).toBe('2026-04-01');
+    // Türkiye'de 1 Ocak 01:00, sunucuda (UTC) hâlâ 31 Aralık: vade 1 Ocak'tan sayılır.
+    expect(dueDateOf(new Date('2026-12-31T22:00:00Z'), 30)).toBe('2027-01-31');
   });
 });

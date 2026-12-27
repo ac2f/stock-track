@@ -6,15 +6,12 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { FinanceSettings, SettingsService } from '../settings/settings.service';
 import { ShopAccessService } from '../shops/shop-access.service';
 import { allocateDocNo, DocNoKind } from './doc-number';
+import { trDay } from '../../common/utils/tr-day.util';
 
-/** Vade tarihi = belge günü + ödeme koşulu (gün); YYYY-AA-GG. Koşul yoksa/0 ise vadesiz (null). */
+/** Vade tarihi = belge günü (Türkiye) + ödeme koşulu (gün); YYYY-AA-GG. Koşul yoksa/0 ise vadesiz (null). */
 export function dueDateOf(docDate: Date, termDays: number | null | undefined): string | null {
   if (!termDays || termDays <= 0) return null;
-  const d = new Date(docDate.getTime());
-  d.setDate(d.getDate() + termDays);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
+  return trDay(new Date(docDate.getTime() + termDays * 86_400_000));
 }
 
 /**

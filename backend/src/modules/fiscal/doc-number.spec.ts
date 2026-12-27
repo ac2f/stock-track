@@ -78,4 +78,10 @@ describe('Belge numarası', () => {
     const { manager } = fakeManager();
     await expect(allocateDocNo(manager, DOC_KINDS.sale, at)).rejects.toThrow();
   });
+
+  it('yılbaşı gecesi numara Türkiye yılını alır (sunucu UTC, hâlâ 31 Aralık)', async () => {
+    const { manager } = fakeManager(['SAT-2026-000349']);
+    const no = await run(() => allocateDocNo(manager, DOC_KINDS.sale, new Date('2026-12-31T22:00:00Z')));
+    expect(no).toBe('SAT-2027-000001');
+  });
 });

@@ -35,6 +35,7 @@ import { QueryProcessingJobDto } from "../dto/query-processing-job.dto";
 import { ProcessingRatesService } from "./processing-rates.service";
 import { foldedWords, sqlFold } from "../../../common/utils/search.util";
 import { ShopContext } from "../../../common/shop/shop-context";
+import { trDay } from '../../../common/utils/tr-day.util';
 
 export interface ProcessingQueueGroup {
   machineId: string | null;
@@ -535,7 +536,7 @@ export class ProcessingService {
           quantityInStock: 1,
           ownerCustomerId: offcut.ownerCustomerId ?? undefined,
           warehouseId: offcut.warehouseId,
-          processedAt: ShopContext.now().toISOString().slice(0, 10),
+          processedAt: trDay(ShopContext.now()),
         });
       } catch (err) {
         this.logger.warn(

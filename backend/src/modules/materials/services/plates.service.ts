@@ -42,6 +42,7 @@ import { ShopContext } from "../../../common/shop/shop-context";
 import { foldTr, sqlFold } from "../../../common/utils/search.util";
 import { allocatePlateSkus } from "../plate-sku.util";
 import { LimitsService } from "../../licensing/limits.service";
+import { trDay } from '../../../common/utils/tr-day.util';
 
 @Injectable()
 export class PlatesService {
@@ -171,7 +172,7 @@ export class PlatesService {
       await this.customersService.findOne(ownerCustomerId);
     }
 
-    const addedAt = dto.addedAt ?? ShopContext.now().toISOString().slice(0, 10);
+    const addedAt = dto.addedAt ?? trDay(ShopContext.now());
     const initialQty = dto.quantityInStock ?? 0;
     // TABAKA (AREA): bir kayıt = bir fiziksel tabaka (kesimler kaydın en/boyunu
     // düşürür). "5 adet" girilirse 5 AYRI tabaka kaydı açılır; yoksa tek satış
