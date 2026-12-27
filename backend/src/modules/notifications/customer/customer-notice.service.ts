@@ -96,6 +96,16 @@ export interface NoticeLogView {
 
 const TEST_PER_HOUR = 5;
 
+/** Müşterinin okuyacağı teklif durumu ({durum} alanı); işe dönüşen teklif müşteri için kabul edilmiştir. */
+const QUOTE_STATUS_TEXT: Record<string, string> = {
+  draft: 'Taslak',
+  sent: 'Gönderildi',
+  accepted: 'Kabul edildi',
+  converted: 'Kabul edildi',
+  rejected: 'Reddedildi',
+  expired: 'Süresi doldu',
+};
+
 /**
  * Müşteriye iş durumu bildirimi (e-posta + WhatsApp). Akış: olay → {@link notify} (matris, vazgeçme, iletişim, kanal ve
  * günlük sınır denetimi) → günlük satırı (tekil anahtar) → arka planda {@link deliver} → başarısızsa üstel geri çekilmeyle
@@ -674,7 +684,7 @@ export class CustomerNoticeService {
     return {
       customerId: q.buyer_customer_id,
       type: q.status === 'accepted' || q.status === 'converted' ? CustomerNoticeType.QUOTE_ACCEPTED : CustomerNoticeType.QUOTE_SENT,
-      values: { is_no: q.quote_no, tutar: formatMoney(q.total ?? q.base_total, q.currency || 'TRY'), durum: q.status },
+      values: { is_no: q.quote_no, tutar: formatMoney(q.total ?? q.base_total, q.currency || 'TRY'), durum: QUOTE_STATUS_TEXT[q.status] ?? q.status },
     };
   }
 

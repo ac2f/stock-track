@@ -144,4 +144,11 @@ describe('Çek/senet portföyü', () => {
     expect(CHEQUE_TRANSITIONS.bounced).toEqual([]);
     expect(CHEQUE_TRANSITIONS.in_portfolio).toEqual(['collected', 'endorsed', 'bounced']);
   });
+
+  it('geçersiz geçişte durum adları Türkçe yazılır', async () => {
+    const { service } = build({ id: 'ch-1', status: 'collected', amount: 100, customerId: 'c1' });
+    await expect(inShop(() => service.setStatus('ch-1', { status: 'bounced' }))).rejects.toThrow(
+      '"Tahsil edildi" durumundaki evrak "Karşılıksız" durumuna geçirilemez.',
+    );
+  });
 });

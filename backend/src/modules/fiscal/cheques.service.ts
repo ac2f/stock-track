@@ -7,7 +7,7 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { roundMoney } from '../../common/utils/area.util';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { CustomersService } from '../customers/services/customers.service';
-import { Cheque, CHEQUE_TRANSITIONS, ChequeStatus } from './entities/cheque.entity';
+import { Cheque, CHEQUE_STATUS_LABELS, CHEQUE_TRANSITIONS, ChequeStatus } from './entities/cheque.entity';
 import { CreateChequeDto, QueryChequeDto, UpdateChequeStatusDto } from './dto/cheque.dto';
 import { trDay } from '../../common/utils/tr-day.util';
 
@@ -120,7 +120,7 @@ export class ChequesService {
       if (!c) throw new NotFoundException('Çek/senet bulunamadı.');
       if (!CHEQUE_TRANSITIONS[c.status].includes(dto.status)) {
         throw new BadRequestException(
-          `"${c.status}" durumundaki evrak "${dto.status}" durumuna geçirilemez.`,
+          `"${CHEQUE_STATUS_LABELS[c.status]}" durumundaki evrak "${CHEQUE_STATUS_LABELS[dto.status]}" durumuna geçirilemez.`,
         );
       }
       if (dto.status === 'endorsed' && !dto.endorsedTo?.trim()) {

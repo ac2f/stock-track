@@ -4,19 +4,8 @@ import { fetchAuditLogs, type AuditEntry } from '../../api/audit.api';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { actionLabel, entityCode, entityLabel, ENTITY_LABELS, FILTER_ACTIONS } from './auditLabels';
 
-const ACTIONS: Record<string, string> = {
-  create: 'Ekleme',
-  update: 'Değiştirme',
-  delete: 'Silme',
-  login: 'Giriş',
-  'login.failed': 'Başarısız giriş',
-  'login.blocked': 'Giriş engellendi',
-  anonymize: 'Anonimleştirme',
-  export: 'Dışa aktarma',
-  accept: 'Metin kabulü',
-  publish: 'Yayımlama',
-};
 const ROLES: Record<string, string> = { owner: 'Sistem sahibi', admin: 'Yönetici', member: 'Çalışan', system: 'Sistem', corel: 'Corel', anonymous: 'Oturumsuz' };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('tr-TR');
@@ -28,9 +17,9 @@ function Row({ e }: { e: AuditEntry }) {
       <td className="px-2 py-2 text-sm">
         {e.userName ?? '—'} <span className="text-xs text-slate-500">({ROLES[e.actorRole] ?? e.actorRole})</span>
       </td>
-      <td className="px-2 py-2 text-sm">{ACTIONS[e.action] ?? e.action}</td>
+      <td className="px-2 py-2 text-sm">{actionLabel(e.action, e.entity)}</td>
       <td className="px-2 py-2 text-sm">
-        {e.entity}
+        {entityLabel(e.entity)}
         {e.entityId && <span className="ml-1 text-xs text-slate-500">#{e.entityId.slice(0, 8)}</span>}
         {e.summary && <div className="text-xs text-slate-500">{e.summary}</div>}
         {e.changes && (
@@ -56,7 +45,7 @@ export function AuditPage() {
     queryKey: ['audit', entity, action, from, to, page],
     queryFn: () =>
       fetchAuditLogs({
-        entity: entity.trim() || undefined,
+        entity: entityCode(entity) || undefined,
         action: action || undefined,
         // Yalnız gün gider: sunucu Türkiye gününün başını ve sonunu alır.
         from: from || undefined,
@@ -78,13 +67,18 @@ export function AuditPage() {
       <div className="card mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <label className="block">
           <span className="label">Kayıt türü</span>
-          <input className="input" placeholder="customers, payments ..." value={entity} onChange={(e) => reset(setEntity)(e.target.value)} />
+          <input className="input" list="audit-entities" placeholder="Müşteri, Teklif ..." value={entity} onChange={(e) => reset(setEntity)(e.target.value)} />
+          <datalist id="audit-entities">
+            {ENTITY_LABELS.map((l) => (
+              <option key={l} value={l} />
+            ))}
+          </datalist>
         </label>
         <label className="block">
           <span className="label">İşlem</span>
           <select className="input" value={action} onChange={(e) => reset(setAction)(e.target.value)}>
             <option value="">Hepsi</option>
-            {Object.entries(ACTIONS).map(([k, v]) => (
+            {Object.entries(FILTER_ACTIONS).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
           </select>

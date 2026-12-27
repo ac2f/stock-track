@@ -1238,7 +1238,8 @@ sistem sahibine sorun.
 ### 11.6 Uyum: denetim kaydı, veri dışa aktarma, müşteri anonimleştirme
 
 - **Hareket geçmişi** (menü, yönetici): giriş, silme, ayar, yetki ve tahsilat gibi kritik işlemlerin kimin tarafından
-  ne zaman yapıldığını gösterir. Kayıtlar değiştirilemez, iki yıl saklanır.
+  ne zaman yapıldığını gösterir. *Kayıt türü* kutusuna "Müşteri", "Teklif" gibi yazıp süzebilirsiniz. Kayıtlar
+  değiştirilemez, iki yıl saklanır.
 - **Veri ve Gizlilik** (menü): kendi hesap verinizi dışa aktarırsınız; yöneticiler işletmenin tüm verisini JSON olarak
   (ya da tablo tablo CSV) indirir. Düzenli yedek için bunu kullanın.
 - **Müşteri anonimleştirme** (*Cari › müşteri › Sil*): hareketi olmayan müşteri silinir; satış, tahsilat ya da teklifi
@@ -1270,7 +1271,7 @@ Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet y
 ### 11.8 Müşteri bildirimleri (e-posta ve WhatsApp)
 
 **Ne işe yarar?** Müşteriye teklif, iş ve randevu aşamalarını, ödeme alındığını ve vadesi yaklaşan/geçen borcu e-posta ya da WhatsApp ile otomatik bildirir.
-Bildirim türleri: teklif gönderildi/kabul edildi; iş kuyruğa alındı/başladı/aşama değişti/hazır/teslim edildi; randevu oluştu/hatırlatma/değişti/iptal; ödeme alındı (finansal değer taşımaz, yalnız bilgi); borç vadesi yaklaşıyor/geçti.
+Bildirim türleri: teklif gönderildi/kabul edildi; iş kuyruğa alındı/başladı/aşama değişti/hazır/teslim edildi; randevu oluştu/hatırlatma/değişti/iptal (silinen ya da iptal edilen işin randevusu hatırlatılmaz); ödeme alındı (finansal değer taşımaz, yalnız bilgi); borç vadesi yaklaşıyor/geçti.
 
 **Kurulum (yalnız işletme yöneticisi):** Ayarlar › **Müşteri bildirimleri**. Her tür × kanal için anahtar vardır; **hepsi başta kapalıdır**. Metin şablonunu değiştirebilir,
 `{musteri} {isletme} {is_no} {durum} {tarih} {tutar} {takip_linki}` değişkenlerini kullanabilir ve **Örnek gönder** ile kendi adresinize deneme iletisi yollayabilirsiniz.

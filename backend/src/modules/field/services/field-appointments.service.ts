@@ -218,7 +218,7 @@ export class FieldAppointmentsService {
       action: 'update',
       entity: 'field_appointments',
       entityId: id,
-      summary: `Randevu güncellendi: ${merged.title}${dto.status ? ` (${dto.status})` : ''}`,
+      summary: `Randevu güncellendi: ${merged.title}${dto.status ? ` (${{ planned: 'planlı', done: 'tamamlandı', cancelled: 'iptal' }[dto.status] ?? dto.status})` : ''}`,
       changes: patch,
     });
     return { appointment: (await this.view('a.id = $2', [id]))[0], conflicts };

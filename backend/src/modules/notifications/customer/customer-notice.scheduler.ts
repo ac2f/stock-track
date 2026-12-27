@@ -65,7 +65,7 @@ export class CustomerNoticeScheduler {
 
   /**
    * Önümüzdeki 24 saat içindeki planlı randevular. Randevu 24 saatten daha yakın bir tarih için açıldıysa ayrıca
-   * hatırlatılmaz (oluşturma bildirimi zaten yakındır).
+   * hatırlatılmaz (oluşturma bildirimi zaten yakındır). Silinen ya da iptal edilen işin randevusu da hatırlatılmaz.
    */
   async remindAppointments(): Promise<number> {
     const shopId = ShopContext.requireShopId();
@@ -73,7 +73,9 @@ export class CustomerNoticeScheduler {
       `SELECT a.id, a.starts_at FROM field_appointments a
         WHERE a.shop_id = $1 AND a.deleted_at IS NULL AND a.status = 'planned'
           AND a.starts_at > now() + interval '1 hour' AND a.starts_at <= now() + interval '24 hours'
-          AND a.created_at <= a.starts_at - interval '24 hours'`,
+          AND a.created_at <= a.starts_at - interval '24 hours'
+          AND NOT EXISTS (SELECT 1 FROM processing_jobs j WHERE j.id = a.job_id AND j.shop_id = a.shop_id
+                            AND (j.deleted_at IS NOT NULL OR j.status = 'cancelled'))`,
       [shopId],
     );
     let n = 0;

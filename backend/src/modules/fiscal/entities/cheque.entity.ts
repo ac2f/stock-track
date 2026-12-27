@@ -8,6 +8,13 @@ export type ChequeStatus = 'in_portfolio' | 'collected' | 'endorsed' | 'bounced'
 export const CHEQUE_KINDS: readonly ChequeKind[] = ['cheque', 'note'];
 export const CHEQUE_STATUSES: readonly ChequeStatus[] = ['in_portfolio', 'collected', 'endorsed', 'bounced'];
 
+export const CHEQUE_STATUS_LABELS: Record<ChequeStatus, string> = {
+  in_portfolio: 'Portföyde',
+  collected: 'Tahsil edildi',
+  endorsed: 'Ciro edildi',
+  bounced: 'Karşılıksız',
+};
+
 /** Durum geçişleri: portföydeki evrak tahsil edilir, ciro edilir ya da karşılıksız çıkar; ciro edilen de tahsil/karşılıksız olabilir. */
 export const CHEQUE_TRANSITIONS: Record<ChequeStatus, readonly ChequeStatus[]> = {
   in_portfolio: ['collected', 'endorsed', 'bounced'],

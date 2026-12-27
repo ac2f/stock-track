@@ -3,7 +3,7 @@ import type { ShopAccessInfo } from '../../shops/shop-access.service';
 import { CustomerNoticeController } from './customer-notice.controller';
 import { CustomerNoticeService } from './customer-notice.service';
 import { unsubscribePage } from './unsubscribe-page';
-import { addDays, weekBucket } from './customer-notice.scheduler';
+import { addDays, CustomerNoticeScheduler, weekBucket } from './customer-notice.scheduler';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { encKey } from './customer-notice.util';
 import { seal } from '../../identity/secret-box';
@@ -99,5 +99,26 @@ describe('vazgeçme sayfası ve zamanlayıcı yardımcıları', () => {
     expect(weekBucket('2026-12-07')).toBe(weekBucket('2026-12-08'));
     expect(weekBucket('2026-12-07') + 1).toBe(weekBucket('2026-12-14'));
     expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+  });
+});
+
+describe('müşteriye giden sözler ve randevu hatırlatması', () => {
+  const SHOP = '11111111-1111-4111-8111-111111111111';
+
+  it('{durum} alanı teklifin iç adını değil Türkçesini taşır', async () => {
+    for (const [status, durum] of [['sent', 'Gönderildi'], ['accepted', 'Kabul edildi'], ['converted', 'Kabul edildi'], ['draft', 'Taslak']]) {
+      const ds = { query: async () => [{ buyer_customer_id: 'c', quote_no: 'TKF-1', status, base_total: '10', total: '10', currency: 'TRY' }] };
+      const svc = new CustomerNoticeService(ds as never, {} as never, {} as never, {} as never, {} as never, {} as never, { get: () => undefined } as never);
+      expect((await svc.quoteContext(SHOP, 'q'))?.values.durum).toBe(durum);
+    }
+  });
+
+  it('silinen ya da iptal edilen işin randevusu hatırlatılacaklar arasından elenir', async () => {
+    let sql = '';
+    const ds = { query: async (q: string) => ((sql = q), []) };
+    const sch = new CustomerNoticeScheduler({} as never, {} as never, ds as never, { get: () => true } as never);
+    await ShopContext.forShop(SHOP, () => sch.remindAppointments());
+    expect(sql).toMatch(/NOT EXISTS \(SELECT 1 FROM processing_jobs/);
+    expect(sql).toMatch(/j\.deleted_at IS NOT NULL OR j\.status = 'cancelled'/);
   });
 });
