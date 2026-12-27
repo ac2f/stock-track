@@ -143,7 +143,8 @@ export async function seedShopDefaults(
 
   // ── İşleme tarifeleri (m² ve metre) ──
   const ratesRepo = ds.getRepository(ProcessingRate);
-  if (!(await ratesRepo.findOne({ where: { isDefault: true } }))) {
+  // Yalnız hiç tarife görmemiş dükkâna: silinen örnek tarife her açılışta geri gelmesin.
+  if (!(await ratesRepo.findOne({ where: {}, withDeleted: true }))) {
     await ratesRepo.save([
       ratesRepo.create({
         name: 'Standart Kesim (m²)',
@@ -168,10 +169,9 @@ export async function seedShopDefaults(
   // ── Malzeme türleri (örnek; OWNER düzenleyebilir/silebilir) ──
   const categoriesRepo = ds.getRepository(MaterialCategoryEntity);
   let createdCategories = 0;
-  let restoredCategories = 0;
   for (const c of DEFAULT_MATERIAL_CATEGORIES) {
-    // withDeleted: soft-delete edilmiş kayıtlar da unique index'i tuttuğundan,
-    // mevcut kaydı (silinmiş dahil) bulup duruma göre davranırız.
+    // withDeleted: işletmenin sildiği örnek tür geri getirilmez (bu adım her açılışta
+    // çalışır); silinmiş kayıt unique index'i de tutar, ikincisi eklenemez.
     const existing = await categoriesRepo.findOne({
       where: { code: c.code },
       withDeleted: true,
@@ -179,19 +179,10 @@ export async function seedShopDefaults(
     if (!existing) {
       await categoriesRepo.save(categoriesRepo.create({ ...c, isActive: true }));
       createdCategories += 1;
-    } else if (existing.deletedAt) {
-      // Daha önce silinmiş varsayılan kategoriyi geri yükle (baseline yeniden kurulur).
-      existing.deletedAt = null;
-      existing.isActive = true;
-      await categoriesRepo.save(existing);
-      restoredCategories += 1;
     }
   }
   if (createdCategories > 0) {
     log(`✓ ${createdCategories} malzeme türü (örnek) oluşturuldu.`);
-  }
-  if (restoredCategories > 0) {
-    log(`✓ ${restoredCategories} silinmiş malzeme türü geri yüklendi.`);
   }
 
   // ── Merkez Depo + stok backfill ──
@@ -220,8 +211,9 @@ export async function seedShopDefaults(
   for (const plate of plates) {
     const qty = Number(plate.quantityInStock);
     if (qty <= 0) continue;
+    // Depoya bakılmaz: mal başka depoda duruyorsa merkeze de yazılırsa stok iki katına çıkar.
     const exists = await stockRepo.findOne({
-      where: { plateId: plate.id, warehouseId: warehouse.id, ownerCustomerId: IsNull() },
+      where: { plateId: plate.id, ownerCustomerId: IsNull() },
     });
     if (!exists) {
       await stockRepo.save(
