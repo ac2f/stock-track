@@ -25,6 +25,7 @@ import { AuditService } from '../../audit/audit.service';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { QuotesService } from './quotes.service';
+import { matchQuoteRecords } from '../quote-machine.util';
 import { lineMaterialName } from '../../materials/line-name';
 
 export interface RepriceLineInput {
@@ -250,7 +251,10 @@ export class QuoteRepriceService {
       ? await manager.find(ProcessingJob, { where: { quoteId: quote.id }, order: { createdAt: 'ASC' }, loadEagerRelations: false })
       : [];
     const jobPlans: RepricePlan['jobs'] = [];
-    const used = new Set<string>();
+    // İptal edilmiş iş de eşlenir (sonra atlanır): kendi kalemini tutmazsa o kalemin yeni fiyatı aynı tabakadaki başka
+    // işe yazılıyordu.
+    const alive = (j: ProcessingJob) => j.status !== ProcessingStatus.CANCELLED;
+    const matched = matchQuoteRecords(items, [...jobs.filter(alive), ...jobs.filter((j) => !alive(j))], [], false).jobs;
     const serviceLines = items.filter((i) => i.lineKind === QuoteLineKind.SERVICE);
     const shares = shareDiscount(
       serviceLines.filter((l) => discountAmount > 0 && inBundle(l)).map((l) => ({ id: l.id, amount: newLine.get(l.id)! })),
@@ -258,18 +262,8 @@ export class QuoteRepriceService {
     );
     for (const it of items) {
       if (it.lineKind === QuoteLineKind.SALE) continue;
-      const job = jobs.find(
-        (j) =>
-          !used.has(j.id) &&
-          j.status !== ProcessingStatus.CANCELLED &&
-          (it.lineKind === QuoteLineKind.SERVICE
-            ? !j.plateId && (j.serviceTypeId ?? null) === (it.serviceTypeId ?? null)
-            : j.plateId === it.plateId) &&
-          Math.abs(num(j.ratePerUnit) - oldPrice.get(it.id)!) < 0.0001 &&
-          Math.abs(num(j.quantity) - num(it.quantity)) < 0.0001,
-      );
-      if (!job) continue;
-      used.add(job.id);
+      const job = jobs.find((j) => matched.get(j.id) === it.id);
+      if (!job || !alive(job)) continue;
       const rate = prices.get(it.id) ?? num(job.ratePerUnit);
       const { labor, disc, total: newTotal } = repriceJob(
         job,
@@ -378,24 +372,17 @@ export class QuoteRepriceService {
     addDelta: (customerId: string | null | undefined, d: number) => void,
     touched: Set<string>,
   ): Promise<RepricePlan['sale']> {
-    const saleItems = [...(sale.items ?? [])];
-    const used = new Set<string>();
+    const saleItems = [...(sale.items ?? [])].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+    const matched = matchQuoteRecords(quote.items, [], saleItems, false).saleItems;
     const saleLines = quote.items.filter((i) => i.lineKind === QuoteLineKind.SALE);
     const nextPrice = new Map<string, number>();
     const nextLine = new Map<string, number>();
     const describe: { item: QuoteItem; price: number }[] = [];
     for (const l of saleLines) {
-      const si = saleItems.find(
-        (s) =>
-          !used.has(s.id) &&
-          (s.plateId ?? null) === (l.plateId ?? null) &&
-          Math.abs(num(s.quantity) - num(l.quantity)) < 0.0001 &&
-          Math.abs(num(s.unitPrice) - oldPrice.get(l.id)!) < 0.0001,
-      );
+      const si = saleItems.find((s) => matched.get(s.id) === l.id);
       const price = prices.get(l.id) ?? oldPrice.get(l.id)!;
       describe.push({ item: l, price });
       if (!si) continue;
-      used.add(si.id);
       nextPrice.set(si.id, price);
       nextLine.set(si.id, price === num(si.unitPrice) ? num(si.lineTotal) : newLine.get(l.id)!);
     }

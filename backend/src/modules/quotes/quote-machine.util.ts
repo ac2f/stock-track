@@ -10,6 +10,9 @@ export interface MatchItem {
   serviceTypeId?: string | null;
   quantity: number | string;
   unitPrice: number | string;
+  lineTotal?: number | string | null;
+  widthMm?: number | string | null;
+  heightMm?: number | string | null;
 }
 export interface MatchJob {
   id: string;
@@ -17,27 +20,44 @@ export interface MatchJob {
   serviceTypeId?: string | null;
   quantity: number | string;
   ratePerUnit: number | string;
+  /** Faturalanan ölçü (m², metre, saat, adet); birim fiyatla çarpımı kalemin tutarıdır. */
+  quantityValue?: number | string | null;
+  widthMm?: number | string | null;
+  heightMm?: number | string | null;
 }
 export interface MatchSaleItem {
   id: string;
   plateId?: string | null;
   quantity: number | string;
   unitPrice: number | string;
+  lineTotal?: number | string | null;
+  widthMm?: number | string | null;
+  heightMm?: number | string | null;
 }
+
+type Sized = Pick<MatchItem, 'widthMm' | 'heightMm'>;
+const sameSize = (a: Sized, b: Sized) => same(a.widthMm, b.widthMm) && same(a.heightMm, b.heightMm);
+// Ölçü 4 haneyle saklanır; ölçü × fiyat bu yüzden tutardan `slack` kadar sapabilir.
+const sameMoney = (a: unknown, b: unknown, slack = 0) => Math.abs(num(a) - num(b)) < 0.011 + slack;
 
 /**
  * Teklif kaleminin doğurduğu iş / satış kalemi (kayıtlarda kalem kimliği tutulmaz): önce malzeme/hizmet + miktar +
- * fiyat birebir tutanlar eşlenir, kalanlar (kuyrukta fiyatı/miktarı değişmiş iş) yalnız malzeme/hizmetle eşlenir.
+ * fiyat + ebat + tutar birebir tutanlar (aynı tabakadan aynı m² fiyatına iki farklı parça karışmasın), sonra ebat
+ * aranmadan, en son (kuyrukta fiyatı/miktarı değişmiş iş) yalnız malzeme/hizmetle eşlenir. `loose` kapalıyken son adım
+ * yapılmaz.
  * Sonuç: kaydın kimliği → teklif kaleminin kimliği.
  */
 export function matchQuoteRecords(
   items: MatchItem[],
   jobs: MatchJob[],
   saleItems: MatchSaleItem[],
+  loose = true,
 ): { jobs: Map<string, string>; saleItems: Map<string, string> } {
   const out = { jobs: new Map<string, string>(), saleItems: new Map<string, string>() };
   const done = new Set<string>();
-  for (const strict of [true, false]) {
+  for (const step of loose ? ['exact', 'price', 'any'] : ['exact', 'price']) {
+    const strict = step !== 'any';
+    const exact = step === 'exact';
     for (const it of items) {
       if (done.has(it.id)) continue;
       if (it.lineKind === QuoteLineKind.SALE) {
@@ -45,7 +65,8 @@ export function matchQuoteRecords(
           (s) =>
             !out.saleItems.has(s.id) &&
             (s.plateId ?? null) === (it.plateId ?? null) &&
-            (!strict || (same(s.quantity, it.quantity) && same(s.unitPrice, it.unitPrice))),
+            (!strict || (same(s.quantity, it.quantity) && same(s.unitPrice, it.unitPrice))) &&
+            (!exact || (sameSize(s, it) && sameMoney(s.lineTotal, it.lineTotal))),
         );
         if (hit) {
           out.saleItems.set(hit.id, it.id);
@@ -59,7 +80,8 @@ export function matchQuoteRecords(
           (it.lineKind === QuoteLineKind.SERVICE
             ? !j.plateId && (j.serviceTypeId ?? null) === (it.serviceTypeId ?? null)
             : !!j.plateId && j.plateId === it.plateId) &&
-          (!strict || (same(j.quantity, it.quantity) && same(j.ratePerUnit, it.unitPrice))),
+          (!strict || (same(j.quantity, it.quantity) && same(j.ratePerUnit, it.unitPrice))) &&
+          (!exact || (sameSize(j, it) && sameMoney(num(j.quantityValue) * num(j.ratePerUnit), it.lineTotal, num(j.ratePerUnit) * 0.0001))),
       );
       if (hit) {
         out.jobs.set(hit.id, it.id);

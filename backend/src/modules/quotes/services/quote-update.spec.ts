@@ -31,4 +31,29 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
     await service.updateExpense('g', { categoryId: 'yeni', projectId: null, amount: undefined } as never);
     expect(update).toHaveBeenCalledWith('g', { categoryId: 'yeni', projectId: null });
   });
+
+  it('tabakası tükenen teklif düzenlenir; tükenen tabaka yeni kaleme seçilemez', async () => {
+    const service = Object.create(QuotesService.prototype) as QuotesService;
+    const findOne = jest.fn(async () => Promise.reject(new Error('Stok kalemi bulunamadı.')));
+    Object.assign(service, {
+      defaultCurrency: 'TRY',
+      customersService: { findOne: async () => ({ id: 'c' }) },
+      settings: { getCutPricing: async () => ({}) },
+      platesService: { findOne },
+      itemsRepo: { create: (x: unknown) => x },
+      services: { activeBundles: async () => [] },
+      fiscal: { computeVat: async () => null, resolveTermDays: async () => null },
+      currencyService: { baseCurrency: 'TRY', convert: async (a: number) => ({ amount: a, rate: 1 }) },
+    });
+    const build = (service as unknown as {
+      buildQuoteData: (d: unknown, old?: unknown[]) => Promise<{ items: { lineTotal: number; widthMm: number }[] }>;
+    }).buildQuoteData.bind(service);
+    const dto = { buyerCustomerId: 'c', items: [{ lineKind: 'sale', plateId: 'p', billingUnit: 'area', quantity: 1, unitPrice: 120 }] };
+    const old = [
+      { plateId: 'p', widthMm: 500, heightMm: 500, plate: { deletedAt: new Date(), measurementType: 'area', widthMm: 0, heightMm: 0 } },
+    ];
+    expect((await build(dto, old)).items[0]).toMatchObject({ lineTotal: 30, widthMm: 500 });
+    await expect(build(dto)).rejects.toThrow('Stok kalemi bulunamadı.');
+    await expect(build(dto, [{ ...old[0], plateId: 'baska' }])).rejects.toThrow('Stok kalemi bulunamadı.');
+  });
 });

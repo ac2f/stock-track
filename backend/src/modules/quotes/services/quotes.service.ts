@@ -186,7 +186,7 @@ export class QuotesService {
           'Kabul edilmiş veya dönüştürülmüş teklif düzenlenemez.',
         );
       }
-      const built = await this.buildQuoteData(dto);
+      const built = await this.buildQuoteData(dto, quote.items);
       return this.dataSource.transaction(async (manager) => {
         await manager.delete(QuoteItem, { quoteId: quote.id });
         // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
@@ -831,7 +831,7 @@ export class QuotesService {
   }
 
   /** Teklif kalemlerini ve toplamlarını (işlem + baz para) hazırlar. */
-  private async buildQuoteData(dto: CreateQuoteDto): Promise<{
+  private async buildQuoteData(dto: CreateQuoteDto, previous: QuoteItem[] = []): Promise<{
     fields: Partial<Quote>;
     items: QuoteItem[];
     buyer: Customer;
@@ -853,6 +853,13 @@ export class QuotesService {
       minPieces: cut?.minPieces,
     };
 
+    // Düzenlenen teklifte zaten duran kalemin tabakası bu arada başka işte tükenip stoktan kalkmış olabilir: teklif yine
+    // kaydedilir (dönüşümdeki kural). Tükenenin ölçüsü 0'dır, tekliftekine bakılır. Yeni kalemde tükenen seçilemez.
+    const usedUp = new Map(
+      previous
+        .filter((i) => i.plateId && i.plate?.deletedAt)
+        .map((i) => [i.plateId!, { measurementType: i.plate!.measurementType, widthMm: i.widthMm, heightMm: i.heightMm }] as const),
+    );
     const items: QuoteItem[] = [];
     for (const rawDto of dto.items) {
       const isTime = rawDto.billingUnit === MeasurementType.TIME;
@@ -902,7 +909,7 @@ export class QuotesService {
       // Serbest (stoksuz) kalemde ve henüz stoğa girmemiş (tarifi duran) malzemede plaka yoktur.
       const pending = !itemDto.plateId && itemDto.newMaterial ? itemDto.newMaterial : null;
       const plate = itemDto.plateId
-        ? await this.platesService.findOne(itemDto.plateId)
+        ? usedUp.get(itemDto.plateId) ?? (await this.platesService.findOne(itemDto.plateId))
         : pending
           ? { measurementType: pending.measurementType, widthMm: pending.widthMm ?? null, heightMm: pending.heightMm ?? null }
           : null;

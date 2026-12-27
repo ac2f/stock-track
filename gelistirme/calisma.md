@@ -28,7 +28,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 |---|---|---|---|---|---|
 | Cari, tahsilat, ekstre | Borç, tahsilat, borç kapatma, ekstre | `customers`, `payments` | iyi | yüksek | T1: taze değişiklik, rastgele, aynı anda → 7 hata |
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
-| Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam; T34: silinen ve tükenen kayıtlar → 3 hata |
+| Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam; T34: silinen ve tükenen kayıtlar → 3 hata; T35: fiyat düzeltme, düzenleme → 2 hata |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
@@ -139,13 +139,8 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 
 ### T31 (27.12.2026): makine bağlantısı (kısaltıldı)
 141-144. 200 istek dolunca yeni klasör isteği görünmüyordu (`FOLDERS_PENDING`); runner sorunu bazen bildirilmiyordu; yenilenen kesim raporunda eski artan önerisi kalıyordu; internet kesikken dönen iş klasörsüz kalabiliyordu (runner 1.4.1: 2 gün geriye bakar; kurulu runner güncellenmeden geçerli değil).
-### T32 (27.12.2026): açılış adımı ve ekip hesapları
-145. **Sunucu her açıldığında yalnız ikinci depoda duran mal merkez depoya da yazılıyordu** (toplam 5, depolar 5+5): `seedShopDefaults` eski stok taşıma adımı yalnız merkez depoya bakıyordu. Depo toplamı ikiye katlanır, satış var olmayan maldan düşebilir. Haziran 2026'dan beri var. Bozulmuş kayıtlar kendiliğinden düzelmez → soru 11.
-146. Aynı adımda silinen örnek malzeme türü ve silinen/varsayılanı kaldırılan örnek tarife her açılışta geri geliyordu.
-147. **Ekipten çıkarılan çalışan geri eklenemiyordu**: "yeni hesap" → "zaten kayıtlı, e-postasıyla ekleyin"; e-postayla → "bulunamadı". Artık başka ekipte değilse ve denetim kaydına göre bu işletmede çalışmışsa eklenir (`formerMember`); hiç çalışmamış kişi yine "bulunamadı".
-148. Hesabı silinen kişiye aynı e-postayla hesap açılamıyordu, sistem sahibi de açamıyordu (`releaseDeletedAccount`; eski kayıtlardaki adı kalır). Kayıt olma ekranları bilerek eskisi gibi.
-149. Aynı e-postayla harf farkıyla ikinci hesap açılabiliyordu; giriş harfe bakmadığından biri giremez olurdu. Küçük harf saklanır, harfe bakılmadan aranır.
-Sağlam (okuma): parola sıfırlama, iki adımlı giriş, prova onayı; canlı: şube açarken katalog kopyası başka dükkâna bağ bırakmıyor.
+### T32 (27.12.2026): açılış adımı ve ekip hesapları (kısaltıldı)
+145-149. Sunucu her açıldığında yalnız ikinci depoda duran mal merkez depoya da yazılıyordu (`seedShopDefaults`; eskiler → soru 11); silinen örnek tür ve tarife geri geliyordu; çıkarılan çalışan geri eklenemiyordu (`formerMember`); silinen hesabın e-postası kullanılamıyordu (`releaseDeletedAccount`); harf farkıyla ikinci hesap açılıyordu.
 ### T33 (27.12.2026): katalog, onay akışı, açılış adımları
 150. **Stokta malı olan ürün türü silinebiliyordu**: o mal listede, teklifte, belgede "—" (adsız) kalıyordu, ardından malzeme türü de silinebiliyordu. Marka, renk, ebat gibi engellenir (`assertRemovable`); ayrıntılı kipte talep de açılmaz. Eskiden silinmişler → soru 12.
 151. **Ürün türü birleştirilince ya da silinince, stoğa eklenecek malzemesi olan açık teklif onaylanamıyordu** (404 "şablon bulunamadı"). Birleştirme artık `quote_items.template_id`, `new_material`, `quote_templates.items` ve `price_rules.exclusions` içindeki kimlikleri de taşır (`moveJsonRefs`); teklifte bekleyen tür silinmez.
@@ -157,6 +152,10 @@ Sağlam: açılış adımları (iki kez açıldı, 77.581 satırda fark yok); on
 155. **Tükenmiş tabakadan yapılan iş geri alınınca stokta "2000×0" hayalet tabaka (1 adet) açılıyordu.** `restoreSheet` tabakayı ancak iki ölçüsü de varken döndürür; iki teklif iki sırayla da silinip denendi, ölçü, adet, defter ve borç başa döner.
 156. Alış ayrıntısında silinen malzemeci boş geliyordu (yalnız sunucu yanıtı; ekran listeyi kullanıyor).
 Sağlam: silinen makine, gider türü, iş, hizmet indirimi eski kayıtlarda duruyor; tükenen kalemin adı teklifte görünüyor.
+### T35 (27.12.2026): teklif, fiyat düzeltme ve düzenleme
+157. **Onaylı teklifte fiyat düzeltmesi yanlış işe yazılıyordu**: aynı tabakadan, aynı m² (ya da saat) fiyatına iki parça varken ilk iş başlatılmış, iptal edilmiş ya da silinmişse yeni fiyat öteki işe gidiyordu (0,25 m² yerine 1 m² işin ücreti ikiye katlandı). Eşleme artık ebat ve tutara da bakar, iptal edilen iş kendi kalemini tutar (`matchQuoteRecords`, `loose` kapalı; makine bağlama da aynı eşlemeyi kullanır). Eskiden yanlış yazılmış tutarlar kendiliğinden düzelmez.
+158. Tabakası başka işte tükenen taslak/gönderilmiş teklif düzenlenemiyordu (404). Teklifte zaten duran kalem kaydedilir; yeni kalemde tükenen tabaka seçilemez.
+Sağlam: satış kalemlerinde art arda beş fiyat düzeltmesi; paylaşım, hatırlatma, şablon (okuma).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -180,7 +179,7 @@ Sağlam: silinen makine, gider türü, iş, hizmet indirimi eski kayıtlarda dur
 19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
 - Runner: tek bir işin klasörü hep açılamıyorsa (yol çok uzun) sıradaki bütün işler bekler; sıra bozulmasın diye bilerek yazılmış, hata bildirilir.
 - Sistem sahibinin e-postası değiştirilir ya da hesabı silinirse açılış adımı ayardaki e-postayla yeni sahip hesabı açar (okundu; kurtarma yolu olabilir, dokunulmadı).
-- Tabakası tükenmiş taslak/gönderilmiş teklif düzenlenip kaydedilemez olabilir (`buildQuoteData` → `findOne`; okundu, denenmedi). Dönüşümde "tabaka zaten tükenmişti" uyarısı da yok.
+- Dönüşümde "tabaka zaten tükenmişti" uyarısı yok (davranış, hata değil).
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T32 · 27.12.2026 · açılış adımı, ekip hesapları, hata 145-149 · sunucu 1.289, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında yeniden başlatarak önce/sonra. Yeni fikir yazılmadı.
 - T33 · 27.12.2026 · katalog, onay akışı, açılış, hata 150-153 · sunucu 1.298 test, ön yüz 253, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T34 · 27.12.2026 · tükenen/silinen kayda bağlı teklif ve satış, hata 154-156 · sunucu 1.300 test, tsc, eslint, derleme; ön yüz değişmedi; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
+- T35 · 27.12.2026 · teklifte fiyat düzeltme ve düzenleme, hata 157-158 · sunucu 1.303 test, tsc, eslint, derleme; canlı önce/sonra; düzenleme tarayıcıda; ön yüz değişmedi. Yeni fikir yazılmadı.
