@@ -2,6 +2,9 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { vatBreakdownOf } from '../../common/money/vat-doc';
 import { mulDivRound, toKurus } from '../../common/money/vat-calc';
+import { trClockOf } from '../../common/utils/tr-day.util';
+import { billedMeasureOf } from '../customers/services/statement-details';
+import { lineMaterialName } from '../materials/line-name';
 import { SalesService } from '../sales/sales.service';
 import { SettingsService } from '../settings/settings.service';
 import { EInvoice, EInvoiceLine, SendResult } from './einvoice.model';
@@ -44,17 +47,16 @@ export class EInvoiceService {
     const at = new Date(sale.saleDate);
     const items = sale.items ?? [];
     const lines: EInvoiceLine[] = items.map((it, i) => {
-      const unitPrice = Number(it.unitPrice);
-      const lineTotal = Number(it.lineTotal);
-      // Ölçü biriminde (m², metre...) satılan kalemde miktar = tutar / birim fiyat (fiyat biçimine bağlı kalmaz).
-      const qty = unitPrice > 0 ? round4(lineTotal / unitPrice) : Number(it.quantity);
+      // Satış belgesiyle aynı ölçü: m²'de alan, asgaride faturalanan ölçü; yuvarlanmış birim fiyat miktarı bozmaz.
+      const { measure } = billedMeasureOf(it);
+      const qty = round4(measure) || Number(it.quantity);
       const net = Number(it.netAmount ?? 0);
       const vat = Number(it.vatAmount ?? 0);
       const tenths = Number(it.withholdingTenths ?? 0);
-      const unit = it.plate?.measurementType ?? it.billingUnit ?? MeasurementType.PIECE;
+      const unit = it.billingUnit ?? it.plate?.measurementType ?? MeasurementType.PIECE;
       return {
         seq: i + 1,
-        name: it.plate?.name ?? it.itemName ?? 'Malzeme',
+        name: lineMaterialName(it, 'Malzeme'),
         quantity: qty,
         unitCode: UNIT_CODES[unit] ?? 'C62',
         unitPrice: qty > 0 ? net / qty : net,
@@ -65,13 +67,14 @@ export class EInvoiceService {
         withholding: tenths > 0 ? mulDivRound(toKurus(vat), tenths, 10) / 100 : 0,
       };
     });
-    const iso = at.toISOString();
+    // Fatura günü Türkiye günüdür: gece yarısından sonraki satış dünün tarihini almasın.
+    const { day, time } = trClockOf(at);
     const withholding = Number(sale.withholdingTotal);
     return {
       id: sale.docNo ?? `SATIS-${sale.id.slice(0, 8)}`,
       uuid: sale.id,
-      issueDate: iso.slice(0, 10),
-      issueTime: iso.slice(11, 19),
+      issueDate: day,
+      issueTime: time,
       currency: sale.currency,
       typeCode: withholding > 0 ? 'TEVKIFAT' : 'SATIS',
       profile: 'TEMELFATURA',

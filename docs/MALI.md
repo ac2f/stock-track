@@ -139,7 +139,8 @@ Cari (borç/bakiye) **KDV hariç** işler. Müşteri KDV dahil öderse tahsilatt
 - Girdi satışta **saklanan** KDV değerleridir (yeniden hesaplanmaz). KDV'siz satıştan XML üretilmez (400).
 - **Özel entegratör seçimi operatör kararıdır**; seçilince yalnız `INVOICE_PROVIDER`'ın bağlandığı sınıf değişir. İskelette olmayanlar:
   XAdES imzası, GİB zarfı, şema doğrulaması, tevkifat vergi türü kodu (genel `601`; işlem türüne göre 6xx seçilmeli), irsaliye/iade türleri,
-  e-Arşiv, ticari fatura yanıtları. Ölçü biriminde satılan kalemde miktar = tutar / birim fiyat, birim fiyat = matrah / miktar.
+  e-Arşiv, ticari fatura yanıtları. Birim ve miktar satış belgesindekidir (m²'de alan, asgaride faturalanan ölçü),
+  birim fiyat = matrah / miktar (sekiz haneye kadar). Fatura günü ve saati Türkiye saatidir.
 
 ## Testler
 

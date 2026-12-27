@@ -12,6 +12,9 @@ export function xmlEscape(v: string): string {
 
 const n2 = (n: number): string => n.toFixed(2);
 
+/** Birim fiyat: en az iki, en çok sekiz hane; iki haneye yuvarlanırsa miktar × fiyat satır tutarını vermez. */
+const price = (n: number): string => n.toFixed(8).replace(/0{1,6}$/, '');
+
 /** Tevkifat vergi türü kodu: işlem türüne göre GİB'in 6xx kodlarından biridir; iskelette genel kod kullanılır. */
 export const DEFAULT_WITHHOLDING_CODE = '601';
 
@@ -87,7 +90,7 @@ export function buildUblTrInvoice(inv: EInvoice): string {
           '<cac:TaxCategory><cac:TaxScheme><cbc:Name>KDV</cbc:Name><cbc:TaxTypeCode>0015</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory>' +
           '</cac:TaxSubtotal></cac:TaxTotal>',
         `    <cac:Item><cbc:Name>${xmlEscape(l.name)}</cbc:Name></cac:Item>`,
-        `    <cac:Price>${money('PriceAmount', l.unitPrice)}</cac:Price>`,
+        `    <cac:Price><cbc:PriceAmount currencyID="${cur}">${price(l.unitPrice)}</cbc:PriceAmount></cac:Price>`,
         '  </cac:InvoiceLine>',
       ].join('\n'),
     )

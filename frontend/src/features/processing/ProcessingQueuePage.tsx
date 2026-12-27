@@ -39,10 +39,11 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
-import { changedDay, formatDate, formatMoney, isoDay, relativeDay, todayIso, daysAgoIso, formatNumber } from '../../lib/format';
+import { changedDay, formatDate, formatMoney, isoDay, relativeDay, todayIso, daysAgoIso } from '../../lib/format';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
+import { saleItemMeasureText } from '../../lib/saleItemMeasure';
 import { jobMeasureText } from '../../lib/jobMeasure';
 import { bulkReport, runBulk } from '../../lib/bulk';
 import { useSelection } from '../../lib/selection';
@@ -99,28 +100,6 @@ function loadGroupBy(): QueueGroupBy {
     /* depolama kapalı */
   }
   return 'machine';
-}
-
-/** Bir satış kaleminin ölçüsü: tabaka ise m², şerit/rulo ise metre, değilse adet. */
-function saleItemMeasure(it: {
-  widthMm?: number | null;
-  heightMm?: number | null;
-  quantity: number;
-  billingUnit?: string | null;
-  plate?: { measurementType?: string } | null;
-}): string {
-  const unit = it.plate?.measurementType ?? it.billingUnit;
-  // Şerit/rulo (LENGTH): miktar metredir — "adet" değil.
-  if (unit === 'length') {
-    return `${Number(it.quantity).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m`;
-  }
-  const w = Number(it.widthMm);
-  const h = Number(it.heightMm);
-  if (w && h) {
-    const m2 = (w / 1000) * (h / 1000) * Number(it.quantity);
-    return `${m2.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m²`;
-  }
-  return `${formatNumber(it.quantity)} adet`;
 }
 
 /** Tabakanın kalan ebadı: kesilmişse (parça) sarı rozetle vurgulanır. */
@@ -262,7 +241,7 @@ function RecentSales() {
             {s.items.map((it, idx) => (
               <li key={idx} className="flex justify-between gap-3">
                 <span className="min-w-0">
-                  {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasure(it)} ×{' '}
+                  {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasureText(it)} ×{' '}
                   {money.format(Number(it.unitPrice))}
                   {it.origin && (
                     <span

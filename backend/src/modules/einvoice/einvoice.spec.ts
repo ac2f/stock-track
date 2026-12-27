@@ -80,6 +80,25 @@ describe('e-Fatura hazırlığı', () => {
     expect(xml).toContain('<cbc:Note>A &amp; B &lt;test&gt;</cbc:Note>');
   });
 
+  it('miktar × birim fiyat satır tutarını verir; birim fiyatlandırma biriminden, gün Türkiye gününden', async () => {
+    const line = { vatRate: 20, vatAmount: 0 };
+    const items = [
+      // Adetle satılan tabaka m² yazılmaz.
+      { ...line, itemName: 'Levha', plate: undefined, billingUnit: 'piece', quantity: 1, unitPrice: 900, lineTotal: 900, netAmount: 900 },
+      { ...line, itemName: 'Pleksi', billingUnit: 'area', widthMm: 150, heightMm: 150, quantity: 3, unitPrice: 412.55, lineTotal: 27.85, netAmount: 27.85 },
+      { ...line, itemName: 'Vida', billingUnit: 'piece', quantity: 300, unitPrice: 3.33, lineTotal: 1000, netAmount: 1000 },
+      { ...line, itemName: 'Tabaka', plate: { name: 'Tabaka', measurementType: 'area' }, billingUnit: 'piece', quantity: 2, unitPrice: 10, lineTotal: 20, netAmount: 20 },
+    ];
+    const svc = build(sale({ items, saleDate: new Date('2026-12-31T22:30:00Z') }));
+    const model = await svc.modelForSale('x');
+    expect(model.lines.map((l) => [l.unitCode, l.quantity])).toEqual([['C62', 1], ['MTK', 0.0675], ['C62', 300], ['C62', 2]]);
+    expect([model.issueDate, model.issueTime]).toEqual(['2027-01-01', '01:30:00']);
+    const xml = await svc.xmlForSale('x');
+    const prices = [...xml.matchAll(/<cbc:PriceAmount[^>]*>([^<]*)/g)].map((m) => m[1]);
+    expect(prices[0]).toBe('900.00');
+    model.lines.forEach((l, i) => expect(l.quantity * Number(prices[i])).toBeCloseTo(l.net, 2));
+  });
+
   it('tevkifatsız faturada SATIS tipi ve tevkifat bloğu yok', async () => {
     const xml = await build(sale({ withholdingTotal: 0 })).xmlForSale('x');
     expect(xml).toContain('<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>');
