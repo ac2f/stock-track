@@ -62,8 +62,10 @@ export interface UpdatePaymentInput {
   paymentDate?: string;
   receivedById?: string;
   bankAccountId?: string;
-  cardBusinessName?: string;
-  note?: string;
+  /** null: boşaltılır. */
+  cardBusinessName?: string | null;
+  /** null: boşaltılır. */
+  note?: string | null;
 }
 
 /** Geçmiş ödemeyi düzenle (backend yalnızca son 3 günü kabul eder). */

@@ -77,7 +77,11 @@ export async function revokePortalLink(id: string): Promise<void> {
   await api.delete(`/customers/${id}/portal-token`);
 }
 
-export type UpdateCustomerInput = Partial<Omit<CreateCustomerInput, 'openingBalance'>>;
+type ClearableContact = 'companyName' | 'phone' | 'email' | 'address' | 'taxNumber';
+/** İletişim alanlarında null: kayıtlı değer silinir (gönderilmeyen alan eski haliyle kalır). */
+export type UpdateCustomerInput = Partial<Omit<CreateCustomerInput, 'openingBalance' | ClearableContact>> & {
+  [K in ClearableContact]?: string | null;
+};
 
 export async function updateCustomer(
   id: string,

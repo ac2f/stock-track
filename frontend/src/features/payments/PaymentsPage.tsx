@@ -798,6 +798,9 @@ function PaymentRow({
       updatePayment(customerId, p.id, {
         ...form,
         paymentDate: changedDay(p.paymentDate, form.paymentDate),
+        // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı.
+        note: form.note ?? null,
+        cardBusinessName: form.method === 'card' ? form.cardBusinessName ?? null : undefined,
         // İşaret kaldırıldıysa sunucuya 0 gider (KDV'siz yapar); para çıkışında KDV seçeneği yoktur.
         vatRate: incoming ? form.vatRate ?? 0 : undefined,
       }),

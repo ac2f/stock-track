@@ -159,12 +159,13 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 175-176. "Gereken plakalar" parça sayısını tabaka sayıyor, rulo boyunu saymıyor, satılmış tabakaya "eksik" diyordu (`needsOf`, ortak kural `stockUseOf`); özet ve uyarı birim yazmıyordu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı.
 ### T43-T45 (27.12.2026): kuyruk, iş föyü, e-Fatura taslağı, çek (kısaltıldı)
 177-184. Ortak ölçü metinleri `lib/jobMeasure.ts`, `lib/saleItemMeasure.ts`, sunucuda `billedMeasureOf`; toplu iş `runBulk`; çek ve müşteri hesapları listesine sayfalama; çekin ekstre satırı kendi sayfasından silinir.
-### T46 (27.12.2026): yeni stok formu
-185. **"Listeye ekle" ile biriken kalemler alttaki "Kaydet"e basınca siliniyordu.** Liste doluyken tek kayıt düğmesi çıkmaz, İptal sorar.
-186. **50 m rulodan sonra tabaka seçilince görünmeyen 50 kalıyor, 50 tabaka açılıyordu.** Ölçü tipi değişince miktar 1'e döner.
-187. Toplu girişte ortadaki kalem hata verince öncekiler yazılı kalıyor, tekrarında çift açılıyordu; `createBatch` tek işlem. Kod + çok kayıt hata veriyordu ("-2", "-3").
-188. Adetli malzemede miktar girilemiyordu (300 vida = 300 kalem). "Adet" alanı geldi.
-189. Sonradan "Sürekli" yapılan gider türüne tutar girilemiyordu, uyarı seviyesi kaldırılamıyordu (şüphe 19 ve 20'nin ekran yanı).
+### T46 (27.12.2026): yeni stok formu (kısaltıldı)
+185-189 düzeldi: liste doluyken "Kaydet" biriken kalemleri siliyordu; 50 m rulodan sonra 50 tabaka açılıyordu; toplu giriş yarım kalabiliyordu; adetli malzemede miktar yoktu; sürekli gider tutarı ve uyarı seviyesi sonradan değiştirilemiyordu.
+### T47 (27.12.2026): tahsilat ve cari düzeltme
+190. **Tahsilatın yöntemi değiştirilemiyordu:** nakit ya da havaleden çıkış hep 400 (eski çalışan/hesap taşınıyordu). Eski değer yalnız kendi yönteminde sürer.
+191. **"Parayı alan çalışan" ve banka hesabı değişikliği kaydedilmeden "tamam" dönüyordu:** yüklü eager ilişki sütunu eziyordu; `undefined` alan da yazılmıyordu (kart adı kalıyordu). İlişki bırakılır, boş alan null.
+192. Caride telefon, e-posta, adres, firma, vergi no; tahsilatta not; ruloda yükseklik; giderde ayın günü boşaltılamıyordu (ekran alanı hiç göndermiyordu).
+Sağlam: tedarikçi, makine, hizmet, randevu, teklif notu boşalıyor. `machine-types` ilişki yüklemiyor, çek `loadEagerRelations: false`: 191'deki tuzak yok. Stok kodu bilerek boşaltılamaz (T18).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -182,7 +183,6 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 14. TypeORM boş kimlik tuzağı (hata 61): nesne alanından kimlik alan çağrılar T18'de okundu, sorunlu bulunmadı; `where: { id }` biçimindeki 160 çağrı tek tek izlenmedi.
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
-17. (kanıtlandı ve düzeltildi, T28, hata 124)
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
 20. (kanıtlandı, T39 → soru 14; seviyeyi kaldırma T46'da geldi)
 - Runner: tek bir işin klasörü hep açılamıyorsa (yol çok uzun) sıradaki bütün işler bekler; sıra bozulmasın diye bilerek yazılmış, hata bildirilir.
@@ -245,6 +245,6 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T41 · 27.12.2026 · müşterinin gördüğü miktarlar, hata 173-174 · sunucu 1.315, ön yüz 266 test, tsc, eslint, derleme; bağlantı, panel, saha panosu tarayıcıda (toplu giriş taslağı açılmadı). Yeni fikir yazılmadı.
 - T42 · 27.12.2026 · sabah özeti ve stok uyarısı, hata 175-176 · sunucu testlerinin hepsi (613 + 705), tsc, eslint, derleme; canlı önce/sonra (Telegram'a gerçek gönderim denenmedi). Yeni fikir yazılmadı.
 - T43 · 27.12.2026 · kuyruk ve iş föyü, hata 177-179 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; föy, kuyruk, toplu tamamlama tarayıcıda (60'tan çok seçim yalnız testle). Yeni fikir yazılmadı.
-- T44 · 27.12.2026 · e-Fatura taslağı ve kuyrukta satış, hata 180-182 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; canlı ve tarayıcıda. Yeni fikir yazılmadı.
-- T45 · 27.12.2026 · çek/senet, hata 183-184 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; 60 evrakla canlı ve tarayıcıda (müşteri hesapları listesi yalnız sunucudan). Yeni fikir yazılmadı.
+- T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
 - T46 · 27.12.2026 · yeni stok formu, sürekli gider, hata 185-189 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; tarayıcıda eski/yeni sürüm yan yana. Yeni fikir yazılmadı.
+- T47 · 27.12.2026 · tahsilat ve cari düzeltme, hata 190-192 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; şema karşılaştırması aynı; tarayıcıda cari ve tahsilat. Yeni fikir yazılmadı.

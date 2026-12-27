@@ -13,7 +13,7 @@ export interface ExpenseCategoryInput {
   name: string;
   isRecurring?: boolean;
   recurringAmount?: number;
-  recurringDayOfMonth?: number;
+  recurringDayOfMonth?: number | null;
   isActive?: boolean;
 }
 

@@ -463,16 +463,19 @@ export class PaymentsService {
       ? new Date(dto.paymentDate)
       : payment.paymentDate;
     const currency = (dto.currency ?? payment.currency).toUpperCase();
+    // Eski değer yalnız kendi yönteminde sürer: nakit → havale düzeltmesinde eski çalışan taşınmaz.
     const receivedById =
-      dto.receivedById !== undefined ? dto.receivedById : payment.receivedById;
+      dto.receivedById !== undefined
+        ? dto.receivedById
+        : method === PaymentMethod.CASH ? payment.receivedById : undefined;
     const bankAccountId =
       dto.bankAccountId !== undefined
         ? dto.bankAccountId
-        : payment.bankAccountId;
+        : method === PaymentMethod.BANK_TRANSFER ? payment.bankAccountId : undefined;
     const cardBusinessName =
       dto.cardBusinessName !== undefined
         ? dto.cardBusinessName
-        : payment.cardBusinessName;
+        : method === PaymentMethod.CARD ? payment.cardBusinessName : undefined;
 
     await this.validateMethod({
       method,
@@ -513,15 +516,13 @@ export class PaymentsService {
       payment.vatRate = vatRate;
       payment.ledgerAmount = vatRate ? ledgerAmount : null;
       payment.paymentDate = occurredAt;
-      payment.receivedById =
-        method === PaymentMethod.CASH ? receivedById ?? undefined : undefined;
-      payment.bankAccountId =
-        method === PaymentMethod.BANK_TRANSFER
-          ? bankAccountId ?? undefined
-          : undefined;
-      payment.cardBusinessName =
-        method === PaymentMethod.CARD ? cardBusinessName ?? undefined : undefined;
-      if (dto.note !== undefined) payment.note = dto.note;
+      // Yüklü ilişki nesnesi kimlik sütununu ezer, `undefined` ise hiç yazılmaz: ilişki bırakılır, boş alan null gider.
+      payment.receivedBy = undefined;
+      payment.bankAccount = undefined;
+      payment.receivedById = method === PaymentMethod.CASH ? receivedById ?? null : null;
+      payment.bankAccountId = method === PaymentMethod.BANK_TRANSFER ? bankAccountId ?? null : null;
+      payment.cardBusinessName = method === PaymentMethod.CARD ? cardBusinessName ?? null : null;
+      if (dto.note !== undefined) payment.note = dto.note?.trim() || null;
       await manager.save(payment);
 
       // Bağlı cari hareketini de güncelle (tutar/tarih/açıklama).
@@ -534,7 +535,7 @@ export class PaymentsService {
           occurredAt,
           description:
             this.describe(
-              { method, cardBusinessName, referenceNo: payment.referenceNo },
+              { method, cardBusinessName: cardBusinessName ?? undefined, referenceNo: payment.referenceNo },
               payment.direction,
               payment.isDebtClose,
             ) + vatNote(baseAmount, vatRate),

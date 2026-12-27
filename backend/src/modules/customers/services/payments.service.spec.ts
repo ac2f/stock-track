@@ -309,6 +309,32 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(discounts[0].amount).toBe(10);
   });
 
+  // Eskiden yöntemi değiştirmek "çalışan / banka hesabı belirtilemez" diye reddediliyor, alan çalışanı
+  // değiştirmek ise yüklü ilişki yüzünden kaydedilmeden "tamam" dönüyordu.
+  it('yöntem değişince eski yöntemin alanları temizlenir', async () => {
+    const { service, paymentsRepo } = buildService();
+    const p = { ...payment(0), isDebtClose: false, method: PaymentMethod.CASH, receivedById: 'u1', receivedBy: { id: 'u1' } } as Payment;
+    paymentsRepo.findOne.mockResolvedValue(p);
+
+    await service.update(CUSTOMER, PAYMENT_ID, { method: PaymentMethod.BANK_TRANSFER, bankAccountId: 'b1' });
+    expect(p).toMatchObject({ method: PaymentMethod.BANK_TRANSFER, bankAccountId: 'b1', receivedById: null });
+
+    await service.update(CUSTOMER, PAYMENT_ID, { method: PaymentMethod.CARD, cardBusinessName: 'POS' });
+    expect(p).toMatchObject({ cardBusinessName: 'POS', bankAccountId: null, receivedById: null });
+
+    await service.update(CUSTOMER, PAYMENT_ID, { method: PaymentMethod.CASH, receivedById: 'u1' });
+    expect(p).toMatchObject({ cardBusinessName: null, bankAccountId: null, receivedById: 'u1' });
+  });
+
+  it('alan çalışan değişince yüklü eski çalışan yeni kimliği ezmez', async () => {
+    const { service, paymentsRepo } = buildService();
+    const p = { ...payment(0), isDebtClose: false, method: PaymentMethod.CASH, receivedById: 'u1', receivedBy: { id: 'u1' } } as Payment;
+    paymentsRepo.findOne.mockResolvedValue(p);
+    await service.update(CUSTOMER, PAYMENT_ID, { receivedById: 'u2' });
+    expect(p.receivedById).toBe('u2');
+    expect(p.receivedBy).toBeUndefined();
+  });
+
   it('ikinci borç kapatma, borç bu arada kapandıysa tahsilat yazmaz', async () => {
     const { service, credits } = buildService({ lockedBalance: 0 });
     await expect(

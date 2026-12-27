@@ -53,9 +53,9 @@ export class UpdatePaymentDto {
 
   @IsOptional()
   @IsString()
-  cardBusinessName?: string;
+  cardBusinessName?: string | null;
 
   @IsOptional()
   @IsString()
-  note?: string;
+  note?: string | null;
 }

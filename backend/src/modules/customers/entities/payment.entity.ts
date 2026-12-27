@@ -72,8 +72,8 @@ export class Payment extends ShopScopedEntity {
   @JoinColumn({ name: 'received_by_id' })
   receivedBy?: User;
 
-  @Column({ name: 'received_by_id', nullable: true })
-  receivedById?: string;
+  @Column({ name: 'received_by_id', type: 'uuid', nullable: true })
+  receivedById?: string | null;
 
   // Havale/EFT'te paranın yatırıldığı banka hesabı.
   @ManyToOne(() => BankAccount, {
@@ -84,16 +84,16 @@ export class Payment extends ShopScopedEntity {
   @JoinColumn({ name: 'bank_account_id' })
   bankAccount?: BankAccount;
 
-  @Column({ name: 'bank_account_id', nullable: true })
-  bankAccountId?: string;
+  @Column({ name: 'bank_account_id', type: 'uuid', nullable: true })
+  bankAccountId?: string | null;
 
   @Column({ name: 'reference_no', nullable: true })
   referenceNo?: string;
 
   /** Ödeme sonrası kalan borç (anlık görüntü). */
   // Kart ile ödemede paranın geçtiği işletme/POS adı (serbest metin).
-  @Column({ name: 'card_business_name', nullable: true })
-  cardBusinessName?: string;
+  @Column({ name: 'card_business_name', type: 'varchar', nullable: true })
+  cardBusinessName?: string | null;
 
   // Nakit tahsilatın çalışandan işletmeye teslim edildiği (toplu tahsil) an.
   // NULL ise çalışanın üzerinde "tahsil edilmemiş nakit" olarak görünür.
@@ -112,6 +112,6 @@ export class Payment extends ShopScopedEntity {
   @Column({ name: 'is_debt_close', type: 'boolean', default: false })
   isDebtClose: boolean;
 
-  @Column({ nullable: true })
-  note?: string;
+  @Column({ type: 'varchar', nullable: true })
+  note?: string | null;
 }

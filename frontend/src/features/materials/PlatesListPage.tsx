@@ -1584,7 +1584,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
           onClick={() =>
             // Ad gönderilmez: kalemin alanlarından üretilir.
             // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı (stok kodu boşaltılamaz).
-            updateMut.mutate({ ...form, variant: form.variant ?? null, addedAt: form.addedAt ?? null, processedAt: form.processedAt ?? null })
+            updateMut.mutate({ ...form, variant: form.variant ?? null, addedAt: form.addedAt ?? null, processedAt: form.processedAt ?? null,
+              ...(plate.measurementType === 'length' ? { heightMm: form.heightMm ?? null } : {}) })
           }
         >
           {updateMut.isPending ? 'Kaydediliyor…' : 'Kaydet'}

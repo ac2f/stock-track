@@ -593,7 +593,7 @@ function RecurringFields({
   amount?: number | string | null;
   day?: number | null;
   busy: boolean;
-  onSave: (v: { recurringAmount: number; recurringDayOfMonth?: number }) => void;
+  onSave: (v: { recurringAmount: number; recurringDayOfMonth?: number | null }) => void;
 }) {
   const [a, setA] = useState(amount != null ? String(Number(amount)) : '');
   const [d, setD] = useState(day ? String(day) : '');
@@ -630,7 +630,7 @@ function RecurringFields({
       <button
         className="btn-secondary"
         disabled={!ok || busy}
-        onClick={() => onSave({ recurringAmount: Number(a), recurringDayOfMonth: d ? Number(d) : undefined })}
+        onClick={() => onSave({ recurringAmount: Number(a), recurringDayOfMonth: d ? Number(d) : null })}
       >
         Kaydet
       </button>

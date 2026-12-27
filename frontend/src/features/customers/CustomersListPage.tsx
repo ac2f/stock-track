@@ -595,7 +595,7 @@ function EditCustomerForm({
   });
   // Telefon değişirse (ya da kayıtlı numara için) diğer işletmelerdeki borç uyarısı ve
   // aynı kişi önerisi görünür; düzenleme formunda bilgiler elle yüklenir.
-  const lookup = usePhoneLookup(form.phone);
+  const lookup = usePhoneLookup(form.phone ?? undefined);
   const [applied, setApplied] = useState(false);
   const [before, setBefore] = useState<UpdateCustomerInput | null>(null);
   const mut = useMutation({
@@ -641,7 +641,7 @@ function EditCustomerForm({
   }
 
   const set = (k: keyof UpdateCustomerInput, v: string) =>
-    setForm((f) => ({ ...f, [k]: v || undefined }));
+    setForm((f) => ({ ...f, [k]: v || (k === 'name' ? '' : null) }));
   const field = (
     label: string,
     k: keyof UpdateCustomerInput,
