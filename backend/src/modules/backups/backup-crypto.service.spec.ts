@@ -28,6 +28,12 @@ describe('BackupCryptoService — şifreli yedeği çözme', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
+  /** Sunucu yeniden başlamış gibi: anahtarlar dosyadan yeniden okunur. */
+  const again = () =>
+    new BackupCryptoService({
+      get: () => ({ publicKeyFile: path.join(dir, 'key.pub.pem'), privateKeyFile: path.join(dir, 'key.priv.pem') }),
+    } as never);
+
   async function encryptSample(sql: string): Promise<Buffer> {
     const file = path.join(dir, 'dump.sql');
     await fs.writeFile(file, sql, 'utf8');
@@ -85,5 +91,33 @@ describe('BackupCryptoService — şifreli yedeği çözme', () => {
     await expect(
       service.decryptEnvelope(envelope, ownKey).then((b) => b.toString('utf8')),
     ).resolves.toBe('SELECT 42;');
+  });
+
+  it('açık anahtar dosyası kaybolunca gizli anahtar korunur: eski yedekler yine çözülür', async () => {
+    const envelope = await encryptSample('SELECT 1;');
+    const priv = await fs.readFile(path.join(dir, 'key.priv.pem'), 'utf8');
+    await fs.unlink(path.join(dir, 'key.pub.pem'));
+    const yeni = again();
+    expect(await yeni.getPrivateKeyPem()).toBe(priv);
+    expect((await yeni.decryptEnvelope(envelope)).toString()).toBe('SELECT 1;');
+  });
+
+  it('açık anahtar başka bir çifte aitse yedek yine gösterilen gizli anahtarla açılır', async () => {
+    await encryptSample('x');
+    const { publicKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    await fs.writeFile(path.join(dir, 'key.pub.pem'), publicKey);
+    service = again();
+    const envelope = await encryptSample('SELECT 2;');
+    expect((await service.decryptEnvelope(envelope)).toString()).toBe('SELECT 2;');
+  });
+
+  it('bozuk gizli anahtar dosyasının üzerine yazılmaz', async () => {
+    await fs.writeFile(path.join(dir, 'key.priv.pem'), 'yarım kalmış');
+    await expect(again().getPrivateKeyPem()).rejects.toThrow(/key\.priv\.pem/);
+    expect(await fs.readFile(path.join(dir, 'key.priv.pem'), 'utf8')).toBe('yarım kalmış');
   });
 });

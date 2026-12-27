@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 parça 1 bitti (T10). Sıradaki: fikir 3 parça 2 (malzemeye ve işe göre sıralama; `WasteReportService.analyze` içindeki `lines`). Hata arama turu: T11.
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 parça 1 bitti (T10). Sıradaki: fikir 3 parça 2 (malzemeye ve işe göre sıralama; `WasteReportService.analyze` içindeki `lines`). T11 hata arama yapıldı (yedek). Sıradaki hata arama: T14 (eşitleme).
 
 ## Commit bekleyenler
 Yok.
@@ -113,6 +113,19 @@ Sağlam: "bugün kuyruğa düşen tekrarlayan iş" sayısı (işler 06:40, özet
 Fire: `reports/services/waste.util.ts` + `waste-report.service.ts`. Yeni sütun yok: kesim anındaki öteki kenar, bugünkü ebattan kesimler sondan başa geri eklenerek bulunur; ebat elle değiştirildiyse yaklaşık.
 Sağlam: 473 rastgele kesim, bağımsız sayımla ±0,01 m². Aynı tabakanın satış + işlemede iki kez düşmesi belgelenmiş davranış (REHBER "Aynı tabaka"), hata değil; fire de iki kez sayılır.
 
+### T11 (27.12.2026): yedek alma ve geri yükleme
+34. **Satır sonunda kesilmiş yedek "tamamlandı" diyordu, veri gidiyordu** (stok hareketi 2.825 → 3, bütün anahtar ve indeksler yok): psql yarım COPY'yi hatasız sayar. `restore-plan.util.ts` `inspectDump` son satırı arar, yoksa veritabanına dokunmadan reddeder.
+35. Ortasında hata olan geri yükleme veritabanını yarım bırakıyordu. Artık `--single-transaction`.
+36. Yedekten sonra tablo eklenmişse eski sürümün yedeği yüklenemiyor, anahtarların çoğu siliniyordu. Tam yedekte önce şema aynı işlemde boşaltılır (`CLEAR_SCHEMA_SQL`); yanıt `restartNeeded`. `DEPLOYMENT.md` "Geri dönmek" komutunda aynı hata vardı.
+37. Yükseltme öncesi yedek ilk gece siliniyordu (ada göre sıralama). Ayıklama yalnız gece yedeklerine bakar.
+38. Disk dolunca yarım `.sql` en yeni yedek gibi duruyordu. `.partial` adıyla yazılır, bitince adı değişir.
+39. Açık anahtar dosyası kaybolunca gizli anahtarın üzerine yenisi yazılıyordu: eski şifreli yedekler açılamazdı. Açık anahtar hep gizli anahtardan türetilir, bozuk dosyanın üzerine yazılmaz.
+40. `DELETE /backups?keep=` (boş) bütün yedekleri siliyordu. Telegram günü ve saatleri, dosya adları UTC'ydi; Türkiye saati oldu. Geri yükleme önbelleği boşaltmıyordu.
+41. **Fare üstüne gelince renkli düğmelerin yazısı kayboluyordu** (beyaz yazı, açık gri zemin; uygulamanın bütün `btn-primary`, `btn-danger` … düğmeleri): `@apply btn`, sade düğmenin `:hover` kuralını da kopyalıyor. `styles/buttons.test.ts`. Ders: ekran görüntüsünde fareyi düğmenin üstünde de bırak.
+
+Sağlam: geri yüklenen veritabanı yedekle birebir (tek fark kendi denetim kaydı); üç geri yükleme sırasında 1.163 istek, 0 hata; şifreli yedek. Telegram'a gerçek gönderim denenmedi (jeton yok).
+Araç notu: arayüz sunucusu `vite.sh ac|kapat` ile, tek kapıda (`--strictPort`); veriyi silen deneme yalnız ayrı veritabanında.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -133,6 +146,7 @@ Sağlam: 473 rastgele kesim, bağımsız sayımla ±0,01 m². Aynı tabakanın s
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
 2. Hiç izni olmayan çalışan tedarikçi telefonunu, banka IBAN'ını ve varsayılan kâr oranını okuyabiliyor (formlar için açık). Kapatılsın mı?
 3. Ayın 29-31'ine kurulan aylık tekrarlayan iş Şubat'tan sonra 28'inde kalıyor (31.01 → 28.02 → 28.03 → 28.04, kanıtlı). Düzeltmek için ayın günü saklanmalı: `recurring_jobs` içine yeni sütun. Eklensin mi?
+4. Yedek arayüzden en çok 20 MB yüklenebiliyor (`frontend/nginx.conf`, bütün yüklemeler için koruyucu sınır). Yalnız geri yükleme adresi için yükseltilsin mi?
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
@@ -145,6 +159,8 @@ Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
 
 ## Tur geçmişi
+- Şifreli yedek sıkıştırılmıyor, base64: 50 MB'ı geçince Telegram kabul etmez (yalnız başarısızlık bildirimi düşer).
+- Merkez-yerel eşitleme (`sync`) bu gözle hiç denenmedi.
 - T1 · 27.12.2026 · harita çıkarıldı; cari ve banka · 9 hata düzeltildi, 1 fikir yazıldı.
 - T2 · 27.12.2026 · stok ve üretim kuyruğu · 8 hata düzeltildi, 1 fikir yazıldı (mutabakat dışı).
 - T3 · 27.12.2026 · raporlar · 7 hata düzeltildi, 1 fikir yazıldı (fire hesabı). Sıradaki: yetki ve müşteri paneli (yetki ve gizlilik yolu).
@@ -155,3 +171,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T8 · 27.12.2026 · fikir 2, parça 3 (güne göre sıralama) + hata 29 ve 30 · sunucu 1.128, ön yüz 243 test, eslint, tsc; tarayıcıda telefon ve masaüstü, gerçek sürükleme; 180 eşzamanlı sıralama hatasız. Sıradaki: fikir 2 parça 4.
 - T9 · 27.12.2026 · fikir 2, parça 4 (sabah özetinde geciken ve bugünkü işler), fikir 2 bitti + hata 31 ve 32 · sunucu 1.133, ön yüz 243 test, eslint, tsc; özet canlı okundu, Telegram'a gönderim denenmedi (jeton yok). Sıradaki: fikir 3 parça 1.
 - T10 · 27.12.2026 · fikir 3, parça 1 (Fire bölümü) + hata 33 · sunucu ve ön yüz testleri, eslint, tsc; 473 rastgele kesim; tarayıcıda telefon ve masaüstü. Sıradaki: T11 hata arama.
+- T11 · 27.12.2026 · hata arama: yedek ve geri yükleme, hata 34-41 · sunucu ve ön yüz testleri, eslint, tsc; ayrı veritabanında canlı; tarayıcıda telefon ve masaüstü. Kullanıcıya soru 4: 20 MB yükleme sınırı (`frontend/nginx.conf`). Sıradaki: fikir 3 parça 2.

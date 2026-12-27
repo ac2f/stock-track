@@ -206,9 +206,15 @@ docker cp stocktrack-api:/app/backups ./backups-eski
 
 ```bash
 docker compose -f docker-compose.prod.yml stop api
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  psql -U stocktrack -d stocktrack < pre-upgrade-stocktrack-<tarih>.sql
+(echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; cat pre-upgrade-stocktrack-<tarih>.sql) | \
+  docker compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U stocktrack -d stocktrack -q -v ON_ERROR_STOP=1 --single-transaction
 ```
+
+Baştaki satır yeni sürümün tablolarını kaldırır; o olmadan eski tabloların bir kısmı geri dönmez. Komut tek
+işlemdir: hata verirse veritabanı değişmez. Dosyanın sonunda `PostgreSQL database dump complete` satırı yoksa
+dosya yarıda kesilmiştir, yüklemeyin. Arayüzden yüklenemeyen (20 MB'tan büyük) yedekler de bu komutla yüklenir.
+Gece yedekleri `BACKUP_KEEP` sayısını aşınca silinir; yükseltme öncesi yedek kendiliğinden silinmez.
 
 > Eski sürümün kodunu yeni şemalı veritabanında doğrudan çalıştırmayın: eski
 > sürüm açılışta yeni sütunları siler. Geri dönüşte mutlaka yukarıdaki yedeği

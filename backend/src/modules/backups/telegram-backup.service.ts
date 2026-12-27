@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { trClockOf, trDay } from '../../common/utils/tr-day.util';
 import { BackupConfig } from '../../config/configuration';
 import { SettingsService } from '../settings/settings.service';
 import { BackupsService } from './backups.service';
@@ -22,7 +23,7 @@ interface DailyEntry {
 
 export interface TelegramBackupState {
   chatId: string;
-  dayKey: string; // YYYY-MM-DD (yerel gün)
+  dayKey: string; // YYYY-MM-DD (Türkiye günü)
   messageId: number;
   pinnedMessageId: number | null;
   entries: DailyEntry[];
@@ -119,7 +120,7 @@ export class TelegramBackupService {
       size: encBuffer.length,
       kind,
     };
-    const todayKey = this.dayKey(now);
+    const todayKey = trDay(now);
 
     // 2) Durumu yükle ve aynı gün mü karar ver.
     const prev = await this.loadState();
@@ -234,11 +235,6 @@ export class TelegramBackupService {
     await fs.writeFile(p, JSON.stringify(state, null, 2), 'utf8');
   }
 
-  private dayKey(d: Date): string {
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  }
-
   /** Günlük mesaj başlığı (Telegram caption ≤ 1024 karakter, düz metin). */
   private buildCaption(entries: DailyEntry[], dayKey: string): string {
     const header =
@@ -248,10 +244,7 @@ export class TelegramBackupService {
       `\nToplam ${entries.length} yedek · en yeni yedek ekte (.enc).`;
 
     const fmt = (e: DailyEntry, i: number) => {
-      const t = new Date(e.at).toLocaleTimeString('tr-TR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      const t = trClockOf(e.at).time.slice(0, 5);
       const kb = Math.max(1, Math.round(e.size / 1024));
       const k = e.kind === 'manual' ? 'manuel' : 'otomatik';
       return `${i + 1}) ${t} · ${k} · ${kb} KB`;

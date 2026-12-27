@@ -55,6 +55,13 @@ export async function downloadBackup(): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+export interface RestoreResult {
+  restored: true;
+  decrypted: boolean;
+  /** Yedek eski bir sürümden: eksik sütunlar sunucu yeniden başlayınca eklenir. */
+  restartNeeded?: boolean;
+}
+
 /**
  * Yüklenen yedeği geri yükler (TEHLİKELİ: veriyi üzerine yazar).
  * Hem düz `.sql` hem Telegram'dan gelen şifreli `.enc` kabul edilir.
@@ -65,16 +72,25 @@ export async function downloadBackup(): Promise<void> {
 export async function restoreBackup(
   file: File,
   privateKeyPem?: string,
-): Promise<{ restored: true; decrypted: boolean }> {
+): Promise<RestoreResult> {
   const form = new FormData();
   form.append('file', file);
   if (privateKeyPem?.trim()) form.append('privateKeyPem', privateKeyPem.trim());
-  const { data } = await api.post<{ restored: true; decrypted: boolean }>(
+  const { data } = await api.post<RestoreResult>(
     '/backups/restore',
     form,
     { headers: { 'Content-Type': 'multipart/form-data' } },
   );
   return data;
+}
+
+/** Geri yükleme hatasının kullanıcıya gösterilecek hali. */
+export function restoreErrorMessage(error: unknown): string {
+  const res = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
+  if (res?.status === 413) {
+    return 'Dosya bu ekrandan yüklenemeyecek kadar büyük (en çok 20 MB). Veritabanı değişmedi. Büyük yedek sunucuda komutla geri yüklenir: Dağıtım belgesi › "Geri dönmek".';
+  }
+  return res?.data?.message ?? 'Geri yükleme başarısız.';
 }
 
 /** Geri yükleme hatasının "anahtar gerekli" olup olmadığını çözer. */

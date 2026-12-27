@@ -34,7 +34,7 @@ export class BackupCryptoService {
   }
 
   /**
-   * Anahtar çiftini hazırlar: dosyalar varsa okur, yoksa RSA-2048 üretip yazar.
+   * Anahtar çiftini hazırlar: gizli anahtar dosyası varsa okur, yoksa RSA-2048 üretip yazar.
    * public → publicKeyFile, private → privateKeyFile (0600). Bir kez çalışır.
    */
   private ensureKeys(): Promise<{ publicKeyPem: string; privateKeyPem: string }> {
@@ -55,16 +55,27 @@ export class BackupCryptoService {
     const pubPath = this.abs(this.cfg.publicKeyFile);
     const privPath = this.abs(this.cfg.privateKeyFile);
 
-    try {
-      const [publicKeyPem, privateKeyPem] = await Promise.all([
-        fs.readFile(pubPath, 'utf8'),
-        fs.readFile(privPath, 'utf8'),
-      ]);
-      if (publicKeyPem.includes('PUBLIC KEY') && privateKeyPem.includes('PRIVATE KEY')) {
-        return { publicKeyPem, privateKeyPem };
+    const existing = await fs.readFile(privPath, 'utf8').catch((err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return null;
+      throw err; // okunamayan anahtarın üzerine yazılmaz
+    });
+    if (existing != null) {
+      // Şifreleme anahtarı gizli anahtardan türetilir: dosyası kaybolmuş ya da başka bir çifte ait
+      // olsa da yedekler arayüzde gösterilen anahtarla açılır, eski yedeklerin anahtarı da korunur.
+      let publicKeyPem: string;
+      try {
+        if (!existing.includes('PRIVATE KEY')) throw new Error('gizli anahtar değil');
+        publicKeyPem = crypto.createPublicKey(existing).export({ type: 'spki', format: 'pem' }).toString();
+      } catch {
+        throw new Error(
+          `Yedek anahtarı okunamıyor: ${privPath}. Eski yedekler bu anahtarla açıldığı için üzerine yazılmadı; dosyayı yedeğinden geri koyun ya da başka yere taşıyın.`,
+        );
       }
-    } catch {
-      // Dosyalar yok/eksik → üret.
+      const onDisk = await fs.readFile(pubPath, 'utf8').catch(() => '');
+      if (onDisk.trim() !== publicKeyPem.trim()) {
+        await fs.writeFile(pubPath, publicKeyPem, { mode: 0o600 }).catch(() => undefined);
+      }
+      return { publicKeyPem, privateKeyPem: existing };
     }
 
     this.logger.log('Yedek anahtar çifti bulunamadı, yeni RSA-2048 çifti üretiliyor…');

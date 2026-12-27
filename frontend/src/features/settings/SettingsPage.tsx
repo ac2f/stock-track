@@ -53,6 +53,7 @@ import {
   fetchDecryptionKey,
   fetchTelegramBackupState,
   restoreBackup,
+  restoreErrorMessage,
   restoreNeedsKey,
   sendBackupToTelegram,
 } from '../../api/backups.api';
@@ -2363,11 +2364,22 @@ function BackupSection() {
   const restoreMut = useMutation({
     mutationFn: ({ file, key }: { file: File; key?: string }) =>
       restoreBackup(file, key),
-    onSuccess: () => {
+    onSuccess: async (result) => {
       setRestoreFile(null);
       setKeyPrompt(false);
       setManualKey('');
       if (fileRef.current) fileRef.current.value = '';
+      // Oturumlar da yedekteki hâline döner; giriş ekranına düşmeden önce sonuç okunsun.
+      await confirmDialog({
+        title: 'Geri yükleme tamamlandı',
+        message:
+          (result.restartNeeded
+            ? 'Bu yedek uygulamanın eski bir sürümünden: kullanmaya başlamadan önce sunucuyu yeniden başlatın, eksik alanlar açılışta eklenir. '
+            : '') + 'Veriler yedekteki hâline döndü. Sizden yeniden giriş yapmanız istenebilir.',
+        confirmText: 'Tamam',
+        cancelText: 'Kapat',
+        danger: false,
+      });
       // Geri yükleme sonrası tüm veri değişebilir → önbelleği tazele.
       qc.invalidateQueries();
     },
@@ -2553,8 +2565,7 @@ function BackupSection() {
 
         {restoreMut.isError && (
           <p className="text-sm text-red-700">
-            {(restoreMut.error as { response?: { data?: { message?: string } } })
-              ?.response?.data?.message ?? 'Geri yükleme başarısız.'}
+            {restoreErrorMessage(restoreMut.error)}
           </p>
         )}
         {restoreMut.isSuccess && (

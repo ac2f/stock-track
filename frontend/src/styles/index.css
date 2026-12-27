@@ -145,7 +145,8 @@
 .btn:not([class*='bg-']) {
   border: 1px solid #e2e8f0;
 }
-.btn:not([class*='bg-']):hover {
+/* Renkli türler (btn-primary …) hariç: `@apply btn` bu kuralı onlara da kopyalar, beyaz yazı açık gride kaybolurdu. */
+.btn:not([class*='bg-'], [class*='btn-primary'], [class*='btn-secondary'], [class*='btn-ghost'], [class*='btn-danger'], [class*='btn-warning'], [class*='btn-success']):hover {
   background-color: #f1f5f9;
 }
 .btn.bg-slate-100:hover {
@@ -163,7 +164,7 @@
 .dark .btn:not([class*='bg-']) {
   border-color: #334155;
 }
-.dark .btn:not([class*='bg-']):hover {
+.dark .btn:not([class*='bg-'], [class*='btn-primary'], [class*='btn-secondary'], [class*='btn-ghost'], [class*='btn-danger'], [class*='btn-warning'], [class*='btn-success']):hover {
   background-color: #334155;
 }
 .dark .btn.bg-slate-100:hover {

@@ -3,13 +3,18 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { spawn } from 'node:child_process';
 import { createReadStream, promises as fs } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { CacheService } from '../../common/cache/cache.service';
+import { trClockOf } from '../../common/utils/tr-day.util';
 import { BackupConfig, DatabaseConfig } from '../../config/configuration';
+import { CLEAR_SCHEMA_SQL, inspectDump } from './restore-plan.util';
 
 export interface BackupFileInfo {
   name: string;
@@ -34,7 +39,10 @@ export class BackupsService {
   private readonly db: DatabaseConfig;
   private readonly cfg: BackupConfig;
 
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    @Optional() private readonly cache?: CacheService,
+  ) {
     this.db = configService.get<DatabaseConfig>('database')!;
     this.cfg = configService.get<BackupConfig>('backup')!;
   }
@@ -52,14 +60,15 @@ export class BackupsService {
     return this.cfg.binDir ? path.join(this.cfg.binDir, name) : name;
   }
 
-  /** Zaman damgalı yedek dosya adı: stocktrack-YYYYMMDD-HHmmss.sql */
+  /** Türkiye saatiyle damgalı yedek dosya adı: stocktrack-YYYYMMDD-HHmmss.sql */
   private stampedName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    const stamp =
-      `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}` +
-      `-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-    return `${this.db.database}-${stamp}.sql`;
+    const { day, time } = trClockOf(new Date());
+    return `${this.db.database}-${day.replace(/-/g, '')}-${time.replace(/:/g, '')}.sql`;
+  }
+
+  /** Adı `stampedName` biçiminde olan, yani uygulamanın kendi aldığı gece yedeği mi? */
+  private isNightly(name: string): boolean {
+    return name.startsWith(`${this.db.database}-`) && /^\d{8}-\d{6}\.sql$/.test(name.slice(this.db.database.length + 1));
   }
 
   /**
@@ -69,27 +78,37 @@ export class BackupsService {
   async createBackup(toDir = true): Promise<CreatedBackup> {
     const dir = toDir ? await this.ensureDir() : os.tmpdir();
     const fileName = this.stampedName();
-    const filePath = path.join(dir, fileName);
+    // Bitene dek başka adla yazılır: disk dolar ya da süreç kesilirse yarım dosya yedek sanılmasın.
+    // Geçici dizinde ad benzersizdir: aynı saniyedeki iki indirme birbirinin dosyasını silmesin.
+    const unique = `${fileName}.${randomUUID()}`;
+    const partial = path.join(dir, `${unique}.partial`);
+    const filePath = path.join(dir, toDir ? fileName : unique);
 
-    await this.run(this.bin('pg_dump'), [
-      '-h',
-      this.db.host,
-      '-p',
-      String(this.db.port),
-      '-U',
-      this.db.username,
-      '-d',
-      this.db.database,
-      '--no-owner',
-      '--no-privileges',
-      // --clean/--if-exists → yedek, geri yüklenirken mevcut nesneleri önce
-      // güvenle DROP eder; böylece dolu bir veritabanına da geri yüklenebilir
-      // ("relation already exists" hatası olmadan).
-      '--clean',
-      '--if-exists',
-      '-f',
-      filePath,
-    ]);
+    try {
+      await this.run(this.bin('pg_dump'), [
+        '-h',
+        this.db.host,
+        '-p',
+        String(this.db.port),
+        '-U',
+        this.db.username,
+        '-d',
+        this.db.database,
+        '--no-owner',
+        '--no-privileges',
+        // --clean/--if-exists → yedek, geri yüklenirken mevcut nesneleri önce
+        // güvenle DROP eder; böylece dolu bir veritabanına da geri yüklenebilir
+        // ("relation already exists" hatası olmadan).
+        '--clean',
+        '--if-exists',
+        '-f',
+        partial,
+      ]);
+      await fs.rename(partial, filePath);
+    } catch (err) {
+      await fs.unlink(partial).catch(() => undefined);
+      throw err;
+    }
 
     const stat = await fs.stat(filePath);
     if (toDir && this.cfg.keep > 0) {
@@ -123,9 +142,10 @@ export class BackupsService {
 
   /**
    * Yüklenen .sql yedeğini psql ile UYGULAR (mevcut veriyi ÜZERİNE yazabilir).
-   * ON_ERROR_STOP=1 → ilk hatada durur; hata olursa exception fırlatır.
+   * Tek işlemdir: ilk hatada durur ve hiçbir şey uygulanmamış olur.
+   * Yedek eski bir sürümdense `restartNeeded` döner (yeni sütunlar açılışta eklenir).
    */
-  async restore(buffer: Buffer): Promise<void> {
+  async restore(buffer: Buffer): Promise<{ restartNeeded: boolean }> {
     if (!buffer?.length) {
       throw new BadRequestException('Boş yedek dosyası.');
     }
@@ -136,9 +156,19 @@ export class BackupsService {
         'Geçersiz yedek dosyası (SQL içeriği bulunamadı).',
       );
     }
-    const tmp = path.join(os.tmpdir(), `restore-${Date.now()}.sql`);
-    await fs.writeFile(tmp, buffer);
+    const { truncated, full } = inspectDump(buffer);
+    if (truncated) {
+      throw new BadRequestException(
+        'Yedek dosyası eksik: yarıda kesilmiş (indirme ya da kopyalama tamamlanmamış). Veritabanı değişmedi; dosyayı yeniden indirip deneyin.',
+      );
+    }
+    const before = await this.columns();
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'restore-'));
+    const tmp = path.join(tmpDir, 'yedek.sql');
+    const clear = path.join(tmpDir, 'temizle.sql');
     try {
+      await fs.writeFile(tmp, buffer);
+      await fs.writeFile(clear, full ? CLEAR_SCHEMA_SQL : '');
       await this.run(this.bin('psql'), [
         '-h',
         this.db.host,
@@ -148,14 +178,33 @@ export class BackupsService {
         this.db.username,
         '-d',
         this.db.database,
+        '-X',
+        '-q',
+        '--single-transaction',
         '-v',
         'ON_ERROR_STOP=1',
         '-f',
+        clear,
+        '-f',
         tmp,
       ]);
+    } catch (err) {
+      throw new InternalServerErrorException(`Geri yükleme yapılamadı. Veritabanı değişmedi. ${(err as Error).message}`);
     } finally {
-      await fs.unlink(tmp).catch(() => undefined);
+      await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
     }
+    // Önbellekte geri yüklemeden önceki yanıtlar kalmasın.
+    await this.cache?.flushAll().catch(() => undefined);
+    const after = new Set(await this.columns());
+    return { restartNeeded: before.some((c) => !after.has(c)) };
+  }
+
+  /** Veritabanındaki `tablo.sütun` adları; okunamazsa boş. */
+  private async columns(): Promise<string[]> {
+    const args = ['-h', this.db.host, '-p', String(this.db.port), '-U', this.db.username, '-d', this.db.database];
+    const sql = "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema = 'public'";
+    const out = await this.run(this.bin('psql'), [...args, '-X', '-At', '-c', sql]).catch(() => '');
+    return out.split('\n').filter(Boolean);
   }
 
   /** Diskteki kalıcı yedekleri (yeni→eski) listeler. */
@@ -172,7 +221,7 @@ export class BackupsService {
         createdAt: stat.mtime.toISOString(),
       });
     }
-    files.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    files.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name));
     return files;
   }
 
@@ -183,9 +232,8 @@ export class BackupsService {
    */
   async cleanup(keep: number): Promise<{ deleted: number; freedBytes: number }> {
     const dir = await this.ensureDir();
-    const names = (await fs.readdir(dir)).filter((n) => n.endsWith('.sql'));
-    // Dosya adları zaman damgalı → alfabetik sıra kronolojik sıradır.
-    names.sort();
+    // Eskiden yeniye, dosyanın zamanına göre (ada göre sıralama yükseltme öncesi yedeği en eski sayardı).
+    const names = (await this.list()).map((f) => f.name).reverse();
     const removable = keep > 0 ? names.slice(0, Math.max(0, names.length - keep)) : names;
 
     let freedBytes = 0;
@@ -213,10 +261,10 @@ export class BackupsService {
     };
   }
 
-  /** `keep` sayısını aşan en eski yedekleri siler. */
+  /** `keep` sayısını aşan en eski gece yedeklerini siler; yükseltme öncesi yedeğe ve elle konan dosyalara dokunmaz. */
   private async pruneOld(dir: string): Promise<void> {
     const names = (await fs.readdir(dir))
-      .filter((n) => n.endsWith('.sql'))
+      .filter((n) => this.isNightly(n))
       .sort();
     const excess = names.length - this.cfg.keep;
     for (let i = 0; i < excess; i++) {
@@ -224,13 +272,17 @@ export class BackupsService {
     }
   }
 
-  /** Alt süreci PGPASSWORD ile çalıştırır; çıkış kodu 0 değilse hata fırlatır. */
-  private run(command: string, args: string[]): Promise<void> {
+  /** Alt süreci PGPASSWORD ile çalıştırır, yazdığını döner; çıkış kodu 0 değilse hata fırlatır. */
+  private run(command: string, args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, {
         env: { ...process.env, PGPASSWORD: this.db.password },
       });
+      let stdout = '';
       let stderr = '';
+      child.stdout.on('data', (d) => {
+        stdout += d.toString();
+      });
       child.stderr.on('data', (d) => {
         stderr += d.toString();
       });
@@ -245,7 +297,7 @@ export class BackupsService {
       });
       child.on('close', (code) => {
         if (code === 0) {
-          resolve();
+          resolve(stdout);
         } else {
           this.logger.error(`${command} kodu ${code}: ${stderr.trim()}`);
           reject(

@@ -58,8 +58,8 @@ export class BackupsController {
    */
   @Delete()
   cleanup(@Query('keep') keep?: string) {
-    const parsed = Number(keep);
-    return this.backups.cleanup(Number.isFinite(parsed) ? parsed : 5);
+    // Boş ya da geçersiz sayı "hepsini sil" (0) sayılmaz.
+    return this.backups.cleanup(/^\d+$/.test(keep ?? '') ? Number(keep) : 5);
   }
 
   /**
@@ -121,7 +121,7 @@ export class BackupsController {
   async restore(
     @UploadedFile() file?: UploadedBackupFile,
     @Body('privateKeyPem') privateKeyPem?: string,
-  ): Promise<{ restored: true; decrypted: boolean }> {
+  ): Promise<{ restored: true; decrypted: boolean; restartNeeded: boolean }> {
     if (!file?.buffer?.length) {
       throw new BadRequestException('Yedek dosyası (file) gerekli.');
     }
@@ -142,7 +142,7 @@ export class BackupsController {
       }
     }
 
-    await this.backups.restore(payload);
-    return { restored: true, decrypted: encrypted };
+    const { restartNeeded } = await this.backups.restore(payload);
+    return { restored: true, decrypted: encrypted, restartNeeded };
   }
 }
