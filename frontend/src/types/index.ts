@@ -582,6 +582,8 @@ export interface ProcessingJob {
   currency: string;
   processedAt: string;
   completedAt?: string | null;
+  /** Müşteriye söz verilen teslim günü (YYYY-MM-DD). */
+  promisedDate?: string | null;
   note?: string | null;
   machineId?: string | null;
   quoteId?: string | null;

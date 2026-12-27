@@ -110,6 +110,10 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 1 })
   quantity: number;
 
+  /** Müşteriye söz verilen teslim günü (YYYY-MM-DD). Yalnız işletme görür; boşsa kuyrukta uyarı çıkmaz. */
+  @Column({ name: 'promised_date', type: 'date', nullable: true })
+  promisedDate?: string | null;
+
   // Tabaka (AREA) için ölçüler; diğer birimlerde opsiyonel.
   @Column({ name: 'width_mm', type: 'numeric', precision: 10, scale: 2, nullable: true })
   widthMm?: number | null;

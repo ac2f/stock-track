@@ -695,7 +695,10 @@ ister.
 | POST/PATCH/DELETE | `/machines(/:id)` | 👔 | Makine tanımları |
 | GET | `/machines` | 👥 | |
 
-`POST /processing` artık `billOnCompletion` (tamamlanınca faturala), `machineId`, `status` alır.
+`POST /processing` artık `billOnCompletion` (tamamlanınca faturala), `machineId`, `status`, `promisedDate` alır.
+
+`promisedDate` (`YYYY-MM-DD`): müşteriye söz verilen teslim günü. `PATCH /processing/:id` ile yazılır, `null` kaldırır.
+Müşteri paneli ve portal yanıtlarında yoktur.
 
 ### Documents (PDF · yazdırılabilir HTML · Excel/CSV)
 | Metot | Yol | Yetki | Tür |

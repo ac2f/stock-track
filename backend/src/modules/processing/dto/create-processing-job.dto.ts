@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   Min,
   ValidateIf,
   MaxLength,
@@ -160,6 +161,12 @@ export class CreateProcessingJobDto {
   @IsOptional()
   @IsDateString()
   processedAt?: string;
+
+  /** Müşteriye söz verilen teslim günü (YYYY-MM-DD). */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Söz verilen gün YYYY-AA-GG biçiminde olmalı.' })
+  @IsDateString({ strict: true }, { message: 'Söz verilen gün geçerli bir tarih olmalı.' })
+  promisedDate?: string | null;
 
   @IsOptional()
   @IsString()

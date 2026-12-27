@@ -34,7 +34,7 @@ describe('ProcessingService — durum, stok ve borç', () => {
       currencyService: { baseCurrency: 'TRY', convert: async (amount: number) => ({ amount, rate: 1 }) },
       logger: { warn: jest.fn() },
     });
-    return { service, plates, account, row };
+    return { service, plates, account, row, manager };
   }
   const consumedNone = { status: ProcessingStatus.COMPLETED, stockConsumed: true, consumedQuantity: 0, isBilled: true };
 
@@ -84,5 +84,17 @@ describe('ProcessingService — durum, stok ve borç', () => {
     await service.setStatus('j1', ProcessingStatus.COMPLETED);
     expect(account.applyCredit).toHaveBeenCalledTimes(1);
     expect(account.applyDebit).toHaveBeenCalledTimes(1);
+  });
+
+  it('söz verilen gün yazılır, boşaltılır; verilmeyince dokunulmaz ve kayıt kilitlenerek okunur', async () => {
+    const { service, row, manager } = build({});
+    await service.update('j1', { promisedDate: '2026-12-29' });
+    expect(row.promisedDate).toBe('2026-12-29');
+    await service.update('j1', { note: 'acele' });
+    expect(row.promisedDate).toBe('2026-12-29');
+    await service.update('j1', { promisedDate: null });
+    expect(row.promisedDate).toBeNull();
+    const calls = manager.findOne.mock.calls as unknown as [unknown, { lock?: { mode: string } }][];
+    expect(calls.every(([, o]) => o.lock?.mode === 'for_no_key_update')).toBe(true);
   });
 });

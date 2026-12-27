@@ -8,7 +8,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | No | Fikir | Ne kazandırır | Durum |
 |---|---|---|---|
 | 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
-| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Onaylandı |
+| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Yapılıyor |
 | 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Onaylandı |
 
 ## 1. Havaleden tek dokunuşla tahsilat
@@ -43,7 +43,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişiklikler:**
 
 ## 2. Söz verilen teslim günü
-**Durum:** Onaylandı · 27.12.2026
+**Durum:** Yapılıyor · 27.12.2026 (1. parça bitti)
 
 **Tek cümleyle:** Her işe müşteriye söylediğiniz günü yazarsınız; program geciken ve bugün yetişmesi gereken işleri kendisi öne çıkarır.
 
@@ -63,7 +63,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 3. Sabah özetine geciken işler eklensin mi? a) Evet. b) Hayır. Önerim: a, çünkü programı açmadan haberiniz olur.
 
 **Parçalar:**
-- [ ] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
+- [x] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
 - [ ] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
 - [ ] 3: Güne göre sıralama
 - [ ] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
@@ -74,6 +74,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Değişiklikler:**
 - 27.12.2026: Onaylandı, kararlar 1a, 2a, 3a. Gün teklife yazılır ve işlere geçer, müşteri görmez, sabah özetine geciken işler eklenir.
+- 27.12.2026: 1. parça bitti. Kuyrukta işin tarihinin yanındaki 📅 simgesine dokunup gün yazılır. "Geciken" ya da "Bugün" süzülüyken elle sıralama kapanır, görünmeyen işlerin sırası karışmasın diye.
 
 ## 3. Fire hesabı
 **Durum:** Onaylandı · 27.12.2026

@@ -56,6 +56,8 @@ import {
 } from '../../lib/queueGroups';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { matchesPromised, promisedCounts, type PromisedFilter } from '../../lib/promised';
+import { PromisedDay } from './PromisedDay';
 import { FieldButton } from '../field/FieldButton';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
 
@@ -997,7 +999,14 @@ export function ProcessingQueuePage() {
   // Yükleniyorken sayfa (başlık + filtreler) yerinde kalır; yalnız liste
   // iskelete döner → arama kutusu yazarken kaybolmaz.
   // Her render'da yeni [] üretmemek için (aşağıdaki useMemo bağımlılığı).
-  const groups = useMemo(() => data ?? [], [data]);
+  // Söz verilen güne göre süzgeç: sayılar öteki süzgeçlerden sonra kalan bütün işlerden.
+  const [dayFilter, setDayFilter] = useUrlField<PromisedFilter>('gun', '', ['', 'late', 'today']);
+  const today = todayIso();
+  const dayCounts = promisedCounts((data ?? []).flatMap((g) => g.jobs), today);
+  const groups = useMemo(
+    () => (data ?? []).map((g) => ({ ...g, jobs: g.jobs.filter((j) => matchesPromised(j, dayFilter, today)) })),
+    [data, dayFilter, today],
+  );
   const empty = groups.every((g) => g.jobs.length === 0);
   const allJobs = groups.flatMap((g) => g.jobs);
   const nodes = useMemo(() => groupQueue(groups, groupBy), [groups, groupBy]);
@@ -1010,11 +1019,12 @@ export function ProcessingQueuePage() {
   }, [visibleIds, retain]);
   const selectedJobs = allJobs.filter((j) => sel.has(j.id));
   const filterCount = (categoryId ? 1 : 0) + (filterCustomerId ? 1 : 0);
-  const filtered = filterCount > 0 || !!search;
+  const filtered = filterCount > 0 || !!search || !!dayFilter;
   const clearFilters = () => {
     setCategoryId('');
     setFilterCustomerId('');
     setSearch('');
+    setDayFilter('');
     setFilterKey((k) => k + 1);
   };
 
@@ -1047,7 +1057,8 @@ export function ProcessingQueuePage() {
     <SortableList
       items={jobs}
       getId={jobId}
-      disabled={!canReorder}
+      // Gün süzgeci açıkken görünmeyen işlerin sırası karışmasın.
+      disabled={!canReorder || !!dayFilter}
       onReorder={(ids) => reorder.mutate(ids)}
       className={
         miniView
@@ -1176,6 +1187,18 @@ export function ProcessingQueuePage() {
         </div>
       </Filters>
 
+      {(dayCounts.late > 0 || dayCounts.today > 0 || dayFilter) && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Söz verilen güne göre süz">
+          <DayChip label="Geciken" count={dayCounts.late} tone="red" on={dayFilter === 'late'} onClick={() => setDayFilter((v) => (v === 'late' ? '' : 'late'))} />
+          <DayChip label="Bugün" count={dayCounts.today} tone="amber" on={dayFilter === 'today'} onClick={() => setDayFilter((v) => (v === 'today' ? '' : 'today'))} />
+          {dayFilter && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setDayFilter('')}>
+              Tüm işler
+            </button>
+          )}
+        </div>
+      )}
+
       {mut.isError && (
         <p
           role="alert"
@@ -1245,6 +1268,26 @@ export function ProcessingQueuePage() {
 
       <ProcessingHistory />
     </div>
+  );
+}
+
+/** "Geciken 2" / "Bugün 3": dokununca kuyrukta yalnız o işler kalır. */
+function DayChip({ label, count, tone, on, onClick }: { label: string; count: number; tone: 'red' | 'amber'; on: boolean; onClick: () => void }) {
+  const color =
+    count === 0
+      ? 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'
+      : tone === 'red'
+        ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
+        : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200';
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      className={`min-h-[36px] rounded-full border px-3 text-sm font-semibold ${color} ${on ? 'ring-2 ring-blue-500' : ''}`}
+      onClick={onClick}
+    >
+      {label} {count}
+    </button>
   );
 }
 
@@ -1529,9 +1572,12 @@ function QueueJobCard({
             <span className="truncate">{jobName(job)}</span>
             <span className="sr-only">({STATUS_LABELS[job.status]})</span>
           </p>
-          <p className="truncate text-xs text-slate-500">
-            {job.customer?.name ?? 'Müşterisiz'} · {jobMeasure(job)} · {formatDate(job.processedAt)}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="min-w-0 truncate text-xs text-slate-500">
+              {job.customer?.name ?? 'Müşterisiz'} · {jobMeasure(job)} · {formatDate(job.processedAt)}
+            </p>
+            <PromisedDay job={job} />
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="mr-1 text-sm font-bold">
@@ -1578,9 +1624,12 @@ function QueueJobCard({
           <p className="truncate text-sm text-slate-600">
             {job.customer?.name ?? 'Müşterisiz'} · {jobMeasure(job)}
           </p>
-          <p className="text-xs text-slate-500">
-            İşlenme: {formatDate(job.processedAt)} · {relativeDay(job.processedAt)}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-xs text-slate-500">
+              İşlenme: {formatDate(job.processedAt)} · {relativeDay(job.processedAt)}
+            </p>
+            <PromisedDay job={job} />
+          </div>
           {job.note && (
             <p className="mt-0.5 line-clamp-2 text-xs italic text-slate-500">“{job.note}”</p>
           )}

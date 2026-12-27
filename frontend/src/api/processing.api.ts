@@ -108,6 +108,8 @@ export async function setProcessingStatus(
 export interface UpdateProcessingJobInput {
   processedAt?: string;
   completedAt?: string;
+  /** Söz verilen gün; null günü kaldırır. */
+  promisedDate?: string | null;
   note?: string;
 }
 

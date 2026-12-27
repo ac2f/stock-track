@@ -724,6 +724,10 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
   başlığında iş sayısı ve toplam tutar.
 - **Süzgeçler:** arama (plaka adı / müşteri), *Durum*, *Malzeme türü*, *Sahip (müşteri)*.
 - Her işte: **Başlat** (bekliyor → işleniyor), **Tamamla**, **İptal**, iş fişi (yazdır), kaynak teklifi açma.
+- **Söz verilen gün:** işin tarihinin yanındaki **📅** simgesine dokunup müşteriye söylediğiniz günü seçin, **Kaydet**.
+  İşte "Bugün", "Yarın", "2 gün gecikti" ya da gün yazar. Üstte **Geciken 2 · Bugün 3** görünür; dokununca yalnız o
+  işler kalır (yeniden dokununca ya da *Tüm işler* ile hepsi). Bu günü yalnız siz görürsünüz, müşteri görmez. İş
+  bitince uyarı kalkar.
 - **Tamamlama seçenekleri (ops.)** — **Tamamla**'dan önce açılır:
   - **Nihai fiyat:** iş bitiminde pazarlıkla değişen tutar (boş: hesaplanan ücret).
   - **✂ Kalan parçayı stoğa ekle:** artan parçanın eni ve boyu; aynı türden kesik tabaka olarak stoğa girer,

@@ -219,6 +219,7 @@ export class ProcessingService {
       stockConsumed: consumeNow,
       consumedQuantity: consumeNow ? quantity : 0,
       quoteId: dto.quoteId ?? null,
+      promisedDate: dto.promisedDate ?? null,
       note: dto.note,
     });
     const saved = await manager.save(job);
@@ -755,17 +756,19 @@ export class ProcessingService {
 
   /**
    * İşleme kaydının düzenlenebilir alanlarını günceller: işlenme/tamamlanma
-   * tarihleri ve not. Tutar/stok/faturalama bu uçtan değiştirilmez.
+   * tarihleri, söz verilen gün ve not. Tutar/stok/faturalama bu uçtan değiştirilmez.
    */
   async update(
     id: string,
-    dto: { processedAt?: string; completedAt?: string; note?: string },
+    dto: { processedAt?: string; completedAt?: string; promisedDate?: string | null; note?: string },
   ): Promise<ProcessingJob> {
     return this.dataSource.transaction(async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
         where: { id },
         withDeleted: true,
         loadEagerRelations: false,
+        // Aynı anda "Tamamla"ya basılırsa eski durum geri yazılmasın.
+        lock: { mode: "for_no_key_update" },
       });
       if (!job) {
         throw new NotFoundException("İşleme kaydı bulunamadı.");
@@ -775,6 +778,9 @@ export class ProcessingService {
       }
       if (dto.completedAt !== undefined) {
         job.completedAt = dto.completedAt ? new Date(dto.completedAt) : null;
+      }
+      if (dto.promisedDate !== undefined) {
+        job.promisedDate = dto.promisedDate || null;
       }
       if (dto.note !== undefined) {
         job.note = dto.note;

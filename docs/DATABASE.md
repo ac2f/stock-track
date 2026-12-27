@@ -618,7 +618,7 @@ Boot geçişi yoktur: eski satış/alış kayıtları numarasız (`doc_no` boş)
 | `field_appointments` (yeni) | Randevu: `job_id`, `quote_id`, `kind`, `title`, `starts_at`, `duration_minutes` (60), `address`, `assignee_ids` (uuid[]), `note`, `status` (`planned`) |
 | `job_stages` (yeni) | İş aşaması: `name`, `position`. Dükkân başına; yoksa ilk okumada varsayılan beşi yazılır |
 | `job_stage_history` (yeni) | Aşama değişimi geçmişi: `job_id`, `from_stage_name`, `to_stage_id`, `to_stage_name`, `changed_by_id`, `changed_by_name`, `note` |
-| `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş) |
+| `processing_jobs` | `stage_id` (uuid, boş), `stage_changed_at` (timestamptz, boş); sonradan `promised_date` (date, boş: söz verilen teslim günü, yalnız işletme görür) |
 
 Boot geçişi yoktur: eski işler aşamasız (`stage_id` boş) kalır, panoda "Aşamasız" sütununda görünür.
 
