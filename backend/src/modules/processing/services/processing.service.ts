@@ -28,6 +28,7 @@ import { CurrencyService } from "../../currency/currency.service";
 import { SettingsService } from "../../settings/settings.service";
 import { CustomerAccountService } from "../../customers/services/customer-account.service";
 import { MaterialPlate } from "../../materials/entities/material-plate.entity";
+import { MaterialSize } from '../../materials/entities/material-size.entity';
 import { StockLevel } from "../../materials/entities/stock-level.entity";
 import { ProcessingJob } from "../entities/processing-job.entity";
 import { CreateProcessingJobDto } from "../dto/create-processing-job.dto";
@@ -299,6 +300,9 @@ export class ProcessingService {
         name: string;
         ownerCustomerId: string | null;
         warehouseId?: string;
+        /** Kesildiği malzemenin özellikleri: verilmezse parça türün varsayılanına döner (10 mm parça kalınlıksız kalır). */
+        kind: { brandId?: string; colorId?: string; thicknessId?: string; variant?: string };
+        size: { id: string; widthMm: number; heightMm: number } | null;
       } | null;
     } = { value: null };
     const alreadyDone = { value: false };
@@ -360,11 +364,19 @@ export class ProcessingService {
             where: { plateId: job.plateId! },
             order: { quantity: "DESC" },
           });
+          const size = plate.sizeId ? await manager.findOne(MaterialSize, { where: { id: plate.sizeId } }) : null;
           offcutRef.value = {
             templateId: plate.templateId,
             name: `${plate.name} (kalan)`,
             ownerCustomerId: lvl?.ownerCustomerId ?? null,
             warehouseId: job.warehouseId ?? undefined,
+            kind: {
+              brandId: plate.brandId ?? undefined,
+              colorId: plate.colorId ?? undefined,
+              thicknessId: plate.thicknessId ?? undefined,
+              variant: plate.variant ?? undefined,
+            },
+            size: size ? { id: size.id, widthMm: Number(size.widthMm), heightMm: Number(size.heightMm) } : null,
           };
         }
         // İş bitiminde pazarlıkla belirlenen nihai tutar verildiyse, işin
@@ -529,20 +541,32 @@ export class ProcessingService {
     // yalnızca loglanır (kullanıcı parçayı elle de ekleyebilir).
     const offcut = offcutRef.value;
     if (offcut) {
+      const [w, h] = [opts.offcutWidthMm!, opts.offcutHeightMm!];
+      const fits = (a: number, b: number) => !!offcut.size && a <= offcut.size.widthMm && b <= offcut.size.heightMm;
+      // Yan yazılan ölçü (2440×300) tabakanın yönüne çevrilir; hiç sığmıyorsa tam ebat bağlanmaz.
+      const turned = !fits(w, h) && fits(h, w);
+      const base = {
+        templateId: offcut.templateId,
+        name: offcut.name,
+        widthMm: w,
+        heightMm: h,
+        quantityInStock: 1,
+        ownerCustomerId: offcut.ownerCustomerId ?? undefined,
+        warehouseId: offcut.warehouseId,
+        processedAt: trDay(ShopContext.now()),
+      };
+      // Parçanın hangi işten kaldığı: fire raporu ve iş iptali bu bağı okur.
+      const meta = { type: "initial" as const, refType: "processing_job", refId: id, note: "İşten kalan parça" };
       try {
-        await this.platesService.create({
-          templateId: offcut.templateId,
-          name: offcut.name,
-          widthMm: opts.offcutWidthMm,
-          heightMm: opts.offcutHeightMm,
-          quantityInStock: 1,
-          ownerCustomerId: offcut.ownerCustomerId ?? undefined,
-          warehouseId: offcut.warehouseId,
-          processedAt: trDay(ShopContext.now()),
-        }, undefined, {
-          // Parçanın hangi işten kaldığı: fire raporu ve iş iptali bu bağı okur.
-          type: "initial", refType: "processing_job", refId: id, note: "İşten kalan parça",
-        });
+        await this.platesService
+          .create({
+            ...base,
+            ...offcut.kind,
+            ...(turned ? { widthMm: h, heightMm: w } : {}),
+            ...(turned || fits(w, h) ? { sizeId: offcut.size!.id } : {}),
+          }, undefined, meta)
+          // Marka/renk gibi bir özellik sonradan silinmişse parça yine de stoğa girsin (türün varsayılanıyla).
+          .catch(() => this.platesService.create(base, undefined, meta));
       } catch (err) {
         this.logger.warn(
           `Kalan parça stoğa eklenemedi (iş ${id}): ${(err as Error).message}`,

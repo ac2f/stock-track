@@ -3,13 +3,14 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { Between, DataSource, FindOptionsWhere, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../common/dto/paginated-result';
 import { stampLines } from '../../common/utils/line-order';
 import { roundMoney } from '../../common/utils/area.util';
+import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { PlatesService } from '../materials/services/plates.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
@@ -181,9 +182,12 @@ export class PurchasesService {
     if (query.supplierId) {
       where.supplierId = query.supplierId;
     }
-    if (query.from && query.to) {
-      where.purchaseDate = Between(new Date(query.from), new Date(query.to));
-    }
+    // Bitiş günü dahildir; yalnız biri verildiyse o yandan süzülür.
+    const from = query.from ? filterFrom(query.from) : null;
+    const to = query.to ? filterTo(query.to) : null;
+    if (from && to) where.purchaseDate = Between(from, to);
+    else if (from) where.purchaseDate = MoreThanOrEqual(from);
+    else if (to) where.purchaseDate = LessThanOrEqual(to);
 
     const [items, total] = await this.ordersRepo.findAndCount({
       where,

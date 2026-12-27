@@ -1,13 +1,14 @@
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
+import { MaterialSize } from '../../materials/entities/material-size.entity';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../entities/processing-job.entity';
 import { ProcessingService } from './processing.service';
 
 /** İş durumu değişince stok ve cari: ne kadar düştüyse o kadar iade, bitmiş iş bir daha bitmez. */
 describe('ProcessingService — durum, stok ve borç', () => {
-  function build(job: Partial<ProcessingJob>, opts: { level?: number; plateTotal?: number; sheet?: boolean } = {}) {
+  function build(job: Partial<ProcessingJob>, opts: { level?: number; plateTotal?: number; sheet?: boolean; plate?: object } = {}) {
     const row = {
       id: 'j1', plateId: 'p1', warehouseId: 'w1', customerId: 'c1', quantity: 5, billingUnit: MeasurementType.PIECE,
       quantityValue: 5, baseTotalCost: 50, totalCost: 50, extraCost: 0, currency: 'TRY', status: ProcessingStatus.PENDING,
@@ -17,8 +18,9 @@ describe('ProcessingService — durum, stok ve borç', () => {
     const manager = {
       findOne: jest.fn(async (e: unknown) => {
         if (e === ProcessingJob) return row;
-        if (e === MaterialPlate) return { id: 'p1', name: 'LED', templateId: 't1', measurementType: opts.sheet ? MeasurementType.AREA : MeasurementType.PIECE, quantityInStock: opts.plateTotal ?? 0 };
+        if (e === MaterialPlate) return { id: 'p1', name: 'LED', templateId: 't1', measurementType: opts.sheet ? MeasurementType.AREA : MeasurementType.PIECE, quantityInStock: opts.plateTotal ?? 0, ...opts.plate };
         if (e === StockLevel) return opts.level == null ? null : { quantity: opts.level };
+        if (e === MaterialSize) return (opts.plate as { size?: object } | undefined)?.size ?? null;
         return null;
       }),
       save: jest.fn(async (x: unknown) => x),
@@ -62,6 +64,33 @@ describe('ProcessingService — durum, stok ve borç', () => {
     const removed = build(cut, { sheet: true });
     await removed.service.remove('j1');
     expect(removed.plates.withdrawOffcuts).toHaveBeenCalledWith(removed.manager, 'j1');
+  });
+
+  describe('kalan parça kesildiği malzemenin özelliklerini taşır', () => {
+    const plate = { brandId: 'b1', colorId: 'r1', thicknessId: 'k10', sizeId: 's1', variant: 'Dökme', size: { id: 's1', widthMm: 1220, heightMm: 2440 } };
+    const finish = async (w: number, h: number, fail = false) => {
+      const b = build({ widthMm: 1000, heightMm: 2000 }, { sheet: true, plate });
+      if (fail) b.plates.create.mockRejectedValueOnce(new Error('Marka bulunamadı.') as never);
+      await b.service.setStatus('j1', ProcessingStatus.COMPLETED, { offcutWidthMm: w, offcutHeightMm: h });
+      return (b.plates.create.mock.calls as unknown[][]).map((c) => c[0]);
+    };
+
+    it('marka, renk, kalınlık, varyant ve tam tabaka ebadı', async () => {
+      expect((await finish(500, 2000))[0]).toMatchObject({
+        templateId: 't1', brandId: 'b1', colorId: 'r1', thicknessId: 'k10', variant: 'Dökme', sizeId: 's1', widthMm: 500, heightMm: 2000,
+      });
+    });
+
+    it('yan yazılan ölçü tabakaya çevrilerek sığdırılır', async () => {
+      expect((await finish(2440, 300))[0]).toMatchObject({ sizeId: 's1', widthMm: 300, heightMm: 2440 });
+    });
+
+    it('özellik artık katalogda yoksa parça yine de stoğa girer', async () => {
+      const calls = await finish(500, 2000, true);
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toMatchObject({ templateId: 't1', widthMm: 500 });
+      expect(calls[1]).not.toHaveProperty('brandId');
+    });
   });
 
   it('kısmen düşen iş silinince yalnız düşen kadarı iade edilir', async () => {

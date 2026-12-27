@@ -1,4 +1,5 @@
-import { IsNull } from 'typeorm';
+import { Between, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { PurchasesService } from './purchases.service';
 
 /**
@@ -28,6 +29,20 @@ describe('PurchasesService.findAll', () => {
     expect(args.withDeleted).toBe(true);
     expect((args.where as Record<string, unknown>).deletedAt).toEqual(IsNull());
     expect(args.relations).toEqual({ supplier: true, items: { plate: { template: { category: true, defaultSize: true } } } });
+  });
+
+  it('tarih süzgeci bitiş gününü kapsar; yalnız başlangıç ya da yalnız bitiş de geçerlidir', async () => {
+    const where = async (q: object) => {
+      const { service, ordersRepo } = build();
+      await service.findAll(query(q));
+      const args = (ordersRepo.findAndCount.mock.calls as unknown as { where: Record<string, unknown> }[][])[0][0];
+      return args.where.purchaseDate;
+    };
+    const from = filterFrom('2026-12-01');
+    const to = filterTo('2026-12-05');
+    expect(await where({ from: '2026-12-01', to: '2026-12-05' })).toEqual(Between(from, to));
+    expect(await where({ from: '2026-12-01' })).toEqual(MoreThanOrEqual(from));
+    expect(await where({ to: '2026-12-05' })).toEqual(LessThanOrEqual(to));
   });
 
   it('tedarikçi süzgeci silinmiş alım koşulunu bozmaz', async () => {
