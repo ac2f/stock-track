@@ -1,4 +1,5 @@
-import { IsDateString, IsOptional, IsString, Matches } from 'class-validator';
+import { IsDateString, IsOptional, IsString } from 'class-validator';
+import { IsPromisedDay } from '../../../common/validators/is-promised-day.decorator';
 
 /**
  * Tamamlanmış/var olan bir işleme kaydının düzenlenebilir alanları: işlenme ve
@@ -14,9 +15,7 @@ export class UpdateProcessingJobDto {
   completedAt?: string;
 
   /** Söz verilen teslim günü (YYYY-MM-DD); null günü kaldırır. */
-  @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Söz verilen gün YYYY-AA-GG biçiminde olmalı.' })
-  @IsDateString({ strict: true }, { message: 'Söz verilen gün geçerli bir tarih olmalı.' })
+  @IsPromisedDay()
   promisedDate?: string | null;
 
   @IsOptional()

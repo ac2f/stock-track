@@ -43,7 +43,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişiklikler:**
 
 ## 2. Söz verilen teslim günü
-**Durum:** Yapılıyor · 27.12.2026 (1. parça bitti)
+**Durum:** Yapılıyor · 27.12.2026 (1 ve 2. parça bitti)
 
 **Tek cümleyle:** Her işe müşteriye söylediğiniz günü yazarsınız; program geciken ve bugün yetişmesi gereken işleri kendisi öne çıkarır.
 
@@ -64,7 +64,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Parçalar:**
 - [x] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
-- [ ] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
+- [x] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
 - [ ] 3: Güne göre sıralama
 - [ ] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
 
@@ -75,6 +75,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişiklikler:**
 - 27.12.2026: Onaylandı, kararlar 1a, 2a, 3a. Gün teklife yazılır ve işlere geçer, müşteri görmez, sabah özetine geciken işler eklenir.
 - 27.12.2026: 1. parça bitti. Kuyrukta işin tarihinin yanındaki 📅 simgesine dokunup gün yazılır. "Geciken" ya da "Bugün" süzülüyken elle sıralama kapanır, görünmeyen işlerin sırası karışmasın diye.
+- 27.12.2026: 2. parça bitti. Teklif formunda "Söz verilen gün" seçilir, teklif işe dönünce bütün işlerine geçer. İşte elle değiştirdiğiniz gün, sonradan teklifin fiyatını düzeltseniz de korunur.
 
 ## 3. Fire hesabı
 **Durum:** Onaylandı · 27.12.2026

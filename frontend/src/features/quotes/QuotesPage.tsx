@@ -11,6 +11,8 @@ import { FieldButton } from '../field/FieldButton';
 import { ServiceLineCard } from './ServiceLineCard';
 import { TargetPricePanel } from './TargetPricePanel';
 import { MachineSelect, QuoteMachineDialog, QuoteMachineField } from './QuoteMachine';
+import { QuotePromisedField } from './QuotePromised';
+import { PromisedBadge } from '../processing/PromisedDay';
 import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
@@ -1177,6 +1179,12 @@ export function QuotesPage() {
                       {q.items.length} kalem{kinds && ` (${kinds})`} · {formatDate(q.quoteDate ?? q.createdAt)}
                       {!mini && q.validUntil && ` · geçerlilik ${formatDate(q.validUntil)}`}
                     </p>
+                    {/* Dönüşen teklifte gün işlerdedir (kuyrukta tek tek değişebilir), burada yazılmaz. */}
+                    {q.promisedDate && (undecided || q.status === 'accepted') && (
+                      <p className="mt-0.5">
+                        <PromisedBadge day={q.promisedDate} />
+                      </p>
+                    )}
                     {(() => {
                       const ids = [...new Set([q.machineId, ...q.items.map((it) => it.machineId)].filter((v): v is string => !!v))];
                       if (!ids.length) return null;
@@ -1835,6 +1843,8 @@ function NewQuoteForm({
   const [machinePerLine, setMachinePerLine] = useState(() => !!editQuote?.items.some((i) => i.machineId));
   // Geriye dönük giriş: teklif tarihi, kaydederken ilerletme ve klasör.
   const [quoteDate, setQuoteDate] = useState(() => editQuote?.quoteDate?.slice(0, 10) ?? todayStr());
+  // 📅 Müşteriye söz verilen gün: işlere geçer, müşteri görmez.
+  const [promisedDate, setPromisedDate] = useState(editQuote?.promisedDate ?? '');
   const [finalizeMode, setFinalizeMode] = useState<'none' | 'convert' | 'complete'>('none');
   const [skipFolders, setSkipFolders] = useState(editQuote?.skipFolders ?? false);
   const [modeTouched, setModeTouched] = useState(!!editQuote);
@@ -2472,6 +2482,7 @@ function NewQuoteForm({
       // Teklif tarihi yalnız geçmişe girildiyse gönderilir (bugünse kayıt anı
       // geçerli); geriye dönük kayıtta klasör ve ilerletme seçimi de gider.
       quoteDate: quoteDate || undefined,
+      promisedDate: promisedDate || null,
       skipFolders,
       finalize: !editQuote || backdated ? (finalizeMode === 'none' ? undefined : finalizeMode) : undefined,
       discountOff: discountOff || undefined,
@@ -2527,6 +2538,8 @@ function NewQuoteForm({
       </Field>
 
       <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
+
+      <QuotePromisedField value={promisedDate} onChange={setPromisedDate} />
 
       {/* Teklif tarihi + geriye dönük kayıt: eski bir işi sisteme sonradan girerken
           gerçek tarih yazılır; kaydederken tek adımda tamamlanmış eklenebilir ve

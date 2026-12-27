@@ -508,6 +508,9 @@ Ekstreyi **📄 PDF** ile müşteriye verebilir ya da **🔗 Portal** bağlantı
   **Cari › + Yeni müşteri** ile ekleyin ([Müşteriler](#musteriler)).
 - **Teklif tarihi:** öntanımlı bugündür. *Dün, 1 hafta önce, 1 ay önce* düğmeleri ya da takvimle geçmiş bir tarih
   seçilirse teklif **geriye dönük kayıt** olur ([Geriye dönük kayıt](#geriye-donuk)).
+- **📅 Söz verilen gün:** işi müşteriye ne gün teslim edeceğinizi seçin; boş da bırakabilirsiniz. Teklif işe
+  dönünce bütün işlerine geçer, kuyrukta iş iş değiştirebilirsiniz. Müşteri bu günü teklif belgesinde, bağlantıda
+  ve panelinde görmez.
 - Müşteri seçilince formda **📦 Stoktan işleme ekle — parça + tam** kutusu çıkar: müşterinin malzemeleri ya da
   işletme stoğu listelenir, işaretleyip **Seçilenleri işleme kalemi ekle** (ya da **⚡ Tümünü işleme ekle**)
   dersiniz. Müşterinin getirdiği malları tek seferde işleme kalemi yapmak için idealdir.
@@ -727,7 +730,7 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
 - **Söz verilen gün:** işin tarihinin yanındaki **📅** simgesine dokunup müşteriye söylediğiniz günü seçin, **Kaydet**.
   İşte "Bugün", "Yarın", "2 gün gecikti" ya da gün yazar. Üstte **Geciken 2 · Bugün 3** görünür; dokununca yalnız o
   işler kalır (yeniden dokununca ya da *Tüm işler* ile hepsi). Bu günü yalnız siz görürsünüz, müşteri görmez. İş
-  bitince uyarı kalkar.
+  bitince uyarı kalkar. Günü teklife yazdıysanız o tekliften çıkan işlerde hazır gelir.
 - **Tamamlama seçenekleri (ops.)** — **Tamamla**'dan önce açılır:
   - **Nihai fiyat:** iş bitiminde pazarlıkla değişen tutar (boş: hesaplanan ücret).
   - **✂ Kalan parçayı stoğa ekle:** artan parçanın eni ve boyu; aynı türden kesik tabaka olarak stoğa girer,

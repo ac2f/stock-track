@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchUsage, USAGE_KIND_KEY, usageNoticeState, usageText, type UsageKind } from '../api/licensing.api';
+import { useAuth } from '../context/AuthContext';
 import { getActiveShopId } from '../lib/shop';
 
 const TEXT: Record<UsageKind, { what: string; fix: string }> = {
@@ -23,9 +24,10 @@ const TEXT: Record<UsageKind, { what: string; fix: string }> = {
  */
 export function UsageLimitNotice({ kind }: { kind: UsageKind }) {
   const shopId = getActiveShopId();
+  const { hasRole } = useAuth();
   const { data } = useQuery({ queryKey: ['usage', shopId], queryFn: () => fetchUsage(shopId!), enabled: !!shopId, retry: false, staleTime: 15_000 });
   const u = data?.[USAGE_KIND_KEY[kind]];
-  const state = usageNoticeState(u);
+  const state = usageNoticeState(u, hasRole('owner'));
   if (!u || state === 'hidden') return null;
   const full = state === 'full';
   const t = TEXT[kind];

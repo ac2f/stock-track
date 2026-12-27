@@ -23,6 +23,7 @@ import {
 } from '../../../common/enums/sale-source.enum';
 import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
+import { IsPromisedDay } from '../../../common/validators/is-promised-day.decorator';
 
 export class QuoteItemDto {
   // KDV oranı (yüzde); yalnız işletmede KDV açıkken kullanılır, verilmezse varsayılan oran.
@@ -224,6 +225,13 @@ export class CreateQuoteDto {
   @IsOptional()
   @IsDateString()
   quoteDate?: string;
+
+  /**
+   * Müşteriye söz verilen teslim günü (YYYY-MM-DD); dönüşümde bütün işlere geçer. Müşteri görmez.
+   * Düzenlemede verilmezse kayıtlı gün korunur, null kaldırır.
+   */
+  @IsPromisedDay()
+  promisedDate?: string | null;
 
   /**
    * Runner bu teklif için kendiliğinden klasör açmasın. Verilmezse: teklif

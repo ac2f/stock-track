@@ -666,6 +666,7 @@ export class QuotesService {
           machineId: l.machineId ?? quote.machineId ?? undefined,
           // Kaleme özel işlenme tarihi (yoksa teklif tarihi) işe yansır.
           processedAt: lineDateIso(l.itemDate, quote.quoteDate),
+          promisedDate: quote.promisedDate ?? undefined,
           // Teklif notu (tümü) ve kalem notu → işleme tamamlanınca cari ekstre
           // açıklamasına yansır.
           note: [
@@ -703,6 +704,7 @@ export class QuotesService {
             quoteId: quote.id,
             machineId: l.machineId ?? quote.machineId ?? undefined,
             processedAt: lineDateIso(l.itemDate, quote.quoteDate),
+            promisedDate: quote.promisedDate ?? undefined,
             note: [
               quote.note?.trim()
                 ? `Teklif ${quote.quoteNo}: ${quote.note.trim()}`
@@ -969,6 +971,8 @@ export class QuotesService {
         warehouseId: dto.warehouseId ?? null,
         validUntil: dto.validUntil ? new Date(dto.validUntil) : null,
         quoteDate: dto.quoteDate ? new Date(dto.quoteDate) : null,
+        // Verilmediyse alan hiç yazılmaz: düzenlemede kayıtlı gün silinmesin.
+        ...(dto.promisedDate !== undefined ? { promisedDate: dto.promisedDate } : {}),
         // Geriye dönük teklif (tarihi bugünden önce): runner kendiliğinden
         // "bugün" için klasör açmaz. Açıkça verilirse o değer geçerlidir.
         skipFolders:

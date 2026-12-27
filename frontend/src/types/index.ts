@@ -506,6 +506,8 @@ export interface Quote {
   createdAt: string;
   /** Geriye dönük girişte girilen teklif tarihi; yoksa createdAt geçerlidir. */
   quoteDate?: string | null;
+  /** Söz verilen teslim günü (YYYY-MM-DD); işlere geçer, müşteri görmez. */
+  promisedDate?: string | null;
   /** Geriye dönük kayıt: runner kendiliğinden klasör açmaz. */
   skipFolders?: boolean;
   /** Kaydederken tek adımda dönüştürüldüyse sonuç (yalnız oluşturma yanıtında). */

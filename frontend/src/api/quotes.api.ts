@@ -42,6 +42,8 @@ export interface CreateQuoteInput {
   validUntil?: string;
   /** Teklif tarihi (geriye dönük giriş), YYYY-MM-DD. */
   quoteDate?: string;
+  /** Söz verilen teslim günü, YYYY-MM-DD; null kaldırır. */
+  promisedDate?: string | null;
   /** Runner bu teklif için kendiliğinden klasör açmasın. */
   skipFolders?: boolean;
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın. */

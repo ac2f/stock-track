@@ -129,9 +129,9 @@ export interface Branding {
   supportUrl: string;
 }
 
-/** Ekleme ekranındaki bildirim durumu: sınırsız/bol → gizli, az kaldı (≤3) → uyarı, dolu → engel açıklaması. */
-export function usageNoticeState(u: UsageSummary | undefined): 'hidden' | 'low' | 'full' {
-  if (!u || u.limit === null || u.remaining === null) return 'hidden';
+/** Ekleme ekranındaki bildirim durumu: sınırsız/bol → gizli, az kaldı (≤3) → uyarı, dolu → engel açıklaması; muaf (sistem sahibi) → gizli. */
+export function usageNoticeState(u: UsageSummary | undefined, exempt = false): 'hidden' | 'low' | 'full' {
+  if (exempt || !u || u.limit === null || u.remaining === null) return 'hidden';
   if (u.remaining === 0) return 'full';
   return u.remaining <= 3 ? 'low' : 'hidden';
 }

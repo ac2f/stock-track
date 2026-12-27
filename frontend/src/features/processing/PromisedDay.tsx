@@ -15,6 +15,17 @@ const TONE: Record<PromisedTone, string> = {
   later: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
 };
 
+/** Söz verilen günün yazısı: "Bugün", "Yarın", "2 gün gecikti" ya da gün (tıklanmaz). */
+export function PromisedBadge({ day }: { day: string | null | undefined }) {
+  const label = promisedLabel(day, todayIso());
+  if (!label) return null;
+  return (
+    <span className={`badge ${TONE[label.tone]}`} title={`Söz verilen gün: ${formatDate(day)}`}>
+      📅 {label.text}
+    </span>
+  );
+}
+
 /** Kuyruktaki işin söz verilen günü: yazısı ("Bugün", "2 gün gecikti"), gün yoksa yalnız
  * takvim simgesi; dokununca gün seçilir. */
 export function PromisedDay({ job }: { job: Pick<ProcessingJob, 'id' | 'promisedDate'> }) {
@@ -35,7 +46,7 @@ export function PromisedDay({ job }: { job: Pick<ProcessingJob, 'id' | 'promised
   const title = label ? `Söz verilen gün: ${formatDate(job.promisedDate)}` : 'Söz verilen gün ekle';
   const badge = `badge ${label ? TONE[label.tone] : 'border border-dashed border-slate-300 text-slate-500 dark:border-slate-600 dark:text-slate-400'}`;
 
-  if (!canEdit) return label ? <span className={badge} title={title}>📅 {label.text}</span> : null;
+  if (!canEdit) return <PromisedBadge day={job.promisedDate} />;
   if (!open)
     return (
       <button

@@ -29,6 +29,8 @@ describe('limit gösterimi', () => {
     expect(usageNoticeState({ limit: 50, used: 12, remaining: 38 })).toBe('hidden');
     expect(usageNoticeState({ limit: 50, used: 47, remaining: 3 })).toBe('low');
     expect(usageNoticeState({ limit: 2, used: 2, remaining: 0 })).toBe('full');
+    // Sistem sahibi muaftır: sunucu engellemediği için "yeni kayıt eklenemez" yazılmaz.
+    expect(usageNoticeState({ limit: 2, used: 8, remaining: 0 }, true)).toBe('hidden');
     // Limit zaten aşılmışsa (kalan 0) yine "dolu" sayılır: yeni ekleme engellenir.
     expect(usageNoticeState({ limit: 50, used: 70, remaining: 0 })).toBe('full');
   });

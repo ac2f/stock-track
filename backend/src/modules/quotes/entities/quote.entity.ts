@@ -60,6 +60,10 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'quote_date', type: 'timestamptz', nullable: true })
   quoteDate?: Date | null;
 
+  /** Müşteriye söz verilen teslim günü (YYYY-MM-DD); işlere geçer. Yalnız işletme görür, belgeye yazılmaz. */
+  @Column({ name: 'promised_date', type: 'date', nullable: true })
+  promisedDate?: string | null;
+
   /**
    * true → dükkân bilgisayarındaki runner bu teklif için KENDİLİĞİNDEN klasör
    * açmaz (geriye dönük kayıt: "bugün" için klasör oluşmasın). Klasör yine de

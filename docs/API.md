@@ -668,6 +668,7 @@ ister.
 | Alan | Açıklama |
 |------|----------|
 | `quoteDate` | Teklif tarihi (ISO). Liste/filtre/yazdırma `COALESCE(quoteDate, createdAt)` ile çalışır; dönüşümde satış tarihi ve işleme tarihleri bundan gelir |
+| `promisedDate` | Söz verilen teslim günü (`YYYY-MM-DD`). Dönüşümde bütün işlere geçer; müşteri yanıtlarında ve belgede yoktur. `PATCH`'te verilmezse korunur, `null` kaldırır |
 | `skipFolders` | `true` ise runner bu teklif için **bugüne klasör açmaz** (`/corel/jobs` listesine girmez). Verilmezse `quoteDate` bugünden önceyse `true` kabul edilir. Sonradan teklif kartındaki "Klasörü teklif gününe aç" `/corel/jobs/requested` üzerinden klasörü teklifin **gerçek gününe** açtırır |
 | `finalize` | `convert` → kaydeder, kabul eder, satış/işlemeye dönüştürür; `complete` → ek olarak işleme işlerini **kalem tarihleriyle tamamlanmış** ekler. Yanıt: teklif + `conversion: { saleId, processingJobIds, completed }`. Dönüşüm hata verirse teklif taslak kalır |
 | `items[].itemDate` | Kalemin tamamlanma/işlenme tarihi; boşsa `quoteDate`. Tamamlanan işte işlenme ve tamamlanma tarihi bu gündür, cari ekstre de bu tarihi izler |
