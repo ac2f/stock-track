@@ -92,6 +92,18 @@ describe('toplu içe aktarma (cari)', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
+  it('limit, yazma işleminin İÇİNDE (aynı yönetici ile) denetlenir: aynı anda iki aktarım sınırı aşamaz', async () => {
+    const limits = {
+      assertCanAdd: jest.fn(async (_shop: string, _kind: string, _n: number, m?: unknown) => {
+        if (m) throw new BadRequestException('Limit aşıldı');
+      }),
+    };
+    const { service, dataSource, written } = setup([], limits);
+    await expect(run(() => service.apply('customers', file('Ad\nA\nB\n'), 'skip'))).rejects.toThrow('Limit aşıldı');
+    expect(limits.assertCanAdd).toHaveBeenLastCalledWith(SHOP, 'customers', 2, dataSource.manager);
+    expect(written).toHaveLength(0);
+  });
+
   it('zorunlu sütun yoksa açıklayıcı hata verir; dosya boşsa reddeder', async () => {
     const { service } = setup();
     await expect(run(() => service.preview('customers', file('Telefon\n123'), 'skip'))).rejects.toThrow(/Zorunlu sütun/);

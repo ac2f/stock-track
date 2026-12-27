@@ -1089,8 +1089,8 @@ Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı 
   Yönetici aynı kartta **Yeni şube (alt işletme)** adını yazıp **Şube aç** der.
 - **Stok, bekleyen teklif ve cari** hakları da vardır (öntanımlı: 50 aktif stok kalemi, 2 bekleyen teklif, 50 aktif cari). Haklarınız kartında
   "Stok 12/50 · Bekleyen teklif 1/2 · Cari 30/50" görünür. Bekleyen teklif = taslak ya da gönderilmiş ve süresi geçmemiş teklif
-  (kabul/ret edilen sayılmaz); aktif cari = pasife alınmamış, anonimleştirilmemiş müşteri. Hak dolunca ilgili ekleme ekranında
-  sebep ve çözüm yazar (kalem pasife alın/silin, teklifi sonuçlandırın, cariyi pasife alın ya da paket yükseltin).
+  (kabul/ret edilen sayılmaz); aktif cari = silinmemiş, anonimleştirilmemiş müşteri. Hak dolunca ilgili ekleme ekranında
+  sebep ve çözüm yazar (kalemi silin, teklifi sonuçlandırın, cariyi silin ya da paket yükseltin).
 - **Vitrinde öne çıkarma** hakkı **şube başınadır** (öntanımlı 1): her şube kendi hakkını kullanır, toplamı paylaşmaz.
   Kalan hakkınız *İşletme Profili › Profil ve vitrin* sekmesinde görünür (bkz. 8.4).
 - Bu hakları yalnız **sistem sahibi** değiştirir (Platform › Lisans); işletme yöneticisi de değiştiremez.

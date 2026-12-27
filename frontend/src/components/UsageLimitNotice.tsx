@@ -6,7 +6,7 @@ import { getActiveShopId } from '../lib/shop';
 const TEXT: Record<UsageKind, { what: string; fix: string }> = {
   stock: {
     what: 'stok kalemi',
-    fix: 'Kullanmadığınız kalemleri pasife alın/silin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.',
+    fix: 'Kullanmadığınız kalemleri silin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.',
   },
   quote: {
     what: 'bekleyen teklif',
@@ -14,7 +14,7 @@ const TEXT: Record<UsageKind, { what: string; fix: string }> = {
   },
   customer: {
     what: 'cari müşteri',
-    fix: 'Kullanmadığınız carileri pasife alın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.',
+    fix: 'Kullanmadığınız carileri silin (hareketi olanın kişisel bilgileri silinir, tutarları kalır) ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.',
   },
 };
 

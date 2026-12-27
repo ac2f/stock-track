@@ -18,6 +18,7 @@ import { IssuedLicense, IssuedLicenseKind, IssuedLicenseStatus } from './entitie
 import { LicensePayload, signLicense } from './license-codec';
 import { LicenseSigner, SigningNotConfiguredError } from './license-signer.service';
 import { LicenseService } from './license.service';
+import { syncBranches } from './branch-sync';
 import { AccountLimits, LimitsService } from './limits.service';
 
 const DAY = 86_400_000;
@@ -275,21 +276,20 @@ export class IssuedLicensesService {
     if (!rows.length) throw new BadRequestException('Böyle bir (etkin) paket yok.');
   }
 
-  /** Lisansın değerlerini işletmeye yazar (aynı işlemde). */
+  /** Lisansın değerlerini işletmeye, süresini/paketini/özelliklerini şubelerine de yazar (aynı işlemde). */
   private async applyToShop(
     m: EntityManager,
     shopId: string,
     p: { limits: Limits; expiresAt: string; planKey: string | null; features: string[]; shopFeatures: unknown },
   ): Promise<void> {
-    const feat = mergeFeatures(
-      p.shopFeatures,
-      Object.fromEntries(SHOP_FEATURES.map((f) => [f, p.features.includes(f)])),
-    );
+    const own = Object.fromEntries(SHOP_FEATURES.map((f) => [f, p.features.includes(f)]));
+    const feat = mergeFeatures(p.shopFeatures, own);
     await m.query(
       `UPDATE shops SET limits = $2::jsonb, subscription_until = $3::date, features = $4::jsonb,
               plan = COALESCE($5, plan), updated_at = now() WHERE id = $1`,
       [shopId, JSON.stringify(p.limits), p.expiresAt, JSON.stringify(feat), p.planKey],
     );
+    await syncBranches(m, shopId, { subscriptionUntil: p.expiresAt, plan: p.planKey ?? undefined, features: own });
   }
 
   private sign(payload: BusinessLicensePayload): string {

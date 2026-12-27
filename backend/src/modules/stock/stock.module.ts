@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import type { EntityManager } from 'typeorm';
 import { MaterialsModule } from '../materials/materials.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { Customer } from '../customers/entities/customer.entity';
@@ -42,9 +43,9 @@ const IMPORT_TO_USAGE = { plates: 'stock', customers: 'customer', suppliers: nul
       provide: IMPORT_LIMIT_HOOK,
       inject: [LimitsService],
       useFactory: (limits: LimitsService): ImportLimitHook => ({
-        assertCanAdd: async (shopId: string, kind: ImportLimitKind, count: number) => {
+        assertCanAdd: async (shopId: string, kind: ImportLimitKind, count: number, manager?: EntityManager) => {
           const usage = IMPORT_TO_USAGE[kind];
-          if (usage) await limits.assertCanAdd(shopId, usage, count);
+          if (usage) await limits.assertCanAdd(shopId, usage, count, manager);
         },
       }),
     },

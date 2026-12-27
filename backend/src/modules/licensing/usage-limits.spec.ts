@@ -1,7 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
-import { USAGE_KIND_CODE, USAGE_KINDS } from '../../common/licensing/limits';
+import { limitReachedMessage, USAGE_KIND_CODE, USAGE_KINDS } from '../../common/licensing/limits';
 import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, PENDING_QUOTE_STATUSES, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
 import { ShopContext } from '../../common/shop/shop-context';
 import { LimitsService, UsageLimitException } from './limits.service';
@@ -46,6 +46,14 @@ async function codeOf(p: Promise<unknown>): Promise<{ code?: string; status: num
     return { code: body.code, status: ex.getStatus(), message: body.message };
   }
 }
+
+it('limit iletileri yalnız programda bulunan çözümü önerir (stok ve caride "pasife al" yok, silme var)', () => {
+  for (const k of ['stockItems', 'customers'] as const) {
+    const t = limitReachedMessage(k, 5, 5);
+    expect(t).not.toContain('pasif');
+    expect(t).toContain('silin');
+  }
+});
 
 describe('kullanım limiti kancası (LimitsService.assertCanAdd)', () => {
   it('sayım tanımları tek yerde: bekleyen teklif yalnız taslak/gönderilmiş, cari anonimleşmişi saymaz', () => {

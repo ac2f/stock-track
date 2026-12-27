@@ -193,13 +193,13 @@ export function limitReachedMessage(key: LimitKey, limit: number, used: number, 
     case 'devices':
       return `Aynı anda açık cihaz limiti dolu (${used}/${limit}). Başka bir cihazdaki oturumu kapatıp yeniden deneyin.`;
     case 'stockItems':
-      return `Stok kalemi limitiniz dolu (${used}/${limit});${adding} yeni stok kalemi eklenemiyor. Kullanmadığınız kalemleri pasife alın/silin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut stokunuz etkilenmez.`;
+      return `Stok kalemi limitiniz dolu (${used}/${limit});${adding} yeni stok kalemi eklenemiyor. Kullanmadığınız kalemleri silin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut stokunuz etkilenmez.`;
     case 'pendingQuotes':
       return `Bekleyen teklif limitiniz dolu (${used}/${limit});${adding} yeni teklif açılamıyor. Bekleyen tekliflerden birini kabul/ret/iptal edin ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
     case 'notificationsPerDay':
       return `Günlük müşteri bildirimi sınırınız doldu (${used}/${limit}); kalan bildirimler yarın gönderilir ya da atlanır. Sınırı artırmak için sistem yöneticisiyle iletişime geçin.`;
     case 'customers':
-      return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri pasife alın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
+      return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri silin (hareketi olanın kişisel bilgileri silinir, tutarları kalır) ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
     case 'showcaseFeatured':
       return `Bu şube için vitrinde öne çıkarma hakkınız dolu (${used}/${limit}). Yeni bir öğeyi öne çıkarmak için mevcut olanı kaldırın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
   }

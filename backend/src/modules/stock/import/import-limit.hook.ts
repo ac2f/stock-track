@@ -1,3 +1,5 @@
+import type { EntityManager } from 'typeorm';
+
 /**
  * Toplu içe aktarmada kullanım limiti denetimi için TEK arayüz noktası.
  *
@@ -14,5 +16,6 @@ export const IMPORT_LIMIT_HOOK = Symbol('IMPORT_LIMIT_HOOK');
 export type ImportLimitKind = 'plates' | 'customers' | 'suppliers';
 
 export interface ImportLimitHook {
-  assertCanAdd(shopId: string, kind: ImportLimitKind, count: number): Promise<void>;
+  /** `manager` (yazma işleminin yöneticisi) verilirse işletme kilitlenir: aynı anda iki aktarım sınırı aşamaz. */
+  assertCanAdd(shopId: string, kind: ImportLimitKind, count: number, manager?: EntityManager): Promise<void>;
 }

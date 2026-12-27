@@ -119,12 +119,12 @@ export class ImportService {
     }
     const news = rows.filter((r) => r.status === 'new');
     const shopId = ShopContext.requireShopId();
-    if (this.limits && news.length) {
-      const count = kind === 'materials' ? news.reduce((n, r) => n + plateCount(r.material!), 0) : news.length;
-      await this.limits.assertCanAdd(shopId, KIND_TO_LIMIT[kind], count);
-    }
+    const count = kind === 'materials' ? news.reduce((n, r) => n + plateCount(r.material!), 0) : news.length;
+    // İşlemden önce erken ret; asıl denetim yazma işleminin içinde (kilitli, güncel sayıyla).
+    if (this.limits && count) await this.limits.assertCanAdd(shopId, KIND_TO_LIMIT[kind], count);
 
     const result = await this.dataSource.transaction(async (manager) => {
+      if (this.limits && count) await this.limits.assertCanAdd(shopId, KIND_TO_LIMIT[kind], count, manager);
       let created = 0;
       let updated = 0;
       if (kind === 'customers') {

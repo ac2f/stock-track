@@ -5,6 +5,7 @@ import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginate
 import { foldedWords, foldTr, sqlFold } from '../../common/utils/search.util';
 import { defaultFeatures, mergeFeatures, resolveFeatures, ShopFeature, ShopFeatures } from '../../common/shop/shop-features';
 import { Shop } from '../shops/entities/shop.entity';
+import { BranchPatch, syncBranches } from '../licensing/branch-sync';
 import { PlansService } from '../licensing/plans.service';
 import { PlatformSettingsService } from './platform-settings.service';
 import { QueryBusinessesDto, UpdateBusinessAdminDto } from './dto/platform.dto';
@@ -67,6 +68,7 @@ export class BusinessesService {
   async approve(id: string): Promise<BusinessRow> {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
+    const branch: BranchPatch = { status: { from: shop.status, to: 'active' } };
     shop.status = 'active';
     shop.isActive = true;
     if (!shop.subscriptionUntil) {
@@ -74,9 +76,11 @@ export class BusinessesService {
       if (trialDays > 0) {
         shop.subscriptionUntil = new Date(Date.now() + trialDays * DAY).toISOString().slice(0, 10);
         shop.plan = shop.plan === 'standard' ? 'deneme' : shop.plan;
+        branch.subscriptionUntil = shop.subscriptionUntil;
+        branch.plan = shop.plan;
       }
     }
-    await this.shops.save(shop);
+    await this.saveWithBranches(shop, branch);
     return this.get(id);
   }
 
@@ -156,7 +160,11 @@ export class BusinessesService {
   async update(id: string, dto: UpdateBusinessAdminDto): Promise<BusinessRow> {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
-    if (dto.status !== undefined) shop.status = dto.status;
+    const branch: BranchPatch = {};
+    if (dto.status !== undefined) {
+      branch.status = { from: shop.status, to: dto.status };
+      shop.status = dto.status;
+    }
     let planChanged: Awaited<ReturnType<PlansService['byKey']>> = null;
     if (dto.plan !== undefined) {
       const key = dto.plan || 'standard';
@@ -178,17 +186,33 @@ export class BusinessesService {
     if (dto.adminNote !== undefined) shop.adminNote = dto.adminNote?.trim() || null;
     if (dto.isActive !== undefined) shop.isActive = dto.isActive;
     if (dto.directoryVisible !== undefined) shop.directoryVisible = dto.directoryVisible;
-    if (dto.features !== undefined) shop.features = mergeFeatures(shop.features, dto.features);
+    if (dto.features !== undefined) {
+      shop.features = mergeFeatures(shop.features, dto.features);
+      branch.features = mergeFeatures({}, dto.features);
+    }
     if (planChanged) {
       // Paket değişince paketin açık/kapalı yazdığı özellikler uygulanır (aynı istekte elle verilenler ezer);
       // süre tanımlıysa ve bitiş elle verilmediyse bitiş paket süresi kadar ileri alınır.
       shop.features = mergeFeatures(shop.features, { ...planChanged.features, ...(dto.features ?? {}) });
+      branch.features = mergeFeatures({}, { ...planChanged.features, ...(dto.features ?? {}) });
       if (planChanged.durationDays && dto.subscriptionUntil === undefined && dto.extendDays === undefined) {
         shop.subscriptionUntil = new Date(Date.now() + planChanged.durationDays * DAY).toISOString().slice(0, 10);
       }
     }
-    await this.shops.save(shop);
+    if (planChanged) branch.plan = shop.plan;
+    if (planChanged?.durationDays || dto.subscriptionUntil !== undefined || dto.extendDays !== undefined) {
+      branch.subscriptionUntil = shop.subscriptionUntil ?? null;
+    }
+    await this.saveWithBranches(shop, branch);
     return this.get(id);
+  }
+
+  /** İşletmeyi kaydeder; kiralama değişikliği aynı işlemde şubelerine de yazılır (şubenin şubesi olmaz). */
+  private async saveWithBranches(shop: Shop, branch: BranchPatch): Promise<void> {
+    await this.dataSource.transaction(async (m) => {
+      await m.save(shop);
+      await syncBranches(m, shop.id, branch);
+    });
   }
 
   private async decorate(ids: string[]): Promise<BusinessRow[]> {
