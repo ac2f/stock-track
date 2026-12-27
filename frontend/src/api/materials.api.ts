@@ -322,9 +322,8 @@ export type UpdatePlateInput = Partial<
     | 'sku'
     | 'widthMm'
     | 'heightMm'
-    | 'reorderLevel'
   >
-> & { variant?: string | null; addedAt?: string | null; processedAt?: string | null };
+> & { /** null: uyarı seviyesi kaldırılır. */ reorderLevel?: number | null; variant?: string | null; addedAt?: string | null; processedAt?: string | null };
 
 /** Toplu işlemde kalem başına "Güncellendi / hata" bildirimi çıkmasın: özet tek bildirimdir. */
 export interface QuietOption {

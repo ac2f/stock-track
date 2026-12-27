@@ -1,3 +1,4 @@
+import { ShopContext } from '../../../common/shop/shop-context';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { inOrder } from '../../../common/utils/in-order';
 import { PlateIntakeService } from './plate-intake.service';
@@ -56,5 +57,50 @@ describe('Aynı anda aynı yeni türde ürün girişi', () => {
     await expect(a).rejects.toThrow('olmadı');
     await Promise.all([b, c]);
     expect(log).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('Toplu stok girişi tek işlemdir', () => {
+  const build = (failAt?: number) => {
+    const written: { sku?: string; manager: unknown }[] = [];
+    const manager = { tx: true };
+    const rolledBack = jest.fn();
+    const repo = {
+      manager: {
+        transaction: async (cb: (m: unknown) => Promise<void>) => {
+          try {
+            await cb(manager);
+          } catch (e) {
+            rolledBack();
+            throw e;
+          }
+        },
+      },
+    };
+    const plates = {
+      createSheets: async (dto: { sku?: string }, m: unknown) => {
+        if (written.length === failAt) throw new Error('kod dolu');
+        written.push({ sku: dto.sku, manager: m });
+        return [`p${written.length}`];
+      },
+    };
+    const none = {} as never;
+    const svc = new PlateIntakeService(repo as never, none, none, none, none, none, plates as never, { required: async () => false } as never, { assertCanAdd: async () => undefined } as never);
+    return { svc, written, manager, rolledBack };
+  };
+  const batch = (...items: object[]) => ({ items: items.map((i) => ({ templateId: 't1', ...i })) }) as never;
+
+  it('ortadaki kalem hata verirse hepsi aynı işlemle geri alınır', async () => {
+    const t = build(2);
+    await expect(ShopContext.run({ shopId: 's1' } as never, () => t.svc.createBatch(batch({}, {}, {})))).rejects.toThrow('kod dolu');
+    expect(t.written.every((w) => w.manager === t.manager)).toBe(true);
+    expect(t.rolledBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('elle verilen kodla açılan ek kayıtlar sıra numarası alır', async () => {
+    const t = build();
+    const r = await ShopContext.run({ shopId: 's1' } as never, () => t.svc.createBatch(batch({ sku: 'A1', copies: 3 }, {})));
+    expect(t.written.map((w) => w.sku)).toEqual(['A1', 'A1-2', 'A1-3', undefined]);
+    expect(r.created).toBe(4);
   });
 });

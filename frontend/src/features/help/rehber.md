@@ -312,7 +312,7 @@ malzemeleri bir arada gösterir.
    - **Tabaka (m²):** **Kalan ebat (en × boy, mm)** — tam tabakada standart ebat; yanında m² karşılığı yazar.
      Ebat standart tabakadan büyük olamaz.
    - **Rulo / şerit (metre):** **Rulo/şerit ölçüsü** — yükseklik (mm) ve uzunluk (metre); uzunluk stok miktarıdır.
-   - **Adetli malzeme:** ölçü girilmez.
+   - **Adetli malzeme:** **Adet** — stoktaki miktar; hepsi tek kalemde durur.
 3. **Eklenme tarihi**, varsa **İşlenme tarihi**.
 4. **Sahiplik:** *İşletmeye ait (işletme stoğu)* ya da *Müşteriye ait (konsinye)* — müşteri malıysa
    **Sahip müşteri** aranıp seçilir.
@@ -323,7 +323,7 @@ malzemeleri bir arada gösterir.
 7. İsterseniz **Perakende (liste) fiyatı** (m² / metre / adet başına; TL ya da döviz) ve **Bu malzemeye özel kâr
    yüzdesi**.
 8. **Kaydet** — ya da birden çok farklı malzeme giriyorsanız her biri için **➕ Listeye ekle**, sonra
-   **✅ Hepsini kaydet**. Listede kaydetmeden önce ne gireceğinizi görürsünüz.
+   **✅ Hepsini kaydet** (kalemlerden biri hata verirse hiçbiri kaydedilmez). Listede kaydetmeden önce ne gireceğinizi görürsünüz.
 
 > **Malzemeciden aldığınız malı** **Satın Alma** ekranından girerseniz stok aynı anda artar, alış fiyatı ve
 > tedarikçi kaydı da tutulur; teklifte kâr hesabı bu alış kaydından yapılır ([Satın alma](#satin-alma)).
@@ -374,7 +374,7 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   fiyatları (yalnız piyasa karşılaştırması içindir), **Stoktan çıkar**.
 - **Toplu işlem:** kartlardaki onay kutularıyla seçin (*Bu sayfayı seç*, *Süzgece uyan N kaydın tümünü seç*, en çok
   500). Alttaki çubuktan: **Fiyat** (% artır/azalt, sabit fiyat, kendi fiyatını kaldır — uygulamadan önce örnekli
-  özet gösterilir), **Tarih / uyarı seviyesi** (eklenme, işlenme, düşük stok uyarısı), **Sahiplik aktar**,
+  özet gösterilir), **Tarih / uyarı seviyesi** (eklenme, işlenme, düşük stok uyarısı; **Uyarıyı kaldır** ile kapatılır), **Sahiplik aktar**,
   **Stoktan çıkar**.
 
 <a id="stok-hareketleri"></a>
@@ -869,7 +869,8 @@ salt okunurdur; müşteri bir şey değiştiremez.
 
 - **+ Yeni gider** (`N`): *Gider türü*, *Tutar*, *Tarih*, *Açıklama*, varsa **İş / Proje** (ör. "Ahmet Tabela") —
   bir işe yapılan masrafları ayrı izlemek için. Tür ve iş listeleri aynı formdan genişletilir.
-- **Sürekli gider:** gider türü *Sürekli* işaretlenip **Aylık tutar** ve **Ayın günü** girilir. O ay ödenmemişse
+- **Sürekli gider:** gider türü *Sürekli* işaretlenip **Aylık tutar** ve **Ayın günü** girilir; sonradan
+  değiştirmek için türün yanındaki sarı etikete dokunun. O ay ödenmemişse
   **⏰ Bekleyen sürekli giderler** listesinde çıkar; **Ödendi** ile tek dokunuşla gider kaydı oluşur.
 - Özet *Türe göre* ve *İş/projeye göre*; tarih ve tür süzgeçleri; gider raporu yazdırılır. **CSV** süzgece uyan bütün
   giderleri içerir, yalnız ekrandaki sayfayı değil.

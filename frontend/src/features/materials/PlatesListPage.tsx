@@ -402,6 +402,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   const std = tpl?.defaultSize;
   const isArea = (form.measurementType ?? tpl?.measurementType) === 'area';
   const isLength = (form.measurementType ?? tpl?.measurementType) === 'length';
+  const isPiece = (form.measurementType ?? tpl?.measurementType) === 'piece';
   // Ad elle yazılmaz: sunucu kalemin alanlarından üretir (basit kipte yalnız tür). Burada yalnız önizlenir.
   const suggestedName = !tpl
     ? ''
@@ -452,6 +453,11 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   const createMut = useMutation({
     mutationFn: async (input: CreatePlateInput) => {
       const n = Math.max(1, Math.floor(copies) || 1);
+      // Birden çok kayıt tek istekte: ortada hata olursa hiçbiri yazılmaz, yeniden denenince çift açılmaz.
+      if (n > 1 && navigator.onLine) {
+        await createPlatesBatch([{ ...input, quantityInStock: input.quantityInStock ?? 1, copies: n }]);
+        return;
+      }
       for (let k = 0; k < n; k++) {
         await createPlate({ ...input, quantityInStock: input.quantityInStock ?? 1 });
       }
@@ -470,6 +476,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
     setForm((f) => ({
       ...f,
       templateId,
+      // Miktar başka ölçüden kalmasın: 50 m rulodan tabakaya geçince görünmeyen "50" ile 50 tabaka açılıyordu.
+      quantityInStock: f.measurementType === t?.measurementType ? f.quantityInStock : 1,
       measurementType: t?.measurementType,
       variant: t?.defaultVariant,
       widthMm: t?.defaultSize?.widthMm,
@@ -694,6 +702,21 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             </Field>
           )}
 
+          {isPiece && (
+            <Field label="Adet" hint="Stoktaki miktar. Hepsi tek kalemde durur, sattıkça buradan düşer.">
+              <input
+                className="input"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                value={form.quantityInStock ?? ''}
+                onChange={(e) =>
+                  setForm({ ...form, quantityInStock: e.target.value ? Number(e.target.value) : undefined })
+                }
+              />
+            </Field>
+          )}
+
           {/* 📐 cm/mm çevirici — ölçü girerken hızlı çevrim için. */}
           <UnitConverter />
 
@@ -763,7 +786,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
 
       {tpl && (
         <Field
-          label="Kaç ayrı plaka oluşturulsun?"
+          label={isArea ? 'Kaç ayrı plaka oluşturulsun?' : 'Kaç ayrı kayıt oluşturulsun?'}
           hint="Her biri ayrı kayıt (kendi kalan ebadıyla) olarak oluşturulur; listede toplu/grupla görüntülenir."
         >
           <input
@@ -929,6 +952,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
         >
           ➕ Listeye ekle
         </button>
+        {/* Liste doluyken tek kayıt düğmesi çıkmaz: formu kapatıp listedeki kalemleri siliyordu. */}
+        {drafts.length === 0 && (
         <button
           className="btn-primary"
           disabled={!canSubmit}
@@ -945,10 +970,26 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
           {createMut.isPending
             ? 'Kaydediliyor…'
             : copies > 1
-              ? `${copies} plaka oluştur`
+              ? `${copies} ${isArea ? 'plaka' : 'kayıt'} oluştur`
               : 'Kaydet'}
         </button>
-        <button className="btn-secondary" onClick={onClose}>
+        )}
+        <button
+          className="btn-secondary"
+          disabled={batchMut.isPending}
+          onClick={async () => {
+            if (
+              drafts.length > 0 &&
+              !(await confirmDialog({
+                message: `Listedeki ${drafts.length} kalem henüz kaydedilmedi. Form kapatılsın mı?`,
+                confirmText: 'Kaydetmeden kapat',
+                danger: true,
+              }))
+            )
+              return;
+            onClose();
+          }}
+        >
           İptal
         </button>
       </div>
@@ -2055,6 +2096,7 @@ function PlateBulkBar({
   const [addedAt, setAddedAt] = useState('');
   const [processedAt, setProcessedAt] = useState('');
   const [reorder, setReorder] = useState('');
+  const [noAlert, setNoAlert] = useState(false);
   // Sahiplik: hedef 'business' · '' (müşteri seçilmedi) · müşteri id
   const [fromOwner, setFromOwner] = useState('');
   const [toOwner, setToOwner] = useState('business');
@@ -2154,7 +2196,7 @@ function PlateBulkBar({
   const patch: UpdatePlateInput = {
     ...(addedAt ? { addedAt } : {}),
     ...(processedAt ? { processedAt } : {}),
-    ...(reorderNum != null && reorderNum >= 0 ? { reorderLevel: reorderNum } : {}),
+    ...(noAlert ? { reorderLevel: null } : reorderNum != null && reorderNum >= 0 ? { reorderLevel: reorderNum } : {}),
   };
   const noFields = Object.keys(patch).length === 0;
   const applyFields = () =>
@@ -2279,17 +2321,23 @@ function PlateBulkBar({
             <Field label="İşlenme tarihi" hint="Boş = dokunulmaz">
               <input className="input" type="date" max={todayStr} value={processedAt} onChange={(e) => setProcessedAt(e.target.value)} />
             </Field>
-            <Field label="Düşük stok uyarı seviyesi" hint="Stok bu miktara inince rozet sarılaşır. Boş = dokunulmaz">
-              <input className="input" inputMode="decimal" placeholder="örn. 2" value={reorder} onChange={(e) => setReorder(e.target.value)} />
-            </Field>
+            <div>
+              <Field label="Düşük stok uyarı seviyesi" hint="Stok bu miktara inince rozet sarılaşır. Boş = dokunulmaz">
+                <input className="input" inputMode="decimal" placeholder="örn. 2" disabled={noAlert} value={noAlert ? '' : reorder} onChange={(e) => setReorder(e.target.value)} />
+              </Field>
+              <label className="mt-1 flex items-center gap-1.5 text-sm">
+                <input type="checkbox" checked={noAlert} onChange={(e) => setNoAlert(e.target.checked)} />
+                Uyarıyı kaldır
+              </label>
+            </div>
           </div>
-          {reorder.trim() !== '' && (reorderNum == null || reorderNum < 0) && (
+          {!noAlert && reorder.trim() !== '' && (reorderNum == null || reorderNum < 0) && (
             <p className="text-xs text-red-600">Uyarı seviyesi 0 ya da daha büyük bir sayı olmalı.</p>
           )}
           <button
             type="button"
             className="btn-primary"
-            disabled={busy || noFields || (reorder.trim() !== '' && (reorderNum == null || reorderNum < 0))}
+            disabled={busy || noFields || (!noAlert && reorder.trim() !== '' && (reorderNum == null || reorderNum < 0))}
             onClick={applyFields}
           >
             {busy ? 'Uygulanıyor…' : `${here} malzemeye uygula`}

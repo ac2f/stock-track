@@ -157,20 +157,21 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 173-174. Teklif bağlantısı, müşteri paneli, Siparişlerim, saha panosu ve toplu giriş taslağı metreye, saate "adet" yazıyordu; ortak kural `quotes/quote-measure.ts`. Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç canlı çağrılmalı.
 ### T42 (27.12.2026): sabah özeti ve stok uyarısı (kısaltıldı)
 175-176. "Gereken plakalar" parça sayısını tabaka sayıyor, rulo boyunu saymıyor, satılmış tabakaya "eksik" diyordu (`needsOf`, ortak kural `stockUseOf`); özet ve uyarı birim yazmıyordu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı.
-### T43-T44 (27.12.2026): kuyruk, iş föyü, e-Fatura taslağı (kısaltıldı)
-177-179. Föyde/kuyrukta parça adedi (`lib/jobMeasure.ts`), "Tümünü Tamamla" (`runBulk`), 60'tan çok föy/etiket.
-180-182. Taslakta birim, miktar, birim fiyat ve gün satış belgesiyle aynı değildi (`billedMeasureOf`, `trClockOf`); kuyruktaki satış satırının ölçüsü (`lib/saleItemMeasure.ts`).
-### T45 (27.12.2026): çek ve senet
-183. **Çek/Senet listesi ilk 50 evrakı gösterip gerisini söylemiyordu**; sistem sahibinin müşteri hesapları listesi de. İkisine sayfalama geldi. "Vadesi geçmiş" tahsil/ciro süzgeciyle birlikte hep boş liste veriyordu.
-184. Ekstrede çekin satırı geri alınınca "Ödeme bulunamadı" deniyordu; evrakın yeri söyleniyor.
-Şüphe: taksit tahsilatı `payments`tan silinirse taksit "ödendi" kalır (`installments.service.pay`); ekranı yok, yalnız API. Taksit ekranı yapılırsa önce bu.
+### T43-T45 (27.12.2026): kuyruk, iş föyü, e-Fatura taslağı, çek (kısaltıldı)
+177-184. Ortak ölçü metinleri `lib/jobMeasure.ts`, `lib/saleItemMeasure.ts`, sunucuda `billedMeasureOf`; toplu iş `runBulk`; çek ve müşteri hesapları listesine sayfalama; çekin ekstre satırı kendi sayfasından silinir.
+### T46 (27.12.2026): yeni stok formu
+185. **"Listeye ekle" ile biriken kalemler alttaki "Kaydet"e basınca siliniyordu.** Liste doluyken tek kayıt düğmesi çıkmaz, İptal sorar.
+186. **50 m rulodan sonra tabaka seçilince görünmeyen 50 kalıyor, 50 tabaka açılıyordu.** Ölçü tipi değişince miktar 1'e döner.
+187. Toplu girişte ortadaki kalem hata verince öncekiler yazılı kalıyor, tekrarında çift açılıyordu; `createBatch` tek işlem. Kod + çok kayıt hata veriyordu ("-2", "-3").
+188. Adetli malzemede miktar girilemiyordu (300 vida = 300 kalem). "Adet" alanı geldi.
+189. Sonradan "Sürekli" yapılan gider türüne tutar girilemiyordu, uyarı seviyesi kaldırılamıyordu (şüphe 19 ve 20'nin ekran yanı).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
 3. Eski borç kapatmayı ödemeye çevirirken tarih değişirse saklı `balance_after` yeniden hesaplanmıyor (ekstre etkilenmez).
 4. Mutabakat özeti yalnız son 300 hareketi sayıyor (`list` → `take(300)`).
-5. Çalışan kasası toplamı farklı para birimlerini düz topluyor olabilir (`SUM(p.amount)`).
+5. Çalışan kasası farklı para birimlerini düz topluyor (`SUM(p.amount)`, T46'da okundu); ekrandan dövizli tahsilat girilemiyor, yalnız API.
 6. (kapandı, T5) `ProcessingService.update` artık kilitli okuyor; hata 50 denemede görülmemişti, önlem.
 7. İş tamamlanırken nihai tutar dövizde bugünün kuruyla çevriliyor, tamamlanma gününkiyle değil.
 8. Banka hareketi ve gider listelerinde bitiş günü (`<= :to`) saatli kayıtta dışarıda kalabilir.
@@ -183,8 +184,7 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 17. (kanıtlandı ve düzeltildi, T28, hata 124)
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
-19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
-20. (kanıtlandı, T39 → soru 14) Uyarı seviyesi ekrandan kaldırılamıyor, yalnız değiştirilebiliyor (boş bırakılan alan "dokunma" demek).
+20. (kanıtlandı, T39 → soru 14; seviyeyi kaldırma T46'da geldi)
 - Runner: tek bir işin klasörü hep açılamıyorsa (yol çok uzun) sıradaki bütün işler bekler; sıra bozulmasın diye bilerek yazılmış, hata bildirilir.
 - Sistem sahibinin e-postası değiştirilir ya da hesabı silinirse açılış adımı ayardaki e-postayla yeni sahip hesabı açar (okundu; kurtarma yolu olabilir, dokunulmadı).
 - Dönüşümde "tabaka zaten tükenmişti" uyarısı yok (davranış, hata değil).
@@ -234,8 +234,7 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T22-T24 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92; cari, hata 93-97; satın alma ve tedarikçi, hata 98-102.
 - T25-T29 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108; giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115; sayım, içe aktarma, depo silme, ikinci depo, hata 116-123; silinen carinin izleri, KVKK dışa aktarımı, müşteri malının işlenmesi, hata 124-126; belgeler ve dosyalar, hata 127-133.
 - T30-T31 · 27.12.2026 · fiyat çatıları, hizmetler, sadakat, hata 134-140; makine bağlantısı, hata 141-144.
-- T32 · 27.12.2026 · açılış adımı, ekip hesapları, hata 145-149 · sunucu 1.289, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında yeniden başlatarak önce/sonra. Yeni fikir yazılmadı.
-- T33 · 27.12.2026 · katalog, onay akışı, açılış, hata 150-153 · sunucu 1.298 test, ön yüz 253, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
+- T32-T33 · 27.12.2026 · açılış adımı, ekip hesapları, hata 145-149; katalog, onay akışı, açılış, hata 150-153.
 - T34 · 27.12.2026 · tükenen/silinen kayda bağlı teklif ve satış, hata 154-156 · sunucu 1.300 test, tsc, eslint, derleme; ön yüz değişmedi; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T35 · 27.12.2026 · teklifte fiyat düzeltme ve düzenleme, hata 157-158 · sunucu 1.303 test, tsc, eslint, derleme; canlı önce/sonra; düzenleme tarayıcıda; ön yüz değişmedi. Yeni fikir yazılmadı.
 - T36 · 27.12.2026 · işleme, hata 159-161 · sunucu 1.305, ön yüz 256 test, tsc, eslint, derleme; canlı önce/sonra, geçmiş iş düzenleme tarayıcıda (tahsilat düzenleme yalnız testle). Yeni fikir yazılmadı.
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T43 · 27.12.2026 · kuyruk ve iş föyü, hata 177-179 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; föy, kuyruk, toplu tamamlama tarayıcıda (60'tan çok seçim yalnız testle). Yeni fikir yazılmadı.
 - T44 · 27.12.2026 · e-Fatura taslağı ve kuyrukta satış, hata 180-182 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; canlı ve tarayıcıda. Yeni fikir yazılmadı.
 - T45 · 27.12.2026 · çek/senet, hata 183-184 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; 60 evrakla canlı ve tarayıcıda (müşteri hesapları listesi yalnız sunucudan). Yeni fikir yazılmadı.
+- T46 · 27.12.2026 · yeni stok formu, sürekli gider, hata 185-189 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; tarayıcıda eski/yeni sürüm yan yana. Yeni fikir yazılmadı.

@@ -581,6 +581,63 @@ function PendingRecurring() {
   );
 }
 
+/** Sürekli gider türünün aylık tutarı ve ayın günü. */
+function RecurringFields({
+  name,
+  amount,
+  day,
+  busy,
+  onSave,
+}: {
+  name: string;
+  amount?: number | string | null;
+  day?: number | null;
+  busy: boolean;
+  onSave: (v: { recurringAmount: number; recurringDayOfMonth?: number }) => void;
+}) {
+  const [a, setA] = useState(amount != null ? String(Number(amount)) : '');
+  const [d, setD] = useState(day ? String(day) : '');
+  const ok = Number(a) > 0 && (!d || (Number(d) >= 1 && Number(d) <= 31));
+  return (
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
+      <label className="block min-w-0">
+        <span className="label">Aylık tutar</span>
+        <input
+          className="input text-right tabular-nums"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
+          aria-label={`${name}: aylık tutar`}
+          value={a}
+          onChange={(e) => setA(e.target.value)}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="label">Ayın günü</span>
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={31}
+          placeholder="1–31"
+          aria-label={`${name}: ayın günü`}
+          value={d}
+          onChange={(e) => setD(e.target.value)}
+        />
+      </label>
+      <button
+        className="btn-secondary"
+        disabled={!ok || busy}
+        onClick={() => onSave({ recurringAmount: Number(a), recurringDayOfMonth: d ? Number(d) : undefined })}
+      >
+        Kaydet
+      </button>
+    </div>
+  );
+}
+
 /** Gider türü ve iş/proje katalog yönetimi (ekle/sil + sürekli işareti). */
 function Catalogs() {
   const qc = useQueryClient();
@@ -589,6 +646,8 @@ function Catalogs() {
   const [catAmount, setCatAmount] = useState('');
   const [catDay, setCatDay] = useState('');
   const [projName, setProjName] = useState('');
+  /** Aylık tutarı ve günü düzenlenen tür. */
+  const [editCat, setEditCat] = useState<string | null>(null);
 
   const { data: categories } = useQuery({
     queryKey: ['expense-categories'],
@@ -611,9 +670,11 @@ function Catalogs() {
     },
   });
   const toggleCat = useMutation({
-    mutationFn: ({ id, isRecurring }: { id: string; isRecurring: boolean }) =>
-      updateExpenseCategory(id, { isRecurring }),
-    onSuccess: invCat,
+    mutationFn: ({ id, ...input }: { id: string } & Partial<ExpenseCategoryInput>) => updateExpenseCategory(id, input),
+    onSuccess: () => {
+      invCat();
+      setEditCat(null);
+    },
   });
   const delCat = useMutation({ mutationFn: deleteExpenseCategory, onSuccess: invCat });
   const addProj = useMutation({
@@ -702,10 +763,15 @@ function Catalogs() {
               <span className="min-w-0">
                 <span className="font-medium">{c.name}</span>
                 {c.isRecurring && c.recurringAmount != null && (
-                  <span className="ml-1.5 badge bg-amber-100 text-amber-800">
+                  <button
+                    type="button"
+                    className="ml-1.5 badge bg-amber-100 text-amber-800"
+                    title="Aylık tutarı ya da günü değiştir"
+                    onClick={() => setEditCat(editCat === c.id ? null : c.id)}
+                  >
                     sürekli · {formatMoney(Number(c.recurringAmount))}
-                    {c.recurringDayOfMonth ? ` · ${c.recurringDayOfMonth}. gün` : ''}
-                  </span>
+                    {c.recurringDayOfMonth ? ` · ${c.recurringDayOfMonth}. gün` : ''} ✎
+                  </button>
                 )}
               </span>
               <div className="flex items-center gap-2">
@@ -734,6 +800,16 @@ function Catalogs() {
                   Sil
                 </button>
               </div>
+              {/* Tutar yoksa "Sürekli" hiçbir şey yapmaz: sonradan işaretlenen türde de sorulur. */}
+              {c.isRecurring && (c.recurringAmount == null || editCat === c.id) && (
+                <RecurringFields
+                  name={c.name}
+                  amount={c.recurringAmount}
+                  day={c.recurringDayOfMonth}
+                  busy={toggleCat.isPending}
+                  onSave={(v) => toggleCat.mutate({ id: c.id, ...v })}
+                />
+              )}
             </li>
           ))}
         </ul>

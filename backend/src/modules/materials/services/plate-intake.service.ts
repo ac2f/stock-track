@@ -108,22 +108,28 @@ export class PlateIntakeService {
       dto.items.reduce((n, it) => n + Math.max(1, Math.floor(it.copies ?? 1)), 0),
     );
 
-    for (const item of dto.items) {
-      const templateId = (await this.resolveTemplate(item, autoCreated))!;
-      const copies = Math.max(1, Math.floor(item.copies ?? 1));
-      for (let i = 0; i < copies; i++) {
-        plateIds.push(
-          ...(await this.plates.createSheets(
-            {
-              ...this.plateFields(item),
-              templateId,
-            },
-            outer,
-            meta,
-          )),
-        );
+    const templateIds: string[] = [];
+    for (const item of dto.items) templateIds.push((await this.resolveTemplate(item, autoCreated))!);
+
+    // Kalemler ya hep birlikte yazılır ya hiç: ortadaki kalem hata verince öncekiler kalırsa, düzeltip yeniden
+    // kaydeden kullanıcının stoğunda ikinci kez açılıyorlardı.
+    const write = async (manager: EntityManager) => {
+      for (const [n, item] of dto.items.entries()) {
+        const copies = Math.max(1, Math.floor(item.copies ?? 1));
+        for (let i = 0; i < copies; i++) {
+          // Elle verilen kod tek kalemindir; ek kayıtlar "-2", "-3" … alır (createSheets ile aynı).
+          const sku = item.sku && i > 0 ? `${item.sku}-${i + 1}` : item.sku;
+          plateIds.push(
+            ...(await this.plates.createSheets(
+              { ...this.plateFields(item), sku, templateId: templateIds[n] },
+              manager,
+              meta,
+            )),
+          );
+        }
       }
-    }
+    };
+    await (outer ? write(outer) : this.templatesRepo.manager.transaction(write));
 
     this.logger.log(
       `Toplu stok girişi: ${plateIds.length} kalem, ` +
