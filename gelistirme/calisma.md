@@ -29,7 +29,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Cari, tahsilat, ekstre | Borç, tahsilat, borç kapatma, ekstre | `customers`, `payments` | iyi | yüksek | T1: taze değişiklik, rastgele, aynı anda → 7 hata |
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
-| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata |
+| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
@@ -132,19 +132,10 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 
 ### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı (kısaltıldı)
 124-126. Silinen carinin kişisel bilgisi bildirim, randevu ve provada kalıyordu (`customer-traces.ts`; eskiler için soru 10); veri dışa aktarımı eksikti; müşterinin getirdiği adet/metre malı stoğundan düşmüyordu (`stockOwnerFor`, `consumedOwnerOf`).
-
 ### T29 (27.12.2026): belgeler ve dosyalar (kısaltıldı)
 127-133. Müşteriye verilen fişte işletme kârı yazıyordu; fişte indirim satırı yoktu; belge tarihleri sunucu saatineydi (`trDateText`); CSV'de ondalık noktaydı (`csv.util.ts`, `lib/csv.ts`); küçük alan iki haneye yuvarlanıyordu; ekstre adedi tutardan hesaplıyordu (`billedMeasureOf`); teklif sayfasında bilgi iki kez yazılıydı. Excel'de açılıp bakılmadı.
-
-### T30 (27.12.2026): fiyat çatıları, hizmet kataloğu, sadakat
-134. **Tabaka başına girilen fiyat m²'ye yanlış alanla bölünüyordu**: kalemin kendi ebadı yerine ürün türünün standardı (2×3 m tabaka 3.000 ₺ → 500 yerine 1.500 ₺/m²); türde standart ebat yoksa kalan ölçü (tabaka kesildikçe öneri 600 → 2.400). `sheetOf`, `matched.size`.
-135. Teklifte fiyatsız malzemeye "benzer fiyatlar" isteği hep 500 veriyordu (join + `take` ile ham sütun adı). Öteki `take`'li sorgular okundu, aynı hata yok.
-136. Çatıda 0 yazılmış malzemeci "en ucuz" seçiliyor, öneri 0 ₺ oluyordu.
-137. Silinen malzemecinin çatı fiyatı "kendi liste fiyatı" adıyla geçerli kalıyordu (`supplierGone`). Tek fiyat oysa kullanılır, "Silinmiş malzemeci" yazar.
-138. Hizmet başka gruba taşınınca "kaydedildi" deniyor, taşınmıyordu (yüklü ilişki nesnesi; 103 ile aynı tuzak).
-139. **İptal edilen iş sadakat cirosunda kalıyordu**: müşteri hak etmediği indirimi alıyordu. Ciro iş iş netleşir.
-140. İçindeki hizmet silinmiş kombinasyon indirimi düzenlenemiyordu (görünmeyen seçim kaydı reddettiriyordu).
-Sınır: ne kalemde ne türde ebat kaydı olan tabakada (ölçü elle yazılmış) kesim sonrası fiyat hâlâ kalan alana bölünür; ilk ölçü saklanmıyor.
+### T30 (27.12.2026): fiyat çatıları, hizmet kataloğu, sadakat (kısaltıldı)
+134-140. Tabaka fiyatı m²'ye yanlış alanla bölünüyordu (`sheetOf`); "benzer fiyatlar" 500 veriyordu (join + `take`); 0 fiyat en ucuz sayılıyordu; silinen malzemecinin fiyatı geçerli kalıyordu (`supplierGone`); hizmetin grubu değişmiyordu; iptal edilen iş sadakat cirosundaydı; hizmeti silinmiş indirim düzenlenemiyordu. Sınır: ebat kaydı olmayan tabakada kesim sonrası fiyat kalan alana bölünür.
 
 ### T31 (27.12.2026): makine bağlantısı (Corel, runner, kesim raporu)
 141. **"Klasörleri yeniden iste" bir süre sonra hiç çalışmaz oluyordu**: en eski 200 istek alınıp açılmışları sonra eleniyordu; 200 istek dolunca yenisi hiç görünmüyordu. Süzme sorguda (`FOLDERS_PENDING`).
@@ -160,6 +151,13 @@ Bakıldı, sağlam: anahtar koruması, müşteri/malzeme araması, makineler, ke
 148. Hesabı silinen kişiye aynı e-postayla hesap açılamıyordu, sistem sahibi de açamıyordu (`releaseDeletedAccount`; eski kayıtlardaki adı kalır). Kayıt olma ekranları bilerek eskisi gibi.
 149. Aynı e-postayla harf farkıyla ikinci hesap açılabiliyordu; giriş harfe bakmadığından biri giremez olurdu. Küçük harf saklanır, harfe bakılmadan aranır.
 Sağlam (okuma): parola sıfırlama, iki adımlı giriş, prova onayı; canlı: şube açarken katalog kopyası başka dükkâna bağ bırakmıyor.
+
+### T33 (27.12.2026): katalog, onay akışı, açılış adımları
+150. **Stokta malı olan ürün türü silinebiliyordu**: o mal listede, teklifte, belgede "—" (adsız) kalıyordu, ardından malzeme türü de silinebiliyordu. Marka, renk, ebat gibi engellenir (`assertRemovable`); ayrıntılı kipte talep de açılmaz. Eskiden silinmişler → soru 12.
+151. **Ürün türü birleştirilince ya da silinince, stoğa eklenecek malzemesi olan açık teklif onaylanamıyordu** (404 "şablon bulunamadı"). Birleştirme artık `quote_items.template_id`, `new_material`, `quote_templates.items` ve `price_rules.exclusions` içindeki kimlikleri de taşır (`moveJsonRefs`); teklifte bekleyen tür silinmez.
+152. Gider türü, banka hesabı, makine, depo, araç: silinmiş kaydın adına/koduna çevirmek "zaten var" diyordu (`releaseDeletedKey`).
+153. İşletme bilgisi onayında, talepte olmayan alan değişince de çakışma çıkıyordu ve alan `businessPhone` diye yazıyordu.
+Sağlam: açılış adımları (iki kez açıldı, 77.581 satırda fark yok); onay akışının geri çekme, ikinci talep, silinmiş marka yolları. Marka/tür adını var olan ada çevirmek bilerek açık: birleştirmenin yolu bu (kılavuz düzeltildi). Araçların ekranı yok.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -196,6 +194,7 @@ Sağlam (okuma): parola sıfırlama, iki adımlı giriş, prova onayı; canlı: 
 9. Geçmişte 93 yüzünden kaymış bakiyeler bir kez taranıp defterden düzeltilsin mi? (gerçek veri) Öneri: önce yalnız liste.
 10. 124'ten önce silinmiş carilerin bildirim metni, randevu adresi ve prova onayında kalan bilgileri bir kez temizlensin mi? (gerçek veri; geri alınamaz) Öneri: evet.
 11. 145 yüzünden merkez depoda fazladan görünen mallar bulunup düzeltilsin mi? (gerçek veri; bulunuşu: işletme malı depo toplamı > `quantity_in_stock`) Öneri: önce yalnız liste.
+12. 150'den önce türü silinmiş, adsız kalan stok kalemleri bulunup türleri geri açılsın mı? (gerçek veri; örnek veride yok) Öneri: önce yalnız liste.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -247,3 +246,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T30 · 27.12.2026 · fiyat çatıları, hizmetler, sadakat, hata 134-140 · sunucu 1.278, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, indirim formu telefon boyunda. Yeni fikir yazılmadı.
 - T31 · 27.12.2026 · makine bağlantısı, hata 141-144 · sunucu 1.281, ön yüz 253, runner 35 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, runner gerçek sunucuya karşı (Windows'ta denenmedi). Yeni fikir yazılmadı.
 - T32 · 27.12.2026 · açılış adımı, ekip hesapları, hata 145-149 · sunucu 1.289, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında yeniden başlatarak önce/sonra. Yeni fikir yazılmadı.
+- T33 · 27.12.2026 · katalog, onay akışı, açılış, hata 150-153 · sunucu 1.298 test, ön yüz 253, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.

@@ -172,8 +172,10 @@ seçili türün **ürün türleri**.
 - **Ürün türü** stokta tuttuğunuz malzemenin tarifidir: tür + (ayrıntılı kipte) marka, renk, kalınlık, ebat, alt
   tür ve **ölçü birimi** (m² / metre / adet / kg). Stok kalemleri ürün türünden açılır ve özelliklerini ondan
   alır. **＋ Ürün türü** formu seçili türle hazır açılır.
-- Aynı özellikte ikinci bir ürün türü açılamaz; farklı yazılmış kopyalar (ör. "Akpolimer" / "Akpolimer A.Ş.")
-  **Ayarlar › Katalog sağlığı** ile bulunup birleştirilir.
+- Aynı özellikte ikinci bir ürün türü açılamaz. Farklı yazılmış kopyaları (ör. "Akpolimer" / "Akpolimer A.Ş.")
+  birleştirmek için önce adlarını aynı yapın, sonra **Ayarlar › Katalog sağlığı** ile birleştirin.
+- Stok kalemi olan ya da açık bir teklifte stoğa eklenmeyi bekleyen ürün türü silinmez. Kullanmayacaksanız türü
+  düzenleyip **pasif** yapın ya da başka bir türle birleştirin.
 - Arama sonucunda ürün türü yoksa sistem aradığınız sözcüklerden **dolu bir "yeni ürün türü" formu** açar
   (tür, marka, renk, kalınlık, ebat çıkarılır); kaydedince kaldığınız yerden (stok girişi ya da teklif) devam
   edersiniz.

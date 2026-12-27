@@ -113,7 +113,8 @@ export class MaterialTemplatesController {
   @Delete(':id')
   async remove(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
     if (await this.approval.required()) {
-      const template = await this.templatesService.findOne(id);
+      // Kullanılan tür silinemez: talep hiç açılmaz (onayda da reddedilirdi).
+      const template = await this.templatesService.assertRemovable(id);
       res.status(202);
       return pendingResponse(
         await this.approval.submitTemplateDelete(template, await this.templatesService.plateCount(id)),

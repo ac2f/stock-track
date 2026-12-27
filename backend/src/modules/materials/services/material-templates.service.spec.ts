@@ -114,3 +114,31 @@ describe('MaterialTemplatesService – kopya engeli', () => {
     expect(a).not.toBe(c);
   });
 });
+
+describe('MaterialTemplatesService.remove', () => {
+  function build(plates: number, openQuotes: number) {
+    const softRemove = jest.fn();
+    const query = jest.fn(async (sql: string) => [{ n: sql.includes('material_plates') ? plates : openQuotes }]);
+    const repo = { findOne: jest.fn(async () => ({ id: 't1' })), softRemove, manager: { query } };
+    const service = new MaterialTemplatesService(repo as never, ...(Array(6).fill({}) as [never, never, never, never, never, never]));
+    return { service, softRemove };
+  }
+
+  it('stok kalemi olan tür silinmez (kalemler adsız kalırdı)', async () => {
+    const { service, softRemove } = build(3, 0);
+    await expect(service.remove('t1')).rejects.toThrow('bağlı 3 stok kalemi');
+    expect(softRemove).not.toHaveBeenCalled();
+  });
+
+  it('açık teklifte stoğa eklenmeyi bekleyen tür silinmez (teklif kabul edilemezdi)', async () => {
+    const { service, softRemove } = build(0, 2);
+    await expect(service.remove('t1')).rejects.toThrow('2 açık teklifte');
+    expect(softRemove).not.toHaveBeenCalled();
+  });
+
+  it('kullanılmayan tür silinir', async () => {
+    const { service, softRemove } = build(0, 0);
+    await service.remove('t1');
+    expect(softRemove).toHaveBeenCalledWith({ id: 't1' });
+  });
+});

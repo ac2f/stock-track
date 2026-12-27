@@ -1,4 +1,4 @@
-import { createOrRevive } from './create-or-revive';
+import { createOrRevive, releaseDeletedKey } from './create-or-revive';
 
 const col = (propertyName: string, o: object = {}) => ({ propertyName, isNullable: false, default: undefined, ...o });
 
@@ -26,5 +26,21 @@ describe('createOrRevive', () => {
     await createOrRevive(repo as never, { name: 'Kira' }, ['name'] as never);
     expect(repo.update).not.toHaveBeenCalled();
     expect(repo.save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('releaseDeletedKey', () => {
+  it('silinmiş kayıttaki ad serbest kalır', async () => {
+    const repo = repoWith({ id: 'abcdefgh-1', deletedAt: new Date() });
+    await releaseDeletedKey(repo as never, 'baska', { name: 'Kira' }, 'name' as never);
+    expect(repo.update).toHaveBeenCalledWith('abcdefgh-1', { name: 'Kira (silinmiş abcdefgh)' });
+  });
+
+  it('duran kayda ve verilmeyen anahtara dokunmaz', async () => {
+    const repo = repoWith({ id: 'duran', deletedAt: null });
+    await releaseDeletedKey(repo as never, 'baska', { name: 'Kira' }, 'name' as never);
+    await releaseDeletedKey(repo as never, 'baska', {}, 'name' as never);
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(repo.findOne).toHaveBeenCalledTimes(1);
   });
 });

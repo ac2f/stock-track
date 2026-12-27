@@ -167,6 +167,7 @@ export class CatalogDedupeService {
       await m.update(PriceRule, { brandId: id }, { brandId: g.keepId });
       await m.update(MaterialColor, { brandId: id }, { brandId: g.keepId });
     }
+    await this.moveJsonRefs(m, g, ['price_rules.exclusions']);
     await this.softDelete(m, MaterialBrand, g.mergeIds);
     return g.mergeIds.length;
   }
@@ -177,6 +178,7 @@ export class CatalogDedupeService {
       await m.update(MaterialPlate, { colorId: id }, { colorId: g.keepId });
       await m.update(PriceRule, { colorId: id }, { colorId: g.keepId });
     }
+    await this.moveJsonRefs(m, g, ['price_rules.exclusions']);
     await this.softDelete(m, MaterialColor, g.mergeIds);
     return g.mergeIds.length;
   }
@@ -187,6 +189,7 @@ export class CatalogDedupeService {
       await m.update(MaterialPlate, { sizeId: id }, { sizeId: g.keepId });
       await m.update(PriceRule, { sizeId: id }, { sizeId: g.keepId });
     }
+    await this.moveJsonRefs(m, g, ['price_rules.exclusions']);
     await this.softDelete(m, MaterialSize, g.mergeIds);
     return g.mergeIds.length;
   }
@@ -204,6 +207,7 @@ export class CatalogDedupeService {
       await m.update(MaterialPlate, { thicknessId: id }, { thicknessId: g.keepId });
       await m.update(PriceRule, { thicknessId: id }, { thicknessId: g.keepId });
     }
+    await this.moveJsonRefs(m, g, ['price_rules.exclusions']);
     await this.softDelete(m, MaterialThickness, g.mergeIds);
     return g.mergeIds.length;
   }
@@ -227,7 +231,10 @@ export class CatalogDedupeService {
     for (const id of g.mergeIds) {
       // Stok kalemleri korunan şablona bağlanır — plakalar SİLİNMEZ.
       await m.update(MaterialPlate, { templateId: id }, { templateId: g.keepId });
+      await m.query(`UPDATE quote_items SET template_id = $2 WHERE template_id = $1`, [id, g.keepId]);
     }
+    // Açık teklifte stoğa eklenmeyi bekleyen malzeme ve teklif şablonları türü JSON içinde tutar.
+    await this.moveJsonRefs(m, g, ['quote_items.new_material', 'quote_templates.items']);
     await this.softDelete(m, MaterialTemplate, g.mergeIds);
     return g.mergeIds.length;
   }
@@ -246,6 +253,19 @@ export class CatalogDedupeService {
     }
     await this.softDelete(m, MaterialCategoryEntity, g.mergeIds);
     return g.mergeIds.length;
+  }
+
+  /** JSON sütununda (tablo.sütun) duran kopya kimliklerini korunan kayda çevirir. */
+  private async moveJsonRefs(m: EntityManager, g: DuplicateGroup, columns: string[]): Promise<void> {
+    for (const target of columns) {
+      const [table, column] = target.split('.');
+      for (const id of g.mergeIds) {
+        await m.query(
+          `UPDATE ${table} SET ${column} = replace(${column}::text, $1, $2)::jsonb WHERE strpos(${column}::text, $1) > 0`,
+          [id, g.keepId],
+        );
+      }
+    }
   }
 
   /** Kopyaları soft-delete eder (kayıt tarihçede kalır, listelerde çıkmaz). */

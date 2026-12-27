@@ -25,3 +25,17 @@ export async function createOrRevive<T extends BaseEntity>(repo: Repository<T>, 
   await repo.update(old.id, { ...blank, ...definedFields(given), deletedAt: null } as unknown as QueryDeepPartialEntity<T>);
   return repo.findOneOrFail({ where: { id: old.id } as FindOptionsWhere<T> });
 }
+
+/**
+ * Düzenlemede yeni anahtar (ad, kod, IBAN …) SİLİNMİŞ bir kayıtta duruyorsa onu serbest bırakır: silinen kaydın
+ * anahtarına "(silinmiş …)" eklenir. Yoksa kullanıcı, listede göremediği kayıt için "zaten var" hatası alıyordu.
+ * Duran bir kayıtla çakışma eskisi gibi 409'dur.
+ */
+export async function releaseDeletedKey<T extends BaseEntity>(repo: Repository<T>, id: string, next: object, key: keyof T & string): Promise<void> {
+  const value = (next as Partial<T>)[key];
+  if (value == null) return;
+  const where = { [key]: value } as FindOptionsWhere<T>;
+  const old = await repo.findOne({ where, withDeleted: true, loadEagerRelations: false });
+  if (!old?.deletedAt || old.id === id) return;
+  await repo.update(old.id, { [key]: `${String(value)} (silinmiş ${old.id.slice(0, 8)})` } as unknown as QueryDeepPartialEntity<T>);
+}

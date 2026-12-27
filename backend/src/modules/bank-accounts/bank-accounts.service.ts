@@ -1,4 +1,4 @@
-import { createOrRevive } from '../../common/utils/create-or-revive';
+import { createOrRevive, releaseDeletedKey } from '../../common/utils/create-or-revive';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -31,6 +31,7 @@ export class BankAccountsService {
 
   async update(id: string, dto: UpdateBankAccountDto): Promise<BankAccount> {
     const account = await this.findOne(id);
+    await releaseDeletedKey(this.bankAccountsRepo, id, dto, 'iban');
     Object.assign(account, dto);
     return this.bankAccountsRepo.save(account);
   }

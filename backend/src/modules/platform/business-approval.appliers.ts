@@ -3,7 +3,7 @@ import { assertValidLogoPng } from '../../common/logo.util';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ChangeRequestAppliers } from '../change-requests/change-request-appliers';
 import { ChangeRequest } from '../change-requests/change-request.entity';
-import { FieldMap, sameValue } from '../change-requests/change-request.types';
+import { BUSINESS_FIELD_LABELS, FieldMap, sameValue } from '../change-requests/change-request.types';
 import { currentDocumentValues } from '../settings/business-approval.service';
 import { SettingsService } from '../settings/settings.service';
 import { BusinessProfileService } from './business-profile.service';
@@ -26,16 +26,17 @@ export class BusinessApprovalAppliers implements OnModuleInit {
       conflicts: (cr) =>
         ShopContext.forShop(cr.shopId, async () => {
           const out: string[] = [];
-          const prof = (cr.snapshot.profile ?? {}) as FieldMap;
-          if (Object.keys(prof).length) {
-            const now = await this.profile.currentProfile(cr.shopId, Object.keys(prof));
-            for (const k of Object.keys(prof)) if (!sameValue(prof[k], now[k])) out.push(`"${k}" alanı değişmiş`);
-          }
-          const doc = (cr.snapshot.document ?? {}) as FieldMap;
-          if (Object.keys(doc).length) {
-            const now = currentDocumentValues(await this.settings.getBusiness()) as Record<string, unknown>;
-            for (const k of Object.keys(doc)) if (!sameValue(doc[k], now[k])) out.push(`"${k}" alanı değişmiş`);
-          }
+          // Yalnız talebin değiştirdiği alanlar: anlık görüntüde duran öteki alanın değişmesi çakışma değildir.
+          const compare = (section: 'profile' | 'document', keys: string[], now: Record<string, unknown>) => {
+            const was = (cr.snapshot[section] ?? {}) as FieldMap;
+            for (const k of keys) {
+              if (!sameValue(was[k], now[k])) out.push(`"${BUSINESS_FIELD_LABELS[`${section}.${k}`] ?? k}" alanı değişmiş`);
+            }
+          };
+          const prof = Object.keys((cr.proposed.profile ?? {}) as FieldMap);
+          if (prof.length) compare('profile', prof, await this.profile.currentProfile(cr.shopId, prof));
+          const doc = Object.keys((cr.proposed.document ?? {}) as FieldMap);
+          if (doc.length) compare('document', doc, currentDocumentValues(await this.settings.getBusiness()));
           return out;
         }),
       apply: (cr) =>

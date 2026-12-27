@@ -27,6 +27,7 @@ describe('CatalogDedupeService', () => {
   function buildService(rows: Rows) {
     const updates: { entity: string; where: unknown; set: unknown }[] = [];
     const deletes: { entity: string; ids: string[] }[] = [];
+    const queries: { table: string; params: unknown[] }[] = [];
 
     const manager = {
       find: jest.fn(async (entity: { name: string }) => {
@@ -46,6 +47,9 @@ describe('CatalogDedupeService', () => {
       softDelete: jest.fn(async (entity: { name: string }, ids: string[]) => {
         deletes.push({ entity: entity.name, ids });
       }),
+      query: jest.fn(async (sql: string, params: unknown[]) => {
+        queries.push({ table: sql.split(' ')[1], params });
+      }),
     };
 
     const dataSource = {
@@ -57,6 +61,7 @@ describe('CatalogDedupeService', () => {
       service: new CatalogDedupeService(dataSource as never),
       updates,
       deletes,
+      queries,
     };
   }
 
@@ -191,6 +196,24 @@ describe('CatalogDedupeService', () => {
     });
     const report = await service.preview();
     expect(report.colors).toEqual([{ label: 'Beyaz 1001', keepId: 'c1', mergeIds: ['c3'] }]);
+  });
+
+  it('birleşen ürün türüne bakan teklif kalemi, bekleyen malzeme ve teklif şablonu korunan türe geçer', async () => {
+    const { service, queries } = buildService({});
+    await service.mergeTemplates('kalan', ['kopya']);
+    expect(queries.map((q) => q.table)).toEqual(['quote_items', 'quote_items', 'quote_templates']);
+    for (const q of queries) expect(q.params).toEqual(['kopya', 'kalan']);
+  });
+
+  it('birleşen markayı hariç tutan fiyat çatısı korunan markayı hariç tutar', async () => {
+    const { service, queries } = buildService({
+      brands: [
+        { id: 'b1', categoryId: 'p', name: 'Akpolimer', createdAt: at(1) },
+        { id: 'b2', categoryId: 'p', name: 'akpolimer', createdAt: at(2) },
+      ],
+    });
+    await service.apply();
+    expect(queries).toEqual([{ table: 'price_rules', params: ['b2', 'b1'] }]);
   });
 
   it('kopya yoksa hiçbir şey yapmaz', async () => {

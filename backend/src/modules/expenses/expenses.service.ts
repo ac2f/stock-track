@@ -1,4 +1,4 @@
-import { createOrRevive } from '../../common/utils/create-or-revive';
+import { createOrRevive, releaseDeletedKey } from '../../common/utils/create-or-revive';
 import { definedFields } from '../../common/utils/defined-fields.util';
 import {
   BadRequestException,
@@ -59,6 +59,7 @@ export class ExpensesService {
   ): Promise<ExpenseCategory> {
     const cat = await this.categoriesRepo.findOne({ where: { id } });
     if (!cat) throw new NotFoundException('Gider türü bulunamadı.');
+    await releaseDeletedKey(this.categoriesRepo, id, dto, 'name');
     Object.assign(cat, dto);
     return this.categoriesRepo.save(cat);
   }

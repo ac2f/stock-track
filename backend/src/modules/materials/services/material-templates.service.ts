@@ -243,8 +243,34 @@ export class MaterialTemplatesService {
       .then((r: { n: number }[]) => Number(r[0]?.n ?? 0));
   }
 
-  async remove(id: string): Promise<void> {
+  /**
+   * Silinebilir mi? Türü silinen stok kalemi her yerde adsız ("—") kalırdı; açık teklifte stoğa eklenmeyi bekleyen
+   * malzeme de kabulde "şablon bulunamadı" ile takılırdı. Onaya göndermeden önce de denetlenir.
+   */
+  async assertRemovable(id: string): Promise<MaterialTemplate> {
     const template = await this.findOne(id);
+    const plates = await this.plateCount(id);
+    if (plates > 0) {
+      throw new ConflictException(
+        `Bu ürün türüne bağlı ${plates} stok kalemi var; silinemez. Kullanmayacaksanız türü düzenleyip pasif yapın ya da başka bir türle birleştirin.`,
+      );
+    }
+    const [{ n }]: { n: number }[] = await this.templatesRepo.manager.query(
+      `SELECT count(DISTINCT qi.quote_id)::int AS n FROM quote_items qi JOIN quotes q ON q.id = qi.quote_id
+        WHERE qi.new_material->>'templateId' = $1 AND qi.plate_id IS NULL AND qi.deleted_at IS NULL
+          AND q.deleted_at IS NULL AND q.status IN ('draft', 'sent')`,
+      [id],
+    );
+    if (n > 0) {
+      throw new ConflictException(
+        `Bu ürün türü ${n} açık teklifte stoğa eklenecek malzeme olarak duruyor; önce teklifi sonuçlandırın ya da kalemi değiştirin.`,
+      );
+    }
+    return template;
+  }
+
+  async remove(id: string): Promise<void> {
+    const template = await this.assertRemovable(id);
     await this.templatesRepo.softRemove(template);
   }
 }
