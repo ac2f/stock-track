@@ -228,6 +228,12 @@ export class CustomerQuoteDecisionDto {
   @IsString()
   @MaxLength(1000)
   note?: string | null;
+
+  /** Müşterinin baktığı hâlin izi (`revision`); teklif o sırada değiştiyse yanıt 409 alır. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  seen?: string;
 }
 
 export class CustomerRevisionDto {

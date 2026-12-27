@@ -20,6 +20,7 @@ import { isReplicaRole } from '../../sync/sync-role';
 import { Quote } from '../entities/quote.entity';
 import { QuoteTemplate } from '../entities/quote-template.entity';
 import { SaveQuoteTemplateDto } from '../dto/quote-share.dto';
+import { assertSeenRevision, quoteRevision } from '../quote-revision';
 import { QuotesService } from './quotes.service';
 import { lineMaterialName } from '../../materials/line-name';
 
@@ -86,15 +87,15 @@ export class QuoteShareService {
       .where('q.id = :id', { id })
       .getOne();
     const token = row?.shareToken || (await this.newToken());
-    let status = quote.status;
-    if (status === QuoteStatus.DRAFT) status = QuoteStatus.SENT;
     await this.quotesRepo.update(id, {
       shareToken: token,
       sharedById: userId,
       sharedAt: quote.sharedAt ?? ShopContext.now(),
-      status,
     });
-    return { token, quoteNo: quote.quoteNo, status };
+    // Yalnız taslak "gönderildi" olur; bu sırada kabul edilen/dönüştürülen teklifin durumu geri yazılmaz.
+    if (quote.status !== QuoteStatus.DRAFT) return { token, quoteNo: quote.quoteNo, status: quote.status };
+    await this.quotesRepo.update({ id, status: QuoteStatus.DRAFT }, { status: QuoteStatus.SENT });
+    return { token, quoteNo: quote.quoteNo, status: QuoteStatus.SENT };
   }
 
   /** Bağlantıyı iptal eder (eski bağlantı artık açılmaz). */
@@ -106,8 +107,16 @@ export class QuoteShareService {
   /** Müşteriyi telefonla/WhatsApp'la hatırlattığını kaydeder (rozet ve otomatik hatırlatma için). */
   async markReminded(id: string): Promise<Quote> {
     await this.quotes.findOne(id);
-    await this.quotesRepo.update(id, { remindedAt: ShopContext.now() });
+    await this.writeReminded(id, ShopContext.now());
     return this.quotes.findOne(id);
+  }
+
+  /**
+   * Hatırlatma anını yazar, `updated_at`'e dokunmaz: bağlantısız gönderilen teklifte gönderim anı odur. Dokunulursa
+   * sayaç her hatırlatmada baştan başlıyor, 3. gün uyarısı her 3 günde bir yineleniyor, 7. gün uyarısı hiç gelmiyordu.
+   */
+  private async writeReminded(id: string, at: Date): Promise<void> {
+    await this.quotesRepo.update(id, { remindedAt: at, updatedAt: () => 'updated_at' });
   }
 
   /** Yerel sunucuda üretilip müşteriye gönderilen bağlantı, işlem merkeze aktarılınca da aynı kalır. */
@@ -146,7 +155,7 @@ export class QuoteShareService {
     const full = await this.quotes.findOne(q.id);
     const business = await this.settings.getBusiness();
     const expired = validityPassed(full.validUntil);
-    return {
+    const view = {
       business: { name: business.name, phone: business.phone ?? null, address: business.address ?? null },
       quoteNo: full.quoteNo,
       status: full.status,
@@ -182,13 +191,14 @@ export class QuoteShareService {
       decidedAt: full.customerDecidedAt ?? null,
       canRespond: full.status === QuoteStatus.SENT && !expired,
     };
+    return { ...view, revision: quoteRevision(view) };
   }
 
   /**
    * Müşterinin bağlantıdan yanıtı. Onayda teklif kabul edilir ve bağlantıyı paylaşan kullanıcı adına
    * satış/kuyruğa dönüştürülür (dönüşüm olmazsa teklif kabul edilmiş kalır, işletmeye bildirilir).
    */
-  async decide(token: string, decision: PublicDecision, note?: string, name?: string) {
+  async decide(token: string, decision: PublicDecision, note?: string, name?: string, seen?: string) {
     const q = await this.resolve(token);
     const view = await this.publicView(token);
     if (q.status !== QuoteStatus.SENT) {
@@ -199,15 +209,16 @@ export class QuoteShareService {
     }
     const who = name?.trim() || view.customerName || 'Müşteri';
     const cleanNote = note?.trim() || null;
-    await this.quotesRepo.update(q.id, {
+    const record = {
       customerDecision: decision,
       customerDecisionNote: [cleanNote, name?.trim() ? `(${name.trim()})` : null].filter(Boolean).join(' ') || null,
       customerDecidedAt: ShopContext.now(),
-    });
+    };
+    const answer = { record, guard: async () => assertSeenRevision(seen, (await this.publicView(token)).revision) };
 
     let converted = false;
     if (decision === 'accepted') {
-      await this.quotes.setStatus(q.id, QuoteStatus.ACCEPTED);
+      await this.quotes.setStatus(q.id, QuoteStatus.ACCEPTED, undefined, answer);
       if (q.sharedById) {
         try {
           await this.quotes.convert(q.id, q.sharedById, {});
@@ -217,7 +228,9 @@ export class QuoteShareService {
         }
       }
     } else if (decision === 'rejected') {
-      await this.quotes.setStatus(q.id, QuoteStatus.REJECTED, { lostReason: 'other', lostNote: cleanNote ?? 'Müşteri bağlantıdan reddetti' });
+      await this.quotes.setStatus(q.id, QuoteStatus.REJECTED, { lostReason: 'other', lostNote: cleanNote ?? 'Müşteri bağlantıdan reddetti' }, answer);
+    } else {
+      await this.quotesRepo.update({ id: q.id, status: QuoteStatus.SENT }, record);
     }
 
     const label =
@@ -259,7 +272,7 @@ export class QuoteShareService {
     for (const r of rows) {
       const due = dueReminder(new Date(r.sent_at), r.reminded_at ? new Date(r.reminded_at) : null, now);
       if (!due) continue;
-      await this.quotesRepo.update(r.id, { remindedAt: new Date(now) });
+      await this.writeReminded(r.id, new Date(now));
       this.events.emit('customer-portal.activity', {
         shopId,
         subject: `Teklif ${due} gündür yanıtsız`,

@@ -265,6 +265,8 @@ export interface PublicQuote {
   decisionNote: string | null;
   decidedAt: string | null;
   canRespond: boolean;
+  /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
+  revision?: string;
 }
 
 async function publicFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -284,9 +286,9 @@ async function publicFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const fetchPublicQuote = (token: string) => publicFetch<PublicQuote>(`/public/quotes/${token}`);
 
-export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' | 'revision', note?: string, name?: string) =>
+export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' | 'revision', note?: string, name?: string, seen?: string) =>
   publicFetch<PublicQuote>(`/public/quotes/${token}/${decision}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ note: note || undefined, name: name || undefined }),
+    body: JSON.stringify({ note: note || undefined, name: name || undefined, seen }),
   });

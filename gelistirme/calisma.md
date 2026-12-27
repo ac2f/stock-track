@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (en eski bakılan parçalar: teklif, cari).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (en eski bakılan parça: cari).
 
 ## Commit bekleyenler
 Yok.
@@ -62,19 +62,11 @@ Sağlam: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma topla
 25-26. Panel, portal ve takvimde malzeme adı "İş"/"Kalem" görünüyordu (`line-name.loader.ts`); teklif son gününde "süresi dolmuş" sayılıyordu (`validityPassed`).
 Sağlam (canlı): oturumsuz 574 uç; müşteri hesabı işletme uçlarında 403; komşu işletme yöneticisi 4.765 deneme, veri dönmedi. İzinsiz çalışanın form listelerini görmesi bilerek açık → Sorular 2.
 
-### T8 (27.12.2026): güne göre sıralama
-29. Kuyrukta arama ya da süzgeç açıkken (ya da gruplu görünümde) sürüklenen işler, görünmeyen işlerin önüne atlıyordu: `reorderQueue` verilen işlere 0,1,2 yazıyordu. `placeInSlots`: yalnız kendi yerleri arasında yer değişir. Aynı anda sürükleme dükkân başına danışma kilidiyle (satır kilidi denendi, 36 kilitlenme verdi).
-30. Satış ve alım listesinde malzemenin türü yüklenmiyordu: ad türsüz, markasızda "—[—] —x300.00x300.00". İki listede `template.category` yüklenir (`line-name-lists.spec.ts`).
+### T8 (27.12.2026): güne göre sıralama (kısaltıldı)
+29-30. Süzgeç açıkken sürüklenen iş görünmeyenlerin önüne atlıyordu (`placeInSlots`); satış ve alım listesinde malzemenin türü eksikti.
 
-Güne göre sıralama yalnız ekranda (`sortNodesByDay`, `localStorage` `st_queue_sort`); `queue_order` değişmez, o sırada sürükleme kapalı.
-Sağlam bulunan (canlı, adında tür eksik mi): teklif, kuyruk, iş geçmişi, müşteri ekstresi ve hareketleri, stok.
-
-### T9 (27.12.2026): sabah özeti
-31. Son parçası kullanılıp stoktan kalkan tabakanın bekleyen işi özette "Hizmet" görünüyordu: malzeme `withDeleted` olmadan yükleniyordu.
-32. Uzun "Gereken plakalar" listesi 3.900 karakteri doldurunca azalan stok ve teklif bölümleri mesajdan düşüyordu. `ROW_STEPS`: sığana kadar her bölüm kısalır, bölüm düşmez.
-
-Geciken ve bugünkü işler `render` içinde, Türkiye gününe göre (`trDayIndex`), bölüm başına en çok 10 satır.
-Sağlam: "bugün kuyruğa düşen tekrarlayan iş" sayısı (işler 06:40, özet 08:00, ikisi de Türkiye saatiyle).
+### T9 (27.12.2026): sabah özeti (kısaltıldı)
+31-32. Tükenen tabakanın işi "Hizmet" görünüyordu; uzun plaka listesi öbür bölümleri mesajdan düşürüyordu (`ROW_STEPS`).
 
 ### T10 (27.12.2026): fire raporu
 33. Kalan parçası stoğa eklenmiş iş iptal edilince ya da silinince tabaka tam ebadıyla dönüyor, parça da stokta kalıyordu. Parça artık işe bağlı (`stock_movements` ilk giriş satırı, `ref_type='processing_job'`); `withdrawOffcuts` kullanılmamışsa geri alır. Eski parçalarda bağ yok: elle çıkarılmalı, fireden de düşmez.
@@ -178,6 +170,14 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 88. Güncellemede ilk kurulum parolası geçerliymiş gibi yazılıyordu. Windows'ta Docker kapalıyken "Docker hazır" deniyordu.
 Çalıştırılan: `bash scripts/test_kurulum.sh` (sahte docker; eski betikte 5/5 kaldı, yenide geçti), aynı durumlar Windows betiğinde PowerShell 7 ile, `test_ihub_veri.py`. Gerçek Docker ve gerçek Windows'ta denenmedi (burada Docker çalışmıyor). Uygulama kodu değişmedi.
 
+### T22 (27.12.2026): teklif, müşterinin yanıtı
+89. **Müşteri görmediği fiyatı onaylıyordu**: sayfa 1.000 gösterirken işletme 1.500 yapınca "Onaylıyorum" 1.500'lük satış açıyordu (bağlantı ve müşteri paneli). Müşteri gördüğü hâlin izini (`quote-revision.ts`) geri gönderir; değiştiyse 409 ve sayfa yenilenir. Eski sayfa iz göndermez, denetlenmez.
+90. Reddedilip yeniden gönderilen teklifte müşteri yalnız "reddettiniz" yazısını görüyor, yanıt veremiyordu. Yeniden açılınca eski yanıt silinir.
+91. Aynı anda onay ve rette satış açılıyor, teklifte "müşteri reddetti" kalıyordu. Yanıt artık teklif kilidi altında yazılır (`CustomerAnswer`).
+92. Bağlantısız gönderilen teklifte her hatırlatma sayacı sıfırlıyordu (`updated_at`): 3. gün uyarısı yineleniyor, 7. gün uyarısı gelmiyordu.
+Önlem: `share` okuduğu durumu geri yazmaz (dönüştürmeyle yarış; canlı 1 denemede görülmedi). Sağlam: "kaydet ve tamamla" tek teklif açar.
+Çalıştırılan: sunucu 1.231, ön yüz 247 test, tsc, eslint, derleme; 89-92 canlı (ayrı veritabanı); 89 bağlantı sayfasında tarayıcıda, telefon boyunda. Müşteri panelinin ekranı ve ucu canlı denenmedi (aynı denetimi kullanır).
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -245,3 +245,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T19 · 27.12.2026 · lisans ve paket sınırları, hata 76-79 · sunucu 1.216, ön yüz 247 test, tsc, eslint; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: stok değeri raporu.
 - T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.
 - T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
+- T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.

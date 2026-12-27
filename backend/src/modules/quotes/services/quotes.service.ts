@@ -85,6 +85,12 @@ function lineDateIso(
   return d ? new Date(d).toISOString() : undefined;
 }
 
+/** Müşterinin (bağlantı ya da panel) yanıtı: kilit altında çalışan denetim ve teklife yazılacak yanıt. */
+export interface CustomerAnswer {
+  guard: () => Promise<void>;
+  record?: Pick<Quote, 'customerDecision' | 'customerDecisionNote' | 'customerDecidedAt'>;
+}
+
 @Injectable()
 export class QuotesService {
   private readonly defaultCurrency: string;
@@ -450,16 +456,25 @@ export class QuotesService {
     id: string,
     status: QuoteStatus,
     lost?: { lostReason?: string; lostNote?: string },
+    answer?: CustomerAnswer,
   ): Promise<Quote> {
-    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost));
+    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost, answer));
   }
 
   private async setStatusLocked(
     id: string,
     status: QuoteStatus,
     lost?: { lostReason?: string; lostNote?: string },
+    answer?: CustomerAnswer,
   ): Promise<Quote> {
     const quote = await this.findOne(id);
+    if (answer) {
+      // Müşteri yanıtı: durum ve içerik kilit altında yeniden bakılır (aynı anda iki yanıt, bakarken değişen fiyat).
+      if (quote.status !== QuoteStatus.SENT) {
+        throw new ConflictException('Bu teklif artık yanıt beklemiyor (onaylanmış, reddedilmiş ya da işletme geri almış).');
+      }
+      await answer.guard();
+    }
     if (quote.status === QuoteStatus.CONVERTED) {
       throw new BadRequestException('Dönüştürülmüş teklif değiştirilemez.');
     }
@@ -471,6 +486,12 @@ export class QuotesService {
     // Kabul: tarifi duran malzeme şimdi stoğa girer (teklif kaydedilirken girmez).
     if (status === QuoteStatus.ACCEPTED) {
       await this.materializePending(quote);
+    }
+    if (answer?.record) {
+      Object.assign(quote, answer.record);
+    } else if (quote.status !== status && (status === QuoteStatus.SENT || status === QuoteStatus.DRAFT)) {
+      // İşletme teklifi yeniden açtı: müşterinin eski yanıtı silinir ki bağlantıdan yeniden yanıtlayabilsin.
+      Object.assign(quote, { customerDecision: null, customerDecisionNote: null, customerDecidedAt: null });
     }
     quote.status = status;
     if (status === QuoteStatus.ACCEPTED) quote.acceptedAt = ShopContext.now();

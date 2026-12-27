@@ -75,6 +75,8 @@ export interface PanelQuote extends PanelQuoteSummary {
   discountLabel: string | null;
   note: string | null;
   items: { name: string; description: string | null; quantity: number; unit: string | null; unitPrice: number; lineTotal: number }[];
+  /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
+  revision?: string;
   history: { action: 'accepted' | 'rejected' | 'revision'; note: string | null; at: string }[];
 }
 
@@ -145,8 +147,8 @@ export const customerPanel = {
   },
   quotes: async () => (await api.get<PanelQuoteSummary[]>(`${P}/quotes`)).data,
   quote: async (id: string) => (await api.get<PanelQuote>(`${P}/quotes/${id}`)).data,
-  decide: async (id: string, action: 'accept' | 'reject' | 'revision', note?: string) =>
-    (await api.post(`${P}/quotes/${id}/${action}`, { note: note || undefined })).data,
+  decide: async (id: string, action: 'accept' | 'reject' | 'revision', note?: string, seen?: string) =>
+    (await api.post(`${P}/quotes/${id}/${action}`, { note: note || undefined, ...(action !== 'revision' && { seen }) })).data,
   links: async () => (await api.get<PanelLink[]>(`${P}/links`)).data,
   redeem: async (code: string) => (await api.post(`${P}/links/redeem`, { code })).data,
   requestLink: async (shopId: string, note?: string) => (await api.post(`${P}/links`, { shopId, note: note || undefined })).data,

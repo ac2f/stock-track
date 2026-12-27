@@ -370,14 +370,18 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<'revision' | null>(null);
   const act = useMutation({
-    mutationFn: (a: 'accept' | 'reject' | 'revision') => customerPanel.decide(id, a, note.trim()),
+    mutationFn: (v: { a: 'accept' | 'reject' | 'revision'; seen?: string }) => customerPanel.decide(id, v.a, note.trim(), v.seen),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['cp'] });
       toast.success('Yanıtınız iletildi');
       setMode(null);
       setNote('');
     },
-    onError: (e) => toast.error('Yanıt gönderilemedi', apiErrorMessage(e)),
+    onError: (e) => {
+      // Teklif bu sırada değişmiş olabilir: güncel hâli gösterilsin.
+      void qc.invalidateQueries({ queryKey: ['cp', 'quote', id] });
+      toast.error('Yanıt gönderilemedi', apiErrorMessage(e));
+    },
   });
   if (!data) return <LoadingBlock rows={4} />;
   return (
@@ -395,7 +399,7 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <textarea className="input min-h-[72px]" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
               <div className="flex gap-2">
-                <button className="btn-primary flex-1" disabled={note.trim().length < 3 || act.isPending} onClick={() => act.mutate('revision')}>
+                <button className="btn-primary flex-1" disabled={note.trim().length < 3 || act.isPending} onClick={() => act.mutate({ a: 'revision' })}>
                   Revizyon iste
                 </button>
                 <button className="btn-secondary" onClick={() => setMode(null)}>
@@ -409,7 +413,7 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 className="btn-primary"
                 disabled={act.isPending}
                 onClick={async () => {
-                  if (await confirmDialog({ title: 'Teklifi onaylıyor musunuz?', message: `${formatMoney(data.total, data.currency)} tutarındaki teklif onaylanacak.`, confirmText: 'Onayla' })) act.mutate('accept');
+                  if (await confirmDialog({ title: 'Teklifi onaylıyor musunuz?', message: `${formatMoney(data.total, data.currency)} tutarındaki teklif onaylanacak.`, confirmText: 'Onayla' })) act.mutate({ a: 'accept', seen: data.revision });
                 }}
               >
                 ✓ Onayla
@@ -421,7 +425,7 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 className="btn-secondary"
                 disabled={act.isPending}
                 onClick={async () => {
-                  if (await confirmDialog({ title: 'Teklif reddedilsin mi?', message: 'İşletmeye bildirilir.', confirmText: 'Reddet' })) act.mutate('reject');
+                  if (await confirmDialog({ title: 'Teklif reddedilsin mi?', message: 'İşletmeye bildirilir.', confirmText: 'Reddet' })) act.mutate({ a: 'reject', seen: data.revision });
                 }}
               >
                 ✕ Reddet

@@ -19,6 +19,7 @@ import { ShopContext } from '../../../common/shop/shop-context';
 import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
 import { FieldCustomerService } from '../../field/services/field-customer.service';
+import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
 import { CreateQuoteRequestDto, RequestLinkDto } from '../dto/customer-account.dto';
@@ -369,7 +370,7 @@ export class CustomerPanelService {
         WHERE quote_id = $1 AND account_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20`,
       [id, acc.id],
     );
-    return {
+    const view = {
       ...this.quoteSummary(r),
       subtotal: Number(r.subtotal),
       discountAmount: Number(r.discount_amount ?? 0),
@@ -391,6 +392,7 @@ export class CustomerPanelService {
       })),
       history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),
     };
+    return { ...view, revision: quoteRevision(view) };
   }
 
   async decideQuote(
@@ -398,6 +400,7 @@ export class CustomerPanelService {
     id: string,
     action: CustomerQuoteActionKind,
     note: string | null | undefined,
+    seen?: string,
   ) {
     const quote = await this.getQuote(acc, id);
     if (quote.status !== QuoteStatus.SENT) {
@@ -409,8 +412,9 @@ export class CustomerPanelService {
     // Teklifin durumu işletmenin kendi akışıyla değişir (kilit, kabulde stoğa giriş ...): istek bu işletmenin
     // bağlamına girer. Müşteri yalnız SENT → ACCEPTED/REJECTED yapabilir; revizyon durumu değiştirmez.
     ShopContext.enter(quote.shop.id);
-    if (action === 'accepted') await this.quotes.setStatus(id, QuoteStatus.ACCEPTED);
-    if (action === 'rejected') await this.quotes.setStatus(id, QuoteStatus.REJECTED);
+    const answer = { guard: async () => assertSeenRevision(seen, (await this.getQuote(acc, id)).revision) };
+    if (action === 'accepted') await this.quotes.setStatus(id, QuoteStatus.ACCEPTED, undefined, answer);
+    if (action === 'rejected') await this.quotes.setStatus(id, QuoteStatus.REJECTED, undefined, answer);
     await this.dataSource.getRepository(CustomerQuoteAction).save(
       this.dataSource.getRepository(CustomerQuoteAction).create({
         quoteId: id,

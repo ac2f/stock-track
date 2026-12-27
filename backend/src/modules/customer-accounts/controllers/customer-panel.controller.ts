@@ -180,7 +180,7 @@ export class CustomerPanelController {
   @Post('quotes/:id/accept')
   @HttpCode(200)
   async accept(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CustomerQuoteDecisionDto) {
-    return this.panel.decideQuote(await this.accounts.requireActive(u.id), id, 'accepted', dto.note);
+    return this.panel.decideQuote(await this.accounts.requireActive(u.id), id, 'accepted', dto.note, dto.seen);
   }
 
   @SyncSkip()
@@ -188,7 +188,7 @@ export class CustomerPanelController {
   @Post('quotes/:id/reject')
   @HttpCode(200)
   async reject(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CustomerQuoteDecisionDto) {
-    return this.panel.decideQuote(await this.accounts.requireActive(u.id), id, 'rejected', dto.note);
+    return this.panel.decideQuote(await this.accounts.requireActive(u.id), id, 'rejected', dto.note, dto.seen);
   }
 
   @SyncSkip()

@@ -30,6 +30,6 @@ export class PublicQuoteController {
   decide(@Param('token') token: string, @Param('decision') decision: string, @Body() dto: PublicQuoteDecisionDto) {
     const d = decision === 'accept' ? 'accepted' : decision === 'reject' ? 'rejected' : decision === 'revision' ? 'revision' : null;
     if (!d) return this.share.publicView(token);
-    return this.share.decide(token, d, dto.note, dto.name);
+    return this.share.decide(token, d, dto.note, dto.name, dto.seen);
   }
 }

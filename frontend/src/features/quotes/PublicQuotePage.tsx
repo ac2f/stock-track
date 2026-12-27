@@ -25,11 +25,13 @@ export function PublicQuotePage() {
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
   const mut = useMutation({
-    mutationFn: (d: 'accept' | 'reject' | 'revision') => respondPublicQuote(token, d, note, name),
+    mutationFn: (d: 'accept' | 'reject' | 'revision') => respondPublicQuote(token, d, note, name, q.data?.revision),
     onSuccess: (data) => {
       qc.setQueryData(['public-quote', token], data);
       setMode(null);
     },
+    // Teklif bu sırada değişmiş ya da yanıtlanmış olabilir: sayfa güncel hâlini göstersin.
+    onError: () => void qc.invalidateQueries({ queryKey: ['public-quote', token] }),
   });
 
   if (q.isLoading) {
