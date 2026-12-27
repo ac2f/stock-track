@@ -45,7 +45,7 @@ export function MovementsPanel({ plateId }: { plateId?: string }) {
         </label>
         <label className="text-xs">
           <span className="label">Bitiş</span>
-          <input className="input" type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value ? `${e.target.value}T23:59:59` : undefined })} />
+          <input className="input" type="date" value={filters.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
         </label>
         <div className="flex items-end">
           <button className="btn-secondary w-full" onClick={() => void downloadMovementsCsv(filters)}>CSV indir</button>

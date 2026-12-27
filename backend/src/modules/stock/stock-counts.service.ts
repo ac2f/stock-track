@@ -12,6 +12,7 @@ import { PlatesService } from '../materials/services/plates.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { AddCountLineDto, CreateStockCountDto, SaveCountLinesDto } from './dto/stock.dto';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
+import { stockUnitOf } from './stock-ledger.service';
 import { trDay } from '../../common/utils/tr-day.util';
 
 /** Bir sayım oturumundaki en çok satır (mobilde kullanılabilir kalsın; kapsam kategori/depo ile daraltılır). */
@@ -154,7 +155,7 @@ export class StockCountsService {
         plateId: l.plateId,
         plateName: l.plate?.name ?? null,
         sku: l.plate?.sku ?? null,
-        unit: l.plate?.unitOfMeasure ?? null,
+        unit: stockUnitOf(l.plate),
         sheet: l.plate?.measurementType === MeasurementType.AREA,
         warehouseId: l.warehouseId,
         expectedQty: Number(l.expectedQty),

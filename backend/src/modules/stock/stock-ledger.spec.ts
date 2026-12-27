@@ -3,6 +3,8 @@ import { StockLevel } from '../materials/entities/stock-level.entity';
 import { PlatesService } from '../materials/services/plates.service';
 import { StockMovement } from './entities/stock-movement.entity';
 
+import { stockUnitOf } from './stock-ledger.service';
+
 const SHOP = '11111111-1111-4111-8111-111111111111';
 
 /** Bellekte seviye + hareket tutan sahte transaction yöneticisi (adjustStock'un kullandığı yüzey). */
@@ -116,4 +118,10 @@ describe('stok hareket defteri', () => {
     );
     expect(movements[0]).toMatchObject({ userId: 'u9', refType: 'sale', refId: 'r1', note: 'n' });
   });
+});
+
+it('tabakanın miktarı adet, ötekiler kendi birimiyle yazılır', () => {
+  expect(stockUnitOf({ measurementType: 'area', unitOfMeasure: 'm2' })).toBe('adet');
+  expect(stockUnitOf({ measurementType: 'length', unitOfMeasure: 'm' })).toBe('m');
+  expect(stockUnitOf(null, 'kg')).toBe('kg');
 });

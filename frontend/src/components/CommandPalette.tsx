@@ -7,6 +7,8 @@ import { fetchPlates } from '../api/materials.api';
 import { fetchQuotes } from '../api/quotes.api';
 import { applyTheme, resolveInitialTheme } from '../lib/theme';
 import { applyFontScale, getFontScale } from '../lib/fontScale';
+import { formatNumber } from '../lib/format';
+import { displayPlateName, stockQtyUnit } from '../lib/plateLabel';
 import type { NavItem } from '../layouts/nav';
 import { visibleSections } from '../features/settings/sections';
 import type { ShopFeatureKey, ShopModule } from '../types';
@@ -84,22 +86,36 @@ function matches(cmd: Command, tokens: string[]): boolean {
   return tokens.every((t) => hay.includes(t));
 }
 
-// Müşteri/teklif kimlikleri dükkâna özeldir: liste dükkân başına tutulur.
-const recentKey = (shopId: string | undefined) => `${RECENT_KEY}:${shopId ?? '-'}`;
+// Liste dükkân ve KULLANICI başına tutulur: ortak bilgisayarda öteki çalışan, izni olmayan müşteri adlarını görmesin.
+const recentKey = (scope: string) => `${RECENT_KEY}:${scope}`;
 
-function readRecent(shopId: string | undefined): RecentEntry[] {
+/** Kullanıcı ayrımı olmayan eski liste silinir. */
+function dropSharedRecent(shopId: string | undefined) {
   try {
-    const raw = JSON.parse(localStorage.getItem(recentKey(shopId)) ?? '[]') as unknown[];
+    localStorage.removeItem(`${RECENT_KEY}:${shopId ?? '-'}`);
+  } catch {
+    /* depolama kapalı */
+  }
+}
+
+/** Sunucu sonuçları yalnız yazılan metnin sonucuysa gösterilir: hemen Enter'a basınca önceki aramanın müşterisi açılmasın. */
+export function resultsMatch(typed: string, searched: string): boolean {
+  return searched.length >= 2 && typed.trim() === searched;
+}
+
+function readRecent(scope: string): RecentEntry[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(recentKey(scope)) ?? '[]') as unknown[];
     return raw.filter((x): x is RecentEntry => !!x && typeof (x as RecentEntry).id === 'string');
   } catch {
     return [];
   }
 }
 
-function pushRecent(shopId: string | undefined, entry: RecentEntry) {
+function pushRecent(scope: string, entry: RecentEntry) {
   try {
-    const next = [entry, ...readRecent(shopId).filter((x) => x.id !== entry.id)].slice(0, 6);
-    localStorage.setItem(recentKey(shopId), JSON.stringify(next));
+    const next = [entry, ...readRecent(scope).filter((x) => x.id !== entry.id)].slice(0, 6);
+    localStorage.setItem(recentKey(scope), JSON.stringify(next));
   } catch {
     /* depolama kapalı */
   }
@@ -125,10 +141,12 @@ export function CommandPalette({
   onShowHelp: () => void;
 }) {
   const navigate = useNavigate();
-  const { can, logout, shop, shops, isOwner, isShopAdmin, managesAnyShop, hasFeature } = useAuth();
+  const { user, can, logout, shop, shops, isOwner, isShopAdmin, managesAnyShop, hasFeature } = useAuth();
   const multiShop = shops.filter((s) => s.isActive).length > 1;
   const switchShop = useSwitchShop();
   const shopList = useShopList();
+  const recentScope = `${shop?.id ?? '-'}:${user?.id ?? '-'}`;
+  useEffect(() => dropSharedRecent(shop?.id), [shop?.id]);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -244,7 +262,7 @@ export function CommandPalette({
   const results = useMemo<Command[]>(() => {
     const out: Command[] = [];
     if (!tokens.length) {
-      const recent = readRecent(shop?.id)
+      const recent = readRecent(recentScope)
         .map((r): Command | undefined => {
           if (r.to) {
             return {
@@ -268,7 +286,7 @@ export function CommandPalette({
       return out;
     }
     out.push(...commands.filter((c) => matches(c, tokens)));
-    if (searching) {
+    if (resultsMatch(q, term)) {
       for (const c of customers?.items ?? []) {
         const bal = Number(c.currentBalance) || 0;
         out.push({
@@ -300,8 +318,8 @@ export function CommandPalette({
           id: `plate:${p.id}`,
           group: 'Stok',
           icon: '📦',
-          label: p.name,
-          hint: `${Number(p.quantityInStock)} adet${p.owners?.length ? ` · ${p.owners.join(', ')}` : ''}`,
+          label: displayPlateName(p),
+          hint: `${formatNumber(p.quantityInStock)} ${stockQtyUnit(p.measurementType)}${p.owners?.length ? ` · ${p.owners.join(', ')}` : ''}`,
           to: `/plates?q=${encodeURIComponent(p.sku || p.name)}`,
           run: () => go(`/plates?q=${encodeURIComponent(p.sku || p.name)}`),
         });
@@ -309,7 +327,7 @@ export function CommandPalette({
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [commands, q, searching, customers, plates, quotes]);
+  }, [commands, q, term, customers, plates, quotes, recentScope]);
 
   useEffect(() => setActive(0), [q, customers, plates, quotes]);
   useEffect(() => inputRef.current?.focus(), []);
@@ -321,7 +339,7 @@ export function CommandPalette({
     const cmd = results[i];
     if (!cmd) return;
     pushRecent(
-      shop?.id,
+      recentScope,
       cmd.to
         ? { id: cmd.id, icon: cmd.icon, label: cmd.label, to: cmd.to, altTo: cmd.alt?.to, altLabel: cmd.alt?.label }
         : { id: cmd.id },
@@ -346,7 +364,7 @@ export function CommandPalette({
     }
   };
 
-  const loading = searching && (loadingCustomers || loadingPlates || loadingQuotes);
+  const loading = q.trim().length >= 2 && (!resultsMatch(q, term) || loadingCustomers || loadingPlates || loadingQuotes);
   let lastGroup = '';
 
   return (
@@ -385,7 +403,7 @@ export function CommandPalette({
         <div ref={listRef} id="st-palette-list" role="listbox" className="flex-1 overflow-y-auto overscroll-contain p-2">
           {results.length === 0 && (
             <div className="px-3 py-10 text-center text-sm text-slate-500">
-              {searching && loading ? 'Aranıyor…' : `"${q}" için sonuç yok.`}
+              {loading ? 'Aranıyor…' : `"${q}" için sonuç yok.`}
               {!searching && q.trim().length === 1 && <div className="mt-1 text-xs">Müşteri ve plaka aramak için en az 2 harf yazın.</div>}
             </div>
           )}

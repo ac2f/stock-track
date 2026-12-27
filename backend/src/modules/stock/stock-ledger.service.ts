@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
+import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { toCsv } from '../../common/utils/csv.util';
 import { filterFrom, filterTo, trClockOf } from '../../common/utils/tr-day.util';
 import { QueryMovementsDto } from './dto/stock.dto';
@@ -31,6 +32,11 @@ export const SOURCE_LABELS: Record<string, string> = {
   stock_count: 'Sayım',
   import: 'İçe aktarma',
 };
+
+/** Stok miktarının birimi. Tabakada miktar tabaka sayısıdır: 6 m²'lik bir tabakanın girişi "1 m2" yazmasın. */
+export function stockUnitOf(plate?: { measurementType?: string; unitOfMeasure?: string | null } | null, unit = plate?.unitOfMeasure): string | null {
+  return plate?.measurementType === MeasurementType.AREA ? 'adet' : unit ?? null;
+}
 
 const CSV_MAX_ROWS = 50_000;
 
@@ -80,7 +86,7 @@ export class StockLedgerService {
       r.plate?.sku ?? '',
       MOVEMENT_LABELS[r.type] ?? r.type,
       Number(r.quantity),
-      r.unit ?? '',
+      stockUnitOf(r.plate, r.unit) ?? '',
       Number(r.balanceAfter),
       r.refType ? SOURCE_LABELS[r.refType] ?? r.refType : '',
       r.note ?? '',
@@ -101,7 +107,7 @@ export class StockLedgerService {
       typeLabel: MOVEMENT_LABELS[r.type] ?? r.type,
       quantity: Number(r.quantity),
       balanceAfter: Number(r.balanceAfter),
-      unit: r.unit ?? null,
+      unit: stockUnitOf(r.plate, r.unit),
       refType: r.refType ?? null,
       refId: r.refId ?? null,
       userId: r.userId ?? null,

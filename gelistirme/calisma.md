@@ -29,7 +29,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Cari, tahsilat, ekstre | Borç, tahsilat, borç kapatma, ekstre | `customers`, `payments` | iyi | yüksek | T1: taze değişiklik, rastgele, aynı anda → 7 hata |
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam; T34: silinen ve tükenen kayıtlar → 3 hata; T35: fiyat düzeltme, düzenleme → 2 hata |
-| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata; T38: azalan stok, sipariş metni → 2 hata; T39: uyarı seviyesi → 2 hata |
+| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata; T38: azalan stok, sipariş metni → 2 hata; T39: uyarı seviyesi → 2 hata; T40: hareketler, hızlı arama → 4 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata; T36: stok düşümü, arama, geçmiş düzenleme → 3 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; T20: stok değeri → 5 hata |
@@ -149,12 +149,14 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 159-161. Rulo işi stoktan metre yerine adet düşüyordu (`usedQuantity`; eski fark → soru 13); hizmet işleri aramada çıkmıyordu (`j.title`); gece girilen iş ve tahsilatın günü düzenlemede bir gün geri kayıyordu (`isoDay`, `changedDay`). Bakıldı: iptal edilip yeniden bitirilen iş eski bitiş gününü alıyor (yalnız API).
 ### T37 (27.12.2026): internet kesikken çalışma (kısaltıldı)
 162-164. Çevrimdışı açılan müşterinin geçici kimliği ekranda kalıyor, sonraki tahsilat reddediliyordu (`offline/tempIds.ts`); sıradaki işlem yapıldığı değil gönderildiği güne yazılıyordu (`stampMoment`); çevrimdışı müşteri aramada çıkmıyordu. Sağlam: tekrar gönderim, stok etiketi.
-### T38-T39 (27.12.2026): azalan stok, sipariş metni, uyarı seviyesi
-165. Öneri, tedarikçiyi ve fiyatı başka ebat/markanın alımından alıyor, silinen tedarikçiyi de öneriyordu (`LAST_PURCHASE_SQL`: fiyat yalnız aynı maldan).
-166. Sipariş metni kesilmiş kalanın ebadını istiyordu; tam ebat ve alt tür yazılır (`sheetWidthMm/HeightMm`). Ebadı tanımsız tabakada bugünkü ebat.
-167. **Düşürülen uyarı seviyesi işe yaramıyordu**: takımın seviyesi en yüksek olandır, kesilmiş ya da son 30 günde tükenmiş (ekranda düzeltilemeyen) tabakada eskisi kalıyordu. `spreadReorderLevel` takıma yazar (düzenleme ve içe aktarma; 40 eşzamanlı istek hatasız).
-168. Seviyesi olan her tek tabakada, stok bol olsa da "Az kaldı" yazıyordu (1 ≤ 5); tabaka rozeti seviyeye bakmaz.
-Okundu, hata yok: Eşitleme ekranı (yerel sunucuyla tarayıcıda açılmadı), artık eşleştirme.
+### T38-T39 (27.12.2026): azalan stok, sipariş metni, uyarı seviyesi (kısaltıldı)
+165-168. Öneri tedarikçiyi ve fiyatı başka ebattan alıyordu (`LAST_PURCHASE_SQL`); sipariş metni kesilmiş ebadı istiyordu; düşürülen uyarı seviyesi kesilmiş/tükenmiş tabakada eski kalıyordu (`spreadReorderLevel`); tek tabakada boşuna "Az kaldı" yazıyordu. Eşitleme ekranı okundu, yerel sunucuyla açılmadı.
+### T40 (27.12.2026): hızlı arama ve stok hareketleri
+169. **Hızlı aramada yanlış müşteri açılıyordu**: "ahmet"ten sonra "ayşe" yazıp hemen Enter önceki sonucu (Ahmet) açıyordu, Shift+Enter tahsilatı da. `resultsMatch`: sonuç yalnız yazılan metninse gösterilir.
+170. Hareket listesinde "Bitiş" seçilince kutu boşalıyor, süzgeç kalkıyordu (kutuya saatli değer yazılıyordu).
+171. "Son kullanılanlar" ortak bilgisayarda bütün kullanıcılara ortaktı: izni olmayan çalışan müşteri adlarını görebiliyordu. Kullanıcı başına ayrıldı, eski ortak liste silinir.
+172. Rulo hızlı aramada "50 adet" yazıyordu; tabaka hareket, CSV ve sayımda "1 m2" yazıyordu (`stockUnitOf`).
+Sağlam: stok etiketindeki QR bağlantısı.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -218,12 +220,8 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T1-T4 · 27.12.2026 · harita, cari, banka, stok, kuyruk, raporlar, yetki, müşteri paneli · hata 1-26; fikir 2 ve 3 onaylandı.
 - T5-T6 · 27.12.2026 · fikir 2 parça 1-2 (teslim günü), hata 27 (`UsageLimitNotice`).
 - T7-T10 · 27.12.2026 · gece saati (hata 28; yeni kodda "bugün" hep `trDay`, deneme: `node -r` ile saati kaydırılmış sunucu), fikir 2 parça 3-4 ve fikir 3 parça 1, hata 29-33.
-- T11 · 27.12.2026 · hata arama: yedek ve geri yükleme, hata 34-41 · sunucu ve ön yüz testleri, eslint, tsc; ayrı veritabanında canlı; tarayıcıda telefon ve masaüstü. Kullanıcıya soru 4: 20 MB yükleme sınırı (`frontend/nginx.conf`). Sıradaki: fikir 3 parça 2.
-- T12 · 27.12.2026 · fikir 3, parça 2 (bitti); fikir 4 deftere yazıldı · sunucu ve ön yüz testleri, eslint, tsc; canlı karşılaştırma; tarayıcıda telefon ve masaüstü.
-- T13 · 27.12.2026 · hata arama: merkez-yerel eşitleme, hata 42-49 · sunucu 1.173, ön yüz 247 test, eslint, tsc, derleme; ayrı veritabanlarında bir merkez, iki yerel sunucu. Yeni soru 5. Tarayıcıda bakılmadı (görünen değişiklik yalnız kalem sırası ve bağlantı adresi).
-- T14 · 27.12.2026 · KDV ve kur, hata 50 ve 51 · sunucu testleri, eslint, tsc; canlı 60 rastgele teklif; ön yüz değişmedi, testleri çalıştırılmadı.
-- T15 · 27.12.2026 · işletmeler arası işlem, hata 52-55 · sunucu testleri, eslint, tsc; canlı ayrı veritabanında; ön yüz değişmedi, testleri çalıştırılmadı. Fikir 5 (kullanıcının) deftere yazıldı. Sıradaki: vitrin ve yorumlar.
-- T16 · 27.12.2026 · vitrin ve yorumlar, hata 56-60 · sunucu 1185, ön yüz 247 test, tsc, eslint, derleme; yorum akışı canlı ayrı veritabanında, etiket tarayıcıda. Fikir 6 yazıldı. `quote_requests.account_id` boş olamaz: fikir 6 bu sütunu ve bir köken alanını ister; dönüştürme `shop-customer-requests.service.ts`. Sıradaki: borç hatırlatma ve Telegram botu.
+- T11-T12 · 27.12.2026 · yedek ve geri yükleme (hata 34-41), fikir 3 parça 2 (bitti), fikir 4 yazıldı.
+- T13-T16 · 27.12.2026 · eşitleme, KDV ve kur, işletmeler arası, vitrin; hata 42-60, soru 5, fikir 5 ve 6 yazıldı. Fikir 6 notu: `quote_requests.account_id` boş olamaz, köken alanı ister; dönüştürme `shop-customer-requests.service.ts`.
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
 - T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.
 - T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.
@@ -248,3 +246,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T37 · 27.12.2026 · internet kesikken çalışma, hata 162-164 · sunucu 1.305 (değişmedi), ön yüz 261 test, tsc, eslint, derleme; tarayıcıda bağlantı kesilerek önce/sonra. Fikir 10 yazıldı.
 - T38 · 27.12.2026 · azalan stok ve sipariş metni, hata 165-166 · sunucu 1.306, ön yüz 262 test, tsc, eslint, derleme; canlı önce/sonra, panel tarayıcıda. Yeni fikir yazılmadı.
 - T39 · 27.12.2026 · uyarı seviyesi, hata 167-168, soru 14 · sunucu 1.307, ön yüz 263 test, tsc, eslint, derleme; canlı önce/sonra (rozet yalnız testle). Yeni fikir yazılmadı.
+- T40 · 27.12.2026 · hızlı arama ve stok hareketleri, hata 169-172 · sunucu 1.308, ön yüz 264 test, tsc, eslint, derleme; tarayıcıda önce/sonra (sayım ekranı ve ikinci kullanıcı açılmadı). Yeni fikir yazılmadı.
