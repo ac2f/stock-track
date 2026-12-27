@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 import { normalizePhone } from '../../common/utils/phone.util';
 import { OPEN_REQUEST_STATUSES, QuoteRequest, type ShowcasePick } from '../customer-accounts/entities/quote-request.entity';
+import { formatMoney } from '../notifications/customer/customer-notice.util';
 import type { ShowcaseQuoteRequestDto } from './dto/showcase.dto';
 import { PublicShowcaseService, type PublicPriceType } from './public-showcase.service';
 
@@ -46,6 +48,7 @@ export class ShowcaseRequestService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly showcase: PublicShowcaseService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async create(slug: string, dto: ShowcaseQuoteRequestDto): Promise<{ ok: true }> {
@@ -58,7 +61,7 @@ export class ShowcaseRequestService {
     const phone = (normalizePhone(dto.phone) ?? '').slice(-10);
     const samePhone = `right(regexp_replace(contact_phone, '\\D', '', 'g'), 10) = $1`;
 
-    await ShopContext.forShop(shopId, () =>
+    const saved = await ShopContext.forShop(shopId, () =>
       this.ds.transaction(async (m) => {
         // Sayım ve kayıt numara kilidiyle: aynı anda gönderilenler sınırı aşamaz.
         await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`vitrin-istek:${phone}`]);
@@ -75,7 +78,7 @@ export class ShowcaseRequestService {
         if (n.phone_day >= MAX_PER_PHONE_DAY || n.shop_day >= MAX_PER_SHOP_DAY) {
           throw new HttpException('Bugün için istek sınırına ulaşıldı. Yarın tekrar deneyin ya da işletmeyi arayın.', HttpStatus.TOO_MANY_REQUESTS);
         }
-        await m.save(
+        return m.save(
           m.create(QuoteRequest, {
             accountId: null,
             source: 'showcase',
@@ -96,6 +99,14 @@ export class ShowcaseRequestService {
         );
       }),
     );
+    // Kayıt bittikten sonra. Kişinin adı, numarası ve notu yazılmaz: Telegram'da ve bildirim geçmişinde kalmasın.
+    const estimate = pick.estimate != null ? ` (tahmini ${formatMoney(pick.estimate, pick.currency ?? undefined)})` : '';
+    this.events.emit('customer-portal.activity', {
+      shopId,
+      subject: 'Vitrinden teklif isteği',
+      body: `${type.name}, ${tr(pick.quantity)} ${UNIT[pick.unit] ?? ''}`.trim() + `${estimate}. Gelen talepler ekranından açın.`,
+      relatedId: saved.id,
+    });
     return { ok: true };
   }
 }

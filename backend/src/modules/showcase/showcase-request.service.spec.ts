@@ -25,11 +25,12 @@ describe('vitrinden teklif isteği', () => {
       query: jest.fn(async (sql: string) =>
         /COUNT/.test(sql) ? [{ open: o.samePhone ?? 0, phone_day: o.phoneDay ?? 0, shop_day: o.shopDay ?? 0 }] : []),
       create: (_e: unknown, d: Record<string, unknown>) => d,
-      save: jest.fn(async (d: Record<string, unknown>) => (saved.push({ ...d, ctx: ShopContext.requireShopId() }), d)),
+      save: jest.fn(async (d: Record<string, unknown>) => (saved.push({ ...d, ctx: ShopContext.requireShopId() }), { ...d, id: 'r1' })),
     };
     const pub = { requestTarget: jest.fn(async () => ({ shopId: SHOP, accepts: o.accepts ?? true })), priceList: jest.fn(async () => [harf]) };
     const ds = { transaction: (fn: (m: unknown) => unknown) => fn(manager) };
-    return { svc: new ShowcaseRequestService(ds as never, pub as never), saved, manager };
+    const emit = jest.fn();
+    return { svc: new ShowcaseRequestService(ds as never, pub as never, { emit } as never), saved, manager, emit };
   }
 
   it('istek işletmeye talep olarak düşer; tutarı sunucu hesaplar', async () => {
@@ -42,6 +43,24 @@ describe('vitrinden teklif isteği', () => {
       showcasePick: { typeId: TYPE, measure: 20, quantity: 12, unit: 'piece', estimate: 300, currency: 'TRY' },
     });
     expect(saved[0].description).toBe('Harf yüksekliği (cm): 20\nMiktar: 12 adet\nNot: Montaj olsun');
+  });
+
+  it('istek kaydedilince işletmeye haber gider; kişinin adı ve numarası yazılmaz', async () => {
+    const { svc, emit, saved } = build();
+    await svc.create('reklam', dto());
+    expect(emit).toHaveBeenCalledTimes(1);
+    const [name, e] = emit.mock.calls[0];
+    expect(name).toBe('customer-portal.activity');
+    expect(e).toMatchObject({ shopId: SHOP, subject: 'Vitrinden teklif isteği', relatedId: 'r1' });
+    expect(e.body).toMatch(/^Kutu harf, 12 adet \(tahmini .*300.*\)\. Gelen talepler ekranından açın\.$/);
+    expect(JSON.stringify(e)).not.toMatch(/Ayşe|0532|Montaj/);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('reddedilen istekte haber gitmez', async () => {
+    const { svc, emit } = build({ samePhone: 3 });
+    await svc.create('r', dto()).catch(() => undefined);
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('düğmeyi açmamış işletmeye istek gönderilemez', async () => {

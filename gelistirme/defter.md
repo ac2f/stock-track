@@ -12,7 +12,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Bitti |
 | 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Reddedildi |
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
-| 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Onaylandı |
+| 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Bitti |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Onaylandı |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
@@ -192,7 +192,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 - 27.12.2026: Yanıtlarınız işlendi. Köşelere dokunma ilk parçaya alındı (saydam ve her renk için), büyük parça için duvarda çekim eklendi, kenarı kendi bulma 3. parçaya kaydı. LiDAR'ın sınırları yazıldı.
 
 ## 6. Vitrinden doğrudan teklif isteği
-**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Bitti · 28.12.2026
 
 **Tek cümleyle:** Vitrininize bakan kişi üye olmadan teklif ister; istek "Gelen talepler"inize düşer, siz tek düğmeyle taslak teklife çevirirsiniz.
 
@@ -214,7 +214,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Parçalar:**
 - [x] 1: Vitrinde "Teklif iste" formu ve isteğin "Gelen talepler"e düşmesi
 - [x] 2: "Teklife çevir" deyince seçilen hizmetin, ölçünün ve adedin teklif satırına dolması
-- [ ] 3: İstek gelince uygulama içi bildirim, bağlıysa Telegram mesajı
+- [x] 3: İstek gelince uygulama içi bildirim, bağlıysa Telegram mesajı
 
 **Değişmeyecekler:** WhatsApp düğmesi, müşteri hesabından gelen talepler, fiyatlarınız. Kendiliğinden teklif gönderilmez.
 **Zor yanı:** Üye olmayan kişi sahte ya da alay için istek yollayabilir. Aynı yerden ve aynı numaradan gelen istek sayısı sınırlanır, ama yanlış yazılmış bir numarayı program anlayamaz. Kişinin adı ve telefonu saklanacağı için forma aydınlatma metni konur.

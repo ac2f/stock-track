@@ -77,14 +77,27 @@ export class ShopCustomerRequestsService {
   }
 
   /** Menü rozeti: yeni (görülmemiş) talepler, bekleyen bağ istekleri ve okunmamış teklif yanıtları. */
-  async summary(): Promise<{ newRequests: number; linkRequests: number; total: number }> {
+  async summary(): Promise<{
+    newRequests: number;
+    linkRequests: number;
+    total: number;
+    /** Vitrinden gelen, henüz açılmamış istekler (uygulama içi bildirim). */
+    showcase: { count: number; latest: { id: string; title: string; at: Date } | null };
+  }> {
     const shopId = ShopContext.requireShopId();
     const newRequests = await this.requests.count({ where: { status: 'new' } });
     const [{ n }] = await this.dataSource.query(
       `SELECT COUNT(*)::int AS n FROM customer_account_links WHERE shop_id = $1 AND status = 'requested' AND deleted_at IS NULL`,
       [shopId],
     );
-    return { newRequests, linkRequests: n, total: newRequests + n };
+    const [rows, count] = await this.requests.findAndCount({
+      select: { id: true, title: true, createdAt: true },
+      where: { status: 'new', source: 'showcase' },
+      order: { createdAt: 'DESC' },
+      take: 1,
+    });
+    const latest = rows[0] ? { id: rows[0].id, title: rows[0].title, at: rows[0].createdAt } : null;
+    return { newRequests, linkRequests: n, total: newRequests + n, showcase: { count, latest } };
   }
 
   /** Talep ayrıntısı; ilk açılışta "görüldü" işaretlenir (müşteri panelinde görünür). */

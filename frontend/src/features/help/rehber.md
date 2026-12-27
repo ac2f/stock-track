@@ -1030,6 +1030,9 @@ il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresin
   **Teklif taslağına çevir** deyince müşteri, hizmet, ölçü ve miktar dolu gelir; fiyat hizmetin bugünkü kademesinden
   yazılır (ölçü yazılmadıysa boş kalır). Fiyatı kontrol edip siz gönderirsiniz, kendiliğinden teklif gitmez.
   Reddederseniz kişiye haber verilmez.
+- İstek gelince ekranda **Vitrinden teklif isteği** bildirimi çıkar (en geç bir dakika içinde; program kapalıysa açtığınızda),
+  **Aç** deyince talepler açılır. Telegram bağlıysa satış konusuna da kısa bir mesaj düşer; mesajda hizmet, miktar ve
+  tahmini tutar yazar, kişinin adı ve numarası yazmaz.
 - Aynı numaradan en çok 3 isteğiniz yanıt bekleyebilir; aynı bağlantıdan art arda gönderilen istekler durdurulur.
   Numaranın gerçekten o kişinin olduğunu program denetleyemez; arayarak doğrulayın.
 

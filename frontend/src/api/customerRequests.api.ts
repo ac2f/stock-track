@@ -1,3 +1,4 @@
+import type { ShowcaseSummary } from '../lib/showcaseNotice';
 import { api } from './client';
 import type { Paginated } from '../types';
 
@@ -51,7 +52,7 @@ const P = '/customer-requests';
 
 export const customerRequests = {
   list: async (status: string, page = 1) => (await api.get<Paginated<IncomingRequest>>(P, { params: { status, page, limit: 20 } })).data,
-  summary: async () => (await api.get<{ newRequests: number; linkRequests: number; total: number }>(`${P}/summary`)).data,
+  summary: async () => (await api.get<{ newRequests: number; linkRequests: number; total: number; showcase?: ShowcaseSummary }>(`${P}/summary`)).data,
   activity: async () => (await api.get<QuoteActivity[]>(`${P}/activity`)).data,
   get: async (id: string) => (await api.get<IncomingRequest>(`${P}/${id}`)).data,
   decline: async (id: string, reason?: string) => (await api.post(`${P}/${id}/decline`, { reason: reason || undefined })).data,

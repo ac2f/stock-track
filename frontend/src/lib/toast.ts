@@ -12,7 +12,7 @@ export interface ToastItem {
   /** Kısa açıklama satırı (isteğe bağlı). */
   detail?: string;
   /** Bildirimdeki düğme (ör. "Geri al"). */
-  action?: { label: string; run: () => void };
+  action?: { label: string; run: () => void; icon?: string };
   /** Geri sayım çubuğu için süre (ms); verilirse bildirim bu sürede kapanır. */
   duration?: number;
 }
@@ -102,6 +102,20 @@ export function undoToast(
     },
   ];
   emit();
+  return id;
+}
+
+/** Bir ekranı açan düğmeli haber: süresi dolunca ya da düğmesine basılınca kapanır. */
+export function linkToast(message: string, label: string, open: () => void, ms = 15_000): number {
+  const id = ++seq;
+  const close = () => dismissToast(id);
+  const run = () => {
+    close();
+    open();
+  };
+  items = [...items.slice(-3), { id, tone: 'info', message, duration: ms, action: { label, run, icon: '' } }];
+  emit();
+  setTimeout(close, ms);
   return id;
 }
 

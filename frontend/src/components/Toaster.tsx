@@ -52,7 +52,8 @@ export function Toaster() {
               className="btn btn-sm shrink-0 bg-sky-600 px-3 font-semibold text-white hover:bg-sky-700"
               onClick={t.action.run}
             >
-              ↶ {t.action.label}
+              {t.action.icon ?? '↶ '}
+              {t.action.label}
             </button>
           )}
           <button

@@ -1,9 +1,11 @@
 import { QuickAdd } from '../components/motion/QuickAdd';
 import { BurgerIcon } from '../components/motion/SlideIn';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { customerRequests } from '../api/customerRequests.api';
-import { useQuery } from '@tanstack/react-query';
+import { readSaidAt, showcaseNotice, writeSaidAt } from '../lib/showcaseNotice';
+import { linkToast } from '../lib/toast';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { APP_DISCLAIMER } from '../lib/disclaimer';
 import { useDensity } from '../context/DensityContext';
@@ -74,6 +76,19 @@ function useIncomingCount(enabled: boolean, shopId?: string): number {
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
+  // Vitrinden istek gelince bir kez haber verilir (işletme başına, bu tarayıcıda).
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const showcase = data?.showcase;
+  useEffect(() => {
+    if (!shopId || !showcase?.latest) return;
+    const text = showcaseNotice(showcase, readSaidAt(shopId));
+    if (!text) return;
+    writeSaidAt(shopId, showcase.latest.at);
+    // Açık duran talep listesi de tazelensin.
+    void qc.invalidateQueries({ queryKey: ['customer-requests', 'list'] });
+    linkToast(text, 'Aç', () => navigate('/customer-requests'));
+  }, [shopId, showcase, navigate, qc]);
   return data?.total ?? 0;
 }
 
