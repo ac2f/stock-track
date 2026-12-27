@@ -167,9 +167,23 @@ export class MaterialTemplatesService {
 
   async update(
     id: string,
-    dto: UpdateMaterialTemplateDto,
+    input: UpdateMaterialTemplateDto,
   ): Promise<MaterialTemplate> {
     const template = await this.findOne(id);
+    // Marka, renk, ebat ve kalınlık malzeme türünün kataloğundandır: tür değişince yenisi verilmeyen silinir,
+    // yoksa Dekota'ya çevrilen kayıtta Pleksi'nin markası kalırdı.
+    const moved = !!input.categoryId && input.categoryId !== template.categoryId;
+    const dto = (
+      moved
+        ? {
+            ...input,
+            defaultBrandId: input.defaultBrandId ?? null,
+            defaultColorId: input.defaultColorId ?? null,
+            defaultSizeId: input.defaultSizeId ?? null,
+            defaultThicknessId: input.defaultThicknessId ?? null,
+          }
+        : input
+    ) as UpdateMaterialTemplateDto;
     const categoryId = dto.categoryId ?? template.categoryId;
     if (dto.categoryId) {
       await this.categoriesService.findOne(dto.categoryId);

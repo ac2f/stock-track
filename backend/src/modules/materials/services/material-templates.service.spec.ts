@@ -69,6 +69,21 @@ describe('MaterialTemplatesService – kopya engeli', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 
+  it('malzeme türü değişince eski türün markası, rengi, ebadı ve kalınlığı kalmaz', async () => {
+    const { service, repo } = build();
+    await service.update('t1', { categoryId: 'dekota' });
+    expect(repo.update).toHaveBeenCalledWith('t1', {
+      categoryId: 'dekota',
+      defaultBrandId: null,
+      defaultColorId: null,
+      defaultSizeId: null,
+      defaultThicknessId: null,
+    });
+    // Tür aynı kalırsa verilmeyen alanlara dokunulmaz.
+    await service.update('t1', { categoryId: 'pleksi', description: 'x' });
+    expect(repo.update).toHaveBeenLastCalledWith('t1', { categoryId: 'pleksi', description: 'x' });
+  });
+
   it('alt türü farklıysa ayrı üründür', async () => {
     const { service, repo } = build();
     await service.create({

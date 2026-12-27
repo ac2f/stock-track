@@ -554,10 +554,11 @@ export function MaterialTemplatesPage({
                     categoryId: e.target.value,
                     measurementType: cat?.defaultMeasurementType ?? form.measurementType,
                     // Kategori değişti — önceki kategorinin kataloğu geçersiz.
-                    defaultBrandId: undefined,
-                    defaultColorId: undefined,
-                    defaultSizeId: undefined,
-                    defaultThicknessId: undefined,
+                    // (null: "temizle"; undefined gönderilmez ve eskisi kalırdı.)
+                    defaultBrandId: null,
+                    defaultColorId: null,
+                    defaultSizeId: null,
+                    defaultThicknessId: null,
                   });
                 }}
               >

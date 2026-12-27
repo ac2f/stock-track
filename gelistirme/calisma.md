@@ -166,9 +166,9 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 194. **Onay beklerken borç başka yerden kapanınca ikinci tahsilat yazılıyordu.** `paymentSave` artık `requireDebt` ile kilit altında bakar (web gibi).
 195. Yöntem değiştirilince önceki çalışan/hesap taşınıp kayıt reddediliyordu. 196. Stok menüsü 12'den sonraki türleri gizliyordu. 197. Ekipte silinen personel telefonu geri geliyordu.
 Bot canlı denemesi: `createApplicationContext` + `installShopScope` + `handle()` (api taklit; süzgeç `main.ts`'te kurulur, elle eklenmezse dükkânlar karışık görünür). Sağlam: teklif düzenlemede müşteri/makine, tekrarlayan iş müşterisi.
-### T49-T50 (27.12.2026): tarih süzgeçleri, kısaltılan listeler
+### T49-T51 (27.12.2026): tarih süzgeçleri, kısaltılan listeler, temizlenen alanlar
 198. Raporda yalnız "Bitiş" seçilince başlangıç bu ayın başı sayılıyor, geçmiş bitişte her şey 0 çıkıyordu (`reportPeriod`). Satışın sunucu süzgeci de tek ucu yok sayıyordu.
-199-200. Perakende fiyat önerisi "son 40 kayıt"a bakıyordu; tek malzemenin 40 tabakası öteki fiyatları düşürüyordu, adı da `—[—] —x—x—` geliyordu (`distinctOn` + `find`). 201. Teklifteki satış ve işleme seçicisi ile işletmeler arası seçici ilk 100 kalemi gösterip söylemiyordu (`lib/pickLimit.ts`). Marka/renk çipleri hâlâ ilk 100'den kurulur, not bunu söyler. Sağlam: satın alma, stoktan işleme, son satışlar.
+199-200. Perakende fiyat önerisi "son 40 kayıt"a bakıyordu; tek malzemenin 40 tabakası öteki fiyatları düşürüyordu, adı da `—[—] —x—x—` geliyordu (`distinctOn` + `find`). 201. Teklifteki satış ve işleme seçicisi ile işletmeler arası seçici ilk 100 kalemi gösterip söylemiyordu (`lib/pickLimit.ts`). Marka/renk çipleri hâlâ ilk 100'den kurulur, not bunu söyler. Sağlam: satın alma, stoktan işleme, son satışlar. 202. Ürün türünün malzeme türü değişince eski türün marka, renk, ebat ve kalınlığı kayıtta kalıyordu (`material-templates.service` `update`; ekran `undefined` yolluyordu). Sağlam (yaz, temizle, yeniden oku): makine, fiyat çatısı, tedarikçi, hizmet, renk, proje, iş; okundu: teklif, işletme bilgisi.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -247,4 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T42-T43 · 27.12.2026 · sabah özeti, stok uyarısı, kuyruk ve iş föyü, hata 175-179 · bütün testler, tsc, eslint, derleme; canlı önce/sonra.
 - T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
 - T46-T48 · 27.12.2026 · yeni stok formu, tahsilat ve cari düzeltme, Telegram'da borç kapatma, hata 185-197 · bütün testler, tsc, eslint, derleme; tarayıcıda ve bot canlı kopyada.
-- T49-T50 · 27.12.2026 · tarih süzgeçleri, kısaltılan listeler, hata 198-201, fikir 11 yazıldı · sunucu 621 + 715, ön yüz 272 test, tsc, eslint, derleme; canlı önce/sonra, tarayıcıda.
+- T49-T51 · 27.12.2026 · tarih süzgeçleri, kısaltılan listeler, temizlenen alanlar, hata 198-202, fikir 11 yazıldı · sunucu 621 + 716, ön yüz 272 test, tsc, eslint, derleme; canlı önce/sonra, tarayıcıda.
