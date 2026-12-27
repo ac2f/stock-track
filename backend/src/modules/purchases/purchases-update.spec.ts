@@ -99,3 +99,19 @@ describe('PurchasesService.update', () => {
     await expect(build().run({ note: 'x' }, 'yok')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('PurchasesService okuma', () => {
+  it('geri alınmış kalem listede ve ayrıntıda görünmez, tükenmiş malzemenin kalemi görünür', async () => {
+    const order = () => ({
+      id: 'a1',
+      items: [
+        { id: 'k1', deletedAt: null, plate: { deletedAt: new Date() } },
+        { id: 'k2', deletedAt: new Date(), plate: { deletedAt: null } },
+      ],
+    });
+    const repo = { findOne: async () => order(), findAndCount: async () => [[order()], 1] };
+    const s = new PurchasesService(repo as never, {} as never, {} as never, {} as never, {} as never, { get: jest.fn() } as never, {} as never);
+    expect((await s.findOne('a1')).items.map((i) => i.id)).toEqual(['k1']);
+    expect((await s.findAll({ page: 1, limit: 20 } as never)).items[0].items.map((i) => i.id)).toEqual(['k1']);
+  });
+});

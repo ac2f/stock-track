@@ -327,7 +327,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Fiyat, tedarikçi, tarih ve belge bilgisini düzeltme (stok değişmez)
-- [ ] 2: Alımı geri alma
+- [x] 2: Alımı geri alma
 - [ ] 3: Adet düzeltme
 
 **Değişmeyecekler:** Yeni alım girme, stok ve satışlar. Geri alma mal kullanıldıysa satışa dokunmaz.

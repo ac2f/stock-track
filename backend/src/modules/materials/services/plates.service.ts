@@ -1003,11 +1003,18 @@ export class PlatesService {
   }
 
   /** Sayımda rafta bulunmayan tabaka stoktan kalkar: adedi 0 olup listede tam ebadıyla kalırsa yeniden satılabilirdi. */
-  async removeMissingSheet(manager: EntityManager, plateId: string, movement: MovementMeta): Promise<void> {
+  async removeMissingSheet(
+    manager: EntityManager,
+    plateId: string,
+    movement: MovementMeta,
+    /** Listeden elle silinmiş tabakanın stok seviyesi de kapansın (alımı geri alma). */
+    withDeleted = false,
+  ): Promise<void> {
     const plate = await manager.findOne(MaterialPlate, {
       where: { id: plateId },
       lock: { mode: "for_no_key_update" },
       loadEagerRelations: false,
+      withDeleted,
     });
     if (!plate) return;
     await this.clearLevels(manager, plateId, movement);

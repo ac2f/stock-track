@@ -31,7 +31,7 @@ import { needsSheetSize, plateRemainingLabel, stockQtyUnit } from '../../lib/pla
 import { mapLimit } from '../../lib/concurrency';
 import { GroupSection } from '../../components/GroupSection';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { EditPurchaseForm, PurchaseHistory } from './EditPurchase';
+import { EditPurchaseForm, PurchaseHistory, UndoPurchasePanel } from './EditPurchase';
 import { ReorderPanel } from './ReorderPanel';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -683,6 +683,7 @@ export function PurchasesPage() {
   // Kayıtlı alımı yalnız yönetici düzeltir (geçmiş kârı değiştirir).
   const canEdit = can('purchases', 'write') && (isOwner || isShopAdmin);
   const [editId, setEditId] = useState<string | null>(null);
+  const [undoId, setUndoId] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [supplierReq, setSupplierReq] = useState(0);
@@ -804,9 +805,20 @@ export function PurchasesPage() {
                   <button
                     className="btn-secondary btn-sm"
                     aria-expanded={editId === o.id}
-                    onClick={() => setEditId(editId === o.id ? null : o.id)}
+                    onClick={() => {
+                      setUndoId(null);
+                      setEditId(editId === o.id ? null : o.id);
+                    }}
                   >
                     {editId === o.id ? 'Kapat' : 'Düzelt'}
+                  </button>
+                  <button
+                    className="btn-secondary btn-sm"
+                    aria-expanded={undoId === o.id}
+                    disabled={editId === o.id}
+                    onClick={() => setUndoId(undoId === o.id ? null : o.id)}
+                  >
+                    Geri al
                   </button>
                   <button
                     className="btn-ghost btn-sm"
@@ -818,6 +830,7 @@ export function PurchasesPage() {
                 </div>
               )}
               {canEdit && editId === o.id && <EditPurchaseForm order={o} onDone={() => setEditId(null)} />}
+              {canEdit && undoId === o.id && <UndoPurchasePanel order={o} onDone={() => setUndoId(null)} />}
               {canEdit && historyId === o.id && <PurchaseHistory id={o.id} />}
             </div>
           ))}

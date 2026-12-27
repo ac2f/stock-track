@@ -6,6 +6,7 @@ import { FiscalModule } from '../fiscal/fiscal.module';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchasesController } from './purchases.controller';
+import { PurchaseUndoService } from './purchase-undo.service';
 import { PurchasesService } from './purchases.service';
 
 @Module({
@@ -16,6 +17,6 @@ import { PurchasesService } from './purchases.service';
     FiscalModule, // KDV hesabı, belge numarası, vade
   ],
   controllers: [PurchasesController],
-  providers: [PurchasesService],
+  providers: [PurchasesService, PurchaseUndoService],
 })
 export class PurchasesModule {}

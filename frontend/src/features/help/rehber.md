@@ -889,6 +889,9 @@ salt okunurdur; müşteri bir şey değiştiremez.
 5. Yanlış yazdıysanız alımın altındaki **Düzelt** ile birim fiyatı, tedarikçiyi, tarihi ve notu değiştirin (yalnız
    işletme yöneticisi). Adet ve stok değişmez; stok değeri ve bu maldan yapılmış satışların kârı yeni fiyata göre
    hesaplanır. **Düzeltme geçmişi** kimin neyi değiştirdiğini eski ve yeni değeriyle gösterir.
+6. Hiç olmaması gereken alım için **Geri al** (yalnız işletme yöneticisi): gelen mal stoktan çıkar, alım listeden
+   kalkar. Malın bir kısmı satıldıysa, kesildiyse ya da açık bir teklifteyse hangisi olduğu yazar ve yalnız kalanı geri
+   alabilirsiniz; satışlara dokunulmaz. Tedarikçinin fiyat listesindeki fiyat yerinde kalır.
 
 Alış kaydı teklifteki **kâr hesabının** kaynağıdır. Alımı yapan kişi oturumdan kaydedilir. Tedarikçiye borç/ödeme
 takibi bu ekranda tutulmaz.

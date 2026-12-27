@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { fetchAuditLogs } from '../../api/audit.api';
-import { updatePurchase, type PurchaseOrder } from '../../api/purchases.api';
+import { fetchPurchaseUndo, undoPurchase, updatePurchase, type PurchaseOrder } from '../../api/purchases.api';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useSuppliers } from '../../hooks/useReferenceData';
 import { formatDate, formatMoney, formatNumber, isoDay } from '../../lib/format';
 import { stockQtyUnit } from '../../lib/plateLabel';
 import { purchaseChanges } from '../../lib/purchaseChanges';
 import { apiErrorMessage, toast } from '../../lib/toast';
+
+/** Geri almada stok da değişir. */
+const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 'purchase-undo'];
 
 /** Alım düzeltilince değişebilen listeler: alış maliyeti, kâr, fiyat önerisi, raporlar. */
 const AFTER_EDIT_KEYS = [
@@ -110,6 +113,81 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
         <button className="btn-primary btn-sm" disabled={!input || invalid || mut.isPending} onClick={() => mut.mutate()}>
           {mut.isPending ? 'Kaydediliyor…' : 'Düzeltmeyi kaydet'}
         </button>
+        <button className="btn-secondary btn-sm" disabled={mut.isPending} onClick={onDone}>
+          Vazgeç
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const UNIT = { sheet: 'tabaka', length: 'metre', piece: 'adet' } as const;
+
+/** Alımı geri alma: önce neyin stoktan çıkacağını, neyin kullanıldığını gösterir (yalnız yönetici). */
+export function UndoPurchasePanel({ order, onDone }: { order: PurchaseOrder; onDone: () => void }) {
+  const qc = useQueryClient();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['purchase-undo', order.id],
+    queryFn: () => fetchPurchaseUndo(order.id),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const mut = useMutation({
+    mutationFn: (expected: number) => undoPurchase(order.id, expected),
+    onSuccess: (r) => {
+      toast.success(
+        r.removed ? 'Alım geri alındı' : 'Kalan mal geri alındı',
+        r.removed ? 'Gelen mal stoktan çıktı, alım listeden kalktı.' : 'Alımda yalnız kullanılmış mal kaldı.',
+      );
+      onDone();
+    },
+    onSettled: () => {
+      for (const k of [...AFTER_EDIT_KEYS, ...STOCK_KEYS]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  const err = error ?? mut.error;
+  return (
+    <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/50 p-3 text-sm dark:border-red-900 dark:bg-red-950/20">
+      {isLoading && <p className="text-slate-500">Stok kontrol ediliyor…</p>}
+      {err && (
+        <p role="alert" className="text-red-600">
+          {apiErrorMessage(err)}
+        </p>
+      )}
+      {data && (
+        <>
+          <p className="font-medium">
+            {data.full
+              ? 'Gelen malın tamamı yerinde. Geri alırsanız stoktan çıkar ve alım listeden kalkar.'
+              : data.returnable > 0
+                ? 'Malın bir kısmı kullanılmış. Yalnız kalanı geri alabilirsiniz; kullanılan kısım alımda kalır.'
+                : 'Bu alımın malı kullanılmış; geri alınacak bir şey kalmamış.'}
+          </p>
+          <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+            {data.lines.map((l) => (
+              <li key={l.itemId}>
+                <b>{l.name}</b>: {formatNumber(l.quantity)} {UNIT[l.unit]} alındı, {formatNumber(l.returnable)} {UNIT[l.unit]}{' '}
+                stoktan çıkacak
+                {l.used.length > 0 && (
+                  <ul className="ml-4 list-disc">
+                    {l.used.slice(0, 20).map((u) => (
+                      <li key={u}>{u}</li>
+                    ))}
+                    {l.used.length > 20 && <li>ve {l.used.length - 20} tabaka daha</li>}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-slate-500">Satışlara ve işlere dokunulmaz. Geri alınan alım yeniden getirilemez, yeniden girilir.</p>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {data && data.returnable > 0 && (
+          <button className="btn-danger btn-sm" disabled={mut.isPending} onClick={() => mut.mutate(data.returnable)}>
+            {mut.isPending ? 'Geri alınıyor…' : data.full ? 'Alımı geri al' : 'Kalanı geri al'}
+          </button>
+        )}
         <button className="btn-secondary btn-sm" disabled={mut.isPending} onClick={onDone}>
           Vazgeç
         </button>

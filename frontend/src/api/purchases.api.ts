@@ -76,6 +76,24 @@ export interface UpdatePurchaseInput {
   items?: { id: string; unitPrice: number }[];
 }
 
+export interface PurchaseUndoPreview {
+  /** Bütün mal yerinde: alım tümüyle geri alınır. */
+  full: boolean;
+  returnable: number;
+  lines: { itemId: string; name: string; unit: 'sheet' | 'length' | 'piece'; quantity: number; returnable: number; used: string[] }[];
+}
+
+export async function fetchPurchaseUndo(id: string): Promise<PurchaseUndoPreview> {
+  const { data } = await api.get<PurchaseUndoPreview>(`/purchases/${id}/undo`);
+  return data;
+}
+
+/** Alımı geri alır; `expected` ekranda görülen miktardır (arada stok değiştiyse sunucu reddeder). */
+export async function undoPurchase(id: string, expected: number): Promise<{ removed: boolean }> {
+  const { data } = await api.post<{ removed: boolean }>(`/purchases/${id}/undo`, { expected });
+  return data;
+}
+
 /** Kayıtlı alımı düzeltir (yalnız yönetici); stok değişmez. */
 export async function updatePurchase(id: string, input: UpdatePurchaseInput): Promise<PurchaseOrder> {
   const { data } = await api.patch<PurchaseOrder>(`/purchases/${id}`, input);

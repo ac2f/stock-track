@@ -19,7 +19,8 @@ import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchaseDto } from './dto/query-purchase.dto';
 import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { ShopContext } from '../../common/shop/shop-context';
-import { computeVatDocument } from '../../common/money/vat-calc';
+import { applyPurchaseTotals } from './purchase-totals';
+import { assertNotTransfer } from './purchase-undo.service';
 import { AuditService } from '../audit/audit.service';
 import { SupplierMaterialPrice } from '../materials/entities/supplier-material-price.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -30,6 +31,12 @@ import { DOC_KINDS } from '../fiscal/doc-number';
 const LIST_PRICE_WINDOW_MS = 5 * 60_000;
 
 const money = (v: unknown) => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** `withDeleted` tükenmiş malzemenin adı içindir; geri alınmış (silinmiş) alış kalemi gösterilmez. */
+function withoutRemovedItems(order: PurchaseOrder): PurchaseOrder {
+  if (order.items) order.items = order.items.filter((i) => !i.deletedAt);
+  return order;
+}
 
 @Injectable()
 export class PurchasesService {
@@ -211,15 +218,7 @@ export class PurchasesService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!order) throw new NotFoundException('Satın alma kaydı bulunamadı.');
-    const linked: unknown[] = await manager.query(
-      `SELECT 1 FROM shop_transfers WHERE purchase_order_id = $1 AND deleted_at IS NULL LIMIT 1`,
-      [id],
-    );
-    if (linked.length) {
-      throw new BadRequestException(
-        'Bu alım başka bir işletmeyle yapılan alım satımdan geldi; karşı tarafın satışıyla aynı kalması için buradan düzeltilemez.',
-      );
-    }
+    await assertNotTransfer(manager, id);
 
     const changes: string[] = [];
     const oldSupplierId = order.supplierId;
@@ -275,28 +274,7 @@ export class PurchasesService {
     }
     if (!changed.length) return [];
 
-    // Belge kendi KDV biçimini ve oranlarını korur (işletme ayarı sonradan değişmiş olabilir).
-    if (order.vatMode === 'included' || order.vatMode === 'excluded') {
-      const vat = computeVatDocument(
-        order.vatMode,
-        items.map((i) => ({
-          amount: Number(i.lineTotal),
-          vatRate: Number(i.vatRate ?? 0),
-          withholdingTenths: Number(i.withholdingTenths ?? 0),
-        })),
-        0,
-      );
-      items.forEach((i, k) => {
-        i.netAmount = vat.lines[k].net;
-        i.vatAmount = vat.lines[k].vat;
-      });
-      order.netTotal = vat.netTotal;
-      order.vatTotal = vat.vatTotal;
-      order.withholdingTotal = vat.withholdingTotal;
-      order.totalAmount = vat.grandTotal;
-    } else {
-      order.totalAmount = roundMoney(items.reduce((s, i) => s + Number(i.lineTotal), 0));
-    }
+    applyPurchaseTotals(order, items);
     await manager.save(items);
     await this.fixListPrices(manager, order, listSupplierId, changed);
     return changes;
@@ -365,7 +343,7 @@ export class PurchasesService {
       loadEagerRelations: false,
       withDeleted: true,
     });
-    return buildPaginatedResult(items, total, query.page, query.limit);
+    return buildPaginatedResult(items.map(withoutRemovedItems), total, query.page, query.limit);
   }
 
   async findOne(id: string): Promise<PurchaseOrder> {
@@ -374,6 +352,6 @@ export class PurchasesService {
     if (!order) {
       throw new NotFoundException('Satın alma kaydı bulunamadı.');
     }
-    return order;
+    return withoutRemovedItems(order);
   }
 }
