@@ -263,6 +263,7 @@ export class ImportService {
       kind === 'customers'
         ? await manager.find(Customer, { select: { id: true, name: true, phone: true, taxNumber: true } })
         : await manager.find(Supplier, { select: { id: true, name: true, phone: true, taxNumber: true } });
+    const nameKey = (name: string) => `a:${foldTr(name).replace(/\s+/g, ' ').trim()}`;
     const keyOf = (name: string, phone?: string | null, tax?: string | null) => {
       const keys: string[] = [];
       const t = (tax ?? '').replace(/\s/g, '');
@@ -270,12 +271,13 @@ export class ImportService {
       if (t) keys.push(`v:${t}`);
       if (ph) keys.push(`t:${ph}`);
       // Vergi no/telefon yoksa ad ile eşleşir (iki farklı "Ali" riskine karşı ad yalnız son çare).
-      if (!keys.length) keys.push(`a:${foldTr(name).replace(/\s+/g, ' ').trim()}`);
+      if (!keys.length) keys.push(nameKey(name));
       return keys;
     };
     const index = new Map<string, string>();
     for (const e of existing) for (const k of keyOf(e.name, e.phone, e.taxNumber)) if (!index.has(k)) index.set(k, e.id);
-    // Eski kayıtta telefon yok ama ad aynı olabilir: ad dizini de tutulur (yalnız satırda vergi/telefon yoksa kullanılır).
+    for (const e of existing) if (!index.has(nameKey(e.name))) index.set(nameKey(e.name), e.id);
+    // Ad dizini bütün kayıtları kapsar; yalnız satırda vergi no/telefon yoksa kullanılır.
     const seen = new Set<string>();
 
     return parsed.rows.map((pr) => {
@@ -287,6 +289,7 @@ export class ImportService {
         return { row: pr.row, status: 'skip', messages: ['Dosyada yinelenen satır.'], label };
       }
       keys.forEach((k) => seen.add(k));
+      seen.add(nameKey(data.name));
       const hit = keys.map((k) => index.get(k)).find(Boolean);
       if (hit) {
         return mode === 'update'
@@ -312,10 +315,13 @@ export class ImportService {
     }
     const plates = await manager.find(MaterialPlate, {
       where: { sku: Not(IsNull()) },
-      select: { id: true, sku: true },
+      select: { id: true, sku: true, deletedAt: true },
       loadEagerRelations: false,
+      withDeleted: true,
     });
-    const skuIndex = new Map(plates.map((p) => [foldTr(p.sku!).trim(), p.id]));
+    const skuIndex = new Map(plates.filter((p) => !p.deletedAt).map((p) => [foldTr(p.sku!).trim(), p.id]));
+    // Tükenen/silinen kalemin kodu da doludur (geçmiş kayıtları o kodla durur); satırıyla söylenmezse yazma toptan düşerdi.
+    const taken = new Set(plates.map((p) => foldTr(p.sku!).trim()));
     const seenSku = new Set<string>();
 
     return parsed.rows.map((pr) => {
@@ -340,6 +346,20 @@ export class ImportService {
             ? { row: pr.row, status: 'update', messages: ['Fiyat ve kritik seviye güncellenecek (stok miktarı değişmez).', ...notes], label, existingId: hit, material }
             : { row: pr.row, status: 'skip', messages: ['Bu stok kodu zaten kayıtlı — atlanacak.'], label };
         }
+      }
+      if (data.sku) {
+        // Tabakada her tabaka ayrı kalemdir: KOD, KOD-2, KOD-3 …
+        const codes = Array.from({ length: plateCount(data) }, (_, i) => foldTr(i ? `${data.sku}-${i + 1}` : data.sku!).trim());
+        const clash = codes.find((c, i) => taken.has(c) || (i > 0 && seenSku.has(c)));
+        if (clash) {
+          return {
+            row: pr.row,
+            status: 'error',
+            messages: [`"${clash.toLocaleUpperCase('tr')}" stok kodu başka bir kalemde (tükenmiş ya da silinmiş olabilir) kullanılmış; başka kod yazın ya da boş bırakın.`],
+            label,
+          };
+        }
+        codes.forEach((c) => seenSku.add(c));
       }
       return { row: pr.row, status: 'new', messages: notes, label, material };
     });

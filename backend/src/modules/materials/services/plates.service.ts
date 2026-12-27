@@ -193,6 +193,15 @@ export class PlatesService {
       const ids: string[] = [];
       // Stok kodu tabaka başına benzersizdir. Elle verilmediyse hepsi TEK sayaç güncellemesiyle
       // ayrılır (TÜR-000123); elle verilen kodun ek tabakaları "-2", "-3" … alır.
+      if (dto.sku) {
+        // Tükenen/silinen kalemin kodu da doludur; "zaten var" demek yerine hangi alan olduğu söylenir.
+        const used = await manager.findOne(MaterialPlate, { where: { sku: dto.sku }, withDeleted: true, loadEagerRelations: false });
+        if (used) {
+          throw new BadRequestException(
+            `"${dto.sku}" stok kodu ${used.deletedAt ? "tükenmiş ya da silinmiş bir kalemde" : "başka bir kalemde"} kullanılmış; başka kod yazın ya da boş bırakın.`,
+          );
+        }
+      }
       const skus = dto.sku
         ? Array.from({ length: sheets }, (_, i) => (i === 0 ? dto.sku! : `${dto.sku}-${i + 1}`))
         : await allocatePlateSkus(manager, ShopContext.requireShopId(), template.category?.code, sheets);
@@ -988,6 +997,21 @@ export class PlatesService {
       await manager.save(MaterialPlate, plate);
       await manager.softRemove(MaterialPlate, plate);
     }
+  }
+
+  /** Sayımda rafta bulunmayan tabaka stoktan kalkar: adedi 0 olup listede tam ebadıyla kalırsa yeniden satılabilirdi. */
+  async removeMissingSheet(manager: EntityManager, plateId: string, movement: MovementMeta): Promise<void> {
+    const plate = await manager.findOne(MaterialPlate, {
+      where: { id: plateId },
+      lock: { mode: "for_no_key_update" },
+      loadEagerRelations: false,
+    });
+    if (!plate) return;
+    await this.clearLevels(manager, plateId, movement);
+    plate.quantityInStock = 0;
+    plate.isActive = false;
+    await manager.save(MaterialPlate, plate);
+    await manager.softRemove(MaterialPlate, plate);
   }
 
   /**

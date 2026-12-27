@@ -31,6 +31,12 @@ function setup(existing: Partial<Customer>[] = [], limits?: { assertCanAdd: jest
 const run = <T>(fn: () => Promise<T>) => ShopContext.forShop(SHOP, fn);
 
 describe('toplu içe aktarma (cari)', () => {
+  it('satırda telefon yoksa, telefonu kayıtlı aynı adlı cari ikinci kez açılmaz', async () => {
+    const { service } = setup([{ id: 'e1', name: 'Ali Yılmaz', phone: '0532 111 22 33' }]);
+    const p = await run(() => service.preview('customers', file('Ad;Telefon\nali  yılmaz;\nVeli;0555 000 00 01\nVeli;'), 'skip'));
+    expect(p.rows.map((r) => r.status)).toEqual(['skip', 'new', 'skip']);
+  });
+
   it('önizleme: yeni, yinelenen (telefon/vergi no/ad) ve hatalı satırları ayırır', async () => {
     const { service, written } = setup([
       { id: 'e1', name: 'Eski Ali', phone: '0532 111 22 33' },

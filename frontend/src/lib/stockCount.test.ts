@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CountLine } from '../api/stock.api';
-import { checkImportFile, countTotals, filterLines, parseCountInput } from './stockCount';
+import { countInputValid, checkImportFile, countTotals, filterLines, parseCountInput } from './stockCount';
 
 const line = (over: Partial<CountLine>): CountLine => ({
   id: 'l', plateId: 'p', plateName: 'Pleksi', sku: 'PLK-1', unit: 'adet', warehouseId: 'w',
@@ -44,5 +44,15 @@ describe('sayım yardımcıları', () => {
     expect(checkImportFile({ name: 'a.xlsm', size: 100 })).toMatch(/xlsx/);
     expect(checkImportFile({ name: 'a.csv', size: 6 * 1024 * 1024 })).toMatch(/5 MB/);
     expect(checkImportFile({ name: 'a.csv', size: 0 })).toMatch(/boş/);
+  });
+});
+
+describe('countInputValid', () => {
+  it('tabakada yalnız 0 ya da 1; ötekinde her geçerli sayı', () => {
+    const sheet = { sheet: true, expectedQty: 1 };
+    expect(['0', '1', ''].every((r) => countInputValid(sheet, r))).toBe(true);
+    expect(['2', '0,5', 'x'].some((r) => countInputValid(sheet, r))).toBe(false);
+    expect(countInputValid({ sheet: true, expectedQty: 3 }, '3')).toBe(true);
+    expect(countInputValid({ expectedQty: 1 }, '12,5')).toBe(true);
   });
 });

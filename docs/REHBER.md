@@ -385,7 +385,8 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
 - **Sayım:** *Yeni sayım* ile tüm stoğu ya da bir depo/kategoriyi seçin. Raf başında (telefonda da) sayılan miktarı
   yazıp **Girişleri kaydet**'e basın. Sayım girmek **stoğu değiştirmez**; fark yalnız **işletme yöneticisi**
   *Onayla ve stoğa işle* deyince "sayım farkı" hareketi olarak yazılır. İptal edilen ya da onaylanmayan sayım
-  stoğa dokunmaz. Onay ve iptal Hareket Geçmişi'nde (denetim kaydı) görünür.
+  stoğa dokunmaz. Onay ve iptal Hareket Geçmişi'nde (denetim kaydı) görünür. Tabakada her satır tek tabakadır:
+  **1** (var) ya da **0** (yok) yazılır; onaylanınca 0 yazılan tabaka stoktan kalkar. Fazla tabaka stoka yeni eklenir.
 - **İçe aktar:** Excel (.xlsx) ya da CSV ile **malzeme/stok**, **müşteri (cari)** ve **tedarikçi** toplu eklenir.
   Önce **şablonu indirin**, doldurun, dosyayı seçin; satır satır önizleme (yeni / güncellenecek / atlanacak / hata)
   görürsünüz. **Hata varsa hiçbir kayıt yazılmaz**; düzeltip yeniden seçin. *Kayıt zaten varsa:* **Atla** ya da

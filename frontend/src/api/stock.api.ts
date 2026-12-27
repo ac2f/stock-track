@@ -103,6 +103,8 @@ export interface CountLine {
   plateName: string | null;
   sku: string | null;
   unit: string | null;
+  /** Tek tabaka: yalnız 1 (var) ya da 0 (yok) sayılır. */
+  sheet?: boolean;
   warehouseId: string;
   expectedQty: number;
   countedQty: number | null;

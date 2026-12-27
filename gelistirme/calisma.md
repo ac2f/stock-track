@@ -99,29 +99,14 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T18 (27.12.2026): tekrarlayan işler, saha, boşaltılan alanlar (kısaltıldı)
 69-75. Aynı anda basışta çift iş, gün kayması, anonim müşteriye iş, prova onayının ezilmesi, aşama geçmişinde çift satır, ayrılmış çalışanın randevusu, boşaltılan alanın gönderilmemesi.
 
-### T19 (27.12.2026): lisans ve paket sınırları
-76. Ana işletmenin süresi (Platform ya da lisans) uzatılınca şubeleri eski bitişte kilitli kalıyordu; paket ve özellik de geçmiyordu. `licensing/branch-sync.ts` aynı işlemde şubelere yazar.
-77. Askıya alınan işletme şubesinden çalışmayı sürdürüyordu. Durum yalnız ana işletmeyle aynı durumdaki şubelere geçer. Sonuç: şubesi tek başına askıdayken ana işletme de askıya alınıp açılırsa şube de açılır.
-78. Aynı anda dört içe aktarma 5 boş yere 20 cari ekleyebiliyordu. Limit artık yazma işleminin içinde, kilitli sayılır (önceki erken ret de durur).
-79. Dolan cari ve stok limitinde "pasife alın" yazıyordu; böyle bir seçenek yok (sunucu `isActive`'i reddediyor). İletiler, kart ve rehber silmeyi önerir.
-Çalıştırılan: sunucu 1.216, ön yüz 247 test, tsc, eslint; dört hata canlı ayrı veritabanında önce ve sonra. Kart yazısına tarayıcıda bakılmadı.
-Okundu, sorun görülmedi (canlı denenmedi): çalışan/şube/cihaz kilidi, lisans sürümleme, vitrin hakkı, özel değer > paket > varsayılan.
-Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bitiş yeniden kaydedilince) eşitlenir; gerçek veriye dokunulmadı.
+### T19 (27.12.2026): lisans ve paket sınırları (kısaltıldı)
+76-79. Şube ana işletmenin uzatılan süresini ve askısını almıyordu (`licensing/branch-sync.ts`); aynı anda içe aktarma cari sınırını aşıyordu; "pasife alın" yazısı olmayan seçeneği gösteriyordu. Eskiden geride kalmış şube bir sonraki uzatmada eşitlenir.
 
-### T20 (27.12.2026): stok değeri ve malzeme maliyeti
-80. Türün standart ebadı boşsa kesilen tabakanın m² maliyeti yükseliyordu (488 → 1.951): fiyat KALAN ebada bölünüyordu. Aynı maliyet önerilen fiyata, kâra ve fireye de girer. `plate-cost.service.ts` alındığı ebada böler.
-81. Standarttan farklı ebatta alınan tabaka standart ebada bölünüyordu (3 kat).
-82. Toplu alışta satır yalnız ilk tabakaya bağlı: ötekiler türün SON alışını alıyordu (3 mm'ye 10 mm fiyatı, 4 kat). Artık giriş hareketinden kendi alışı bulunur; alışı olmayan parça aynı kalınlık/marka/varyant/renkten alır.
-83. İşten kalan parça kalınlık, marka, renk, varyant ve ebadını kaybediyordu. Özellik katalogdan silinmişse türün varsayılanıyla yine girer. Eskiden eklenmiş parçalar düzelmez.
-84. Alış listesi süzgeci bitiş gününü dışarıda bırakıyor, yalnız başlangıç verilince süzmüyordu (ekranda süzgeç yok, yalnız API).
-Çalıştırılan: sunucu 1.224 test, tsc, eslint; hepsi canlı ayrı veritabanında (80-82 önce ve sonra, 83-84 yalnız sonra). Ön yüz değişmedi, testleri çalıştırılmadı. Rapor değerleri canlı hesaplandığı için geçmiş dönem kârı da değişir.
+### T20 (27.12.2026): stok değeri ve malzeme maliyeti (kısaltıldı)
+80-84. m² maliyeti kalan ebada ya da standart ebada bölünüyordu (`plate-cost.service.ts` alındığı ebada böler); toplu alışta öteki tabakalar türün son alışını alıyordu; işten kalan parça özelliklerini kaybediyordu; alış süzgeci. Rapor değerleri canlı hesaplanır, geçmiş kâr da değişir.
 
-### T21 (27.12.2026): kurulum betikleri (`install.sh`, `install.ps1`)
-85. `--reset` "veritabanını siler" derken yedek klasörünü ve yedek şifre anahtarını da siliyordu (`down -v`). Artık yalnız `pgdata`; servisler durmazsa hiçbir şey silinmez (eskiden "temizlendi" yazıp sürüyordu).
-86. Her güncelleme kök `.env`'i baştan yazıyor, elle eklenen `DOMAIN`, `VITE_API_URL` siliniyordu.
-87. API 2 dakikada açılmazsa "sıfırlayın (veri silinir)" öneriliyordu; oysa güncellemede yedek ve şema dakikalar sürebilir. Bekleme 10 dk; sıfırlama yalnız parola uyuşmazlığında, ikinci yol olarak anılır.
-88. Güncellemede ilk kurulum parolası geçerliymiş gibi yazılıyordu. Windows'ta Docker kapalıyken "Docker hazır" deniyordu.
-Çalıştırılan: `bash scripts/test_kurulum.sh` (sahte docker; eski betikte 5/5 kaldı, yenide geçti), aynı durumlar Windows betiğinde PowerShell 7 ile, `test_ihub_veri.py`. Gerçek Docker ve gerçek Windows'ta denenmedi (burada Docker çalışmıyor). Uygulama kodu değişmedi.
+### T21 (27.12.2026): kurulum betikleri (kısaltıldı)
+85-88. `--reset` yedekleri ve şifre anahtarını siliyordu; güncelleme `.env` eklerini siliyordu; 2 dakikada açılmayan güncellemeye "sıfırlayın" deniyordu; eski parola yazısı. Test: `bash scripts/test_kurulum.sh`. Gerçek Docker ve Windows'ta denenmedi.
 
 ### T22 (27.12.2026): teklif, müşterinin yanıtı
 89. **Müşteri görmediği fiyatı onaylıyordu**: sayfa 1.000 gösterirken işletme 1.500 yapınca "Onaylıyorum" 1.500'lük satış açıyordu (bağlantı ve müşteri paneli). Müşteri gördüğü hâlin izini (`quote-revision.ts`) geri gönderir; değiştiyse 409 ve sayfa yenilenir. Eski sayfa iz göndermez, denetlenmez.
@@ -167,6 +152,13 @@ Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 Rehber tedarikçi ödemesini gider yazdırıyordu (kârdan iki kez düşer); düzeltildi, fikir 8 bundan çıktı.
 Sağlam: başka işletmenin gider türüne bağlama 403.
 
+### T27 (27.12.2026): sayım, içe aktarma, depo
+116. **Excel'den içe aktarmada sayı hücresindeki üç ondalıklı değer bin katına çıkıyordu** (12,125 ₺ → 12.125 ₺; 2,125 → 2.125): `cellText` noktalı yazıyor, `parseNumber` binlik sanıyordu. Eskiden yanlış girmiş kayıtlar düzelmez.
+117. Sayımda 0 yazılan tabaka listede tam ebadıyla kalıyor, yeniden satılabiliyordu (`removeMissingSheet`). Tabakaya 1'den çok yazılınca tek kayda 3 adet biniyor, birinin satışında üçü birden düşüyordu (`assertSheetCount`).
+118. Tükenmiş/silinmiş kalemin stok kodu yeniden kullanılınca içe aktarma satır göstermeden toptan "zaten var" diyordu; şimdi satırı ve nedeni yazar.
+119. İçe aktarmada telefonsuz satır, telefonu kayıtlı aynı adlı cariyi ikinci kez açıyordu.
+120. İçinde mal olan depo silinebiliyordu (yalnız API); şimdi 409.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -190,7 +182,7 @@ Sağlam: başka işletmenin gider türüne bağlama 403.
 
 17. Anonimleştirilen carinin bildirim kaydı metninde (`customer_notice_log.body`) ve randevu adresinde kişisel bilgi kalabilir (koddan).
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
-19. İçinde mal olan depo sorulmadan silinebiliyor; stok satırları depo adı olmadan kalabilir (koddan, denenmedi). Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
+19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -246,3 +238,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
 - T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.
+- T27 · 27.12.2026 · sayım, içe aktarma, depo silme, hata 116-120 · sunucu 1.256, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.

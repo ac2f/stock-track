@@ -15,6 +15,16 @@ describe('import-rules', () => {
     expect(parseNumber('abc')).toBeNaN();
   });
 
+  it("Excel'in sayı hücresindeki ondalık binlik ayracı sanılmaz (12,125 → 12125 olmaz)", async () => {
+    const wb = new Workbook();
+    const ws = wb.addWorksheet('Veri');
+    ws.addRow(['Tür', 'Miktar', 'Satış Fiyatı']);
+    ws.addRow(['Rulo', 2.125, 12.125]);
+    const { rows } = await parseUpload({ buffer: Buffer.from(await wb.xlsx.writeBuffer()), originalname: 'a.xlsx' });
+    expect(parseNumber(rows[0].cells['Miktar'])).toBe(2.125);
+    expect(parseNumber(rows[0].cells['Satış Fiyatı'])).toBe(12.125);
+  });
+
   it('ölçü türü eşanlamlılarını tanır', () => {
     expect(parseMeasurement('Tabaka')).toBe('area');
     expect(parseMeasurement('mt')).toBe('length');

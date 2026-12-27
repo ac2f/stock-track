@@ -12,6 +12,13 @@ export function parseCountInput(raw: string): number | null | undefined {
   return n > 1_000_000_000 ? undefined : n;
 }
 
+/** Giriş kaydedilebilir mi? Tabaka satırı tek tabakadır: 0 ya da 1 (eskiden çok adetle kalmışsa o adede kadar). */
+export function countInputValid(line: Pick<CountLine, 'sheet' | 'expectedQty'>, raw: string): boolean {
+  const v = parseCountInput(raw);
+  if (v === undefined) return false;
+  return v === null || !line.sheet || (Number.isInteger(v) && v <= Math.max(1, line.expectedQty));
+}
+
 export type CountFilter = 'all' | 'todo' | 'diff';
 
 /** Satır filtresi: tümü / henüz sayılmamış / farklı çıkan. */

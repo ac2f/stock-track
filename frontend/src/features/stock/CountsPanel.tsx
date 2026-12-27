@@ -17,7 +17,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateTime, formatNumber } from '../../lib/format';
-import { countTotals, filterLines, parseCountInput, type CountFilter } from '../../lib/stockCount';
+import { countInputValid, countTotals, filterLines, parseCountInput, type CountFilter } from '../../lib/stockCount';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
 const STATUS_LABEL: Record<CountStatus, string> = { open: 'Açık', approved: 'Onaylandı', cancelled: 'İptal' };
@@ -117,7 +117,7 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
   );
   const shown = useMemo(() => filterLines(lines, filter, search), [lines, filter, search]);
   const totals = useMemo(() => countTotals(lines), [lines]);
-  const invalid = Object.entries(draft).some(([, v]) => parseCountInput(v) === undefined);
+  const invalid = (data?.lines ?? []).some((l) => draft[l.id] !== undefined && !countInputValid(l, draft[l.id]));
 
   const save = useMutation({
     mutationFn: async () => {
@@ -176,7 +176,7 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <ul className="space-y-1.5">
         {shown.map((l) => {
           const raw = draft[l.id];
-          const bad = raw !== undefined && parseCountInput(raw) === undefined;
+          const bad = raw !== undefined && !countInputValid(l, raw);
           return (
             <li key={l.id} className="card flex items-center gap-2 !p-2.5">
               <div className="min-w-0 flex-1">
@@ -189,13 +189,18 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     </span>
                   )}
                 </div>
+                {bad && (
+                  <div className="text-xs text-red-600">
+                    {l.sheet ? 'Bu satır tek tabaka: 1 (var) ya da 0 (yok) yazın. Fazla tabakayı stoka yeni ekleyin.' : 'Geçerli bir sayı yazın.'}
+                  </div>
+                )}
               </div>
               {editable ? (
                 <input
                   className={`input !w-24 text-right ${bad ? 'border-red-500' : ''}`}
                   inputMode="decimal"
                   aria-label={`${l.plateName ?? 'Kalem'} sayılan miktar`}
-                  placeholder="Sayılan"
+                  placeholder={l.sheet ? '1 / 0' : 'Sayılan'}
                   value={raw ?? (l.countedQty == null ? '' : String(l.countedQty))}
                   onChange={(e) => setDraft((d) => ({ ...d, [l.id]: e.target.value }))}
                 />

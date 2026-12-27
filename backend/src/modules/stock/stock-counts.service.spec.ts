@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ShopContext } from '../../common/shop/shop-context';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
-import { countLineId, StockCountsService } from './stock-counts.service';
+import { assertSheetCount, countLineId, StockCountsService } from './stock-counts.service';
 
 const SHOP = '11111111-1111-4111-8111-111111111111';
 const admin = { userId: 'u1', isAdmin: true };
@@ -126,6 +126,7 @@ describe('stok sayımı — beklenen miktar sayım anındadır', () => {
     };
     const manager = {
       findOne: jest.fn(async (e: unknown) => (e === StockCount ? { id: 'c1', status: 'open' } : level == null ? null : { quantity: level })),
+      find: jest.fn(async () => [{ id: 'p1', sku: 'SRT-1', measurementType: 'length' }]),
       getRepository: () => repo,
     };
     const ds = { transaction: (cb: (m: unknown) => unknown) => cb(manager), manager };
@@ -148,5 +149,19 @@ describe('stok sayımı — beklenen miktar sayım anındadır', () => {
   it('başka sayıma ait satır reddedilir', async () => {
     const { service } = build({}, 7);
     await expect(service.saveLines('c1', { lines: [{ lineId: 'x', countedQty: 1 }] }, admin)).rejects.toThrow('ait olmayan');
+  });
+});
+
+describe('assertSheetCount', () => {
+  const sheet = { measurementType: 'area', sku: 'PLK-1' } as never;
+  it('tabaka satırı tek tabakadır: 1 ya da 0', () => {
+    expect(() => assertSheetCount(sheet, 1, 1)).not.toThrow();
+    expect(() => assertSheetCount(sheet, 0, 1)).not.toThrow();
+    expect(() => assertSheetCount(sheet, 3, 1)).toThrow(/tek tabakadır/);
+    expect(() => assertSheetCount(sheet, 0.5, 1)).toThrow();
+    expect(() => assertSheetCount(sheet, 3, 3)).not.toThrow(); // eskiden çok adetle kalmış kayıt
+  });
+  it('öteki malzemede sınır yok', () => {
+    expect(() => assertSheetCount({ measurementType: 'length', sku: 'SRT-1' } as never, 12.5, 1)).not.toThrow();
   });
 });

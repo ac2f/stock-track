@@ -1,5 +1,5 @@
 import { createOrRevive } from '../../common/utils/create-or-revive';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Warehouse } from './entities/warehouse.entity';
@@ -56,6 +56,12 @@ export class WarehousesService {
 
   async remove(id: string): Promise<void> {
     const warehouse = await this.findOne(id);
+    // İçinde mal varken silinirse o malın deposu görünmez olur, depoya göre sayılamaz.
+    const [{ n }]: { n: number }[] = await this.warehousesRepo.query(
+      `SELECT COUNT(*)::int AS n FROM stock_levels WHERE warehouse_id = $1 AND quantity <> 0 AND deleted_at IS NULL`,
+      [id],
+    );
+    if (n > 0) throw new ConflictException(`Bu depoda ${n} kalem mal var; mal varken depo silinemez.`);
     await this.warehousesRepo.softRemove(warehouse);
   }
 }

@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { stableId } from '../../common/utils/stable-id';
 import { ShopContext } from '../../common/shop/shop-context';
 import { AuditService } from '../audit/audit.service';
@@ -23,6 +24,18 @@ export const MAX_COUNT_LINES = 3000;
  */
 export function countLineId(countId: string, plateId: string, warehouseId: string): string {
   return stableId('stock_count_line', countId, plateId, warehouseId);
+}
+
+/**
+ * Tabakada her kayıt tek bir fiziksel tabakadır: 0 (yok) ya da 1 (var) sayılır. 3 yazılırsa tek kayda 3 adet binip
+ * birinin satışında üçü birden stoktan düşerdi. Eskiden birden çok adetle kalmış kayıt, o adede kadar sayılabilir.
+ */
+export function assertSheetCount(plate: Pick<MaterialPlate, 'measurementType' | 'sku'>, counted: number, current: number): void {
+  if (plate.measurementType !== MeasurementType.AREA) return;
+  if (Number.isInteger(counted) && counted <= Math.max(1, current)) return;
+  throw new BadRequestException(
+    `${plate.sku ?? 'Tabaka'}: her satır tek tabakadır, 1 (var) ya da 0 (yok) yazın. Fazla çıkan tabakayı stoka yeni tabaka olarak ekleyin.`,
+  );
 }
 
 /** Sayımı onaylayabilen: işletme yöneticisi ya da sistem sahibi. */
@@ -142,6 +155,7 @@ export class StockCountsService {
         plateName: l.plate?.name ?? null,
         sku: l.plate?.sku ?? null,
         unit: l.plate?.unitOfMeasure ?? null,
+        sheet: l.plate?.measurementType === MeasurementType.AREA,
         warehouseId: l.warehouseId,
         expectedQty: Number(l.expectedQty),
         countedQty: l.countedQty == null ? null : Number(l.countedQty),
@@ -183,10 +197,18 @@ export class StockCountsService {
       const ids = dto.lines.map((l) => l.lineId);
       const own = ids.length ? await repo.find({ where: { countId: id, id: In(ids) }, loadEagerRelations: false }) : [];
       const byId = new Map(own.map((o) => [o.id, o]));
+      const plates = new Map(
+        (own.length
+          ? await manager.find(MaterialPlate, { where: { id: In(own.map((o) => o.plateId)) }, loadEagerRelations: false, withDeleted: true })
+          : []
+        ).map((p) => [p.id, p]),
+      );
       if (ids.some((lineId) => !byId.has(lineId))) throw new BadRequestException('Bu sayıma ait olmayan satır var.');
       for (const l of dto.lines) {
         const line = byId.get(l.lineId)!;
         const changed = l.countedQty != null && (line.countedQty == null || Number(line.countedQty) !== Number(l.countedQty));
+        const plate = plates.get(line.plateId);
+        if (plate && l.countedQty != null) assertSheetCount(plate, l.countedQty, Number(line.expectedQty));
         await repo.update(
           { id: l.lineId, countId: id },
           {
@@ -210,6 +232,7 @@ export class StockCountsService {
       const warehouseId = dto.warehouseId
         ? (await this.warehouses.findOne(dto.warehouseId)).id
         : (await this.warehouses.resolveDefault(this.config.get<string>('business.defaultWarehouseCode') ?? 'MERKEZ', manager)).id;
+      assertSheetCount(plate, dto.countedQty, await this.levelOf(manager, dto.plateId, warehouseId));
       const repo = manager.getRepository(StockCountLine);
       const existing = await repo.findOne({ where: { countId: id, plateId: dto.plateId, warehouseId } });
       if (existing) {
@@ -262,17 +285,21 @@ export class StockCountsService {
           skipped++;
           continue;
         }
+        const movement = { type: 'count' as const, refType: 'stock_count', refId: id, note: `Sayım: ${count.title}` };
+        assertSheetCount(plate, Number(l.countedQty), Number(l.expectedQty));
+        if (plate.measurementType === MeasurementType.AREA && Number(l.countedQty) === 0) {
+          // Adedi zaten 0 kalmış tabaka da (eski sayımlar) böylece listeden kalkar.
+          await this.plates.removeMissingSheet(manager, l.plateId, movement);
+          await manager.update(StockCountLine, { id: l.id }, { appliedDelta: delta });
+          applied++;
+          continue;
+        }
         if (delta === 0) {
           unchanged++;
           await manager.update(StockCountLine, { id: l.id }, { appliedDelta: 0 });
           continue;
         }
-        await this.plates.adjustStock(l.plateId, l.warehouseId, delta, null, manager, true, {
-          type: 'count',
-          refType: 'stock_count',
-          refId: id,
-          note: `Sayım: ${count.title}`,
-        });
+        await this.plates.adjustStock(l.plateId, l.warehouseId, delta, null, manager, true, movement);
         await manager.update(StockCountLine, { id: l.id }, { appliedDelta: delta });
         applied++;
       }

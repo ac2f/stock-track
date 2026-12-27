@@ -58,7 +58,9 @@ export function assertSafeZip(buf: Buffer): void {
 function cellText(v: unknown): string | null {
   if (v == null) return '';
   if (typeof v === 'string') return v.trim();
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  // Sayı hücresinde nokta her zaman ondalıktır; metne virgülle yazılır, yoksa 12,125 "12.125" olup on iki bin sayılır.
+  if (typeof v === 'number') return String(v).replace('.', ',');
+  if (typeof v === 'boolean') return String(v);
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === 'object') {
     const o = v as Record<string, unknown>;
