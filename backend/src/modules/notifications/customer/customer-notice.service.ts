@@ -679,11 +679,10 @@ export class CustomerNoticeService {
   }
 
   async jobContext(shopId: string, id: string) {
-    const rows: { customer_id: string | null; status: string; title: string | null; quote_no: string | null; stage_name: string | null }[] = await this.ds.query(
-      `SELECT j.customer_id, j.status, COALESCE(j.title, mp.name) AS title, q.quote_no,
+    const rows: { customer_id: string | null; status: string; quote_no: string | null; stage_name: string | null }[] = await this.ds.query(
+      `SELECT j.customer_id, j.status, q.quote_no,
               (SELECT h.to_stage_name FROM job_stage_history h WHERE h.job_id = j.id AND h.shop_id = j.shop_id ORDER BY h.created_at DESC LIMIT 1) AS stage_name
          FROM processing_jobs j
-         LEFT JOIN material_plates mp ON mp.id = j.plate_id
          LEFT JOIN quotes q ON q.id = j.quote_id AND q.shop_id = j.shop_id
         WHERE j.id = $1 AND j.shop_id = $2 AND j.deleted_at IS NULL`,
       [id, shopId],

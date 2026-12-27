@@ -8,6 +8,7 @@ import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { JobStageHistory } from '../entities/job-stage-history.entity';
 import { JobStage } from '../entities/job-stage.entity';
 import { DEFAULT_STAGES, nextStageId, normalizeStages, StageInput } from '../field.util';
+import { JOB_NAME_COLS, withJobNames } from '../../materials/line-name.loader';
 
 export interface StageView {
   id: string;
@@ -162,24 +163,24 @@ export class JobStagesService {
   async board() {
     const stages = await this.list();
     const shopId = ShopContext.requireShopId();
-    const rows: Record<string, unknown>[] = await this.ds.query(
-      `SELECT j.id, COALESCE(j.title, mp.name, 'İş') AS name, j.status, j.quantity, j.width_mm, j.height_mm,
+    const raw: Record<string, unknown>[] = await this.ds.query(
+      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm,
               j.stage_id, j.stage_changed_at, j.processed_at, c.name AS customer_name, m.name AS machine_name,
               (SELECT MIN(a.starts_at) FROM field_appointments a
                 WHERE a.job_id = j.id AND a.shop_id = j.shop_id AND a.deleted_at IS NULL
                   AND a.status = 'planned' AND a.starts_at >= now()) AS next_appointment
          FROM processing_jobs j
-         LEFT JOIN material_plates mp ON mp.id = j.plate_id
          LEFT JOIN customers c ON c.id = j.customer_id
          LEFT JOIN machines m ON m.id = j.machine_id
         WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.status IN ('pending','in_progress')
         ORDER BY j.processed_at ASC LIMIT 500`,
       [shopId],
     );
+    const rows = await withJobNames(this.ds.manager, raw);
     const valid = new Set(stages.map((s) => s.id));
     const card = (r: Record<string, unknown>) => ({
       id: String(r.id),
-      name: String(r.name),
+      name: String(r.job_name),
       status: r.status as string,
       quantity: Number(r.quantity),
       widthMm: r.width_mm == null ? null : Number(r.width_mm),

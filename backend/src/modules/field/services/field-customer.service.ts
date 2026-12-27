@@ -4,6 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { linkedRecordSql, requestQuoteSql, shopOpenSql, visibleQuoteSql } from '../../customer-accounts/services/customer-access.sql';
+import { JOB_NAME_COLS, withJobNames } from '../../materials/line-name.loader';
 
 /**
  * Kimin adına bakılıyor: müşteri paneli hesabı ya da portal bağlantısındaki müşteri kaydı.
@@ -71,8 +72,7 @@ export function customerVisibility(scope: CustomerScope): { proof: string; job: 
 const PROOF_FROM = `FROM field_proofs p
   JOIN shops s ON s.id = p.shop_id
   LEFT JOIN quotes q ON q.id = p.quote_id AND q.shop_id = p.shop_id
-  LEFT JOIN processing_jobs j ON j.id = p.job_id AND j.shop_id = p.shop_id
-  LEFT JOIN material_plates mp ON mp.id = j.plate_id`;
+  LEFT JOIN processing_jobs j ON j.id = p.job_id AND j.shop_id = p.shop_id`;
 
 /**
  * Müşteri tarafı prova onayı ve müşteriye açılmış iş dosyaları. Ham SQL: dükkân bağlamı yoktur, her sorgu
@@ -111,16 +111,17 @@ export class FieldCustomerService {
 
   private static COLS = `p.id, p.version, p.title, p.note, p.status, p.file_name, p.mime_type, p.size_bytes, p.created_at,
       p.responded_at, p.response_note, p.quote_id, p.job_id, p.shop_id, s.name AS shop_name, q.quote_no,
-      COALESCE(j.title, mp.name, 'İş') AS job_name`;
+      ${JOB_NAME_COLS}`;
 
   async listProofs(scope: CustomerScope): Promise<CustomerProofView[]> {
     const v = customerVisibility(scope);
-    const rows: Record<string, unknown>[] = await this.ds.query(
+    const raw: Record<string, unknown>[] = await this.ds.query(
       `SELECT ${FieldCustomerService.COLS} ${PROOF_FROM}
         WHERE p.deleted_at IS NULL AND p.status <> 'withdrawn' AND ${v.proof}
         ORDER BY p.created_at DESC LIMIT 100`,
       v.params,
     );
+    const rows = await withJobNames(this.ds.manager, raw);
     // Yanıt beklenen sürüm yalnız güncel olandır (yeni sürüm eskisini geri çeker, yine de savunmacı).
     const newest = new Map<string, number>();
     for (const r of rows) {
@@ -169,7 +170,7 @@ export class FieldCustomerService {
       [...v.params, id],
     );
     if (!rows.length) throw new NotFoundException('Prova bulunamadı.');
-    const cur = rows[0];
+    const [cur] = await withJobNames(this.ds.manager, rows);
     if (cur.status !== 'pending') throw new ConflictException('Bu prova zaten yanıtlandı ya da yeni bir sürümle değiştirildi.');
     const upd: unknown[] = await this.ds.query(
       `UPDATE field_proofs SET status = $1, responded_at = now(), response_note = $2, response_ip = $3,
@@ -209,19 +210,18 @@ export class FieldCustomerService {
 
   private static FILE_FROM = `FROM field_attachments a
     JOIN processing_jobs j ON j.id = a.job_id AND j.shop_id = a.shop_id
-    JOIN shops s ON s.id = a.shop_id
-    LEFT JOIN material_plates mp ON mp.id = j.plate_id`;
+    JOIN shops s ON s.id = a.shop_id`;
 
   async listFiles(scope: CustomerScope): Promise<CustomerFileView[]> {
     const v = customerVisibility(scope);
     const rows: Record<string, unknown>[] = await this.ds.query(
-      `SELECT a.id, a.job_id, a.file_name, a.mime_type, a.size_bytes, a.created_at, COALESCE(j.title, mp.name, 'İş') AS job_name
+      `SELECT a.id, a.job_id, a.file_name, a.mime_type, a.size_bytes, a.created_at, ${JOB_NAME_COLS}
          ${FieldCustomerService.FILE_FROM}
         WHERE a.deleted_at IS NULL AND a.customer_visible AND ${v.job}
         ORDER BY a.created_at DESC LIMIT 200`,
       v.params,
     );
-    return rows.map((r) => ({
+    return (await withJobNames(this.ds.manager, rows)).map((r) => ({
       id: String(r.id),
       jobId: String(r.job_id),
       jobName: String(r.job_name),

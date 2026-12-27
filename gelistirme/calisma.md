@@ -18,6 +18,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 - "Daima her depoda master branşını kullan": test edilmiş iş commit edilir, çalışma dalına ve master'a gönderilir.
 - Zorunlu hata düzeltmesi için onay istenmez; yeni özellik ve tasarım değişikliği önce öngösterim ve onay ister.
 - 27.12.2026, başka sohbetten iletilen sözü: "Mutabakat dışında özellik araması yapmasını istiyorum, tek tur değil devam eden bir geliştirme sürecine başlasın." → döngü sürer; mutabakat için yeni fikir yazılmaz (hata düzeltilir).
+- 27.12.2026: "2) önerdiklerine katılıyorum 3) -3 hariç önerdiklerine katılıyorum" → fikir 2 ve 3 onaylandı (yeni sütunlar defterde yazdığı kadar).
 - Var olan dosyalarda prettier çalıştırılmaz. Pull request istenmeden açılmaz.
 - Kalanı SKILL.md'deki gibi.
 
@@ -31,14 +32,14 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; saha ve tekrar eden işler bakılmadı |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | bakılmadı (şüphe 1) |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
-| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | bakılmadı |
+| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
-| Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | az | yüksek | bakılmadı |
+| Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | bakılmadı |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok.
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Sıradaki: fikir 2, parça 1.
 
 ## Commit bekleyenler
 Yok.
@@ -84,6 +85,14 @@ Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla d
 Çalıştırılan: sunucu ve ön yüz testlerinin tamamı, eslint, tsc, rastgele iş/teklif/silme dizileri (tohum 3 ve 1, tek süreç, UTC): işleme cirosu, satış cirosu ve alacak dört raporda ve caride aynı. Rapor ve kuyruk ekranına masaüstü ve telefonda bakıldı.
 Sağlam bulunan: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma toplamı = toplam alacak; sabah özeti dünkü ciro = pano. Dövizli satışta kalem kalem yuvarlamadan 1 kuruş fark olabilir.
 
+### T4 (27.12.2026): yetki ve müşteri paneli
+25. Müşteri paneli, portal (prova, dosya), saha panosu ve takvimde stoktaki malzeme "İş"/"Kalem" görünüyordu: ham SQL boş kalan `material_plates.name` sütununu okuyordu. Adlar `line-name.loader.ts` ile üretilir; `mp.name` okuyan sorguyu test yakalar.
+26. Geçerliliği bugün biten teklif, son gününde sabah 03:00'ten sonra "süresi dolmuş" sayılıyordu (panel ve paylaşım bağlantısı). `validityPassed`: son gün dahil. Tarihi bugün yalnız API yazıyor, etkisi düşük.
+
+Sağlam bulunan (canlı): oturumsuz 574 uç; izinsiz çalışan; müşteri hesabı işletme uçlarında 403; komşu işletmenin tam yetkili yöneticisi başka işletmenin kayıt numaralarıyla 4.765 deneme, veri dönmedi; ikinci müşteri ilkinin teklif, ekstre, bağ ve talebine 404. Vitrin uçları (`showcase`, `customer-reviews`) hız sınırına takıldı, vitrin turunda denenecek.
+Çalıştırılan: sunucu 1.114 test, eslint, tsc, derleme. Ön yüz değişmedi, testleri koşulmadı; panele tarayıcıda bakılmadı (yanıtlar okundu).
+İzinsiz çalışan form listelerini görür (tedarikçi telefonu, banka IBAN'ı, kâr oranı): bilerek açık (`@AnyShopMember`), daraltmak güvenlik ayarı → Sorular 2.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -100,6 +109,7 @@ Sağlam bulunan: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandır
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
+2. Hiç izni olmayan çalışan tedarikçi telefonunu, banka IBAN'ını ve varsayılan kâr oranını okuyabiliyor (formlar için açık). Kapatılsın mı?
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
@@ -113,3 +123,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T1 · 27.12.2026 · harita çıkarıldı; cari ve banka · 9 hata düzeltildi, 1 fikir yazıldı.
 - T2 · 27.12.2026 · stok ve üretim kuyruğu · 8 hata düzeltildi, 1 fikir yazıldı (mutabakat dışı).
 - T3 · 27.12.2026 · raporlar · 7 hata düzeltildi, 1 fikir yazıldı (fire hesabı). Sıradaki: yetki ve müşteri paneli (yetki ve gizlilik yolu).
+- T4 · 27.12.2026 · yetki ve müşteri paneli · 2 hata düzeltildi, sızıntı bulunmadı; fikir 2 ve 3 onaylandı. Sıradaki: fikir 2 parça 1.

@@ -1,4 +1,6 @@
 import { loadStatementDetails } from '../../customers/services/statement-details';
+import { validityPassed } from '../../../common/utils/tr-day.util';
+import { JOB_NAME_COLS, LineNameRow, loadLineNames, withJobNames } from '../../materials/line-name.loader';
 import { buildStatementDays, StatementEntryDetail } from '../../customers/services/statement-view';
 import {
   BadRequestException,
@@ -58,6 +60,18 @@ export const hashInviteCode = (code: string): string =>
   createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
+
+/** Ham teklif/satış kalemi satırı → ad üretimi girdisi. */
+const lineRow = (i: Record<string, unknown>, shopId: string): LineNameRow => ({
+  shopId,
+  plateId: i.plate_id as string | null,
+  templateId: i.template_id as string | null,
+  nameAuto: i.name_auto as boolean | null,
+  itemName: i.item_name as string | null,
+  widthMm: i.width_mm as string | null,
+  heightMm: i.height_mm as string | null,
+  billingUnit: i.billing_unit as string | null,
+});
 
 /** Ham UPDATE/DELETE … RETURNING sonucu ([satırlar, sayı]) → etkilenen satır sayısı. */
 export function affectedRows(res: unknown): number {
@@ -342,13 +356,14 @@ export class CustomerPanelService {
     // Kalemler: yalnız müşteriye yazılan bilgiler (ad, açıklama, ölçü, adet, birim fiyat, tutar).
     // Malzeme sahibi, konsinye payı, komisyon, stok kaynağı, tarif ve iç kimlikler gönderilmez.
     const items: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT COALESCE(i.item_name, mp.name, 'Kalem') AS name, i.description, i.line_kind, i.quantity, i.unit_price,
+      `SELECT i.item_name, i.plate_id, i.template_id, i.name_auto, i.description, i.line_kind, i.quantity, i.unit_price,
               i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes
-         FROM quote_items i LEFT JOIN material_plates mp ON mp.id = i.plate_id
+         FROM quote_items i
         WHERE i.quote_id = $1 AND i.shop_id = $2 AND i.deleted_at IS NULL
         ORDER BY i.created_at, i.id`,
       [id, r.shop_id],
     );
+    const itemNames = await loadLineNames(this.dataSource.manager, items.map((i) => lineRow(i, String(r.shop_id))), 'Kalem');
     const actions: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT action, note, created_at FROM customer_quote_actions
         WHERE quote_id = $1 AND account_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20`,
@@ -361,8 +376,8 @@ export class CustomerPanelService {
       discountLabel: (r.discount_label as string) ?? null,
       // Teklifin notu yazdırılan teklifte de müşteriye görünür (iç not değildir).
       note: (r.note as string) ?? null,
-      items: items.map((i) => ({
-        name: String(i.name),
+      items: items.map((i, n) => ({
+        name: itemNames[n],
         description: (i.description as string) ?? null,
         kind: i.line_kind as string,
         quantity: Number(i.quantity),
@@ -388,7 +403,7 @@ export class CustomerPanelService {
     if (quote.status !== QuoteStatus.SENT) {
       throw new ConflictException('Bu teklif artık yanıt beklemiyor (onaylanmış, reddedilmiş ya da işletme geri almış).');
     }
-    if (action !== 'revision' && quote.validUntil && new Date(quote.validUntil).getTime() < Date.now()) {
+    if (action !== 'revision' && validityPassed(quote.validUntil)) {
       throw new ConflictException('Teklifin geçerlilik süresi dolmuş. İşletmeden güncel teklif isteyin (revizyon).');
     }
     // Teklifin durumu işletmenin kendi akışıyla değişir (kilit, kabulde stoğa giriş ...): istek bu işletmenin
@@ -571,13 +586,12 @@ export class CustomerPanelService {
    */
   async orders(acc: CustomerAccount) {
     const jobs: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT j.id, COALESCE(j.title, mp.name, 'İş') AS name, j.status, j.quantity, j.width_mm, j.height_mm,
+      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm,
               j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no, st.name AS stage_name,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
          FROM processing_jobs j
          JOIN shops s ON s.id = j.shop_id
-         LEFT JOIN material_plates mp ON mp.id = j.plate_id
          LEFT JOIN quotes q ON q.id = j.quote_id AND q.shop_id = j.shop_id
          LEFT JOIN job_stages st ON st.id = j.stage_id AND st.deleted_at IS NULL
         WHERE j.deleted_at IS NULL AND ${shopOpenSql('s')}
@@ -588,9 +602,6 @@ export class CustomerPanelService {
     );
     const sales: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT sa.id, sa.sale_date, sa.sale_total, sa.currency,
-              (SELECT string_agg(COALESCE(si.item_name, mp.name, 'Kalem') || ' × ' || trim(to_char(si.quantity, 'FM999999990.##')), ', ')
-                 FROM sale_items si LEFT JOIN material_plates mp ON mp.id = si.plate_id
-                WHERE si.sale_id = sa.id AND si.deleted_at IS NULL) AS items,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
          FROM sales sa
@@ -602,10 +613,24 @@ export class CustomerPanelService {
         ORDER BY sa.sale_date DESC LIMIT 200`,
       [acc.id],
     );
+    const saleItems: Record<string, unknown>[] = sales.length
+      ? await this.dataSource.query(
+          `SELECT sale_id, shop_id, item_name, plate_id, quantity, width_mm, height_mm, billing_unit FROM sale_items
+            WHERE sale_id = ANY($1) AND deleted_at IS NULL ORDER BY created_at, id`,
+          [sales.map((x) => x.id)],
+        )
+      : [];
+    const saleItemNames = await loadLineNames(this.dataSource.manager, saleItems.map((i) => lineRow(i, String(i.shop_id))), 'Kalem');
+    const saleText = new Map<string, string[]>();
+    saleItems.forEach((i, n) => {
+      const list = saleText.get(String(i.sale_id)) ?? [];
+      list.push(`${saleItemNames[n]} × ${Number(Number(i.quantity).toFixed(2))}`);
+      saleText.set(String(i.sale_id), list);
+    });
     return {
-      jobs: jobs.map((j) => ({
+      jobs: (await withJobNames(this.dataSource.manager, jobs)).map((j) => ({
         id: String(j.id),
-        name: String(j.name),
+        name: String(j.job_name),
         status: j.status as string,
         quantity: Number(j.quantity),
         widthMm: num(j.width_mm),
@@ -624,7 +649,7 @@ export class CustomerPanelService {
         date: s.sale_date as Date,
         total: Number(s.sale_total),
         currency: s.currency as string,
-        items: (s.items as string) ?? '',
+        items: (saleText.get(String(s.id)) ?? []).join(', '),
         shop: this.shopView(s, 'shop_'),
       })),
     };

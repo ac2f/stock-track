@@ -9,6 +9,7 @@ import { FieldAppointment } from '../entities/field-appointment.entity';
 import { isManager } from '../field-access';
 import { dayBounds, findConflicts, Slot } from '../field.util';
 import type { CreateAppointmentDto, QueryAppointmentsDto, UpdateAppointmentDto } from '../dto/field.dto';
+import { JOB_NAME_COLS, withJobNames } from '../../materials/line-name.loader';
 
 export interface MemberView {
   id: string;
@@ -62,11 +63,10 @@ export class FieldAppointmentsService {
     const shopId = ShopContext.requireShopId();
     const rows: Record<string, unknown>[] = await this.ds.query(
       `SELECT a.id, a.kind, a.title, a.starts_at, a.duration_minutes, a.address, a.assignee_ids, a.note, a.status,
-              a.job_id, a.quote_id, q.quote_no, COALESCE(j.title, mp.name) AS job_name,
+              a.job_id, a.quote_id, q.quote_no, ${JOB_NAME_COLS},
               COALESCE(c.name, qc.name) AS customer_name, COALESCE(c.phone, qc.phone) AS customer_phone
          FROM field_appointments a
          LEFT JOIN processing_jobs j ON j.id = a.job_id AND j.shop_id = a.shop_id
-         LEFT JOIN material_plates mp ON mp.id = j.plate_id
          LEFT JOIN customers c ON c.id = j.customer_id
          LEFT JOIN quotes q ON q.id = COALESCE(a.quote_id, j.quote_id) AND q.shop_id = a.shop_id
          LEFT JOIN customers qc ON qc.id = q.buyer_customer_id
@@ -75,7 +75,7 @@ export class FieldAppointmentsService {
       [shopId, ...params],
     );
     const names = new Map((await this.members()).map((m) => [m.id, m.name]));
-    return rows.map((r) => ({
+    return (await withJobNames(this.ds.manager, rows)).map((r) => ({
       id: String(r.id),
       kind: r.kind as string,
       title: String(r.title),

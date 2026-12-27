@@ -34,3 +34,11 @@ export function filterFrom(value: string): Date {
 export function filterTo(value: string): Date {
   return isDay(value) ? trDayEndOf(value) : new Date(value);
 }
+
+/** Geçerlilik günü geçti mi? Son gün dahildir: yalnız gün yazılan tarih o günün sonuna kadar geçerlidir. */
+export function validityPassed(until: Date | string | null | undefined, now = Date.now()): boolean {
+  if (!until) return false;
+  const at = new Date(until);
+  // Yalnız gün verilen tarih UTC gece yarısı olarak saklanır; Türkiye'de de aynı güne düşer (03:00).
+  return trDayIndex(new Date(now)) > trDayIndex(at);
+}

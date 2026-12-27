@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { validityPassed } from '../../../common/utils/tr-day.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -132,7 +133,7 @@ export class QuoteShareService {
     }
     const full = await this.quotes.findOne(q.id);
     const business = await this.settings.getBusiness();
-    const expired = !!full.validUntil && new Date(full.validUntil).getTime() < Date.now();
+    const expired = validityPassed(full.validUntil);
     return {
       business: { name: business.name, phone: business.phone ?? null, address: business.address ?? null },
       quoteNo: full.quoteNo,

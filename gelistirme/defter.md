@@ -8,8 +8,8 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | No | Fikir | Ne kazandırır | Durum |
 |---|---|---|---|
 | 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
-| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Karar bekliyor |
-| 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Karar bekliyor |
+| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Onaylandı |
+| 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Onaylandı |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -43,7 +43,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişiklikler:**
 
 ## 2. Söz verilen teslim günü
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Onaylandı · 27.12.2026
 
 **Tek cümleyle:** Her işe müşteriye söylediğiniz günü yazarsınız; program geciken ve bugün yetişmesi gereken işleri kendisi öne çıkarır.
 
@@ -73,9 +73,10 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Büyüklük:** orta
 
 **Değişiklikler:**
+- 27.12.2026: Onaylandı, kararlar 1a, 2a, 3a. Gün teklife yazılır ve işlere geçer, müşteri görmez, sabah özetine geciken işler eklenir.
 
 ## 3. Fire hesabı
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Onaylandı · 27.12.2026
 
 **Tek cümleyle:** Tabakadan kesilip satılamayan parçanın her ay kaç metrekare ve kaç lira tuttuğunu görürsünüz.
 
@@ -97,11 +98,12 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Parçalar:**
 - [ ] 1: Raporda dönemin firesi, metrekare ve lira
 - [ ] 2: Malzemeye ve işe göre sıralama
-- [ ] 3: Teklifte kesim ölçüsü yazılınca fire bilgisi (3. karara bağlı)
-- [ ] 4: Net kârdan düşme (1. karara bağlı)
+- 3: Teklifte fire bilgisi: istenmedi, yapılmayacak
+- 4: Net kârdan düşme: şimdilik istenmedi, rakamlara güvenince yeniden sorulur
 
 **Değişmeyecekler:** Stoktan düşme kuralı, fiyatlar, müşterinin gördüğü belgeler, borçlar.
 **Zor yanı:** Hesap, programın kesim kuralına dayanır. Yandan artan şeridi elle kenara ayırıp stoğa eklemezseniz program onu fire sayar. Alış fiyatı girilmemiş malzemede yalnız metrekare görünür. Yalnız tabakada çalışır; metre ve adetle satılan malzemede fire bilgisi yok. Eski kayıtlarda sonuç yaklaşık olabilir. Örnek verilerde hesabın çıktığını denedim, gerçek kayıtlarınızda denenmedi.
 **Büyüklük:** orta
 
 **Değişiklikler:**
+- 27.12.2026: Onaylandı, kararlar 1a, 2a, 3b. Fire ayrı satırda görünür, yalnız sizin malınız sayılır. Teklif hazırlarken uyarı olmaz (3. öneriyi istemediniz), 3. parça bu yüzden yapılmayacak.
