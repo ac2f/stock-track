@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchReorderSuggestions, type ReorderGroup } from '../../api/materials.api';
-import { displayPlateName, prettyAutoName, stripNamePlaceholders } from '../../lib/plateLabel';
+import { displayPlateName, prettyAutoName, stockQtyUnit, stripNamePlaceholders } from '../../lib/plateLabel';
 import type { Plate } from '../../types';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { toast } from '../../lib/toast';
@@ -15,7 +15,7 @@ function lineName(l: { name: string; plate?: Plate }): string {
 
 /** Tedarikçiye gönderilecek sipariş metni. */
 export function orderText(g: ReorderGroup, shopName?: string): string {
-  const lines = g.lines.map((l) => `• ${lineName(l)}${l.sku ? ` (${l.sku})` : ''} — ${formatNumber(l.suggestedQty)} adet`);
+  const lines = g.lines.map((l) => `• ${lineName(l)}${l.sku ? ` (${l.sku})` : ''} — ${formatNumber(l.suggestedQty)} ${stockQtyUnit(l.plate?.measurementType)}`);
   const hello = g.supplier ? `Merhaba ${g.supplier.name},` : 'Merhaba,';
   return [hello, `${shopName ? `${shopName} olarak ` : ''}aşağıdaki ürünleri sipariş etmek istiyoruz:`, ...lines, 'Teşekkürler.'].join('\n');
 }
@@ -79,7 +79,7 @@ export function ReorderPanel() {
                       <td className="py-1 text-right tabular-nums">
                         {formatNumber(l.quantityInStock)} / {formatNumber(l.reorderLevel)}
                       </td>
-                      <td className="py-1 text-right font-semibold tabular-nums">{formatNumber(l.suggestedQty)}</td>
+                      <td className="py-1 text-right font-semibold tabular-nums">{formatNumber(l.suggestedQty)} {stockQtyUnit(l.plate?.measurementType)}</td>
                       <td className="hidden py-1 text-right tabular-nums sm:table-cell">
                         {l.lastUnitPrice != null ? formatMoney(l.lastUnitPrice) : '—'}
                       </td>

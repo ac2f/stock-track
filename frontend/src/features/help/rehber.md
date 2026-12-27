@@ -875,6 +875,7 @@ salt okunurdur; müşteri bir şey değiştiremez.
 1. Önce **tedarikçi** ekleyin: *Ad / Ünvan*, isterseniz *Yetkili*, *Telefon*, *Not*.
 2. **+ Yeni alım** (`N`): *Tedarikçi*, *Alım tarihi*, not (irsaliye no vb.); kalemler için malzeme seçin (ürün
    türüyle süzülür), **Adet** (rulo için **Uzunluk (metre)**) ve **Birim alış fiyatı**. **+ Kalem ekle**.
+   Standart ebadı kayıtlı olmayan tabakada **Tabaka eni/boyu** da sorulur; seçtiğiniz kalemin ebadıyla dolu gelir.
 3. **Alış fiyatlarını tedarikçi fiyat listesine işle** işaretliyse fiyatlar piyasa karşılaştırmasına yazılır.
 4. **Alımı kaydet (stok girer).** Tabaka alımında her tabaka ayrı stok kaydı olarak açılır.
 

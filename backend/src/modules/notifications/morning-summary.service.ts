@@ -2,10 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ProcessingStatus } from '../../common/enums/processing-status.enum';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
+import { LOW_STOCK_SQL, LowStockRow } from '../materials/low-stock.util';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
@@ -131,16 +132,13 @@ export class MorningSummaryService {
       needs.sort((a, b) => b.needed - b.inStock - (a.needed - a.inStock));
     }
 
-    const lowPlates = await this.platesRepo.find({
-      where: { isActive: true, reorderLevel: Not(IsNull()) },
-    });
-    const low: SummaryLow[] = lowPlates
-      .filter((p) => Number(p.quantityInStock) <= Number(p.reorderLevel))
-      .map((p) => ({
-        plate: plateText(p),
-        inStock: Number(p.quantityInStock),
-        reorderLevel: Number(p.reorderLevel),
-      }));
+    const lowRows: LowStockRow[] = await this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]);
+    const lowPlates = lowRows.length
+      ? new Map((await this.platesRepo.find({ where: { id: In(lowRows.map((r) => r.id)) } })).map((p) => [p.id, p]))
+      : new Map<string, MaterialPlate>();
+    const low: SummaryLow[] = lowRows
+      .filter((r) => lowPlates.has(r.id))
+      .map((r) => ({ plate: plateText(lowPlates.get(r.id)!), inStock: Number(r.qty), reorderLevel: Number(r.reorder) }));
 
     const quotes = await this.quotesRepo.find({
       where: { status: QuoteStatus.ACCEPTED },

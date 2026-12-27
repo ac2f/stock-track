@@ -1,5 +1,6 @@
 import { Between, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
+import { ShopContext } from '../../common/shop/shop-context';
 import { PurchasesService } from './purchases.service';
 
 /**
@@ -50,5 +51,33 @@ describe('PurchasesService.findAll', () => {
     await service.findAll(query({ supplierId: 's1' }));
     const args = (ordersRepo.findAndCount.mock.calls as unknown as Record<string, unknown>[][])[0][0];
     expect(args.where).toMatchObject({ supplierId: 's1', deletedAt: IsNull() });
+  });
+});
+
+describe('PurchasesService.create — stok hareketi belgesine bağlanır', () => {
+  it('metre/adet girişi de (sonradan yazılan) alışa bağlanır', async () => {
+    const updates: unknown[][] = [];
+    const manager = {
+      create: (_e: unknown, v: object) => ({ ...v }),
+      save: async (v: object) => ({ ...v, id: 'alis' }),
+      update: async (...a: unknown[]) => void updates.push(a),
+    };
+    const plates = {
+      findMany: async () => new Map([['p', { id: 'p', measurementType: 'length' }]]),
+      adjustStock: async (...a: unknown[]) => void (a[6] as { collectIds: string[] }).collectIds.push('hareket'),
+    };
+    const service = new PurchasesService(
+      {} as never,
+      plates as never,
+      { resolveDefault: async () => ({ id: 'd' }) } as never,
+      { transaction: (cb: (m: unknown) => unknown) => cb(manager) } as never,
+      { computeVat: async () => null, resolveTermDays: async () => null, nextDocNo: async () => 'A-1' } as never,
+      { get: jest.fn() } as never,
+    );
+    await ShopContext.run({}, () =>
+      service.create({ supplierId: 's', items: [{ plateId: 'p', quantity: 2, unitPrice: 5 }] } as never, 'u'),
+    );
+    expect(updates).toHaveLength(1);
+    expect(updates[0][2]).toEqual({ refType: 'purchase', refId: 'alis' });
   });
 });

@@ -7,7 +7,7 @@ import { MorningSummaryService } from './morning-summary.service';
 describe('Sabah özeti kayıtları', () => {
   it('stoktan kalkmış malzeme de yüklenir, silinmiş iş yüklenmez', async () => {
     let opts: { withDeleted?: boolean; where?: { deletedAt?: unknown } } = {};
-    const none = { find: async () => [] };
+    const none = { find: async () => [], query: async () => [] };
     const jobs = { find: async (o: never) => ((opts = o), []) };
     const service = new MorningSummaryService(
       jobs as never, none as never, none as never, none as never,

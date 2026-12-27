@@ -45,6 +45,9 @@ export interface PurchaseItemInput {
   plateId: string;
   quantity: number; // tabaka/adet malzemede adet; şeritte metre
   unitPrice: number;
+  /** Yalnız standart ebadı bilinmeyen tabakada: alınan tabakanın eni/boyu. */
+  widthMm?: number;
+  heightMm?: number;
 }
 
 export interface CreatePurchaseInput {

@@ -226,3 +226,16 @@ export function usedTemplateName(
   if (old && name.includes(old)) return name.replace(old, next);
   return `${name} ${next}`;
 }
+
+/** Stok miktarının birimi: rulo/şerit metre, ağırlık kg, tabaka ve adetli malzeme adet. */
+export function stockQtyUnit(measurementType?: string | null): string {
+  return measurementType === 'length' ? 'm' : measurementType === 'weight' ? 'kg' : 'adet';
+}
+
+/**
+ * Tabakanın standart ebadı hiçbir yerde yazılı değil (ne kalemde ne ürün türünde): alımda en/boy sorulur.
+ * Sorulmazsa sunucu "en ve boy tanımlı olmalı" diyor, alım ekrandan hiç kaydedilemiyordu.
+ */
+export function needsSheetSize(p?: Pick<Plate, 'measurementType' | 'sizeId' | 'template'>): boolean {
+  return p?.measurementType === 'area' && !p.sizeId && !p.template?.defaultSize;
+}

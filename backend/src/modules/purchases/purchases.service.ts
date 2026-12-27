@@ -151,8 +151,6 @@ export class PurchasesService {
       });
 
       const saved = await manager.save(order);
-      await linkMovements(manager, movementIds, 'purchase', saved.id);
-
       // Stoğa giriş (tabaka dışı kalemler) — seçilen depoya, işletme stoğu
       // olarak, aynı transaction'da. Tabakalar yukarıda kayıtla birlikte girdi.
       for (let i = 0; i < dto.items.length; i++) {
@@ -167,6 +165,8 @@ export class PurchasesService {
           { type: 'purchase', refType: 'purchase', collectIds: movementIds },
         );
       }
+      // Bütün girişler yazıldıktan SONRA bağlanır; önce bağlanınca metre/adet girişleri belgesiz kalıyordu.
+      await linkMovements(manager, movementIds, 'purchase', saved.id);
 
       return saved;
     });

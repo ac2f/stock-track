@@ -103,41 +103,40 @@ export class SupplierPricesService {
       updatedAt: r.priceUpdatedAt,
     }));
 
-    const cheapest = mapped.length ? mapped[0] : null;
+    // Farklı para birimleri rakama göre değil baz para birimindeki karşılığıyla sıralanır (10 USD, 100 TL'den ucuz
+    // değildir); kuru olmayan sona kalır. 0 fiyat "bilinmiyor" demektir: en ucuza ve ortalamaya girmez.
+    const priced: { row: PriceComparisonRow; base: number | null }[] = [];
+    for (const row of mapped) if (row.price > 0) priced.push({ row, base: await this.baseOf(row) });
+    const cheapest = [...priced].sort((a, b) => (a.base ?? Infinity) - (b.base ?? Infinity) || 0)[0]?.row ?? null;
     const mostRecent = mapped.length
       ? [...mapped].sort(
           (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
         )[0]
       : null;
 
-    const average = await this.computeAverage(mapped);
+    const average = this.averageOf(priced.map((p) => p.base));
 
     return { plateId, cheapest, mostRecent, average, prices: mapped };
   }
 
-  /**
-   * Tedarikçi fiyatlarını sistem baz para birimine çevirip aritmetik ortalama
-   * alır. Bir satırın çevirimi (tanımsız kur) başarısız olursa o satır
-   * ortalamadan hariç tutulur; hiçbiri çevrilemezse `null` döner.
-   */
-  private async computeAverage(
-    rows: PriceComparisonRow[],
-  ): Promise<{ amount: number; currency: string } | null> {
-    if (!rows.length) return null;
-    const converted: number[] = [];
-    for (const row of rows) {
-      try {
-        converted.push(await this.currencyService.toBase(row.price, row.currency));
-      } catch {
-        // Kur tanımsız — bu satır ortalamadan hariç tutulur.
-      }
-    }
+  /** Baz para birimine çevrilmiş fiyatların aritmetik ortalaması; kuru tanımsız olan (null) hariç, hiçbiri yoksa `null`. */
+  private averageOf(bases: (number | null)[]): { amount: number; currency: string } | null {
+    const converted = bases.filter((b): b is number => b != null);
     if (!converted.length) return null;
     const sum = converted.reduce((acc, v) => acc + v, 0);
     return {
       amount: roundMoney(sum / converted.length),
       currency: this.currencyService.baseCurrency,
     };
+  }
+
+  /** Baz para birimindeki karşılığı; kur tanımsızsa null. */
+  private async baseOf(row: PriceComparisonRow): Promise<number | null> {
+    try {
+      return await this.currencyService.toBase(row.price, row.currency);
+    } catch {
+      return null;
+    }
   }
 
   async remove(plateId: string, priceId: string): Promise<void> {

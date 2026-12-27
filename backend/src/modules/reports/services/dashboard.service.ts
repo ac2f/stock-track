@@ -5,6 +5,8 @@ import { PaymentDirection } from '../../../common/enums/payment-direction.enum';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Payment } from '../../customers/entities/payment.entity';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { LOW_STOCK_SQL, LowStockRow } from '../../materials/low-stock.util';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { ExpensesService } from '../../expenses/expenses.service';
@@ -87,11 +89,7 @@ export class DashboardService {
       this.sumPayments(PaymentDirection.INCOMING, periodStart, periodEnd),
       processingQb.getRawOne<{ v: string }>(),
       salesQb.getRawOne<{ turnover: string }>(),
-      this.platesRepo
-        .createQueryBuilder('p')
-        .where('p.reorder_level IS NOT NULL')
-        .andWhere('p.quantity_in_stock <= p.reorder_level')
-        .getCount(),
+      this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]).then((rows: LowStockRow[]) => rows.length),
       this.expensesService.pendingRecurringTotal(),
     ]);
     // Satış kârı Kâr analiziyle aynı kaynaktan (bitiş yoksa yarına kadar: ileri tarihli satış da dahil olsun).

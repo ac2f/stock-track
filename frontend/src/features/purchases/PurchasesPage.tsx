@@ -27,7 +27,7 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { useMaterialCategories, useSuppliers } from '../../hooks/useReferenceData';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { groupPlates } from '../../lib/plateGrouping';
-import { plateRemainingLabel } from '../../lib/plateLabel';
+import { needsSheetSize, plateRemainingLabel, stockQtyUnit } from '../../lib/plateLabel';
 import { mapLimit } from '../../lib/concurrency';
 import { GroupSection } from '../../components/GroupSection';
 import { confirmDialog } from '../../components/ConfirmDialog';
@@ -108,7 +108,7 @@ function purchasePickSublabel(p: Plate): string {
   } else {
     const rem = plateRemainingLabel(p);
     if (rem) parts.push(rem);
-    parts.push(`stokta ${qty} adet`);
+    parts.push(`stokta ${qty} ${stockQtyUnit(p.measurementType)}`);
   }
   if (p.owners?.length) parts.push(`👤 ${p.owners.join(', ')}`);
   return parts.join(' · ');
@@ -240,7 +240,12 @@ function NewPurchaseForm({
   const canSubmit =
     supplierId &&
     items.length > 0 &&
-    items.every((it) => it.plateId && it.quantity > 0);
+    items.every(
+      (it) =>
+        it.plateId &&
+        it.quantity > 0 &&
+        (!needsSheetSize(plateOf(it.plateId)) || (Number(it.widthMm) > 0 && Number(it.heightMm) > 0)),
+    );
 
   const mut = useMutation({
     mutationFn: async (input: CreatePurchaseInput) => {
@@ -252,8 +257,8 @@ function NewPurchaseForm({
       // fiyatı elle de girilebilir).
       if (recordPrices) {
         // Aynı malzeme iki kalemdeyse son kalemin fiyatı geçerli (sırayla
-        // yazmadaki gibi); aynı fiyat kaydına eşzamanlı yazılmaz.
-        const lastByPlate = [...new Map(input.items.map((it) => [it.plateId, it])).values()];
+        // yazmadaki gibi); aynı fiyat kaydına eşzamanlı yazılmaz. Fiyatı boş (0) kalem listedeki fiyatı silmesin.
+        const lastByPlate = [...new Map(input.items.filter((it) => it.unitPrice > 0).map((it) => [it.plateId, it])).values()];
         await mapLimit(lastByPlate, 4, (it) =>
           upsertPlatePrice(it.plateId, {
             supplierId: input.supplierId,
@@ -362,17 +367,39 @@ function NewPurchaseForm({
                 selected={plate}
                 onPick={(id, p) => {
                   if (p) setPicked((m) => ({ ...m, [id]: p }));
-                  patch(i, { plateId: id });
+                  // Standart ebadı bilinmeyen tabakada ölçü, seçilen kalemin ebadıyla dolu gelir; değiştirilebilir.
+                  const ask = needsSheetSize(p);
+                  patch(i, {
+                    plateId: id,
+                    widthMm: ask ? Number(p?.widthMm) || undefined : undefined,
+                    heightMm: ask ? Number(p?.heightMm) || undefined : undefined,
+                  });
                 }}
               />
+              {needsSheetSize(plate) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {(['widthMm', 'heightMm'] as const).map((k) => (
+                    <Field key={k} label={k === 'widthMm' ? 'Tabaka eni (mm)' : 'Tabaka boyu (mm)'} required>
+                      <input
+                        className="input text-right tabular-nums"
+                        type="number"
+                        inputMode="decimal"
+                        min={1}
+                        value={it[k] ?? ''}
+                        onChange={(e) => patch(i, { [k]: e.target.value ? Number(e.target.value) : undefined })}
+                      />
+                    </Field>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
-                <Field label={isLength ? 'Uzunluk (metre)' : 'Adet'} required>
+                <Field label={isLength ? 'Uzunluk (metre)' : plate?.measurementType === 'weight' ? 'Ağırlık (kg)' : 'Adet'} required>
                   <input
                     className="input text-right tabular-nums"
                     type="number"
                     inputMode="decimal"
                     min={0}
-                    step={isLength ? '0.01' : '1'}
+                    step={isLength || plate?.measurementType === 'weight' ? '0.01' : '1'}
                     value={it.quantity}
                     onChange={(e) => patch(i, { quantity: Number(e.target.value) })}
                   />
@@ -735,11 +762,11 @@ export function PurchasesPage() {
             <div key={o.id} className="card space-y-2 !p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold tabular-nums">{formatDate(o.purchaseDate?.slice(0, 10))}</p>
+                  <p className="text-sm font-semibold tabular-nums">{formatDate(o.purchaseDate)}</p>
                   {o.note && <p className="break-words text-xs text-slate-500">{o.note}</p>}
                 </div>
                 <span className="shrink-0 text-right text-base font-bold tabular-nums">
-                  {formatMoney(o.totalAmount)}
+                  {formatMoney(o.totalAmount, o.currency)}
                 </span>
               </div>
               <ul className="divide-y divide-slate-100 border-t border-slate-100 text-xs text-slate-600">
@@ -757,12 +784,12 @@ export function PurchasesPage() {
                       )}
                       <span className="block text-slate-500 tabular-nums">
                         {formatNumber(it.quantity)}
-                        {it.plate?.measurementType === 'length' ? ' m' : ' adet'} ×{' '}
-                        {formatMoney(it.unitPrice)}
+                        {` ${stockQtyUnit(it.plate?.measurementType)}`} ×{' '}
+                        {formatMoney(it.unitPrice, o.currency)}
                       </span>
                     </span>
                     <span className="shrink-0 text-right font-medium tabular-nums">
-                      {formatMoney(it.lineTotal)}
+                      {formatMoney(it.lineTotal, o.currency)}
                     </span>
                   </li>
                 ))}

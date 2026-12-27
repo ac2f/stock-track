@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
 import { toCsv } from '../../common/utils/csv.util';
-import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
+import { filterFrom, filterTo, trClockOf } from '../../common/utils/tr-day.util';
 import { QueryMovementsDto } from './dto/stock.dto';
 import { StockMovement } from './entities/stock-movement.entity';
 
@@ -65,7 +65,7 @@ export class StockLedgerService {
     const rows = await this.filtered(q).take(CSV_MAX_ROWS).getMany();
     const head = ['Tarih', 'Kalem', 'Stok kodu', 'Tür', 'Miktar', 'Birim', 'Bakiye', 'Kaynak', 'Not'];
     const body = rows.map((r) => [
-      r.createdAt.toISOString().replace('T', ' ').slice(0, 19),
+      `${trClockOf(r.createdAt).day} ${trClockOf(r.createdAt).time}`, // Türkiye saati (ekrandaki gibi)
       r.plate?.name ?? '',
       r.plate?.sku ?? '',
       MOVEMENT_LABELS[r.type] ?? r.type,

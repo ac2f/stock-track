@@ -4,6 +4,7 @@ import { DataSource } from "typeorm";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { PlatesService } from "./plates.service";
 import { trDay } from '../../../common/utils/tr-day.util';
+import { LOW_STOCK_SQL } from "../low-stock.util";
 
 /** Parça (W×H) bir tabakaya (w×h) sığar mı — döndürerek de. */
 export function fitsSheet(w: number, h: number, needW: number, needH: number): boolean {
@@ -172,9 +173,10 @@ export class PlateSuggestService {
       unit_price: string | null;
       purchase_date: Date | string | null;
     }[] = await this.dataSource.query(
-      `SELECT p.id, p.sku, p.quantity_in_stock AS qty, p.reorder_level AS reorder,
+      `SELECT p.id, p.sku, low.qty, low.reorder,
               lp.supplier_id, lp.supplier_name, lp.supplier_phone, lp.unit_price, lp.purchase_date
-         FROM material_plates p
+         FROM (${LOW_STOCK_SQL}) low
+         JOIN material_plates p ON p.id = low.id
          LEFT JOIN LATERAL (
            SELECT s.id AS supplier_id, s.name AS supplier_name, s.phone AS supplier_phone,
                   i.unit_price, o.purchase_date
@@ -190,9 +192,7 @@ export class PlateSuggestService {
             ORDER BY (i.plate_id = p.id) DESC, o.purchase_date DESC
             LIMIT 1
          ) lp ON TRUE
-        WHERE p.shop_id = $1 AND p.deleted_at IS NULL AND p.is_active
-          AND p.reorder_level IS NOT NULL
-          AND p.quantity_in_stock <= p.reorder_level`,
+        ORDER BY p.sku, p.id`,
       [shopId],
     );
     if (!rows.length) return [];

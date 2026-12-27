@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (satın alma, tedarikçi).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (müşteri paneli, siparişler).
 
 ## Commit bekleyenler
 Yok.
@@ -79,20 +79,9 @@ Araç notu: arayüz sunucusu `vite.sh ac|kapat` ile, tek kapıda; veriyi silen d
 ### T12 (27.12.2026): fire sıralaması
 Fikir 3 bitti. `sumWaste` + `rankWaste` (`waste.util.ts`), malzeme ebatsız adla (`MaterialPlate.kindName`) toplanır. Sağlam: 36 rastgele kesim, malzeme ve iş sırası bağımsız sayımla birebir; malzemelerin ve işlerin toplamı = genel toplam.
 
-### T13 (27.12.2026): merkez-yerel eşitleme
-Soru: yerelde günlerce yapılan işler merkezde birebir aynı oluyor mu? Merkez kimlikleri tablo başına **sırayla** eşler; sırası belirsiz her çoklu kayıt yanlış satıra düşer.
-42. Boş yerel sunucu kendi yasal taslaklarını ekliyordu, ilk yükleme (tür, sürüm) çakışmasıyla ölüyordu: yeni yerel sunucu hiç başlayamıyordu.
-43. **Yerelde başlayan sayımın satırları merkezde başka ürünlere bağlanıyordu**: sayılan miktar başka ürüne yazıldı (1 tabaka → 41). Satır kimliği içerikten (`stableId`).
-44. Yerelde verilen stok kodu merkezde değişiyordu (basılı etiket yanlış) ve kod çakışınca eşitleme kalıcı duruyordu. Kod `docNos` ile taşınır; dolu koda rastlayan sayaç en yükseğin üstüne atlar.
-45. Bir işlemde ~80'den çok kayıt varsa kimlikler taşınmıyordu (8 KB başlık). Bilgi gövdede gider.
-46. Yerelde oluşturulan teklif ve hesap bağlantısı eşitlemeden sonra ölüyordu, adresi de dükkân ağınınkiydi. Jeton korunur, adres merkezin (`customerOrigin`).
-47. 100 KB'ı geçen gönderim paketi hep 500 alıyordu, eşitleme duruyordu; aynı sınır büyük banka ekstresini de reddediyordu. Sınır 5 MB, eşitlemede 25 MB; aşarsa anlaşılır 413.
-48. Geri alma (3 gün) ve fiyat düzeltme süresi merkeze varış saatiyle ölçülüyordu. `ShopContext.now()`.
-49. **Teklif, satış ve alış kalemleri karışık sırada dönüyordu** (yeni teklif A-B-C-D-E → ayrıntı, düzenleme ve belge E-D-C-B-A). Çevrimdışı dönüştürülen teklifte işler merkezde başka ürüne bağlanıyordu (4 iş). `line-order.ts`: kalemlere 1 ms arayla `created_at`, `@AfterLoad` sıralar; eski teklifler tablodaki yerine göre. Eşitlemede `ShopContext.keepOrder`.
-
-Yeni kod kuralı: okunan satırlardan sırayla kayıt açılıyorsa `keepOrder`, "şimdi" için `ShopContext.now()`.
-Sağlam: tek ve çift taraflı rastgele iş (tohum 2, 5, 6, 11), eşitleme sonunda farklı satır 0, tekrar gönderim hepsi yinelenen; `sync-contract-test.mjs` tamamı geçti (Corel özelliğini kendisi açar). Zararsız farklar: bildirim kimliği, silinme saati, sayım adındaki gün.
-Eski satış ve alışlarda (aynı ana yazılmış kalemler) sıra bilgisi yok, gelen sıra kalır. Eşitleme ajanı bu depolarda değil: 23505 kuralı (`SYNC.md` § tur) ajana da eklenmeli, ajan denenmedi.
+### T13 (27.12.2026): merkez-yerel eşitleme (kısaltıldı)
+42-49. Boş yerel sunucu başlayamıyordu; yerel sayım merkezde başka ürüne yazılıyordu (`stableId`); stok kodu ve teklif bağlantısı değişiyordu; 80'den çok kayıtlı işlem ve 100 KB'ı geçen paket duruyordu; süreler merkeze varış saatiyle ölçülüyordu; belge kalemleri karışık sıradaydı (`line-order.ts`).
+Kural: okunan satırlardan sırayla kayıt açılıyorsa `ShopContext.keepOrder`, "şimdi" için `ShopContext.now()`. Eşitleme ajanı bu depolarda değil: 23505 kuralı (`SYNC.md` § tur) ajana da eklenmeli, denenmedi.
 
 ### T14 (27.12.2026): KDV ve kur
 50. **Onaylı teklifte bir kalemin fiyatı düzeltilince, başka işte pazarlıkla belirlenmiş nihai tutar hesaplanana dönüyordu** ve cariye fark yazılıyordu (404 → 2.665). `repriceJob`: fiyatı değişmeyen, tutarı elle belirlenmiş iş korunur. Kendi fiyatı değişen iş yeni fiyattan hesaplanır (bilinçli).
@@ -175,6 +164,14 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 97. Eksi açılış bakiyesi kaydediliyor, bakiyeye yansımıyordu: müşteri artık alacaklı başlar. API'den gelen grup, özel indirim ve Telegram kimliği yeni caride düşüyordu.
 Çalıştırılan: sunucu testleri, tsc, eslint; 93-97 ayrı veritabanında önce/sonra. Ön yüz değişmedi, koşulmadı. Örnek veritabanında defterden ayrılmış bakiye: 0.
 
+### T24 (27.12.2026): satın alma ve tedarikçi
+98. **Tabakada "azalan stok" yanlıştı**: kayıt başına adet hep 1 olduğu için 4 tabaka dururken seviye 2 dört ayrı uyarı veriyordu (öneri, sabah özeti, pano sayısı). Aynı tabakalar birlikte sayılır (`low-stock.util.ts`).
+99. Standart ebadı kayıtlı olmayan tabakanın alımı ekrandan hiç kaydedilemiyordu ("en ve boy tanımlı olmalı", soracak alan yok). Form en/boy sorar (`needsSheetSize`).
+100. Metre/adet alımının stok hareketi alış belgesine bağlanmıyordu (`linkMovements` girişten önce çağrılıyordu). Eski hareketler bağsız kaldı.
+101. Fiyatı boş bırakılan alım tedarikçinin liste fiyatını 0 yapıyor, teklifteki ortalama düşüyordu; "en ucuz" da kura bakmadan seçiliyordu (10 USD < 100 TL). 0 fiyat yazılmaz ve sayılmaz.
+102. Tedarikçiye giden sipariş metni metre ve kg malzemede "adet" yazıyordu; alım formu ve geçmişi kg'da aynı. Stok hareketi CSV'si Türkiye saatinden 3 saat geriydi; alım geçmişi günü UTC'ye göreydi, para birimi hep TL görünüyordu (koddan).
+Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -197,6 +194,7 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
 17. Anonimleştirilen carinin talep kayıtlarında (`quote_requests.contact_*`) ad ve telefon kalıyor, tekrarlayan işleri sürüyor olabilir (koddan; canlı denenmedi).
+18. Rulo/adet malzeme bitince (0) stoktan kalkıyorsa satın alma önerisinden de düşer; en acil kalem listede görünmez (koddan, denenmedi). Tabaka tükenmesi anlık uyarı da vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -248,3 +246,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
 - T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.
 - T23 · 27.12.2026 · cari, hata 93-97 · sunucu testleri; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: satın alma ve tedarikçi.
+- T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
