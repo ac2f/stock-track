@@ -30,7 +30,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam; T34: silinen ve tükenen kayıtlar → 3 hata; T35: fiyat düzeltme, düzenleme → 2 hata |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata |
-| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
+| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata; T36: stok düşümü, arama, geçmiş düzenleme → 3 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; T19: süre ve sınırlar → 4 hata; T32: ekip hesapları ve açılış → 5 hata |
@@ -141,21 +141,19 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 141-144. 200 istek dolunca yeni klasör isteği görünmüyordu (`FOLDERS_PENDING`); runner sorunu bazen bildirilmiyordu; yenilenen kesim raporunda eski artan önerisi kalıyordu; internet kesikken dönen iş klasörsüz kalabiliyordu (runner 1.4.1: 2 gün geriye bakar; kurulu runner güncellenmeden geçerli değil).
 ### T32 (27.12.2026): açılış adımı ve ekip hesapları (kısaltıldı)
 145-149. Sunucu her açıldığında yalnız ikinci depoda duran mal merkez depoya da yazılıyordu (`seedShopDefaults`; eskiler → soru 11); silinen örnek tür ve tarife geri geliyordu; çıkarılan çalışan geri eklenemiyordu (`formerMember`); silinen hesabın e-postası kullanılamıyordu (`releaseDeletedAccount`); harf farkıyla ikinci hesap açılıyordu.
-### T33 (27.12.2026): katalog, onay akışı, açılış adımları
-150. **Stokta malı olan ürün türü silinebiliyordu**: o mal listede, teklifte, belgede "—" (adsız) kalıyordu, ardından malzeme türü de silinebiliyordu. Marka, renk, ebat gibi engellenir (`assertRemovable`); ayrıntılı kipte talep de açılmaz. Eskiden silinmişler → soru 12.
-151. **Ürün türü birleştirilince ya da silinince, stoğa eklenecek malzemesi olan açık teklif onaylanamıyordu** (404 "şablon bulunamadı"). Birleştirme artık `quote_items.template_id`, `new_material`, `quote_templates.items` ve `price_rules.exclusions` içindeki kimlikleri de taşır (`moveJsonRefs`); teklifte bekleyen tür silinmez.
-152. Gider türü, banka hesabı, makine, depo, araç: silinmiş kaydın adına/koduna çevirmek "zaten var" diyordu (`releaseDeletedKey`).
-153. İşletme bilgisi onayında, talepte olmayan alan değişince de çakışma çıkıyordu ve alan `businessPhone` diye yazıyordu.
-Sağlam: açılış adımları (iki kez açıldı, 77.581 satırda fark yok); onay akışının geri çekme, ikinci talep, silinmiş marka yolları. Marka/tür adını var olan ada çevirmek bilerek açık: birleştirmenin yolu bu (kılavuz düzeltildi). Araçların ekranı yok.
-### T34 (27.12.2026): silinen/tükenen kayda bağlı teklif, satış, alış
-154. **Kabul edilmiş teklifin tabakası başka işte tükenince teklif satışa dönüşmüyordu** (404 "Stok kalemi bulunamadı"; işleme kalemi dönüşüyordu). `persist` taahhüt edilmiş satışta silinmişleri de okur.
-155. **Tükenmiş tabakadan yapılan iş geri alınınca stokta "2000×0" hayalet tabaka (1 adet) açılıyordu.** `restoreSheet` tabakayı ancak iki ölçüsü de varken döndürür; iki teklif iki sırayla da silinip denendi, ölçü, adet, defter ve borç başa döner.
-156. Alış ayrıntısında silinen malzemeci boş geliyordu (yalnız sunucu yanıtı; ekran listeyi kullanıyor).
-Sağlam: silinen makine, gider türü, iş, hizmet indirimi eski kayıtlarda duruyor; tükenen kalemin adı teklifte görünüyor.
+### T33 (27.12.2026): katalog, onay akışı, açılış adımları (kısaltıldı)
+150-153. Stokta malı olan ürün türü silinebiliyordu (`assertRemovable`; eskiler → soru 12); tür birleştirilince/silinince açık teklif onaylanamıyordu (`moveJsonRefs`); silinmiş kaydın adı "zaten var" diyordu (`releaseDeletedKey`); işletme bilgisi onayında gereksiz çakışma. Marka/tür adını var olan ada çevirmek bilerek açık (birleştirme yolu).
+### T34 (27.12.2026): silinen/tükenen kayda bağlı teklif, satış, alış (kısaltıldı)
+154-156. Tabakası tükenen kabul edilmiş teklif satışa dönüşmüyordu (`persist` silinmişleri de okur); tükenmiş tabakadan yapılan iş geri alınınca "2000×0" hayalet tabaka açılıyordu (`restoreSheet`); alış ayrıntısında silinen malzemeci boştu. Sağlam: silinen makine, gider türü, iş, hizmet indirimi.
 ### T35 (27.12.2026): teklif, fiyat düzeltme ve düzenleme
 157. **Onaylı teklifte fiyat düzeltmesi yanlış işe yazılıyordu**: aynı tabakadan, aynı m² (ya da saat) fiyatına iki parça varken ilk iş başlatılmış, iptal edilmiş ya da silinmişse yeni fiyat öteki işe gidiyordu (0,25 m² yerine 1 m² işin ücreti ikiye katlandı). Eşleme artık ebat ve tutara da bakar, iptal edilen iş kendi kalemini tutar (`matchQuoteRecords`, `loose` kapalı; makine bağlama da aynı eşlemeyi kullanır). Eskiden yanlış yazılmış tutarlar kendiliğinden düzelmez.
 158. Tabakası başka işte tükenen taslak/gönderilmiş teklif düzenlenemiyordu (404). Teklifte zaten duran kalem kaydedilir; yeni kalemde tükenen tabaka seçilemez.
 Sağlam: satış kalemlerinde art arda beş fiyat düzeltmesi; paylaşım, hatırlatma, şablon (okuma).
+### T36 (27.12.2026): işlemede rulo, arama, gece tarihi
+159. **Rulo/şerit işi stoktan metre yerine adet düşüyordu**: 1 × 12 m iş rulodan 1 m eksiltiyordu (satış doğruydu). `usedQuantity` uzunluk × adet düşer; uzunluğu bilinmeyen (süreyle) işte adet. İptal ve silme düşen kadarını (`consumed_quantity`) geri verir, eski işlerde de doğru. Eski fark kendiliğinden düzelmez → soru 13.
+160. Kuyruk ve geçmiş aramasında hizmet işleri (malzemesiz) adıyla çıkmıyordu (`j.title`).
+161. Gece 00:00-03:00 arasındaki iş ve tahsilat düzenleme alanında bir gün önce görünüyordu; yalnız not değişince de tarih geri yazılıyor, ekstre günü kayıyordu. `isoDay`, `changedDay` (`lib/format.ts`): değişmeyen gün gönderilmez, saat korunur. Tahsilat listesi, eski borç kapatma, ekstre başlangıcı, teklif tarihi de aynı işlevi kullanır.
+Bakıldı: iptal edilip yeniden bitirilen iş eski bitiş gününü alıyor (yalnız API; ekranda iptal edilen iş yeniden açılamıyor).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -194,6 +192,7 @@ Sağlam: satış kalemlerinde art arda beş fiyat düzeltmesi; paylaşım, hatı
 10. 124'ten önce silinmiş carilerin bildirim metni, randevu adresi ve prova onayında kalan bilgileri bir kez temizlensin mi? (gerçek veri; geri alınamaz) Öneri: evet.
 11. 145 yüzünden merkez depoda fazladan görünen mallar bulunup düzeltilsin mi? (gerçek veri; bulunuşu: işletme malı depo toplamı > `quantity_in_stock`) Öneri: önce yalnız liste.
 12. 150'den önce türü silinmiş, adsız kalan stok kalemleri bulunup türleri geri açılsın mı? (gerçek veri; örnek veride yok) Öneri: önce yalnız liste.
+13. Hata 159 yüzünden stokta fazla görünen rulo/şerit metresi taranıp listelensin mi (iş başına eksik düşen metre; stok kendiliğinden değiştirilmez)? Önerim: önce yalnız liste.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T33 · 27.12.2026 · katalog, onay akışı, açılış, hata 150-153 · sunucu 1.298 test, ön yüz 253, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T34 · 27.12.2026 · tükenen/silinen kayda bağlı teklif ve satış, hata 154-156 · sunucu 1.300 test, tsc, eslint, derleme; ön yüz değişmedi; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T35 · 27.12.2026 · teklifte fiyat düzeltme ve düzenleme, hata 157-158 · sunucu 1.303 test, tsc, eslint, derleme; canlı önce/sonra; düzenleme tarayıcıda; ön yüz değişmedi. Yeni fikir yazılmadı.
+- T36 · 27.12.2026 · işleme, hata 159-161 · sunucu 1.305, ön yüz 256 test, tsc, eslint, derleme; canlı önce/sonra, geçmiş iş düzenleme tarayıcıda (tahsilat düzenleme yalnız testle). Yeni fikir yazılmadı.

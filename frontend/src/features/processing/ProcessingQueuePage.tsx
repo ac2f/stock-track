@@ -39,7 +39,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
-import { formatDate, formatMoney, relativeDay, todayIso, daysAgoIso, formatNumber } from '../../lib/format';
+import { changedDay, formatDate, formatMoney, isoDay, relativeDay, todayIso, daysAgoIso, formatNumber } from '../../lib/format';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -722,15 +722,15 @@ function HistoryJobCard({
 }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [processedAt, setProcessedAt] = useState(job.processedAt?.slice(0, 10) ?? '');
-  const [completedAt, setCompletedAt] = useState(job.completedAt?.slice(0, 10) ?? '');
+  const [processedAt, setProcessedAt] = useState(isoDay(job.processedAt) ?? '');
+  const [completedAt, setCompletedAt] = useState(isoDay(job.completedAt) ?? '');
   const [note, setNote] = useState(job.note ?? '');
 
   const mut = useMutation({
     mutationFn: () =>
       updateProcessingJob(job.id, {
-        processedAt: processedAt || undefined,
-        completedAt: completedAt || undefined,
+        processedAt: changedDay(job.processedAt, processedAt),
+        completedAt: changedDay(job.completedAt, completedAt),
         note,
       }),
     onSuccess: () => {

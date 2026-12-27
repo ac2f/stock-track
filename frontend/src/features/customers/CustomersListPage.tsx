@@ -47,7 +47,7 @@ import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { statementFileName } from '../../lib/statementFileName';
 import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
@@ -1233,7 +1233,7 @@ function CustomerStatement({
     if (
       !(await confirmDialog({
         title: 'Hareket geri alınsın mı?',
-        message: `${formatDate(entry.occurredAt?.slice(0, 10))} tarihli "${label}" hareketi (${formatMoney(
+        message: `${formatDate(isoDay(entry.occurredAt))} tarihli "${label}" hareketi (${formatMoney(
           entry.amount,
         )}) geri alınacak.${extra} Cari bakiyesi yeniden hesaplanır. Devam edilsin mi?`,
         confirmText: 'Geri al',
@@ -1381,7 +1381,7 @@ function CustomerStatement({
               if (v === 'custom') {
                 // Serbest aralığa geç: başlangıcı son kapatma tarihine kur.
                 setCustomPicked(true);
-                setRangeFrom(statement?.lastSettledAt?.slice(0, 10) ?? '');
+                setRangeFrom(isoDay(statement?.lastSettledAt) ?? '');
                 return;
               }
               setCustomPicked(false);
@@ -1434,7 +1434,7 @@ function CustomerStatement({
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900/40">
         {statement?.scope === 'since-settlement' && statement.lastSettledAt ? (
           <>
-            Borç en son <b>{formatDate(statement.lastSettledAt.slice(0, 10))}</b> tarihinde
+            Borç en son <b>{formatDate(isoDay(statement.lastSettledAt))}</b> tarihinde
             kapanmış; o tarihten sonraki hareketler gösteriliyor.
           </>
         ) : statement?.scope === 'custom' ? (

@@ -13,7 +13,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, todayIso } from '../../lib/format';
+import { changedDay, formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import { type StaffMember } from '../../api/shops.api';
 import { createBankAccount, deleteBankAccount } from '../../api/bank-accounts.api';
@@ -730,7 +730,7 @@ function CashCollectionsPanel() {
               {detail?.map((p) => (
                 <div key={p.id} className="flex justify-between gap-2">
                   <span className="min-w-0">
-                    {formatDate(p.paymentDate?.slice(0, 10))} · {p.customer?.name ?? 'Müşteri'}
+                    {formatDate(isoDay(p.paymentDate))} · {p.customer?.name ?? 'Müşteri'}
                   </span>
                   <span className="whitespace-nowrap font-medium">{formatMoney(p.amount)}</span>
                 </div>
@@ -774,7 +774,7 @@ function PaymentRow({
       amount: Number(p.amount),
       vatRate: p.vatRate != null && Number(p.vatRate) > 0 ? Number(p.vatRate) : undefined,
       method: p.method,
-      paymentDate: p.paymentDate?.slice(0, 10),
+      paymentDate: isoDay(p.paymentDate),
       receivedById: p.receivedBy?.id,
       bankAccountId: p.bankAccount?.id,
       cardBusinessName: p.cardBusinessName,
@@ -797,6 +797,7 @@ function PaymentRow({
     mutationFn: () => 
       updatePayment(customerId, p.id, {
         ...form,
+        paymentDate: changedDay(p.paymentDate, form.paymentDate),
         // İşaret kaldırıldıysa sunucuya 0 gider (KDV'siz yapar); para çıkışında KDV seçeneği yoktur.
         vatRate: incoming ? form.vatRate ?? 0 : undefined,
       }),
@@ -864,7 +865,7 @@ function PaymentRow({
             )}
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            {formatDate(p.paymentDate?.slice(0, 10))}
+            {formatDate(isoDay(p.paymentDate))}
             {details.length ? ` · ${details.join(' · ')}` : ''}
           </p>
           {/* #6 Her ödemeden sonra kalan bakiye */}
@@ -1091,7 +1092,7 @@ function LegacyDebtCloseRow({
   const qc = useQueryClient();
   const [input, setInput] = useState<ConvertLegacyDebtCloseInput>({
     method: 'cash',
-    paymentDate: row.occurredAt?.slice(0, 10),
+    paymentDate: isoDay(row.occurredAt),
   });
 
   const convertMut = useMutation({
@@ -1114,7 +1115,7 @@ function LegacyDebtCloseRow({
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="min-w-0">
           <span className="font-semibold">{row.customerName}</span>{' '}
-          <span className="text-slate-500">· {formatDate(row.occurredAt?.slice(0, 10))}</span>
+          <span className="text-slate-500">· {formatDate(isoDay(row.occurredAt))}</span>
         </span>
         <span className="font-bold">{formatMoney(row.amount)}</span>
       </div>

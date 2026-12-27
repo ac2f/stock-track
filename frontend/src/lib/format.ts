@@ -76,6 +76,22 @@ export function todayIso(): string {
   return toIsoDate(new Date());
 }
 
+/**
+ * Kaydın anı → tarih alanına yazılacak yerel gün. Damganın ilk 10 harfi UTC günüdür: gece 00:00–03:00 arasındaki kayıt
+ * bir gün geri görünüyor, kaydedilince de geri yazılıyordu. Saatsiz girilen kayıt (UTC gece yarısı) kendi günündedir.
+ */
+export function isoDay(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}($|T00:00:00(\.0+)?Z$)/.test(value)) return value.slice(0, 10);
+  const d = parseDate(value);
+  return d ? toIsoDate(d) : undefined;
+}
+
+/** Tarih alanı değişti mi? Değişmediyse undefined: gönderilmez, kaydın saati korunur. */
+export function changedDay(original: string | null | undefined, picked: string | undefined): string | undefined {
+  return picked && picked !== isoDay(original) ? picked : undefined;
+}
+
 /** Bugünden `days` gün önce/sonra (negatif = ileri) yerel tarih → "YYYY-MM-DD". */
 export function daysAgoIso(days: number): string {
   const d = new Date();

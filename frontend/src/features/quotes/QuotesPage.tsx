@@ -92,7 +92,7 @@ import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DATE_PRESETS, DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, formatNumber, relativeDay, daysAgoIso, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, isoDay, relativeDay, daysAgoIso, todayIso } from '../../lib/format';
 import { RULE_UNIT_LABEL } from '../../api/price-rules.api';
 import { FacetChips, useFacets } from '../../components/ui/FacetChips';
 import { PLATE_FACETS, SIMPLE_PLATE_FACETS } from '../../lib/catalogKey';
@@ -964,7 +964,7 @@ export function QuotesPage() {
                 qc.invalidateQueries({ queryKey: [k] });
               // Varsayılan liste son 1 haftayı gösterir: daha eski tarihli (geriye
               // dönük) teklif kaydedilince liste o güne odaklanır, kayıt görünsün.
-              const qd = saved?.quoteDate?.slice(0, 10);
+              const qd = isoDay(saved?.quoteDate);
               if (qd && qd < daysAgoIso(7)) {
                 setFilter({ from: qd, to: qd });
               }
@@ -1842,7 +1842,7 @@ function NewQuoteForm({
   const [machineId, setMachineId] = useState<string | null>(editQuote?.machineId ?? null);
   const [machinePerLine, setMachinePerLine] = useState(() => !!editQuote?.items.some((i) => i.machineId));
   // Geriye dönük giriş: teklif tarihi, kaydederken ilerletme ve klasör.
-  const [quoteDate, setQuoteDate] = useState(() => editQuote?.quoteDate?.slice(0, 10) ?? todayStr());
+  const [quoteDate, setQuoteDate] = useState(() => isoDay(editQuote?.quoteDate) ?? todayStr());
   // 📅 Müşteriye söz verilen gün: işlere geçer, müşteri görmez.
   const [promisedDate, setPromisedDate] = useState(editQuote?.promisedDate ?? '');
   const [finalizeMode, setFinalizeMode] = useState<'none' | 'convert' | 'complete'>('none');
