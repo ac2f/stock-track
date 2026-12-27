@@ -19,6 +19,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 - Zorunlu hata düzeltmesi için onay istenmez; yeni özellik ve tasarım değişikliği önce öngösterim ve onay ister.
 - 27.12.2026, başka sohbetten iletilen sözü: "Mutabakat dışında özellik araması yapmasını istiyorum, tek tur değil devam eden bir geliştirme sürecine başlasın." → döngü sürer; mutabakat için yeni fikir yazılmaz (hata düzeltilir).
 - 27.12.2026: "2) önerdiklerine katılıyorum 3) -3 hariç önerdiklerine katılıyorum" → fikir 2 ve 3 onaylandı (yeni sütunlar defterde yazdığı kadar).
+- 27.12.2026, başka sohbetten iletilen sözü: "Her değişiklikte commit ve push yapılsın ki kullanım hakkım biterse yarıda kesilmiş kalmasın." → her düzeltme bitince ayrı commit ve push. Yarım iş yalnız çalışma dalına, testleri geçen iş master'a.
 - Var olan dosyalarda prettier çalıştırılmaz. Pull request istenmeden açılmaz.
 - Kalanı SKILL.md'deki gibi.
 
