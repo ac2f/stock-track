@@ -368,6 +368,8 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   kalınlık, ebat, renk **çipleri** çıkar. (Basit kipte marka/renk süzgeci yoktur.)
 - **İstif:** birebir aynı parçalar tek kartta **×N** görünür; karta dokunmak parçaları tek tek açar.
 - Miktar rozeti: **kırmızı** bitti, **sarı** az kaldı (düşük stok uyarı seviyesinde ya da altında), **yeşil** yeterli.
+  Tabakada uyarı seviyesi aynı maldan duran **bütün** tabakaların sayısına bakar; birinde değiştirince ötekilere de
+  geçer. Azalan tabakalar **Satın Alma › Azalan stok** bölümünde görünür.
 - Kalemin kartında: **Düzenle** (ebat, tarih, perakende fiyatı …), son alış ve fiyat çatısı bilgisi, tedarikçi
   fiyatları (yalnız piyasa karşılaştırması içindir), **Stoktan çıkar**.
 - **Toplu işlem:** kartlardaki onay kutularıyla seçin (*Bu sayfayı seç*, *Süzgece uyan N kaydın tümünü seç*, en çok

@@ -33,6 +33,7 @@ import { StockMovement } from "../../stock/entities/stock-movement.entity";
 import { CreatePlateDto } from "../dto/create-plate.dto";
 import { UpdatePlateDto } from "../dto/update-plate.dto";
 import { QueryPlateDto } from "../dto/query-plate.dto";
+import { spreadReorderLevel } from "../low-stock.util";
 import { MaterialTemplatesService } from "./material-templates.service";
 import { MaterialBrandsService } from "./material-brands.service";
 import { MaterialColorsService } from "./material-colors.service";
@@ -627,6 +628,7 @@ export class PlatesService {
     // Yalnız gelen alanlar yazılır: stok adedi bu arada değişmiş olabilir (bkz. definedFields).
     const patch = definedFields({ ...rest, ...(attributes && { attributes: plate.attributes }) });
     if (Object.keys(patch).length) await this.platesRepo.update(id, patch as Parameters<typeof this.platesRepo.update>[1]);
+    if (patch.reorderLevel !== undefined) await spreadReorderLevel(this.platesRepo, id, patch.reorderLevel ?? null);
     const saved = await this.findOne(id);
 
     // Tabaka (AREA) malzemede kalan m² tükendiyse plakayı stoktan düş.

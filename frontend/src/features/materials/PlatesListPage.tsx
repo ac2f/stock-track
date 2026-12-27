@@ -143,22 +143,23 @@ function qtyUnit(plate: Pick<Plate, 'measurementType'>): string {
 
 /**
  * Miktar rozeti rengi: bitti → kırmızı, yeniden sipariş seviyesinde/altında →
- * sarı, yeterli → yeşil.
+ * sarı, yeterli → yeşil. Tabakada kayıt tek tabakadır (adet 1), seviye ise aynı malın bütün tabakaları içindir:
+ * 40 tabaka dururken her birinde "az kaldı" yazmasın; tabakanın uyarısı "Azalan stok"ta çıkar.
  */
-function qtyBadgeClass(plate: Pick<Plate, 'quantityInStock' | 'reorderLevel'>): string {
+export function qtyBadgeClass(plate: Pick<Plate, 'quantityInStock' | 'reorderLevel' | 'measurementType'>): string {
   const qty = Number(plate.quantityInStock) || 0;
   const reorder = Number(plate.reorderLevel);
   if (qty <= 0) return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
-  if (plate.reorderLevel != null && Number.isFinite(reorder) && qty <= reorder)
+  if (plate.measurementType !== 'area' && plate.reorderLevel != null && Number.isFinite(reorder) && qty <= reorder)
     return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200';
   return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
 }
 
 /** Miktar rozeti başlığı (üzerine gelince açıklama). */
-function qtyBadgeTitle(plate: Pick<Plate, 'quantityInStock' | 'reorderLevel'>): string {
+function qtyBadgeTitle(plate: Pick<Plate, 'quantityInStock' | 'reorderLevel' | 'measurementType'>): string {
   const qty = Number(plate.quantityInStock) || 0;
   if (qty <= 0) return 'Stokta yok';
-  if (plate.reorderLevel != null && qty <= Number(plate.reorderLevel))
+  if (plate.measurementType !== 'area' && plate.reorderLevel != null && qty <= Number(plate.reorderLevel))
     return `Az kaldı (yeniden sipariş seviyesi: ${formatNumber(plate.reorderLevel)})`;
   return 'Stokta';
 }

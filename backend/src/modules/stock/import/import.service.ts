@@ -13,6 +13,7 @@ import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { PlateIntakeService } from '../../materials/services/plate-intake.service';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
+import { spreadReorderLevel } from '../../materials/low-stock.util';
 import { Warehouse } from '../../warehouses/entities/warehouse.entity';
 import { IMPORT_LIMIT_HOOK, ImportLimitHook } from './import-limit.hook';
 import { ParsedFile, parseUpload } from './import-file';
@@ -179,6 +180,7 @@ export class ImportService {
             if (m.retailPrice != null) patch.retailPrice = m.retailPrice;
             if (m.reorder != null) patch.reorderLevel = m.reorder;
             if (Object.keys(patch).length) await manager.update(MaterialPlate, { id: r.existingId! }, patch);
+            if (patch.reorderLevel != null) await spreadReorderLevel(manager, r.existingId!, patch.reorderLevel);
             updated++;
           }
         }

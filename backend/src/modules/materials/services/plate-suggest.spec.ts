@@ -1,4 +1,5 @@
 import { ShopContext } from '../../../common/shop/shop-context';
+import { PlatesService } from './plates.service';
 import { fitsSheet, LAST_PURCHASE_SQL, PlateSuggestService, rankOffcuts, suggestQty } from './plate-suggest.service';
 
 describe('plate-suggest helpers', () => {
@@ -45,5 +46,22 @@ describe('reorderSuggestions', () => {
     // Fiyat ve tarih yalnız aynı malın alımından; silinen tedarikçi önerilmez.
     expect(LAST_PURCHASE_SQL).toContain('CASE WHEN m.same THEN m.unit_price END');
     expect(LAST_PURCHASE_SQL).toContain('s.deleted_at IS NULL');
+  });
+});
+
+describe('uyarı seviyesi', () => {
+  it('tabakada değişince takımın öteki tabakalarına da yazılır; başka alan değişince dokunulmaz', async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const plate = { id: 'p1', measurementType: 'area', widthMm: 100, heightMm: 100 };
+    const svc = Object.assign(Object.create(PlatesService.prototype), {
+      platesRepo: { update: jest.fn(), query },
+      findOne: jest.fn().mockResolvedValue(plate),
+    }) as PlatesService;
+    await svc.update('p1', { addedAt: '2026-12-01' } as never);
+    expect(query).not.toHaveBeenCalled();
+    await svc.update('p1', { reorderLevel: 2 } as never);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1]).toEqual(['p1', 2]);
+    expect(query.mock.calls[0][0]).toContain('UPDATE material_plates SET reorder_level');
   });
 });
