@@ -535,6 +535,8 @@ export class ShopTransfersService {
             warehouseId: a.warehouseId ?? undefined,
             saleDate: a.transferDate.toISOString(),
             currency: a.currency,
+            // Alıcı bu tutarı onayladı ve alışına da o yazılır: satıcının KDV ayarı üstüne eklenmez.
+            vatMode: 'none',
             note,
             items: lines.map((l) => ({
               plateId: l.plate.id,
@@ -1014,9 +1016,11 @@ export class ShopTransfersService {
 
   /** Teklif anında stok açıkça yetersizse hemen söyle (kesin denetim onayda yapılır). */
   private assertAvailable(lines: Line[]): void {
+    const wanted = new Map<string, number>();
+    for (const l of lines) wanted.set(l.plate.id, (wanted.get(l.plate.id) ?? 0) + Number(l.quantity));
     for (const l of lines) {
       if (!l.plate.isActive) throw new BadRequestException(`"${l.plate.name}" kullanılamıyor.`);
-      if (!l.area && Number(l.plate.quantityInStock) < l.quantity) {
+      if (!l.area && Number(l.plate.quantityInStock) < wanted.get(l.plate.id)! - 1e-9) {
         throw new BadRequestException(`"${l.plate.name}": stokta yeterli miktar yok.`);
       }
       if (l.area && Number(l.plate.quantityInStock) <= 0) {
@@ -1117,10 +1121,13 @@ export class ShopTransfersService {
 
   /** Seçili dükkânda, verilen dükkânı temsil eden cari (yoksa açılır). */
   private async linkedCustomer(shopId: string, name: string, actorId?: string): Promise<Customer> {
-    const found = await this.customersRepo.findOne({ where: { linkedShopId: shopId } });
+    const find = { where: { linkedShopId: shopId }, order: { createdAt: 'ASC' as const } };
+    const found = await this.customersRepo.findOne(find);
     if (found) return found;
     // Bu da bir cari kaydıdır: cari limiti uygulanır (kilit + sayım + ekleme aynı işlemde).
     return this.dataSource.transaction(async (manager) => {
+      const other = await this.lockLinked(manager, Customer, shopId);
+      if (other) return other;
       await this.limits.assertCanAdd(ShopContext.requireShopId(), 'customer', 1, manager, actorId);
       return manager.save(
         manager.create(Customer, {
@@ -1137,16 +1144,38 @@ export class ShopTransfersService {
 
   /** Seçili dükkânda, verilen dükkânı temsil eden tedarikçi (yoksa açılır). */
   private async linkedSupplier(shopId: string, name: string): Promise<Supplier> {
-    const found = await this.suppliersRepo.findOne({ where: { linkedShopId: shopId } });
+    const found = await this.suppliersRepo.findOne({ where: { linkedShopId: shopId }, order: { createdAt: 'ASC' } });
     if (found) return found;
-    return this.suppliersRepo.save(
-      this.suppliersRepo.create({
-        name,
-        notes: 'Dükkânlar arası alışlarda kendiliğinden açıldı.',
-        linkedShopId: shopId,
-        isActive: true,
-      }),
-    );
+    return this.dataSource.transaction(async (manager) => {
+      const other = await this.lockLinked(manager, Supplier, shopId);
+      if (other) return other;
+      return manager.save(
+        manager.create(Supplier, {
+          name,
+          notes: 'Dükkânlar arası alışlarda kendiliğinden açıldı.',
+          linkedShopId: shopId,
+          isActive: true,
+        }),
+      );
+    });
+  }
+
+  /**
+   * Aynı işletmeyle ilk işlemler aynı anda yapılırsa hepsi "kayıt yok" görüp ayrı cari açıyor, borç bölünüyordu.
+   * İşletme çifti kilitlenir ve kayıt yeniden aranır.
+   */
+  private async lockLinked<T extends Customer | Supplier>(
+    manager: EntityManager,
+    entity: new () => T,
+    linkedShopId: string,
+  ): Promise<T | null> {
+    await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+      `shop_link:${entity.name}:${ShopContext.requireShopId()}:${linkedShopId}`,
+    ]);
+    return manager.findOne(entity as new () => Customer, {
+      where: { linkedShopId },
+      order: { createdAt: 'ASC' },
+    }) as Promise<T | null>;
   }
 
   /**

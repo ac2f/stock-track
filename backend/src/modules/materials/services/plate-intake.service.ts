@@ -1,3 +1,4 @@
+import { inOrder } from '../../../common/utils/in-order';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { LimitsService } from '../../licensing/limits.service';
 import { refreshTemplateNames } from '../template-names';
@@ -266,6 +267,18 @@ export class PlateIntakeService {
     }
     if (dry) return this.lookupTemplate(item, categoryName, variantOnTemplate);
 
+    return inOrder(`katalog:${ShopContext.shopId() ?? '-'}`, () =>
+      this.openTemplate(item, categoryName, log, variantOnTemplate),
+    );
+  }
+
+  /** Türü ve özelliklerini adla bulur, olmayanı açar (aynı dükkânda sırayla yürür). */
+  private async openTemplate(
+    item: BatchPlateItemDto,
+    categoryName: string,
+    log: AutoLog,
+    variantOnTemplate: boolean,
+  ): Promise<string> {
     const beforeCategories = (await this.categories.findAll()).length;
     const category = await this.categories.findOrCreateByName(
       categoryName,

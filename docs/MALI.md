@@ -61,6 +61,8 @@ Kararlar ve sınırlar:
   KDV'yi kârdan ayırmak ayrı bir iştir (rapor tarafı bu pakette değiştirilmedi).
 - İşleme ve hizmet kalemleri tamamlanınca faturalandığında (kuyruk işi) **KDV'siz** cariye yazılır; KDV yalnız
   teklif toplamında ve satış kalemlerinde görünür. Kuyruk işlerine KDV bu pakette eklenmedi.
+- İşletmeler arası işlemde satış KDV'siz yazılır (`vatMode: none`): alıcının onayladığı tutar, satıcının carisi ve alıcının
+  alışı aynı olur. Satıcı KDV istiyorsa birim fiyata ekler.
 - Döviz: KDV belge para biriminde hesaplanır; baz para karşılığı toplam üzerinden çevrilir (ayrı bir kur yuvarlaması yok).
 
 ## Belge numarası
