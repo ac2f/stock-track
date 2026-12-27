@@ -240,4 +240,17 @@ describe('ShopsService — hesap düzenleme', () => {
     expect(saved.passwordChangedAt).toBeInstanceOf(Date);
     expect(saved.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
   });
+
+  it('silinen telefon null yazılır (undefined kaydedilmez, eski numara kalırdı)', async () => {
+    const target = { id: 'u1', shopId: SHOP_A, userId: 'u1', user: { id: 'u1', fullName: 'Ali' } };
+    const { service, members, users } = build();
+    members.findOne.mockResolvedValue(target as never);
+    users.findOne.mockResolvedValue({ id: 'u1', fullName: 'Ali', phone: '0532' } as never);
+    members.find.mockImplementation((async (q: { where: { isAdmin?: boolean } }) =>
+      q.where.isAdmin
+        ? [{ shopId: SHOP_A, userId: 'admin-a', isAdmin: true, shop: shop(SHOP_A, 'Atölye A') }]
+        : [{ shopId: SHOP_A, userId: 'u1' }]) as never);
+    await service.updateMemberAccount(adminUser, SHOP_A, 'u1', { phone: '' });
+    expect((users.save as jest.Mock).mock.calls[0][0]).toMatchObject({ phone: null });
+  });
 });

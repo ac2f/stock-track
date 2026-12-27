@@ -13,8 +13,8 @@ export class User extends BaseEntity {
   @Column()
   email: string;
 
-  @Column({ nullable: true })
-  phone?: string;
+  @Column({ type: 'varchar', nullable: true })
+  phone?: string | null;
 
   // select:false → sorgu sonuçlarında parola hash'i taşınmaz.
   @Column({ name: 'password_hash', select: false })

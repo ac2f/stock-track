@@ -476,7 +476,8 @@ export class TelegramBotService {
         );
       case 'pm': {
         const method = rest[0] as PaymentMethod;
-        this.sessions.patch(chatId, { data: { method } });
+        // Yöntem yeniden seçilirse önceki yöntemin çalışanı/hesabı taşınmaz (kayıt reddedilirdi).
+        this.sessions.patch(chatId, { data: { method, receivedById: '', bankAccountId: '' } });
         if (method === PaymentMethod.CASH) {
           return this.show(chatId, await this.screens.employeePrompt(), messageId);
         }
@@ -517,6 +518,7 @@ export class TelegramBotService {
         // Borcun tamamı tahsil ediliyor → tutar carinin bakiyesidir.
         const { data: sd } = this.sessions.get(chatId);
         const customer = await this.screens.customerBalance(sd.customerId);
+        if (customer <= 0) return this.show(chatId, await this.screens.settlePrompt(chatId, sd.customerId), messageId);
         this.sessions.patch(chatId, {
           data: { amount: String(customer), closeDebt: '1' },
         });

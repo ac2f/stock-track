@@ -159,13 +159,13 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 175-176. "Gereken plakalar" parça sayısını tabaka sayıyor, rulo boyunu saymıyor, satılmış tabakaya "eksik" diyordu (`needsOf`, ortak kural `stockUseOf`); özet ve uyarı birim yazmıyordu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı.
 ### T43-T45 (27.12.2026): kuyruk, iş föyü, e-Fatura taslağı, çek (kısaltıldı)
 177-184. Ortak ölçü metinleri `lib/jobMeasure.ts`, `lib/saleItemMeasure.ts`, sunucuda `billedMeasureOf`; toplu iş `runBulk`; çek ve müşteri hesapları listesine sayfalama; çekin ekstre satırı kendi sayfasından silinir.
-### T46 (27.12.2026): yeni stok formu (kısaltıldı)
-185-189 düzeldi: liste doluyken "Kaydet" biriken kalemleri siliyordu; 50 m rulodan sonra 50 tabaka açılıyordu; toplu giriş yarım kalabiliyordu; adetli malzemede miktar yoktu; sürekli gider tutarı ve uyarı seviyesi sonradan değiştirilemiyordu.
-### T47 (27.12.2026): tahsilat ve cari düzeltme
-190. **Tahsilatın yöntemi değiştirilemiyordu:** nakit ya da havaleden çıkış hep 400 (eski çalışan/hesap taşınıyordu). Eski değer yalnız kendi yönteminde sürer.
-191. **"Parayı alan çalışan" ve banka hesabı değişikliği kaydedilmeden "tamam" dönüyordu:** yüklü eager ilişki sütunu eziyordu; `undefined` alan da yazılmıyordu (kart adı kalıyordu). İlişki bırakılır, boş alan null.
-192. Caride telefon, e-posta, adres, firma, vergi no; tahsilatta not; ruloda yükseklik; giderde ayın günü boşaltılamıyordu (ekran alanı hiç göndermiyordu).
-Sağlam: tedarikçi, makine, hizmet, randevu, teklif notu boşalıyor. `machine-types` ilişki yüklemiyor, çek `loadEagerRelations: false`: 191'deki tuzak yok. Stok kodu bilerek boşaltılamaz (T18).
+### T46-T47 (27.12.2026): yeni stok formu, tahsilat ve cari düzeltme (kısaltıldı)
+185-192 düzeldi: liste doluyken "Kaydet" biriken kalemleri siliyordu, 50 tabaka açılıyordu, toplu giriş yarım kalıyordu; tahsilatın yöntemi, alan çalışanı ve hesabı değişmiyordu (yüklü eager ilişki sütunu ezer, `undefined` yazılmaz); caride boşaltılan alanlar eskisine dönüyordu.
+### T48 (27.12.2026): Telegram botunda borç kapatma
+193. **Eski mesajdaki "Borcu kapat" borcu olmayan müşteride eksi (-500) ya da 0 tutarlı tahsilat yazıyor, alacağı siliyordu.** `settlePrompt`/`setfull` borç yoksa seçenek sunmaz.
+194. **Onay beklerken borç başka yerden kapanınca ikinci tahsilat yazılıyordu.** `paymentSave` artık `requireDebt` ile kilit altında bakar (web gibi).
+195. Yöntem değiştirilince önceki çalışan/hesap taşınıp kayıt reddediliyordu. 196. Stok menüsü 12'den sonraki türleri gizliyordu. 197. Ekipte silinen personel telefonu geri geliyordu.
+Bot canlı denemesi: `createApplicationContext` + `installShopScope` + `handle()` (api taklit; süzgeç `main.ts`'te kurulur, elle eklenmezse dükkânlar karışık görünür). Sağlam: teklif düzenlemede müşteri/makine, tekrarlayan iş müşterisi.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -246,5 +246,5 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T42 · 27.12.2026 · sabah özeti ve stok uyarısı, hata 175-176 · sunucu testlerinin hepsi (613 + 705), tsc, eslint, derleme; canlı önce/sonra (Telegram'a gerçek gönderim denenmedi). Yeni fikir yazılmadı.
 - T43 · 27.12.2026 · kuyruk ve iş föyü, hata 177-179 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; föy, kuyruk, toplu tamamlama tarayıcıda (60'tan çok seçim yalnız testle). Yeni fikir yazılmadı.
 - T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
-- T46 · 27.12.2026 · yeni stok formu, sürekli gider, hata 185-189 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; tarayıcıda eski/yeni sürüm yan yana. Yeni fikir yazılmadı.
-- T47 · 27.12.2026 · tahsilat ve cari düzeltme, hata 190-192 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; şema karşılaştırması aynı; tarayıcıda cari ve tahsilat. Yeni fikir yazılmadı.
+- T46-T47 · 27.12.2026 · yeni stok formu, sürekli gider, tahsilat ve cari düzeltme, hata 185-192 · bütün testler, tsc, eslint, derleme; tarayıcıda.
+- T48 · 27.12.2026 · Telegram'da borç kapatma, hata 193-197 · sunucu testlerinin hepsi (618 + 714), tsc, eslint, derleme; bot gerçek veri kopyasında önce/sonra (Telegram'a gönderilmeden). Yeni fikir yazılmadı.

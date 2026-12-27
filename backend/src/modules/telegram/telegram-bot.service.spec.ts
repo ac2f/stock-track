@@ -284,6 +284,16 @@ describe('TelegramBotService — yetki doğrulaması', () => {
       expect(screensCalled).toEqual(['settleFree']);
     });
 
+    it('yöntem değiştirilince önceki yöntemin çalışanı ve hesabı taşınmaz', async () => {
+      const sessions = new TelegramSessionService();
+      const { bot, screens } = buildBot([String(ALLOWED)], {}, sessions);
+      (screens as Record<string, unknown>).paymentConfirm = async () => ({ text: 'onay', keyboard: [] });
+      sessions.actAs(ALLOWED);
+      sessions.patch(-100, { data: { customerId: 'c1', receivedById: 'u1', bankAccountId: 'b1' } });
+      await handle(bot, button(ALLOWED, 'pm:card'));
+      expect(sessions.get(-100).data).toMatchObject({ method: 'card', receivedById: '', bankAccountId: '' });
+    });
+
     it('grupta iki kişinin yarım işlemleri karışmaz', () => {
       const sessions = new TelegramSessionService();
       sessions.actAs(1);

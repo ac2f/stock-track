@@ -398,7 +398,7 @@ export class ShopsService {
     const user = await this.users.findOne({ where: { id: member.userId } });
     if (!user) throw new NotFoundException('Kullanıcı bulunamadı.');
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
-    if (dto.phone !== undefined) user.phone = dto.phone.trim() || undefined;
+    if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     // Pasif hesabı yeniden açmak çalışan hakkı harcar (pasif hesap sayılmaz); sistem sahibi muaf.
     const reactivating = dto.isActive === true && !user.isActive && !mine.isOwner;
     if (dto.isActive !== undefined) user.isActive = dto.isActive;

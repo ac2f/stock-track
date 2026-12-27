@@ -368,14 +368,16 @@ export class TelegramScreensService {
   async paymentSave(chatId: number): Promise<Screen> {
     const { data } = this.sessions.get(chatId);
     const customerId = data.customerId;
+    const closeDebt = data.closeDebt === '1';
     const result = await this.payments.create(customerId, {
       amount: Number(data.amount),
       method: data.method as PaymentMethod,
       receivedById: data.receivedById || undefined,
       bankAccountId: data.bankAccountId || undefined,
-      closeDebt: data.closeDebt === '1',
+      closeDebt,
       note: 'Telegram üzerinden kaydedildi',
-    } as never);
+      // Onay beklerken borç başka yerden kapandıysa ikinci bir tahsilat yazılmaz.
+    } as never, { requireDebt: closeDebt });
     this.sessions.reset(chatId);
     const customer = await this.customers.findOne(customerId);
     return {
@@ -396,6 +398,14 @@ export class TelegramScreensService {
     const customer = await this.customers.findOne(customerId);
     const balance = Number(customer.currentBalance);
     this.sessions.reset(chatId);
+    // Eski mesajdaki düğme: borç bu arada kapanmış olabilir. Seçenek sunulursa "tamamını tahsil et"
+    // sıfır ya da eksi tutarlı tahsilat yazardı.
+    if (balance <= 0) {
+      return {
+        text: `<b>${esc(customer.name)}</b>\nKapatılacak borcu yok. Güncel bakiye: <b>${money.format(balance)}</b>`,
+        keyboard: [[{ text: '👤 Müşteri kartı', data: `cst:${customerId}` }]],
+      };
+    }
     this.sessions.patch(chatId, { data: { customerId } });
     return {
       text:
@@ -504,8 +514,9 @@ export class TelegramScreensService {
     return {
       text: '<b>📦 Stok</b>\nBir ürün türü seçin ya da arama yapın.',
       keyboard: [
+        // Telegram bir mesajda en çok 100 düğme kabul eder; kalanı aramayla bulunur.
         ...cats
-          .slice(0, 12)
+          .slice(0, 90)
           .map((c) => [{ text: c.name, data: `stk:c:${c.id}:0` }]),
         [{ text: '🔍 Malzeme ara', data: 'stk:find' }],
         [{ text: '⬅️ Ana menü', data: 'home' }],
