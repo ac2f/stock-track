@@ -45,6 +45,7 @@ export interface BoardCard {
   name: string;
   status: string;
   quantity: number;
+  quantityUnit?: string;
   widthMm: number | null;
   heightMm: number | null;
   customerName: string | null;

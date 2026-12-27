@@ -1,3 +1,4 @@
+import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import { api, API_URL } from './client';
 import { customerOrigin } from './system.api';
 import type { Paginated, Quote, QuoteItemInput, QuoteStatus } from '../types';
@@ -260,7 +261,7 @@ export interface PublicQuote {
   discountLabel: string | null;
   vatTotal: number;
   total: number;
-  items: { name: string; description: string | null; kind: string; quantity: number; unit: string | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number; lineTotal: number }[];
+  items: { name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number; lineTotal: number }[];
   decision: 'accepted' | 'rejected' | 'revision' | null;
   decisionNote: string | null;
   decidedAt: string | null;

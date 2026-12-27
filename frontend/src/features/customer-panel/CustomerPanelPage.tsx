@@ -1,3 +1,4 @@
+import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -468,7 +469,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
           <thead>
             <tr className="border-b text-left text-xs text-slate-500">
               <th className="py-1 pr-2">Kalem</th>
-              <th className="py-1 pr-2 text-right">Adet</th>
+              <th className="py-1 pr-2 text-right">Miktar</th>
               <th className="py-1 pr-2 text-right">Birim</th>
               <th className="py-1 text-right">Tutar</th>
             </tr>
@@ -480,8 +481,8 @@ function QuoteBody({ q }: { q: PanelQuote }) {
                   {i.name}
                   {i.description && <span className="block text-xs text-slate-500">{i.description}</span>}
                 </td>
-                <td className="py-1 pr-2 text-right">{formatNumber(i.quantity)}</td>
-                <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency)}</td>
+                <td className="py-1 pr-2 text-right">{quoteLineMeasureText(i)}</td>
+                <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency)}{perUnitText(i)}</td>
                 <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>
               </tr>
             ))}
@@ -563,7 +564,7 @@ function OrdersTab() {
               <Badge tone="bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">{JOB_STATUS[j.status] ?? j.status}</Badge>
             </div>
             <p className="text-xs text-slate-500">
-              {shopLine(j.shop)} · {formatNumber(j.quantity)} adet · {formatDate(j.date)}
+              {shopLine(j.shop)} · {formatNumber(j.quantity)} {j.quantityUnit ?? 'adet'} · {formatDate(j.date)}
               {j.quoteNo ? ` · ${j.quoteNo}` : ''}
             </p>
             {j.stage && <p className="mt-1 text-xs">Aşama: <strong>{j.stage}</strong></p>}

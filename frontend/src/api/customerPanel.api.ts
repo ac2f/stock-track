@@ -1,3 +1,4 @@
+import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import type { StatementDay, StatementEntryDetail } from './customers.api';
 import { api } from './client';
 import type { Paginated } from '../types';
@@ -75,7 +76,7 @@ export interface PanelQuote extends PanelQuoteSummary {
   discountAmount: number;
   discountLabel: string | null;
   note: string | null;
-  items: { name: string; description: string | null; quantity: number; unit: string | null; unitPrice: number; lineTotal: number }[];
+  items: { name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure; widthMm?: number | null; heightMm?: number | null; unitPrice: number; lineTotal: number }[];
   /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
   revision?: string;
   history: { action: 'accepted' | 'rejected' | 'revision'; note: string | null; at: string }[];
@@ -106,7 +107,7 @@ export interface PanelStatement {
 }
 
 export interface PanelOrders {
-  jobs: { id: string; name: string; status: string; stage: string | null; quantity: number; date: string; completedAt: string | null; total: number; currency: string; quoteNo: string | null; shop: PanelShop }[];
+  jobs: { id: string; name: string; status: string; stage: string | null; quantity: number; quantityUnit?: string; date: string; completedAt: string | null; total: number; currency: string; quoteNo: string | null; shop: PanelShop }[];
   sales: { id: string; date: string; total: number; currency: string; items: string; shop: PanelShop }[];
 }
 

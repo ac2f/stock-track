@@ -19,6 +19,7 @@ import { ShopContext } from '../../../common/shop/shop-context';
 import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
 import { FieldCustomerService } from '../../field/services/field-customer.service';
+import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } from '../../quotes/quote-measure';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
@@ -362,7 +363,7 @@ export class CustomerPanelService {
     // Malzeme sahibi, konsinye payı, komisyon, stok kaynağı, tarif ve iç kimlikler gönderilmez.
     const items: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT i.item_name, i.plate_id, i.template_id, i.name_auto, i.description, i.line_kind, i.quantity, i.unit_price,
-              i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes
+              i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes, i.billed_measure
          FROM quote_items i
         WHERE i.quote_id = $1 AND i.shop_id = $2 AND i.deleted_at IS NULL
         ORDER BY i.created_at, i.id`,
@@ -387,6 +388,16 @@ export class CustomerPanelService {
         kind: i.line_kind as string,
         quantity: Number(i.quantity),
         unit: (i.billing_unit as string) ?? null,
+        measure: quoteLineMeasure({
+          lineKind: i.line_kind as string,
+          quantity: i.quantity as string,
+          billingUnit: i.billing_unit as string | null,
+          widthMm: i.width_mm as string | null,
+          heightMm: i.height_mm as string | null,
+          lengthMeters: i.length_meters as string | null,
+          durationMinutes: i.duration_minutes as string | null,
+          billedMeasure: i.billed_measure as string | null,
+        }),
         widthMm: num(i.width_mm),
         heightMm: num(i.height_mm),
         lengthMeters: num(i.length_meters),
@@ -604,7 +615,7 @@ export class CustomerPanelService {
    */
   async orders(acc: CustomerAccount) {
     const jobs: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm,
+      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm, ${JOB_QTY_COLS},
               j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no, st.name AS stage_name,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
@@ -642,7 +653,8 @@ export class CustomerPanelService {
     const saleText = new Map<string, string[]>();
     saleItems.forEach((i, n) => {
       const list = saleText.get(String(i.sale_id)) ?? [];
-      list.push(`${saleItemNames[n]} × ${Number(Number(i.quantity).toFixed(2))}`);
+      const unit = saleQuantityUnit(i.billing_unit);
+      list.push(`${saleItemNames[n]} × ${Number(Number(i.quantity).toFixed(2))}${unit === 'adet' ? '' : ` ${unit}`}`);
       saleText.set(String(i.sale_id), list);
     });
     return {
@@ -651,6 +663,7 @@ export class CustomerPanelService {
         name: String(j.job_name),
         status: j.status as string,
         quantity: Number(j.quantity),
+        quantityUnit: jobQuantityUnit(j),
         widthMm: num(j.width_mm),
         heightMm: num(j.height_mm),
         date: j.processed_at as Date,

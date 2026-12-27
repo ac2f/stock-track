@@ -1,3 +1,4 @@
+import { JOB_QTY_COLS, jobQuantityUnit } from '../../quotes/quote-measure';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -168,7 +169,7 @@ export class JobStagesService {
     const stages = await this.list();
     const shopId = ShopContext.requireShopId();
     const raw: Record<string, unknown>[] = await this.ds.query(
-      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm,
+      `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm, ${JOB_QTY_COLS},
               j.stage_id, j.stage_changed_at, j.processed_at, c.name AS customer_name, m.name AS machine_name,
               (SELECT MIN(a.starts_at) FROM field_appointments a
                 WHERE a.job_id = j.id AND a.shop_id = j.shop_id AND a.deleted_at IS NULL
@@ -187,6 +188,7 @@ export class JobStagesService {
       name: String(r.job_name),
       status: r.status as string,
       quantity: Number(r.quantity),
+      quantityUnit: jobQuantityUnit(r),
       widthMm: r.width_mm == null ? null : Number(r.width_mm),
       heightMm: r.height_mm == null ? null : Number(r.height_mm),
       customerName: (r.customer_name as string) ?? null,

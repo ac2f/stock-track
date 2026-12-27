@@ -56,7 +56,7 @@ import { UnitConverter } from '../../components/UnitConverter';
 import { GroupSection } from '../../components/GroupSection';
 import { Pagination } from '../../components/Pagination';
 import { usePageSize } from '../../hooks/usePageSize';
-import { displayPlateName, isPartialSheet, prettyAutoName, stripNamePlaceholders } from '../../lib/plateLabel';
+import { displayPlateName, isPartialSheet, prettyAutoName, stockQtyUnit, stripNamePlaceholders } from '../../lib/plateLabel';
 import { QrScanButton } from '../../components/QrScanButton';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -492,7 +492,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
       isArea && form.widthMm && form.heightMm
         ? `${form.widthMm}×${form.heightMm} mm`
         : '',
-      `${form.quantityInStock ?? 1} adet`,
+      `${form.quantityInStock ?? 1} ${stockQtyUnit(form.measurementType ?? tpl?.measurementType)}`,
       (item.copies ?? 1) > 1 ? `${item.copies} ayrı kayıt` : '',
       owner === 'customer' ? 'müşteri malı' : 'işletme stoğu',
       form.retailPrice ? `perakende ${form.retailPrice}` : '',

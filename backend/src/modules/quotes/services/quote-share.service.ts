@@ -20,6 +20,7 @@ import { isReplicaRole } from '../../sync/sync-role';
 import { Quote } from '../entities/quote.entity';
 import { QuoteTemplate } from '../entities/quote-template.entity';
 import { SaveQuoteTemplateDto } from '../dto/quote-share.dto';
+import { quoteLineMeasure } from '../quote-measure';
 import { assertSeenRevision, quoteRevision } from '../quote-revision';
 import { QuotesService } from './quotes.service';
 import { lineMaterialName } from '../../materials/line-name';
@@ -178,6 +179,7 @@ export class QuoteShareService {
           kind: i.lineKind,
           quantity: num(i.quantity),
           unit: i.billingUnit ?? null,
+          measure: quoteLineMeasure(i),
           widthMm: i.widthMm != null ? num(i.widthMm) : null,
           heightMm: i.heightMm != null ? num(i.heightMm) : null,
           // Tabaka çizimi için stoktaki tabakanın ebadı (işe dönüşmüşse kesimden önceki ölçü).

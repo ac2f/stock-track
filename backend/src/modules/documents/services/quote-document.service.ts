@@ -7,7 +7,7 @@ import { Injectable } from '@nestjs/common';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { SettingsService } from '../../settings/settings.service';
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
-import { computeQuantityValue } from '../../processing/processing-calc.util';
+import { quoteLineMeasure } from '../../quotes/quote-measure';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { QuoteItem } from '../../quotes/entities/quote-item.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
@@ -129,7 +129,7 @@ export class QuoteDocumentService {
       'ParaBirimi',
     ];
     const lines = (q.items ?? []).map((it, i) => {
-      const m = this.measure(it);
+      const m = quoteLineMeasure(it);
       return [
         i + 1,
         KIND_CSV[it.lineKind] ?? it.lineKind,
@@ -172,7 +172,7 @@ export class QuoteDocumentService {
 
   private row(it: QuoteItem, index: number): string {
     const kind = KIND_LABELS[it.lineKind] ?? it.lineKind;
-    const m = this.measure(it);
+    const m = quoteLineMeasure(it);
     const desc = it.description ? ` — ${esc(it.description)}` : '';
     // Tabaka (m²) kaleminde stoktaki tabakadan kullanılan kısmın çizimi (işe dönüşmüşse kesim öncesi ölçü).
     const sheetW = Number(it.sheetWidthMm ?? it.plate?.widthMm) || 0;
@@ -192,32 +192,6 @@ export class QuoteDocumentService {
       `<td class="num">${this.money.format(Number(it.lineTotal))}</td>`,
       '</tr>',
     ].join('');
-  }
-
-  /** Kalemin ölçü birimi + miktarı (m²/metre/adet). */
-  private measure(it: QuoteItem): { unit: MeasurementType; value: number; minimum?: boolean } {
-    const unit = it.billingUnit ?? MeasurementType.PIECE;
-    // Asgari fiyatlandırmayla faturalanan ölçü (tutar bunun üzerinden).
-    if (it.billedMeasure != null && it.lineKind !== QuoteLineKind.SERVICE) {
-      return { unit, value: Number(it.billedMeasure), minimum: true };
-    }
-    // Hizmet kaleminde miktar doğrudan hizmetin birimindedir (metre, adet, m², saat).
-    if (it.lineKind === QuoteLineKind.SERVICE) return { unit, value: Number(it.quantity) };
-    try {
-      const value = computeQuantityValue({
-        billingUnit: unit,
-        quantity: Number(it.quantity),
-        widthMm: it.widthMm != null ? Number(it.widthMm) : null,
-        heightMm: it.heightMm != null ? Number(it.heightMm) : null,
-        lengthMeters: it.lengthMeters != null ? Number(it.lengthMeters) : null,
-        durationMinutes:
-          it.durationMinutes != null ? Number(it.durationMinutes) : null,
-      });
-      return { unit, value };
-    } catch {
-      // Ölçü hesaplanamazsa adet bazına düş.
-      return { unit: MeasurementType.PIECE, value: Number(it.quantity) };
-    }
   }
 
   private loadTemplate(): string {

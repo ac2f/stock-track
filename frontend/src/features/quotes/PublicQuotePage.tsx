@@ -2,16 +2,10 @@ import { shareQuoteNote } from '../../lib/disclaimer';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchPublicQuote, respondPublicQuote, type PublicQuote } from '../../api/quotes.api';
-import { formatDate, formatMoney, formatNumber } from '../../lib/format';
+import { fetchPublicQuote, respondPublicQuote } from '../../api/quotes.api';
+import { formatDate, formatMoney } from '../../lib/format';
+import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { SheetDiagram } from '../../components/SheetDiagram';
-
-const UNIT: Record<string, string> = { area: 'm²', length: 'm', piece: 'adet', time: 'dk', weight: 'kg' };
-
-function measure(it: PublicQuote['items'][number]): string {
-  const size = it.widthMm && it.heightMm ? `${formatNumber(it.widthMm, 0)}×${formatNumber(it.heightMm, 0)} mm · ` : '';
-  return `${size}${formatNumber(it.quantity, 2)} adet`;
-}
 
 /**
  * Herkese açık teklif (oturumsuz): müşteri WhatsApp/e-postayla gelen bağlantıdan teklifi görür,
@@ -88,8 +82,8 @@ export function PublicQuotePage() {
               <div className="min-w-0">
                 <div className="font-medium">{it.name}</div>
                 <div className="text-xs text-slate-500">
-                  {measure(it)} × {money(it.unitPrice)}
-                  {it.unit && it.unit !== 'piece' ? ` / ${UNIT[it.unit] ?? it.unit}` : ''}
+                  {quoteLineMeasureText(it)} × {money(it.unitPrice)}
+                  {perUnitText(it)}
                 </div>
                 {it.description && <div className="text-xs italic text-slate-500">{it.description}</div>}
                 {it.sheetWidthMm && it.sheetHeightMm && (

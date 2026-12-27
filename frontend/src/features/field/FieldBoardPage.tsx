@@ -47,7 +47,7 @@ export function FieldBoardPage() {
                 <li key={j.id} className="card space-y-1 !p-2.5">
                   <button className="text-left text-sm font-semibold hover:underline" onClick={() => setOpen(j)}>{j.name}</button>
                   <p className="text-xs text-slate-500">
-                    {j.customerName ?? 'Müşterisiz'} · {formatNumber(j.quantity)} adet{j.widthMm && j.heightMm ? ` · ${j.widthMm}×${j.heightMm} mm` : ''}
+                    {j.customerName ?? 'Müşterisiz'} · {formatNumber(j.quantity)} {j.quantityUnit ?? 'adet'}{j.widthMm && j.heightMm ? ` · ${j.widthMm}×${j.heightMm} mm` : ''}
                   </p>
                   {j.nextAppointment && <p className="text-xs">📅 {formatDateTime(j.nextAppointment)}</p>}
                   {canWrite && c.stage?.id !== last && (

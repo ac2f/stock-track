@@ -151,12 +151,12 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 162-164. Çevrimdışı açılan müşterinin geçici kimliği ekranda kalıyor, sonraki tahsilat reddediliyordu (`offline/tempIds.ts`); sıradaki işlem yapıldığı değil gönderildiği güne yazılıyordu (`stampMoment`); çevrimdışı müşteri aramada çıkmıyordu. Sağlam: tekrar gönderim, stok etiketi.
 ### T38-T39 (27.12.2026): azalan stok, sipariş metni, uyarı seviyesi (kısaltıldı)
 165-168. Öneri tedarikçiyi ve fiyatı başka ebattan alıyordu (`LAST_PURCHASE_SQL`); sipariş metni kesilmiş ebadı istiyordu; düşürülen uyarı seviyesi kesilmiş/tükenmiş tabakada eski kalıyordu (`spreadReorderLevel`); tek tabakada boşuna "Az kaldı" yazıyordu. Eşitleme ekranı okundu, yerel sunucuyla açılmadı.
-### T40 (27.12.2026): hızlı arama ve stok hareketleri
-169. **Hızlı aramada yanlış müşteri açılıyordu**: "ahmet"ten sonra "ayşe" yazıp hemen Enter önceki sonucu (Ahmet) açıyordu, Shift+Enter tahsilatı da. `resultsMatch`: sonuç yalnız yazılan metninse gösterilir.
-170. Hareket listesinde "Bitiş" seçilince kutu boşalıyor, süzgeç kalkıyordu (kutuya saatli değer yazılıyordu).
-171. "Son kullanılanlar" ortak bilgisayarda bütün kullanıcılara ortaktı: izni olmayan çalışan müşteri adlarını görebiliyordu. Kullanıcı başına ayrıldı, eski ortak liste silinir.
-172. Rulo hızlı aramada "50 adet" yazıyordu; tabaka hareket, CSV ve sayımda "1 m2" yazıyordu (`stockUnitOf`).
-Sağlam: stok etiketindeki QR bağlantısı.
+### T40 (27.12.2026): hızlı arama ve stok hareketleri (kısaltıldı)
+169-172. Hızlı arama önceki aramanın müşterisini açıyordu (`resultsMatch`); hareketlerde bitiş tarihi düşüyordu; "Son kullanılanlar" kullanıcılara ortaktı; rulo "adet", tabaka "m2" yazıyordu (`stockUnitOf`).
+### T41 (27.12.2026): müşterinin gördüğü miktarlar
+173. Paylaşılan teklif bağlantısı ve müşteri panelindeki teklif: 12 m "12 adet", 90 dk'lık iş "1 adet × 600 / dk" yazıyordu; ölçü × fiyat tutarı vermiyordu. Yazdırılan teklifin kuralı `quotes/quote-measure.ts` `quoteLineMeasure` oldu, üç yer de onu kullanır (ön yüz `lib/quoteLineMeasure.ts`).
+174. "Siparişlerim", saha panosu ve toplu stok girişi taslağı her miktara "adet" yazıyordu (`jobQuantityUnit`, `saleQuantityUnit`). Malzemesiz işte miktar hizmetin birimidir.
+Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç canlı çağrılmalı. Denetim (audit) ekranı okundu, hata görülmedi.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -247,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T38 · 27.12.2026 · azalan stok ve sipariş metni, hata 165-166 · sunucu 1.306, ön yüz 262 test, tsc, eslint, derleme; canlı önce/sonra, panel tarayıcıda. Yeni fikir yazılmadı.
 - T39 · 27.12.2026 · uyarı seviyesi, hata 167-168, soru 14 · sunucu 1.307, ön yüz 263 test, tsc, eslint, derleme; canlı önce/sonra (rozet yalnız testle). Yeni fikir yazılmadı.
 - T40 · 27.12.2026 · hızlı arama ve stok hareketleri, hata 169-172 · sunucu 1.308, ön yüz 264 test, tsc, eslint, derleme; tarayıcıda önce/sonra (sayım ekranı ve ikinci kullanıcı açılmadı). Yeni fikir yazılmadı.
+- T41 · 27.12.2026 · müşterinin gördüğü miktarlar, hata 173-174 · sunucu 1.315, ön yüz 266 test, tsc, eslint, derleme; bağlantı, panel, saha panosu tarayıcıda (toplu giriş taslağı açılmadı). Yeni fikir yazılmadı.
