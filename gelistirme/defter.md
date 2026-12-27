@@ -18,6 +18,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
+| 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -365,4 +366,35 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Değişmeyecekler:** Teklifi silip bütün satışı geri alma bugünkü gibi kalır. İşçilik ve kesim işleri iade edilmez.
 **Zor yanı:** Kesilen parça tabakaya yeniden yapışmaz; bu yüzden tabakada iade, tam tabakayı değil parçayı stoğa koyar. İade faturası programdan kesilmez, muhasebecinizin ayrıca kesmesi gerekir.
+**Büyüklük:** orta
+
+## 12. Teklif geçmişi ve kopyalama
+**Durum:** Karar bekliyor · 28.12.2026
+
+**Tek cümleyle:** Müşteriye gönderdiğiniz teklifin her hali saklanır, müşterinin yazdığı istek kaybolmaz; eski bir teklifi tek düğmeyle kopyalayıp yenisini açarsınız.
+
+**Bugün nasıl:** Gönderdiğiniz teklifi düzenleyince eski hali ekrandan silinir; izi yalnız denetim kaydında, okunması zor ham satırlar olarak kalır. Rehber "eski hâli saklamak istiyorsanız önce yazdırın" diyor (5.12). Müşteri bağlantıdan "montajı çıkarın, 800 olsun" yazdıysa, siz teklifi kaydedince bu not da teklif kartından silinir. Örnek verilerle denendi, ikisi de gidiyor. Kabul edilmiş teklif değiştirilemez; rehber "yeni teklif hazırlayın" diyor, ama kopyalama olmadığı için kalemleri baştan yazarsınız. Hazır şablon var, ama müşteriye özel tek bir iş için uygun değil.
+
+**Nasıl çalışacak:**
+1. Teklifi bugünkü gibi gönderirsiniz.
+2. Müşteri değişiklik ister, siz teklifi düzenleyip kaydedersiniz. Program eski hali kendiliğinden saklar; numara değişmez.
+3. Teklif kartında "3. hali · geçmiş" yazar. Dokununca bütün haller tarih sırasıyla çıkar: tutarı, kimin değiştirdiği, müşterinin o hale yazdığı not.
+4. İki hal arasındaki fark tek bakışta görünür: "Montaj çıkarıldı, toplam 1.000 ₺ → 800 ₺".
+5. Müşteri onaylayınca hangi hali onayladığı işaretlenir.
+6. Her teklifte "Kopyala" düğmesi olur. Aynı müşteri ve kalemlerle yeni bir taslak açılır; müşteriyi, ölçüyü, fiyatı değiştirip kaydedersiniz.
+
+**Örnek:** Ayşe Hanım'a 12.000 ₺ tabela teklifi verdiniz. "Işıksız olsun" yazdı, 9.500 ₺'ye indiniz, onayladı. İki ay sonra "bana ilk ne demiştiniz?" diye sordu: geçmişte 12.000 ₺'lik ışıklı hali kalemleriyle durur. Kopyalayıp yeni teklif olarak gönderirsiniz.
+
+**Sizden beklenen kararlar:**
+1. Hangi haller saklansın? a) Yalnız müşteriye gönderilmiş haller. b) Taslakta yapılan her değişiklik de. Önerim: a, taslak denemeleri listeyi doldurur.
+2. Müşteri eski halleri görsün mü? a) Hayır, yalnız son hali görür. b) Evet. Önerim: a, eski fiyatı görmesi pazarlığı yeniden açar.
+3. Kopyada fiyatlar ne olsun? a) Eski teklifteki fiyat kalır, güncel fiyat farklıysa yanında yazar. b) Kendiliğinden güncel fiyata geçer. Önerim: a, konuşulan fiyat siz görmeden değişmez.
+
+**Parçalar:**
+- [ ] 1: Teklif kopyalama
+- [ ] 2: Gönderilmiş hallerin ve müşteri notlarının saklanması, kartta geçmiş listesi
+- [ ] 3: İki hal arasındaki fark ve onaylanan halin işaretlenmesi
+
+**Değişmeyecekler:** Teklif numarası, müşterinin gördüğü sayfa, onay, işe çevirme, stok ve cari aynı kalır. Kabul edilmiş teklif yine düzenlenemez.
+**Zor yanı:** Bugüne kadar değiştirilmiş tekliflerin eski halleri teklif kartında saklanmadı; geçmiş, özellik açıldıktan sonra başlar. Kopyada, artık stokta olmayan malzemenin kalemini sizin yeniden seçmeniz gerekebilir.
 **Büyüklük:** orta
