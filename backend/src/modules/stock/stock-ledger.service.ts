@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
 import { toCsv } from '../../common/utils/csv.util';
+import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { QueryMovementsDto } from './dto/stock.dto';
 import { StockMovement } from './entities/stock-movement.entity';
 
@@ -46,8 +47,8 @@ export class StockLedgerService {
     if (q.refType) qb.andWhere('m.ref_type = :refType', { refType: q.refType });
     if (q.refId) qb.andWhere('m.ref_id = :refId', { refId: q.refId });
     if (q.userId) qb.andWhere('m.user_id = :userId', { userId: q.userId });
-    if (q.from) qb.andWhere('m.created_at >= :from', { from: q.from });
-    if (q.to) qb.andWhere('m.created_at <= :to', { to: q.to });
+    if (q.from) qb.andWhere('m.created_at >= :from', { from: filterFrom(q.from) });
+    if (q.to) qb.andWhere('m.created_at <= :to', { to: filterTo(q.to) });
     return qb.orderBy('m.createdAt', 'DESC').addOrderBy('m.id', 'DESC');
   }
 

@@ -1,6 +1,7 @@
 import { UsedSize } from "../../materials/plate-name.util";
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -9,7 +10,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, Repository } from "typeorm";
+import { DataSource, EntityManager, In, IsNull, Repository } from "typeorm";
 import { BusinessConfig } from "../../../config/configuration";
 import { LedgerSourceType } from "../../../common/enums/ledger-source-type.enum";
 import { MeasurementType } from "../../../common/enums/measurement-type.enum";
@@ -19,6 +20,7 @@ import {
   PaginatedResult,
 } from "../../../common/dto/paginated-result";
 import { roundMoney } from "../../../common/utils/area.util";
+import { trDayEndOf, trDayStartOf } from "../../../common/utils/tr-day.util";
 import { billedMinutes, computeQuantityValue } from "../processing-calc.util";
 import { PlatesService } from "../../materials/services/plates.service";
 import { WarehousesService } from "../../warehouses/warehouses.service";
@@ -296,6 +298,7 @@ export class ProcessingService {
         warehouseId?: string;
       } | null;
     } = { value: null };
+    const alreadyDone = { value: false };
 
     const saved = await this.dataSource.transaction(async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
@@ -305,6 +308,21 @@ export class ProcessingService {
       });
       if (!job) {
         throw new NotFoundException("İşleme kaydı bulunamadı.");
+      }
+
+      // Bitmiş iş: ikinci cihazda açık kalan eski ekrandan gelen istek işi yeniden bitirmez (kalan parça
+      // iki kez eklenirdi), tutarını borçtan habersiz değiştirmez, borcu yazılmışken kuyruğa döndürmez.
+      if (
+        job.status === ProcessingStatus.COMPLETED &&
+        status !== ProcessingStatus.CANCELLED &&
+        this.effectsApplied(job)
+      ) {
+        const sameTotal = opts.finalAmount == null || roundMoney(opts.finalAmount) === roundMoney(Number(job.totalCost));
+        if (status === ProcessingStatus.COMPLETED && sameTotal) {
+          alreadyDone.value = true;
+          return job;
+        }
+        throw new ConflictException("Bu iş zaten tamamlanmış. Sayfayı yenileyin.");
       }
 
       if (status === ProcessingStatus.COMPLETED) {
@@ -395,9 +413,15 @@ export class ProcessingService {
           } else {
             // İşletme stoğundan mevcut kadarını düş — yetersizse tamamlamayı
             // engelleme (örn. konsinye plakada işletme stoğu 0 olabilir).
-            const available = plate
-              ? Math.max(0, Number(plate.quantityInStock))
-              : 0;
+            // Mevcut, İŞİN deposundaki miktardır (kalemin bütün depolardaki toplamı değil).
+            const level = plate
+              ? await manager.findOne(StockLevel, {
+                  where: { plateId: job.plateId!, warehouseId: job.warehouseId, ownerCustomerId: IsNull() },
+                  lock: { mode: "for_no_key_update" },
+                  loadEagerRelations: false,
+                })
+              : null;
+            const available = Math.max(0, Number(level?.quantity ?? 0));
             const consume = Math.min(Number(job.quantity), available);
             if (consume > 0) {
               await this.platesService.adjustStock(
@@ -458,7 +482,8 @@ export class ProcessingService {
             job.consumedWidthMm = null;
             job.consumedHeightMm = null;
           } else {
-            const refund = Number(job.consumedQuantity) || Number(job.quantity);
+            // Yalnız gerçekten düşen iade edilir; stok yetmediği için hiç düşmediyse 0.
+            const refund = Number(job.consumedQuantity) || 0;
             if (refund > 0) {
               await this.platesService.adjustStock(
                 job.plateId!,
@@ -484,12 +509,16 @@ export class ProcessingService {
             occurredAt: ShopContext.now(),
           });
           job.isBilled = false;
+          // İş yeniden tamamlanırsa borç yeniden yazılsın (anında faturalanan işte de).
+          job.billOnCompletion = true;
         }
       }
 
       job.status = status;
       return manager.save(job);
     });
+
+    if (alreadyDone.value) return saved;
 
     // Commit sonrası: kesimden artan parçayı aynı türden KESİK plaka olarak
     // stoğa ekle (sahiplik korunur). Başarısız olursa tamamlama geri alınmaz —
@@ -518,6 +547,12 @@ export class ProcessingService {
     if (opts.notify !== false) this.events?.emit('job.status-changed', { jobId: saved.id, status });
 
     return saved;
+  }
+
+  /** Tamamlamanın etkileri (stok düşümü, borç) uygulanmış mı? */
+  private effectsApplied(job: ProcessingJob): boolean {
+    const billed = job.isBilled || !job.billOnCompletion || !job.customerId || Number(job.baseTotalCost) <= 0;
+    return billed && (job.stockConsumed || !job.warehouseId);
   }
 
   async findAll(
@@ -569,17 +604,17 @@ export class ProcessingService {
         );
       });
     }
-    // Tarih aralığı: sınırlar YEREL gün başlangıcı/bitişine göre uygulanır (yalnız
+    // Tarih aralığı: sınırlar Türkiye gününün başlangıcı/bitişine göre uygulanır (yalnız
     // biri verilse de çalışır). Aksi halde "2026-07-06" UTC gece yarısı sayılıp
     // sınıra yakın işler listeden düşebiliyordu ("tarih filtresi çalışmıyor").
     if (query.from) {
       qb.andWhere("j.processed_at >= :from", {
-        from: new Date(`${query.from.slice(0, 10)}T00:00:00`),
+        from: trDayStartOf(query.from.slice(0, 10)),
       });
     }
     if (query.to) {
       qb.andWhere("j.processed_at <= :to", {
-        to: new Date(`${query.to.slice(0, 10)}T23:59:59.999`),
+        to: trDayEndOf(query.to.slice(0, 10)),
       });
     }
 
@@ -854,7 +889,7 @@ export class ProcessingService {
         }, { type: "return", refType: "processing_job", refId: job.id, note: "İş silindi" });
       } else {
         // Adet/metre işi: fiilen düşülen miktarı işletme stoğuna geri ekle.
-        const refund = Number(job.consumedQuantity) || Number(job.quantity);
+        const refund = Number(job.consumedQuantity) || 0;
         if (refund > 0) {
           await this.platesService.adjustStock(
             job.plateId!,

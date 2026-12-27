@@ -94,6 +94,15 @@ describe('stok hareket defteri', () => {
     expect(movements).toHaveLength(1);
   });
 
+  it('eksiye düşmüş metrajlı stoğa iade reddedilmez (iş silinebilsin)', async () => {
+    const { manager, levels } = fakeManager();
+    await run(async () => {
+      await service.adjustStock('p1', 'w1', -8, null, manager as never, true);
+      await service.adjustStock('p1', 'w1', 5, null, manager as never, false, { type: 'return' });
+    });
+    expect(Number(levels[0].quantity)).toBe(-3);
+  });
+
   it('sıfır miktarlı değişimde satır yazmaz', async () => {
     const { manager, movements } = fakeManager();
     await run(() => service.adjustStock('p1', 'w1', 0, null, manager as never));

@@ -53,7 +53,7 @@ function CountList({ onOpen }: { onOpen: (id: string) => void }) {
         <section className="card space-y-2 !p-3">
           <h2 className="text-sm font-semibold">Yeni sayım</h2>
           <p className="text-xs text-slate-500">
-            Sayım açıldığı andaki stok kaydedilir. Sayımı girmek stoğu değiştirmez; fark yalnız yönetici onaylayınca stoğa işlenir.
+            Her kalem, sayıldığı andaki stokla karşılaştırılır. Sayımı girmek stoğu değiştirmez; fark yalnız yönetici onaylayınca stoğa işlenir.
           </p>
           <div className="grid gap-2 sm:grid-cols-4">
             <input className="input" placeholder="Ad (ör. Yıl sonu)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />

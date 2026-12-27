@@ -22,3 +22,15 @@ export function trDayStartOf(day: string): Date {
 export function trDayEndOf(day: string): Date {
   return new Date(trDayStartOf(day).getTime() + DAY_MS - 1);
 }
+
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+/** Liste süzgecinin başlangıcı: yalnız gün verildiyse Türkiye gününün başı, saat verildiyse o an. */
+export function filterFrom(value: string): Date {
+  return isDay(value) ? trDayStartOf(value) : new Date(value);
+}
+
+/** Liste süzgecinin bitişi: yalnız gün verildiyse günün tamamı dahildir, saat verildiyse o an. */
+export function filterTo(value: string): Date {
+  return isDay(value) ? trDayEndOf(value) : new Date(value);
+}

@@ -1,0 +1,88 @@
+import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
+import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { MaterialPlate } from '../../materials/entities/material-plate.entity';
+import { StockLevel } from '../../materials/entities/stock-level.entity';
+import { ProcessingJob } from '../entities/processing-job.entity';
+import { ProcessingService } from './processing.service';
+
+/** İş durumu değişince stok ve cari: ne kadar düştüyse o kadar iade, bitmiş iş bir daha bitmez. */
+describe('ProcessingService — durum, stok ve borç', () => {
+  function build(job: Partial<ProcessingJob>, opts: { level?: number; plateTotal?: number; sheet?: boolean } = {}) {
+    const row = {
+      id: 'j1', plateId: 'p1', warehouseId: 'w1', customerId: 'c1', quantity: 5, billingUnit: MeasurementType.PIECE,
+      quantityValue: 5, baseTotalCost: 50, totalCost: 50, extraCost: 0, currency: 'TRY', status: ProcessingStatus.PENDING,
+      billOnCompletion: true, isBilled: false, stockConsumed: false, consumedQuantity: 0, processedAt: new Date(),
+      ...job,
+    } as ProcessingJob;
+    const manager = {
+      findOne: jest.fn(async (e: unknown) => {
+        if (e === ProcessingJob) return row;
+        if (e === MaterialPlate) return { id: 'p1', name: 'LED', templateId: 't1', measurementType: opts.sheet ? MeasurementType.AREA : MeasurementType.PIECE, quantityInStock: opts.plateTotal ?? 0 };
+        if (e === StockLevel) return opts.level == null ? null : { quantity: opts.level };
+        return null;
+      }),
+      save: jest.fn(async (x: unknown) => x),
+      delete: jest.fn(async () => undefined),
+    };
+    const plates = { adjustStock: jest.fn(), restoreSheet: jest.fn(), consume: jest.fn(), create: jest.fn() };
+    const account = { applyDebit: jest.fn(), applyCredit: jest.fn(), removeBySource: jest.fn(), recomputeBalances: jest.fn(), updateBySource: jest.fn() };
+    const service = Object.create(ProcessingService.prototype) as ProcessingService;
+    Object.assign(service, {
+      dataSource: { transaction: (cb: (m: unknown) => unknown) => cb(manager) },
+      platesService: plates,
+      accountService: account,
+      currencyService: { baseCurrency: 'TRY', convert: async (amount: number) => ({ amount, rate: 1 }) },
+      logger: { warn: jest.fn() },
+    });
+    return { service, plates, account, row };
+  }
+  const consumedNone = { status: ProcessingStatus.COMPLETED, stockConsumed: true, consumedQuantity: 0, isBilled: true };
+
+  it('stok yetmediği için hiç düşmeyen iş silinince stok yoktan var olmaz', async () => {
+    const { service, plates } = build(consumedNone);
+    await service.remove('j1');
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('aynı iş iptal edilince de stok eklenmez', async () => {
+    const { service, plates } = build(consumedNone);
+    await service.setStatus('j1', ProcessingStatus.CANCELLED);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('kısmen düşen iş silinince yalnız düşen kadarı iade edilir', async () => {
+    const { service, plates } = build({ ...consumedNone, consumedQuantity: 2 });
+    await service.remove('j1');
+    expect(plates.adjustStock.mock.calls[0][2]).toBe(2);
+  });
+
+  it('malzeme başka depodaysa iş yine tamamlanır, işin deposundan olmayan düşülmez', async () => {
+    const { service, plates, row } = build({}, { level: 0, plateTotal: 5 });
+    await service.setStatus('j1', ProcessingStatus.COMPLETED);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+    expect(row.status).toBe(ProcessingStatus.COMPLETED);
+  });
+
+  it('bitmiş iş ikinci kez bitirilince hiçbir şey değişmez (kalan parça da ikinci kez eklenmez)', async () => {
+    const { service, plates, account, row } = build({ ...consumedNone }, { sheet: true });
+    await service.setStatus('j1', ProcessingStatus.COMPLETED, { offcutWidthMm: 100, offcutHeightMm: 100 });
+    expect(plates.create).not.toHaveBeenCalled();
+    expect(account.applyDebit).not.toHaveBeenCalled();
+    expect(row.totalCost).toBe(50);
+  });
+
+  it('bitmiş iş başka tutarla yeniden bitirilemez, eski ekrandan kuyruğa da dönmez', async () => {
+    const { service, row } = build({ ...consumedNone });
+    await expect(service.setStatus('j1', ProcessingStatus.COMPLETED, { finalAmount: 35 })).rejects.toThrow('zaten tamamlanmış');
+    await expect(service.setStatus('j1', ProcessingStatus.IN_PROGRESS)).rejects.toThrow('zaten tamamlanmış');
+    expect(row.status).toBe(ProcessingStatus.COMPLETED);
+  });
+
+  it('borcu geri alınan iptal iş yeniden bitirilirse borç yeniden yazılır', async () => {
+    const { service, account } = build({ status: ProcessingStatus.COMPLETED, isBilled: true, billOnCompletion: false, warehouseId: undefined });
+    await service.setStatus('j1', ProcessingStatus.CANCELLED);
+    await service.setStatus('j1', ProcessingStatus.COMPLETED);
+    expect(account.applyCredit).toHaveBeenCalledTimes(1);
+    expect(account.applyDebit).toHaveBeenCalledTimes(1);
+  });
+});

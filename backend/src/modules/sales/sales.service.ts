@@ -19,6 +19,7 @@ import {
   PaginatedResult,
 } from '../../common/dto/paginated-result';
 import { roundMoney, totalAreaM2 } from '../../common/utils/area.util';
+import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import {
@@ -503,6 +504,10 @@ export class SalesService {
             warehouseId: sale.warehouseId,
             ownerCustomerId: owner,
           }, { type: 'return', refType: 'sale', refId: sale.id, note: 'Satış iptali' });
+        } else if (Number(it.consumedQuantity) > 0) {
+          // İzlenen satışta ebat düşmediyse (tabaka aynı teklifin önceki satırında tükenmişti)
+          // iade edilecek bir şey yoktur; eklenirse tabaka gerçek boyunun iki katına çıkardı.
+          continue;
         } else {
           await this.platesService.restoreSheet(
             it.plateId,
@@ -551,9 +556,7 @@ export class SalesService {
     if (query.from && query.to) {
       // `to` gün sonunu kapsasın — aksi halde BUGÜN yapılan satışlar (saat >
       // 00:00) aralık dışında kalıp geçmiş listesinde görünmüyordu.
-      const toEnd = new Date(query.to);
-      toEnd.setHours(23, 59, 59, 999);
-      where.saleDate = Between(new Date(query.from), toEnd);
+      where.saleDate = Between(filterFrom(query.from), filterTo(query.to));
     }
     const [items, total] = await this.salesRepo.findAndCount({
       where,

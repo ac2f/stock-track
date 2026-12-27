@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 import { AuditService } from '../audit/audit.service';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
@@ -150,21 +150,37 @@ export class StockCountsService {
     return count;
   }
 
-  /** Sayılan miktarları toplu kaydeder (mobil: birkaç satırda bir). `countedQty: null` girişi siler. */
+  /** İşletme stoğunun o depodaki şu anki miktarı. */
+  private async levelOf(manager: EntityManager, plateId: string, warehouseId: string): Promise<number> {
+    const level = await manager.findOne(StockLevel, {
+      where: { plateId, warehouseId, ownerCustomerId: IsNull() },
+      loadEagerRelations: false,
+    });
+    return Number(level?.quantity ?? 0);
+  }
+
+  /**
+   * Sayılan miktarları toplu kaydeder (mobil: birkaç satırda bir). `countedQty: null` girişi siler.
+   * Beklenen miktar, satırın SAYILDIĞI andaki stoktur: sayım açıldıktan sonra satılan mal sayılırken
+   * zaten rafta değildir, açılıştaki miktarla karşılaştırmak onu ikinci kez düşerdi.
+   */
   async saveLines(id: string, dto: SaveCountLinesDto, actor: CountActor): Promise<{ saved: number }> {
     return this.dataSource.transaction(async (manager) => {
       await this.openCount(manager, id);
       const repo = manager.getRepository(StockCountLine);
       const ids = dto.lines.map((l) => l.lineId);
-      const own = await repo.createQueryBuilder('l').select('l.id').where('l.count_id = :id AND l.id IN (:...ids)', { id, ids: ids.length ? ids : [null] }).getMany();
-      const valid = new Set(own.map((o) => o.id));
-      if (valid.size !== new Set(ids).size) throw new BadRequestException('Bu sayıma ait olmayan satır var.');
+      const own = ids.length ? await repo.find({ where: { countId: id, id: In(ids) }, loadEagerRelations: false }) : [];
+      const byId = new Map(own.map((o) => [o.id, o]));
+      if (ids.some((lineId) => !byId.has(lineId))) throw new BadRequestException('Bu sayıma ait olmayan satır var.');
       for (const l of dto.lines) {
+        const line = byId.get(l.lineId)!;
+        const changed = l.countedQty != null && (line.countedQty == null || Number(line.countedQty) !== Number(l.countedQty));
         await repo.update(
           { id: l.lineId, countId: id },
           {
             countedQty: l.countedQty == null ? null : l.countedQty,
             countedById: l.countedQty == null ? null : actor.userId,
+            ...(changed ? { expectedQty: await this.levelOf(manager, line.plateId, line.warehouseId) } : {}),
             ...(l.note !== undefined ? { note: l.note.trim() || null } : {}),
           },
         );
@@ -185,19 +201,22 @@ export class StockCountsService {
       const repo = manager.getRepository(StockCountLine);
       const existing = await repo.findOne({ where: { countId: id, plateId: dto.plateId, warehouseId } });
       if (existing) {
-        await repo.update({ id: existing.id }, { countedQty: dto.countedQty, countedById: actor.userId });
+        await repo.update(
+          { id: existing.id },
+          {
+            countedQty: dto.countedQty,
+            countedById: actor.userId,
+            expectedQty: await this.levelOf(manager, dto.plateId, warehouseId),
+          },
+        );
         return { lineId: existing.id };
       }
-      const level = await manager.findOne(StockLevel, {
-        where: { plateId: dto.plateId, warehouseId, ownerCustomerId: IsNull() },
-        loadEagerRelations: false,
-      });
       const line = await repo.save(
         repo.create({
           countId: id,
           plateId: dto.plateId,
           warehouseId,
-          expectedQty: Number(level?.quantity ?? 0),
+          expectedQty: await this.levelOf(manager, dto.plateId, warehouseId),
           countedQty: dto.countedQty,
           countedById: actor.userId,
         }),
@@ -207,7 +226,7 @@ export class StockCountsService {
   }
 
   /**
-   * Onay (yalnız yönetici): sayılan satırlarda fark = sayılan − sayım açıldığındaki miktar, stoğa
+   * Onay (yalnız yönetici): sayılan satırlarda fark = sayılan − sayıldığı andaki miktar, stoğa
    * "sayım farkı" hareketi olarak yazılır (arada olan satış/alışlar korunur). Sayılmamış satırlar atlanır.
    */
   async approve(id: string, actor: CountActor): Promise<{ applied: number; unchanged: number; skipped: number }> {

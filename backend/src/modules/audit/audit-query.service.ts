@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { buildPaginatedResult } from '../../common/dto/paginated-result';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { AuditLog } from './audit-log.entity';
@@ -33,8 +34,8 @@ export class AuditQueryService {
     if (q.entityId) qb.andWhere('a.entity_id = :entityId', { entityId: q.entityId });
     if (q.userId) qb.andWhere('a.user_id = :userId', { userId: q.userId });
     if (q.action) qb.andWhere('a.action = :action', { action: q.action });
-    if (q.from) qb.andWhere('a.created_at >= :from', { from: q.from });
-    if (q.to) qb.andWhere('a.created_at <= :to', { to: q.to });
+    if (q.from) qb.andWhere('a.created_at >= :from', { from: filterFrom(q.from) });
+    if (q.to) qb.andWhere('a.created_at <= :to', { to: filterTo(q.to) });
     const [items, total] = await qb
       .orderBy('a.created_at', 'DESC')
       .addOrderBy('a.id', 'DESC')

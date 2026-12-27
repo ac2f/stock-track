@@ -13,7 +13,7 @@ import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum'
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { roundMoney } from '../../../common/utils/area.util';
-import { trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
+import { filterFrom, filterTo, trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
 import {
   buildPaginatedResult,
   PaginatedResult,
@@ -145,10 +145,10 @@ export class CustomersService {
       });
     }
     if (query.from) {
-      qb.andWhere('customer.created_at >= :from', { from: query.from });
+      qb.andWhere('customer.created_at >= :from', { from: filterFrom(query.from) });
     }
     if (query.to) {
-      qb.andWhere('customer.created_at <= :to', { to: query.to });
+      qb.andWhere('customer.created_at <= :to', { to: filterTo(query.to) });
     }
 
     switch (query.sort) {

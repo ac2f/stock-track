@@ -103,3 +103,40 @@ describe('stok sayımı', () => {
     expect((updates[0].patch as { status: string }).status).toBe('cancelled');
   });
 });
+
+/** Gün içinde sayım: açılıştan sonra satılan mal sayılırken zaten rafta değildir; ikinci kez düşülmez. */
+describe('stok sayımı — beklenen miktar sayım anındadır', () => {
+  function build(line: Partial<StockCountLine>, level: number | null) {
+    const updates: Record<string, unknown>[] = [];
+    const repo = {
+      find: jest.fn(async () => [{ id: 'l1', plateId: 'p1', warehouseId: 'w1', expectedQty: 10, countedQty: null, ...line }]),
+      update: jest.fn(async (_w: unknown, patch: Record<string, unknown>) => {
+        updates.push(patch);
+      }),
+    };
+    const manager = {
+      findOne: jest.fn(async (e: unknown) => (e === StockCount ? { id: 'c1', status: 'open' } : level == null ? null : { quantity: level })),
+      getRepository: () => repo,
+    };
+    const ds = { transaction: (cb: (m: unknown) => unknown) => cb(manager), manager };
+    const service = new StockCountsService(ds as never, {} as never, {} as never, {} as never, { get: () => undefined } as never);
+    return { service, updates };
+  }
+
+  it('sayılan girilince beklenen, o anki stok olur', async () => {
+    const { service, updates } = build({}, 7);
+    await service.saveLines('c1', { lines: [{ lineId: 'l1', countedQty: 7 }] }, admin);
+    expect(updates[0]).toMatchObject({ countedQty: 7, expectedQty: 7 });
+  });
+
+  it('aynı sayı yeniden gönderilirse (otomatik kayıt) beklenen değişmez', async () => {
+    const { service, updates } = build({ countedQty: 7, expectedQty: 7 }, 6);
+    await service.saveLines('c1', { lines: [{ lineId: 'l1', countedQty: 7 }] }, admin);
+    expect(updates[0]).not.toHaveProperty('expectedQty');
+  });
+
+  it('başka sayıma ait satır reddedilir', async () => {
+    const { service } = build({}, 7);
+    await expect(service.saveLines('c1', { lines: [{ lineId: 'x', countedQty: 1 }] }, admin)).rejects.toThrow('ait olmayan');
+  });
+});

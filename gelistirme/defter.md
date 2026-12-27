@@ -7,10 +7,11 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 | No | Fikir | Ne kazandırır | Durum |
 |---|---|---|---|
-| 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Karar bekliyor |
+| 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
+| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
 
 **Tek cümleyle:** Bankaya gelen havaleyi, tutarını ve tarihini yeniden yazmadan müşterinin carisine işlersiniz.
 
@@ -36,6 +37,38 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Değişmeyecekler:** Döküm yükleme, bugünkü eşleştirme, elle tahsilat girme. Siz basmadan hiçbir para cariye yazılmaz (1. kararda a seçilirse).
 **Zor yanı:** Havaleyi gönderen kişi müşterinin adını taşımayabilir (eşi ya da muhasebecisi göndermiş olabilir). O zaman müşteriyi ilk seferde siz seçersiniz. Tahmini 12 uydurma örnekte denedim, hepsi tuttu; gerçek dökümünüzde denenmedi.
+**Büyüklük:** orta
+
+**Değişiklikler:**
+
+## 2. Söz verilen teslim günü
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Her işe müşteriye söylediğiniz günü yazarsınız; program geciken ve bugün yetişmesi gereken işleri kendisi öne çıkarır.
+
+**Bugün nasıl:** Üretim kuyruğunda işin eklendiği ve bittiği gün var, müşteriye ne gün söz verdiğiniz yok. Sıra elle diziliyor. Takvimde teslim randevusu açabiliyorsunuz ama kuyrukta "bu iş gecikti" diye bir uyarı çıkmıyor. Hangi işin acil olduğu aklınızda ya da bir kâğıtta duruyor.
+
+**Nasıl çalışacak:**
+1. Teklif hazırlarken ya da işi kuyruğa eklerken "Söz verilen gün"ü seçersiniz. Boş da bırakabilirsiniz.
+2. Kuyrukta işin yanında "Bugün", "Yarın" ya da "2 gün gecikti" yazar.
+3. Üstte "Geciken 2 · Bugün 3" görünür. Dokununca yalnız o işler kalır.
+4. "Güne göre sırala"ya basarsanız kuyruk en acil işten başlar. Elle dizdiğiniz sıra kaybolmaz, geri dönebilirsiniz.
+
+**Örnek:** Şahin Tabela'ya salı günü için söz verdiniz. Çarşamba sabahı işin yanında kırmızı "1 gün gecikti" yazar. İş bitince uyarı kalkar.
+
+**Sizden beklenen kararlar:**
+1. Gün nereye yazılsın? a) Teklife bir kez yazılır, o tekliften çıkan bütün işlere geçer; işte tek tek değiştirebilirsiniz. b) Yalnız işe yazılır. Önerim: a, çünkü sözü çoğunlukla teklifi verirken veriyorsunuz.
+2. Müşteri bu günü görsün mü? a) Hayır, yalnız siz görürsünüz. b) Teklif belgesinde ve müşteri panelinde görünür. Önerim: önce a, çünkü yazılı bir gün müşteri için bağlayıcı söz sayılır.
+3. Sabah özetine geciken işler eklensin mi? a) Evet. b) Hayır. Önerim: a, çünkü programı açmadan haberiniz olur.
+
+**Parçalar:**
+- [ ] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
+- [ ] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
+- [ ] 3: Güne göre sıralama
+- [ ] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
+
+**Değişmeyecekler:** Kuyruğu elle dizme, işi bitirme, borç ve stok hesabı, takvimdeki randevular. Gün yazmadığınız işler bugünkü gibi görünür.
+**Zor yanı:** Günü yazmazsanız program bir şey söyleyemez. Program işin yetişip yetişmeyeceğini de hesaplamaz, yalnız günün geçtiğini söyler. Kayıtlara yeni bir alan eklenmesi gerekir; eski işlerde boş kalır.
 **Büyüklük:** orta
 
 **Değişiklikler:**

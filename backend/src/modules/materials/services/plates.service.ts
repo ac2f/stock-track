@@ -699,7 +699,8 @@ export class PlatesService {
     }
 
     const next = Number(level.quantity) + delta;
-    if (next < 0 && !allowNegative) {
+    // Yalnız DÜŞÜŞ reddedilir: eksideki stoğa iade/giriş onu düzeltir, engellenmez.
+    if (delta < 0 && next < 0 && !allowNegative) {
       throw new BadRequestException(
         `Yetersiz stok. Mevcut: ${level.quantity}, talep edilen düşüş: ${-delta}.`,
       );

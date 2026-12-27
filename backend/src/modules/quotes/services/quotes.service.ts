@@ -24,6 +24,7 @@ import {
   PaginatedResult,
 } from '../../../common/dto/paginated-result';
 import { roundMoney } from '../../../common/utils/area.util';
+import { filterFrom, filterTo } from '../../../common/utils/tr-day.util';
 import { lineTotalOf } from '../../sales/sale-calc.util';
 import { FiscalService, dueDateOf } from '../../fiscal/fiscal.service';
 import { allocateDocNo, DOC_KINDS } from '../../fiscal/doc-number';
@@ -303,8 +304,8 @@ export class QuotesService {
     }
     // Teklif tarihi: geriye dönük girişte girilen tarih, yoksa kayıt tarihi.
     const dateExpr = 'COALESCE(quote.quote_date, quote.created_at)';
-    if (query.from) qb.andWhere(`${dateExpr} >= :from`, { from: query.from });
-    if (query.to) qb.andWhere(`${dateExpr} <= :to`, { to: query.to });
+    if (query.from) qb.andWhere(`${dateExpr} >= :from`, { from: filterFrom(query.from) });
+    if (query.to) qb.andWhere(`${dateExpr} <= :to`, { to: filterTo(query.to) });
     const search = query.search?.trim();
     if (search) {
       // Müşteri teklifle aynı dükkândadır (yabancı anahtar denetimi), alt sorgu

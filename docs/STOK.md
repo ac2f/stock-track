@@ -39,6 +39,8 @@ Değişmez kural: bir (kalem, depo, sahip) seviyesinin bakiyesi = o üçlünün 
 1. **Aç** (`POST /stock/counts`, "Stok ve depo" yazma izni): kapsam depo ve/veya kategori. Kapsamdaki işletme stoğu
    seviyelerinin o anki miktarı satırlara `expected_qty` olarak yazılır (en çok 3000 satır). Konsinye stok sayılmaz.
 2. **Say** (`PUT /stock/counts/:id/lines`, toplu; `POST …/lines` listede olmayan kalemi ekler): `counted_qty` yazılır, **stok değişmez**.
+   Satır sayıldığında (ya da sayı değiştiğinde) `expected_qty` o anki stokla yenilenir: sayım açıkken satılan mal sayılırken
+   rafta olmadığı için ikinci kez düşülmez. Aynı sayının yeniden gönderilmesi (otomatik kayıt) beklenen miktarı değiştirmez.
 3. **Onayla** (`POST …/approve`, yalnız işletme yöneticisi/sistem sahibi): sayılan her satırda `fark = sayılan − expected_qty`
    `type=count` hareketi olarak uygulanır (arada olan satış/alışlar korunur; negatife düşüşe izin verilir). Sayılmamış satırlar ve
    arada tükenen/silinen kalemler atlanır. Onay `audit_logs`'a özetle yazılır.

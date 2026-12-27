@@ -10,6 +10,7 @@ import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'crypto';
 import { DataSource, Repository } from 'typeorm';
+import { trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
 import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -261,8 +262,8 @@ export class QuoteShareService {
 
   async stats(from?: string, to?: string) {
     const shopId = ShopContext.requireShopId();
-    const f = from ? new Date(`${from}T00:00:00`) : new Date(Date.now() - 90 * 86_400_000);
-    const t = to ? new Date(`${to}T23:59:59`) : new Date();
+    const f = from ? trDayStartOf(from) : new Date(Date.now() - 90 * 86_400_000);
+    const t = to ? trDayEndOf(to) : new Date();
     const rows: { status: string; lost_reason: string | null; n: string; total: string; avg_days: string | null }[] = await this.ds.query(
       `SELECT q.status, q.lost_reason, COUNT(*) AS n, COALESCE(SUM(q.base_total), 0) AS total,
               AVG(EXTRACT(EPOCH FROM (COALESCE(q.accepted_at, q.converted_at) - COALESCE(q.shared_at, q.created_at))) / 86400)
