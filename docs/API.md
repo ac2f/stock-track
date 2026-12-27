@@ -305,8 +305,10 @@ verilmeden adlarla) aynı özellikli tür varsa o kullanılır.
 | GET | `/purchases` | 👥 | `?supplierId=&from=&to=` |
 | GET | `/purchases/:id` | 👥 | |
 | GET | `/suppliers/accounts` | `purchases` | Tedarikçi borçları: `[{ supplierId, balances: [{ currency, balance, nextDue }] }]` |
-| GET/POST | `/suppliers/:id/payments` | `purchases` | Ödemeler / ödeme yaz `{ amount, currency?, paidOn?, note? }` |
-| DELETE | `/suppliers/:id/payments/:pid` | yönetici | Yanlış ödemeyi siler; borç geri gelir |
+| GET | `/suppliers/:id/statement` | `purchases` | Ekstre: alım, ödeme, açılış borcu; satırda kalan borç, en yeni üstte |
+| POST | `/suppliers/:id/payments` | `purchases` | Ödeme yaz `{ amount, currency?, paidOn?, note? }` |
+| POST | `/suppliers/:id/opening` | `purchases` | Açılış borcu yaz (aynı alanlar); para birimi başına bir tane, ikincisi 409 |
+| DELETE | `/suppliers/:id/payments/:pid` | yönetici | Yanlış ödemeyi ya da açılış borcunu siler |
 
 Kalem: `{ plateId, quantity, unitPrice, widthMm?, heightMm? }`. Tabakada
 alınan parçanın ölçüsü verilirse alış maliyeti (m²) standart tabaka yerine bu

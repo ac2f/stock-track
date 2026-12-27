@@ -1,15 +1,15 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 import { trDay } from '../../common/utils/tr-day.util';
 import type { CreateSupplierPaymentDto } from './dto/supplier-payment.dto';
 import { SupplierPayment } from './entities/supplier-payment.entity';
 import { Supplier } from './entities/supplier.entity';
-import { SupplierBalance, supplierBalances } from './supplier-balance';
+import { StatementRow, SupplierBalance, SupplierDebt, supplierBalances, withRunningBalance } from './supplier-balance';
 
 /**
- * Tedarikçi borcu: "borç yaz" ile girilen alımlar eksi ödemeler. Borç ayrıca saklanmaz, alımdan okunur; alım
+ * Tedarikçi borcu: açılış borcu artı "borç yaz" ile girilen alımlar eksi ödemeler. Borç ayrıca saklanmaz, alımdan okunur; alım
  * düzeltilince ya da geri alınınca borç da değişir. Tevkifat tedarikçiye değil vergi dairesine ödenir, borçtan düşülür.
  */
 @Injectable()
@@ -25,16 +25,19 @@ export class SupplierAccountsService {
         WHERE shop_id = $1 AND deleted_at IS NULL AND on_credit AND ($2::uuid IS NULL OR supplier_id = $2::uuid)`,
       args,
     );
-    const payments: { sid: string; currency: string; amount: string }[] = await this.ds.query(
-      `SELECT supplier_id AS sid, currency, SUM(amount) AS amount FROM supplier_payments
+    const manual: { sid: string; kind: string; currency: string; amount: string }[] = await this.ds.query(
+      `SELECT supplier_id AS sid, kind, currency, SUM(amount) AS amount FROM supplier_payments
         WHERE shop_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR supplier_id = $2::uuid)
-        GROUP BY supplier_id, currency`,
+        GROUP BY supplier_id, kind, currency`,
       args,
     );
-    const by = new Map<string, { debts: Parameters<typeof supplierBalances>[0]; payments: { currency: string; amount: number }[] }>();
+    const by = new Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>();
     const of = (id: string) => by.get(id) ?? by.set(id, { debts: [], payments: [] }).get(id)!;
     for (const d of debts) of(d.sid).debts.push({ currency: d.currency, amount: Number(d.amount), dueDate: d.due });
-    for (const p of payments) of(p.sid).payments.push({ currency: p.currency, amount: Number(p.amount) });
+    for (const m of manual) {
+      if (m.kind === 'opening') of(m.sid).debts.push({ currency: m.currency, amount: Number(m.amount), dueDate: null, opening: true });
+      else of(m.sid).payments.push({ currency: m.currency, amount: Number(m.amount) });
+    }
     return [...by].map(([id, x]) => ({ supplierId: id, balances: supplierBalances(x.debts, x.payments) }));
   }
 
@@ -46,20 +49,55 @@ export class SupplierAccountsService {
     }
   }
 
-  async payments(supplierId: string): Promise<SupplierPayment[]> {
+  /** Ekstre: açılış borcu, bütün alımlar ve ödemeler; her satırda kalan borç, en yeni üstte. */
+  async statement(supplierId: string) {
     await this.supplier(supplierId);
-    return this.ds.getRepository(SupplierPayment).find({ where: { supplierId }, order: { paidOn: 'DESC', createdAt: 'DESC' }, take: 100 });
+    const purchases: { id: string; at: Date; currency: string; amount: string; credit: boolean; due: string | null; note: string | null; created: Date }[] =
+      await this.ds.query(
+        `SELECT id, purchase_date AS at, currency, (total_amount - withholding_total) AS amount, on_credit AS credit,
+                due_date::text AS due, note, created_at AS created
+           FROM purchase_orders WHERE shop_id = $1 AND deleted_at IS NULL AND supplier_id = $2`,
+        [ShopContext.requireShopId(), supplierId],
+      );
+    const manual = await this.ds.getRepository(SupplierPayment).find({ where: { supplierId } });
+    const rows: StatementRow[] = [
+      ...purchases.map((p) => ({
+        id: p.id, kind: 'purchase' as const, day: trDay(p.at), currency: p.currency, amount: Number(p.amount),
+        onCredit: p.credit, dueDate: p.credit ? p.due : null, note: p.note, createdAt: p.created,
+      })),
+      ...manual.map((m) => ({
+        id: m.id, kind: m.kind, day: m.paidOn, currency: m.currency, amount: Number(m.amount), note: m.note ?? null, createdAt: m.createdAt,
+      })),
+    ];
+    return withRunningBalance(rows);
   }
 
   async pay(supplierId: string, dto: CreateSupplierPaymentDto, userId: string): Promise<SupplierPayment> {
     await this.supplier(supplierId);
+    return this.add(this.ds.manager, 'payment', supplierId, dto, userId);
+  }
+
+  /** Programa geçmeden önceki borç. İki kez yazılırsa borç ikiye katlanırdı; tedarikçi satırı kilitlenerek bakılır. */
+  async setOpening(supplierId: string, dto: CreateSupplierPaymentDto, userId: string): Promise<SupplierPayment> {
+    return this.ds.transaction(async (manager) => {
+      const supplier = await manager.findOne(Supplier, { where: { id: supplierId }, lock: { mode: 'pessimistic_write' } });
+      if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı.');
+      const currency = dto.currency ?? 'TRY';
+      if (await manager.findOne(SupplierPayment, { where: { supplierId, currency, kind: 'opening' } })) {
+        throw new ConflictException('Açılış borcu zaten yazılmış. Değiştirmek için hesaptan silip yeniden yazın.');
+      }
+      return this.add(manager, 'opening', supplierId, dto, userId);
+    });
+  }
+
+  private add(manager: EntityManager, kind: SupplierPayment['kind'], supplierId: string, dto: CreateSupplierPaymentDto, userId: string) {
     const today = trDay(ShopContext.now());
     const paidOn = dto.paidOn ?? today;
-    if (paidOn > today) throw new BadRequestException('Ödeme tarihi bugünden sonra olamaz.');
-    const repo = this.ds.getRepository(SupplierPayment);
-    return repo.save(
-      repo.create({
+    if (paidOn > today) throw new BadRequestException('Tarih bugünden sonra olamaz.');
+    return manager.save(
+      manager.create(SupplierPayment, {
         supplierId,
+        kind,
         amount: dto.amount,
         currency: dto.currency ?? 'TRY',
         paidOn,
@@ -72,7 +110,7 @@ export class SupplierAccountsService {
   async removePayment(supplierId: string, id: string): Promise<void> {
     const repo = this.ds.getRepository(SupplierPayment);
     const row = await repo.findOne({ where: { id, supplierId } });
-    if (!row) throw new NotFoundException('Ödeme bulunamadı.');
+    if (!row) throw new NotFoundException('Kayıt bulunamadı.');
     await repo.softRemove(row);
   }
 

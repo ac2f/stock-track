@@ -34,7 +34,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { EditPurchaseForm, PurchaseHistory, UndoPurchasePanel } from './EditPurchase';
 import { PaymentChoice } from './PaymentChoice';
 import { ReorderPanel } from './ReorderPanel';
-import { SupplierDebtLine, SupplierPaymentPanel, totalDebtText, useSupplierAccounts } from './SupplierDebt';
+import { SupplierDebtLine, SupplierEntryForm, SupplierStatement, totalDebtText, useSupplierAccounts } from './SupplierDebt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
@@ -491,6 +491,7 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
   const accounts = useSupplierAccounts();
   const totalDebt = totalDebtText(accounts);
   const [payFor, setPayFor] = useState<string | null>(null);
+  const [accountFor, setAccountFor] = useState<string | null>(null);
   const [form, setForm] = useState<SupplierInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -646,6 +647,13 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
               )}
               <button
                 className="btn-secondary btn-sm"
+                aria-expanded={accountFor === s.id}
+                onClick={() => setAccountFor(accountFor === s.id ? null : s.id)}
+              >
+                Hesap
+              </button>
+              <button
+                className="btn-secondary btn-sm"
                 onClick={() => {
                   setEditingId(s.id);
                   setForm({
@@ -678,12 +686,15 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
               </button>
             </div>
             {payFor === s.id && (
-              <SupplierPaymentPanel
+              <SupplierEntryForm
+                kind="payments"
                 supplierId={s.id}
                 balances={accounts.get(s.id) ?? []}
-                canDelete={isOwner || isShopAdmin}
                 onDone={() => setPayFor(null)}
               />
+            )}
+            {accountFor === s.id && (
+              <SupplierStatement supplierId={s.id} canWrite={can('purchases', 'write')} canDelete={isOwner || isShopAdmin} />
             )}
           </div>
         );

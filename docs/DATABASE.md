@@ -272,9 +272,9 @@ referanslarını da korunan kayda taşır.
 | on_credit | boolean (false) | Tutar tedarikçinin hesabına borç yazıldı. Eski ve işletmeler arası alışlar `false` |
 | note | text (nullable) | |
 
-**`supplier_payments`** (tedarikçiye ödeme; `ShopScopedEntity`): `supplier_id` (FK → suppliers), `amount` numeric(14,2), `currency`,
+**`supplier_payments`** (tedarikçiye ödeme; `ShopScopedEntity`): `supplier_id` (FK → suppliers), `kind` (`payment` varsayılan\|`opening`), `amount` numeric(14,2), `currency`,
 `paid_on` (date), `note`, `created_by_id`. Borç saklanmaz: `on_credit` alımların (`total_amount - withholding_total`) toplamı eksi
-ödemeler, para birimi başına (`suppliers/supplier-balance.ts`). Ödeme gider değildir, kâra girmez.
+ödemeler, artı açılış borcu, para birimi başına (`suppliers/supplier-balance.ts`). Ödeme gider değildir, kâra girmez.
 
 ### 9. `purchase_order_items` — Satın Alma Kalemi
 | Alan | Tip | Açıklama |

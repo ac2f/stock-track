@@ -249,7 +249,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 8. Tedarikçi hesabı
-**Durum:** Yapılıyor, 1. parça bitti · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Yapılıyor, 1. ve 2. parça bitti · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Aldığınız malın borcu tedarikçinin hesabına yazılır, ödedikçe düşer; kime ne kadar borcunuz olduğunu ve vadesini görürsünüz.
 
@@ -270,7 +270,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Alımda peşin/borç seçimi, tedarikçide borç ve ödeme yazma
-- [ ] 2: Tedarikçi ekstresi ve açılış borcu
+- [x] 2: Tedarikçi ekstresi ve açılış borcu
 - [ ] 3: Vadesi gelenlerin sabah özetinde ve "Ödenecek" tutarında görünmesi
 
 **Değişmeyecekler:** Müşteri carileri, stok, alış maliyeti ve kâr hesabı. Ödeme takibi istemeyen işletme "peşin" seçip bugünkü gibi çalışır.

@@ -49,9 +49,14 @@ export class SuppliersController {
     return this.accounts.accounts();
   }
 
-  @Get(':id/payments')
-  payments(@Param('id', ParseUUIDPipe) id: string) {
-    return this.accounts.payments(id);
+  @Get(':id/statement')
+  statement(@Param('id', ParseUUIDPipe) id: string) {
+    return this.accounts.statement(id);
+  }
+
+  @Post(':id/opening')
+  setOpening(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateSupplierPaymentDto, @CurrentUser('id') userId: string) {
+    return this.accounts.setOpening(id, dto, userId);
   }
 
   @Post(':id/payments')
@@ -59,10 +64,10 @@ export class SuppliersController {
     return this.accounts.pay(id, dto, userId);
   }
 
-  /** Yanlış yazılan ödemeyi siler; borç geri gelir. Yalnız yönetici. */
+  /** Yanlış yazılan ödemeyi ya da açılış borcunu siler; borç yeniden hesaplanır. Yalnız yönetici. */
   @Delete(':id/payments/:pid')
   removePayment(@Param('id', ParseUUIDPipe) id: string, @Param('pid', ParseUUIDPipe) pid: string, @CurrentShop() shop: ShopAccessInfo) {
-    if (!shop.isOwner && !shop.isAdmin) throw new ForbiddenException('Ödemeyi yalnız işletme yöneticisi silebilir.');
+    if (!shop.isOwner && !shop.isAdmin) throw new ForbiddenException('Hesap kaydını yalnız işletme yöneticisi silebilir.');
     return this.accounts.removePayment(id, pid);
   }
 

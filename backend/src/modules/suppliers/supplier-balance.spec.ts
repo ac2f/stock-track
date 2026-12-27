@@ -1,4 +1,4 @@
-import { supplierBalances } from './supplier-balance';
+import { StatementRow, supplierBalances, withRunningBalance } from './supplier-balance';
 
 const d = (amount: number, dueDate: string | null = null, currency = 'TRY') => ({ amount, dueDate, currency });
 
@@ -23,5 +23,26 @@ describe('tedarikçi borcu', () => {
       { currency: 'TRY', balance: -40, nextDue: null },
       { currency: 'USD', balance: 100, nextDue: null },
     ]);
+  });
+
+  it('ödeme önce açılış borcundan düşer; açılışın vadesi yoktur', () => {
+    const debts = [d(300, '2026-02-01'), { ...d(1000), opening: true }];
+    expect(supplierBalances(debts, [{ currency: 'TRY', amount: 1100 }])).toEqual([
+      { currency: 'TRY', balance: 200, nextDue: { date: '2026-02-01', amount: 200 } },
+    ]);
+  });
+
+  it('ekstre: kalan borç satır satır, en yeni üstte; borç yazılmayan alım kalanı değiştirmez', () => {
+    const at = new Date('2026-01-01');
+    const row = (id: string, kind: StatementRow['kind'], day: string, amount: number, x: Partial<StatementRow> = {}): StatementRow =>
+      ({ id, kind, day, amount, currency: 'TRY', note: null, createdAt: at, ...x });
+    const out = withRunningBalance([
+      row('ödeme', 'payment', '2026-01-10', 12000),
+      row('alım', 'purchase', '2026-01-10', 30000, { onCredit: true }),
+      row('peşin', 'purchase', '2026-01-11', 500, { onCredit: false }),
+      row('dolar', 'purchase', '2026-01-12', 100, { onCredit: true, currency: 'USD' }),
+      row('açılış', 'opening', '2026-01-01', 5000),
+    ]);
+    expect(out.map((r) => [r.id, r.balance])).toEqual([['dolar', 100], ['peşin', 23000], ['ödeme', 23000], ['alım', 35000], ['açılış', 5000]]);
   });
 });

@@ -2,7 +2,7 @@ import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { Supplier } from './supplier.entity';
 
-/** Tedarikçiye yapılan ödeme. Borcu düşürür; gider sayılmaz (malın maliyeti satılınca kârdan zaten düşer). */
+/** Tedarikçi hesabına elle yazılan satır: ödeme (borcu düşürür) ya da açılış borcu (artırır). Ödeme gider sayılmaz (malın maliyeti satılınca kârdan zaten düşer). */
 @Entity('supplier_payments')
 @Index(['shopId', 'supplierId'])
 export class SupplierPayment extends ShopScopedEntity {
@@ -12,6 +12,10 @@ export class SupplierPayment extends ShopScopedEntity {
 
   @Column({ name: 'supplier_id' })
   supplierId: string;
+
+  /** Açılış borcu, programa geçmeden önceki borçtur; para birimi başına bir tane olur. */
+  @Column({ type: 'varchar', length: 10, default: 'payment' })
+  kind: 'payment' | 'opening';
 
   @Column({ type: 'numeric', precision: 14, scale: 2 })
   amount: number;

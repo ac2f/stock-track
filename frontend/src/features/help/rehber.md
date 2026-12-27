@@ -910,8 +910,10 @@ Alış kaydı teklifteki **kâr hesabının** kaynağıdır. Alımı yapan kişi
 
 **Tedarikçi borcu:** Tedarikçinin satırında kalan borcunuz ve en yakın vade yazar; vadesi geçen kırmızı görünür. **Ödeme yap**
 ile tutarı yazınca borç düşer, ödeme en eski vadeden başlayarak sayılır. Fazla öderseniz sonraki alımdan düşer. Alımı
-düzeltir ya da geri alırsanız borç da değişir. Dövizli alımın borcu kendi para biriminde kalır. Yanlış yazılan ödemeyi
-işletme yöneticisi aynı yerden siler. Hesabı kapanmamış tedarikçi silinmez. Borcu satın alma yetkisi olanlar görür. Bu
+düzeltir ya da geri alırsanız borç da değişir. Dövizli alımın borcu kendi para biriminde kalır. **Hesap** düğmesi
+tedarikçinin alımlarını ve ödemelerini tarih sırasıyla (en yeni üstte), her satırda kalan borçla gösterir. Eski alımlardan
+kalan borcunuzu buradaki **Açılış borcu yaz** ile bir kez girersiniz (para birimi başına bir tane); ödeme önce ondan düşer.
+Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez. Borcu satın alma yetkisi olanlar görür. Bu
 özellikten önce girilen alımlar ve işletmeler arası alışlar borç sayılmaz.
 
 > **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın, **Ödeme yap** ile girin: malzeme satılınca alış

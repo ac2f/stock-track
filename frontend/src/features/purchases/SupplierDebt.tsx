@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  addSupplierPayment,
+  addSupplierEntry,
   deleteSupplierPayment,
   fetchSupplierAccounts,
-  fetchSupplierPayments,
+  fetchSupplierStatement,
   type SupplierBalance,
+  type SupplierStatementRow,
 } from '../../api/suppliers.api';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
@@ -56,45 +57,43 @@ export function SupplierDebtLine({ balances }: { balances?: SupplierBalance[] })
   );
 }
 
-/** Ödeme yazma ve son ödemeler. */
-export function SupplierPaymentPanel({
+const CURRENCIES = ['TRY', 'USD', 'EUR'];
+
+/** Ödeme ya da açılış borcu yazma. */
+export function SupplierEntryForm({
+  kind,
   supplierId,
   balances,
-  canDelete,
   onDone,
 }: {
+  kind: 'payments' | 'opening';
   supplierId: string;
   balances: SupplierBalance[];
-  /** Yanlış ödemeyi yalnız yönetici siler. */
-  canDelete: boolean;
   onDone: () => void;
 }) {
   const qc = useQueryClient();
-  const currencies = balances.length ? balances.map((b) => b.currency) : ['TRY'];
-  const [currency, setCurrency] = useState(balances.find((b) => b.balance > 0)?.currency ?? currencies[0]);
+  const opening = kind === 'opening';
+  const currencies = opening ? CURRENCIES : balances.length ? balances.map((b) => b.currency) : ['TRY'];
+  const [currency, setCurrency] = useState((!opening && balances.find((b) => b.balance > 0)?.currency) || currencies[0]);
   const [amount, setAmount] = useState('');
   const [paidOn, setPaidOn] = useState(todayIso());
   const [note, setNote] = useState('');
-  const { data: payments } = useQuery({
-    queryKey: ['supplier-accounts', 'payments', supplierId],
-    queryFn: () => fetchSupplierPayments(supplierId),
-  });
-  const refresh = () => qc.invalidateQueries({ queryKey: ['supplier-accounts'] });
-  const pay = useMutation({
-    mutationFn: () => addSupplierPayment(supplierId, { amount: Number(amount), currency, paidOn: paidOn || undefined, note: note.trim() || undefined }),
+  const save = useMutation({
+    mutationFn: () => addSupplierEntry(supplierId, kind, { amount: Number(amount), currency, paidOn: paidOn || undefined, note: note.trim() || undefined }),
     onSuccess: () => {
-      void refresh();
+      void qc.invalidateQueries({ queryKey: ['supplier-accounts'] });
       onDone();
     },
   });
-  const del = useMutation({ mutationFn: (id: string) => deleteSupplierPayment(supplierId, id), onSuccess: () => void refresh() });
-  const debt = Math.max(0, balances.find((b) => b.currency === currency)?.balance ?? 0);
+  const debt = opening ? 0 : Math.max(0, balances.find((b) => b.currency === currency)?.balance ?? 0);
   const extra = Math.round((Number(amount) - debt) * 100) / 100;
   return (
     <div className="w-full space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-700 dark:bg-slate-900/40">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="block min-w-0">
-          <span className="label">Ödenen tutar ({currency === 'TRY' ? '₺' : currency})</span>
+          <span className="label">
+            {opening ? 'Açılış borcu' : 'Ödenen tutar'} ({currency === 'TRY' ? '₺' : currency})
+          </span>
           <input
             className="input text-right tabular-nums"
             type="number"
@@ -117,12 +116,18 @@ export function SupplierPaymentPanel({
           </label>
         )}
         <label className="block min-w-0">
-          <span className="label">Ödeme tarihi</span>
+          <span className="label">{opening ? 'Hangi gün itibarıyla' : 'Ödeme tarihi'}</span>
           <input className="input" type="date" max={todayIso()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
         </label>
         <label className="block min-w-0">
           <span className="label">Not (ops.)</span>
-          <input className="input" maxLength={300} placeholder="Havale, çek no vb." value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="input"
+            maxLength={300}
+            placeholder={opening ? 'Eski defterden vb.' : 'Havale, çek no vb.'}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
       </div>
       {debt > 0 && (
@@ -130,49 +135,108 @@ export function SupplierPaymentPanel({
           Borcun tamamı: {formatMoney(debt, currency)}
         </button>
       )}
-      {Number(amount) > 0 && extra > 0 && (
+      {!opening && Number(amount) > 0 && extra > 0 && (
         <p className="text-sm text-amber-700 dark:text-amber-400">Borçtan {formatMoney(extra, currency)} fazla; fazlası sonraki alımdan düşer.</p>
       )}
-      <p className="text-xs text-slate-500">Ödeme gider sayılmaz, kârı değiştirmez. Ayrıca Gider olarak yazmayın.</p>
-      {(pay.isError || del.isError) && (
+      <p className="text-xs text-slate-500">
+        {opening
+          ? 'Eski alımlardan kalan toplam borcunuzu yazın. Borç yazılmış alımları eklemeyin, onlar zaten sayılıyor.'
+          : 'Ödeme gider sayılmaz, kârı değiştirmez. Ayrıca Gider olarak yazmayın.'}
+      </p>
+      {save.isError && (
         <p role="alert" className="text-sm text-red-600">
-          {apiErrorMessage(pay.error ?? del.error)}
+          {apiErrorMessage(save.error)}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button className="btn-primary btn-sm" disabled={!(Number(amount) > 0) || pay.isPending} onClick={() => pay.mutate()}>
-          {pay.isPending ? 'Kaydediliyor…' : 'Ödemeyi kaydet'}
+        <button className="btn-primary btn-sm" disabled={!(Number(amount) > 0) || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? 'Kaydediliyor…' : opening ? 'Açılış borcunu kaydet' : 'Ödemeyi kaydet'}
         </button>
         <button className="btn-secondary btn-sm" onClick={onDone}>
           Vazgeç
         </button>
       </div>
-      {!!payments?.length && (
-        <ul className="divide-y divide-slate-200 border-t border-slate-200 text-xs dark:divide-slate-700 dark:border-slate-700">
-          {payments.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="min-w-0 break-words">
-                {formatDate(p.paidOn)}
-                {p.note && ` · ${p.note}`}
-              </span>
-              <span className="flex shrink-0 items-center gap-2 font-medium tabular-nums">
-                {formatMoney(p.amount, p.currency)}
-                {canDelete && (
-                  <button
-                    className="btn-ghost btn-sm text-red-600"
-                    disabled={del.isPending}
-                    onClick={async () => {
-                      if (await confirmDialog({ message: `${formatMoney(p.amount, p.currency)} ödeme silinsin mi? Borç geri gelir.`, confirmText: 'Sil', danger: true }))
-                        del.mutate(p.id);
-                    }}
-                  >
-                    Sil
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+    </div>
+  );
+}
+
+function rowTitle(r: SupplierStatementRow): string {
+  if (r.kind === 'opening') return 'Açılış borcu';
+  if (r.kind === 'payment') return 'Ödeme';
+  if (!r.onCredit) return 'Alım (borç yazılmadı)';
+  return `Alım${r.dueDate ? ` · vade ${formatDate(r.dueDate)}` : ''}`;
+}
+
+const STEP = 30;
+
+/** Tedarikçi ekstresi: alımlar, ödemeler, açılış borcu; her satırda kalan borç. */
+export function SupplierStatement({ supplierId, canWrite, canDelete }: { supplierId: string; canWrite: boolean; canDelete: boolean }) {
+  const qc = useQueryClient();
+  const [opening, setOpening] = useState(false);
+  const [shown, setShown] = useState(STEP);
+  const { data: rows, isError } = useQuery({
+    queryKey: ['supplier-accounts', 'statement', supplierId],
+    queryFn: () => fetchSupplierStatement(supplierId),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => deleteSupplierPayment(supplierId, id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['supplier-accounts'] }),
+  });
+  if (isError) return <p role="alert" className="w-full text-sm text-red-600">Hesap yüklenemedi.</p>;
+  if (!rows) return <p className="w-full text-sm text-slate-500">Yükleniyor…</p>;
+  return (
+    <div className="w-full space-y-2 border-t border-slate-200 pt-2 dark:border-slate-700">
+      {opening ? (
+        <SupplierEntryForm kind="opening" supplierId={supplierId} balances={[]} onDone={() => setOpening(false)} />
+      ) : (
+        canWrite && (
+          <button className="btn-ghost btn-sm" onClick={() => setOpening(true)}>
+            Açılış borcu yaz
+          </button>
+        )
+      )}
+      {del.isError && (
+        <p role="alert" className="text-sm text-red-600">
+          {apiErrorMessage(del.error)}
+        </p>
+      )}
+      {!rows.length && <p className="text-sm text-slate-500">Bu tedarikçide henüz alım ya da ödeme yok.</p>}
+      <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        {rows.slice(0, shown).map((r) => (
+          <li key={r.id} className="flex items-start justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p>
+                <span className="tabular-nums text-slate-500">{formatDate(r.day)}</span> {rowTitle(r)}
+              </p>
+              {r.note && <p className="break-words text-xs text-slate-500">{r.note}</p>}
+              {canDelete && r.kind !== 'purchase' && (
+                <button
+                  className="-ml-2 px-2 py-1.5 text-xs text-red-600 underline"
+                  disabled={del.isPending}
+                  onClick={async () => {
+                    const what = r.kind === 'opening' ? 'açılış borcu' : 'ödeme';
+                    if (await confirmDialog({ message: `${formatMoney(r.amount, r.currency)} ${what} silinsin mi? Kalan borç yeniden hesaplanır.`, confirmText: 'Sil', danger: true }))
+                      del.mutate(r.id);
+                  }}
+                >
+                  Sil
+                </button>
+              )}
+            </div>
+            <div className="shrink-0 text-right tabular-nums">
+              <p className={r.kind === 'payment' ? 'font-medium text-emerald-700 dark:text-emerald-400' : 'font-medium'}>
+                {r.kind === 'payment' ? '−' : ''}
+                {formatMoney(r.amount, r.currency)}
+              </p>
+              <p className="text-xs text-slate-500">kalan {formatMoney(r.balance, r.currency)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {rows.length > shown && (
+        <button className="btn-secondary btn-sm" onClick={() => setShown(shown + STEP)}>
+          Daha eskileri göster ({rows.length - shown})
+        </button>
       )}
     </div>
   );

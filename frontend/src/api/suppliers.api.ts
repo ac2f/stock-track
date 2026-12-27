@@ -60,25 +60,35 @@ export async function fetchSupplierAccounts(): Promise<{ supplierId: string; bal
   return data;
 }
 
-export interface SupplierPayment {
+export interface SupplierStatementRow {
   id: string;
-  amount: number;
+  kind: 'opening' | 'purchase' | 'payment';
+  day: string;
   currency: string;
-  paidOn: string;
-  note?: string | null;
+  amount: number;
+  onCredit?: boolean;
+  dueDate?: string | null;
+  note: string | null;
+  /** Bu satırdan sonra kalan borç (kendi para biriminde). */
+  balance: number;
 }
 
-export async function fetchSupplierPayments(supplierId: string): Promise<SupplierPayment[]> {
-  const { data } = await api.get<SupplierPayment[]>(`/suppliers/${supplierId}/payments`);
+/** Tedarikçi ekstresi, en yeni üstte. */
+export async function fetchSupplierStatement(supplierId: string): Promise<SupplierStatementRow[]> {
+  const { data } = await api.get<SupplierStatementRow[]>(`/suppliers/${supplierId}/statement`);
   return data;
 }
 
-export async function addSupplierPayment(
-  supplierId: string,
-  input: { amount: number; currency?: string; paidOn?: string; note?: string },
-): Promise<SupplierPayment> {
-  const { data } = await api.post<SupplierPayment>(`/suppliers/${supplierId}/payments`, input);
-  return data;
+export interface SupplierEntryInput {
+  amount: number;
+  currency?: string;
+  paidOn?: string;
+  note?: string;
+}
+
+/** `opening`: programa geçmeden önceki borç; `payments`: tedarikçiye ödeme. */
+export async function addSupplierEntry(supplierId: string, kind: 'payments' | 'opening', input: SupplierEntryInput): Promise<void> {
+  await api.post(`/suppliers/${supplierId}/${kind}`, input);
 }
 
 export async function deleteSupplierPayment(supplierId: string, id: string): Promise<void> {
