@@ -11,7 +11,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Bitti |
 | 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Bitti |
 | 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Karar bekliyor |
-| 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Karar bekliyor |
+| 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
@@ -144,7 +144,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Büyüklük:** büyük
 
 ## 5. Fire parçanın şeklini fotoğrafla çıkarma
-**Durum:** Karar bekliyor · 27.12.2026 (sizin fikriniz; yanıtlarınızla yenilendi)
+**Durum:** Reddedildi · 27.12.2026 (iptal ettiniz: fire şekli dijitale aktarılmayacak, fotoğraflı yol da istenmiyor)
 
 **Tek cümleyle:** Artan parçayı telefonla çeker, köşelerine dokunursunuz; program gerçek şeklini ve ölçüsünü çıkarıp stoğa yazar, sonraki kesimde o parçayı kullanırsınız.
 
@@ -183,6 +183,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** büyük; ilk parça orta
 
 **Değişiklikler:**
+- 27.12.2026: Tamamen iptal edildi. Hiçbir parçası kodlanmadı.
 - 27.12.2026: Yanıtlarınız işlendi. Köşelere dokunma ilk parçaya alındı (saydam ve her renk için), büyük parça için duvarda çekim eklendi, kenarı kendi bulma 3. parçaya kaydı. LiDAR'ın sınırları yazıldı.
 
 ## 6. Vitrinden doğrudan teklif isteği
