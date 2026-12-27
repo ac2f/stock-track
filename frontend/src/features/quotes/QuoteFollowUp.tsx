@@ -1,3 +1,4 @@
+import { linesToTemplate } from '../../lib/quoteTemplate';
 import { flipList } from '../../components/motion/flipList';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -281,8 +282,7 @@ export function QuoteTemplateBar({
       saveQuoteTemplate({
         name: name.trim(),
         note: note?.trim() || undefined,
-        // Bekleyen yeni malzeme tarifleri ve tarihler şablona girmez.
-        items: items.map(({ itemDate: _d, newMaterial: _m, ...rest }: QuoteItemInput & { newMaterial?: unknown }) => rest),
+        items: linesToTemplate(items),
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['quotes', 'templates'] });

@@ -338,7 +338,7 @@ export class QuoteShareService {
     const KEEP = [
       'lineKind', 'plateId', 'itemName', 'description', 'quantity', 'unitPrice', 'billingUnit', 'widthMm', 'heightMm',
       'lengthMeters', 'durationMinutes', 'serviceTypeId', 'serviceTierId', 'measureValue', 'templateId', 'nameAuto', 'minimumMode',
-      'consumeWhole', 'vatRate', 'withholdingTenths',
+      'consumeWhole', 'vatRate', 'withholdingTenths', 'commissionPercent',
     ];
     const items = dto.items.map((it) => Object.fromEntries(Object.entries(it).filter(([k, v]) => KEEP.includes(k) && v != null)));
     const row = id ? await this.templatesRepo.findOne({ where: { id } }) : this.templatesRepo.create({ usageCount: 0 });

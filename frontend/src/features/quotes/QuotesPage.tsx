@@ -38,10 +38,13 @@ import {
   setQuoteStatus,
   type CreateQuoteInput,
   type QuoteFilters,
+  type QuoteTemplate,
 } from '../../api/quotes.api';
 import {
   comparePrices,
+  fetchPlate,
   fetchPlatePricing,
+  fetchPlateStockLevels,
   fetchPlatesPricing,
   fetchPlateCosts,
   fetchPlates,
@@ -83,6 +86,8 @@ import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { toast, undoToast } from '../../lib/toast';
 import { CALC_HINT } from '../../lib/disclaimer';
+import { linesFromTemplate, withOwners } from '../../lib/quoteTemplate';
+import { mapLimit } from '../../lib/concurrency';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
 import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog, RemindQuoteButton, ShareQuoteButton, waitingDays } from './QuoteFollowUp';
@@ -2165,6 +2170,30 @@ function NewQuoteForm({
     ]);
   };
 
+  // Hazır şablon: malzemeler bugünkü hâliyle getirilir (ad, ebat ve konsinye sahibi oradan gelir).
+  const applyTemplate = async (tpl: QuoteTemplate) => {
+    const saved = tpl.items as QuoteItemInput[];
+    const ids = [...new Set(saved.map((x) => x.plateId).filter((v): v is string => !!v))];
+    const found = await mapLimit(ids, 4, async (id) => {
+      const [plate, levels] = await Promise.all([fetchPlate(id), fetchPlateStockLevels(id)]);
+      return withOwners(plate, levels);
+    });
+    const plates = new Map(found.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.id, r.value] as const] : [])));
+    plates.forEach((p) => cachePlate(p));
+    const { lines, missing } = linesFromTemplate(saved, plates, plateOwnerCustomerId);
+    // Konsinye malzemenin komisyonu şablonda yoksa ayardaki oran (malzemeyi elle seçmekle aynı).
+    for (const l of lines) {
+      if (l.ownerCustomerId && l.commissionPercent == null && l.plateId) {
+        const pricing = await fetchPlatePricing(l.plateId).catch(() => null);
+        if (pricing?.commissionPercent) l.commissionPercent = pricing.commissionPercent;
+      }
+    }
+    setItems((it) => [...it, ...lines]);
+    setQuoteNote((n) => (tpl.note && !n.trim() ? tpl.note : n));
+    toast.success(`"${tpl.name}" şablonundan ${lines.length} kalem eklendi.`);
+    if (missing) toast.warning(`${missing} kalemin malzemesi stokta bulunamadı`, 'O kalemlerde yeni malzeme seçin.');
+  };
+
   const patch = (i: number, p: Partial<FormItem>) =>
     setItems((it) => it.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
   const remove = (i: number) => {
@@ -2898,21 +2927,7 @@ function NewQuoteForm({
       <QuoteTemplateBar
         items={items}
         note={quoteNote}
-        onApply={(tpl) => {
-          setItems((it) => [
-            ...it,
-            ...(tpl.items as FormItem[]).map((x) => ({
-              ...x,
-              quantity: Number(x.quantity ?? 1),
-              unitPrice: Number(x.unitPrice ?? 0),
-              // Plakasız satış kalemi şablonda serbest (stoksuz) kalemdir.
-              adhoc: x.lineKind === 'sale' && !x.plateId,
-              adhocTemplateId: x.templateId ?? undefined,
-            })),
-          ]);
-          if (tpl.note && !quoteNote.trim()) setQuoteNote(tpl.note);
-          toast.success(`"${tpl.name}" şablonundan ${tpl.items.length} kalem eklendi.`);
-        }}
+        onApply={(tpl) => void applyTemplate(tpl)}
       />
 
       {/* Kalemler */}

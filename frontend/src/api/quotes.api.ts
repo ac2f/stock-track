@@ -236,7 +236,7 @@ export async function saveQuoteTemplate(input: { name: string; description?: str
 }
 
 export async function markQuoteTemplateUsed(id: string): Promise<QuoteTemplate> {
-  const { data } = await api.post<QuoteTemplate>(`/quotes/templates/${id}/use`);
+  const { data } = await api.post<QuoteTemplate>(`/quotes/templates/${id}/use`, undefined, { silent: true });
   return data;
 }
 
