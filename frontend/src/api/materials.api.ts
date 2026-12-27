@@ -808,6 +808,9 @@ export interface ReorderLine {
   quantityInStock: number;
   reorderLevel: number;
   suggestedQty: number;
+  /** Tabakada sipariş edilecek tam ebat. */
+  sheetWidthMm?: number | null;
+  sheetHeightMm?: number | null;
   lastUnitPrice: number | null;
   lastPurchaseDate: string | null;
 }

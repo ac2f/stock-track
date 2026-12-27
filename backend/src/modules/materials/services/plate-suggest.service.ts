@@ -51,6 +51,43 @@ export function rankOffcuts<T extends { widthMm: number; heightMm: number }>(
     .slice(0, limit);
 }
 
+/**
+ * Azalan kalemin (p) son alındığı yer ve fiyat.
+ *
+ * Tabaka alımı her seferinde yeni kalem açar; bu yüzden aynı mal (tür, marka, renk, alt tür, kalınlık, ALINAN ebat)
+ * aranır, onların en yenisi alınır. Aynı mal hiç alınmadıysa aynı türün alımı yalnız tedarikçiyi önerir; başka ebadın
+ * ya da markanın fiyatı bu malın fiyatı gibi gösterilmez. Metre/adet malda kalemin kendi alımı öndedir.
+ * Silinen tedarikçiye sipariş önerilmez: aynı malı satan duran tedarikçi varsa o, yoksa "bilinmeyen".
+ */
+export const LAST_PURCHASE_SQL = `
+  SELECT m.supplier_id, m.supplier_name, m.supplier_phone, CASE WHEN m.same THEN m.unit_price END AS unit_price,
+         CASE WHEN m.same THEN m.purchase_date END AS purchase_date
+    FROM (
+      SELECT s.id AS supplier_id, s.name AS supplier_name, s.phone AS supplier_phone, i.unit_price, o.purchase_date, o.created_at,
+             CASE WHEN p.measurement_type = 'area'
+                  THEN COALESCE(ip.brand_id::text, ip.brand, '') = COALESCE(p.brand_id::text, p.brand, '')
+                   AND COALESCE(ip.color_id::text, ip.color, '') = COALESCE(p.color_id::text, p.color, '')
+                   AND COALESCE(ip.variant, '') = COALESCE(p.variant, '')
+                   AND ip.thickness_mm IS NOT DISTINCT FROM p.thickness_mm
+                   AND COALESCE(i.width_mm, isz.width_mm, ds.width_mm) IS NOT DISTINCT FROM COALESCE(psz.width_mm, ds.width_mm)
+                   AND COALESCE(i.height_mm, isz.height_mm, ds.height_mm) IS NOT DISTINCT FROM COALESCE(psz.height_mm, ds.height_mm)
+                  ELSE i.plate_id = p.id END AS same
+        FROM purchase_order_items i
+        JOIN purchase_orders o ON o.id = i.purchase_order_id AND o.deleted_at IS NULL
+        LEFT JOIN suppliers s ON s.id = o.supplier_id AND s.deleted_at IS NULL
+        JOIN material_plates ip ON ip.id = i.plate_id
+        LEFT JOIN material_sizes isz ON isz.id = ip.size_id
+        LEFT JOIN material_sizes psz ON psz.id = p.size_id
+        LEFT JOIN material_templates t ON t.id = p.template_id
+        LEFT JOIN material_sizes ds ON ds.id = t.default_size_id
+       WHERE i.deleted_at IS NULL AND o.shop_id = p.shop_id
+         AND (i.plate_id = p.id OR (ip.template_id = p.template_id
+              AND ip.color_id IS NOT DISTINCT FROM p.color_id
+              AND ip.thickness_mm IS NOT DISTINCT FROM p.thickness_mm))
+    ) m
+   ORDER BY m.same DESC, (m.supplier_id IS NULL), m.purchase_date DESC, m.created_at DESC
+   LIMIT 1`;
+
 export interface ReorderLine {
   plateId: string;
   name: string;
@@ -60,6 +97,9 @@ export interface ReorderLine {
   quantityInStock: number;
   reorderLevel: number;
   suggestedQty: number;
+  /** Tabakada sipariş edilecek TAM ebat (kalem kesilmiş ya da tükenmiş olabilir). */
+  sheetWidthMm: number | null;
+  sheetHeightMm: number | null;
   lastUnitPrice: number | null;
   lastPurchaseDate: string | null;
 }
@@ -171,27 +211,20 @@ export class PlateSuggestService {
       supplier_name: string | null;
       supplier_phone: string | null;
       unit_price: string | null;
+      sheet_w: string | null;
+      sheet_h: string | null;
       purchase_date: Date | string | null;
     }[] = await this.dataSource.query(
       `SELECT p.id, p.sku, low.qty, low.reorder,
-              lp.supplier_id, lp.supplier_name, lp.supplier_phone, lp.unit_price, lp.purchase_date
+              lp.supplier_id, lp.supplier_name, lp.supplier_phone, lp.unit_price, lp.purchase_date,
+              CASE WHEN p.measurement_type = 'area' THEN COALESCE(fsz.width_mm, fds.width_mm) END AS sheet_w,
+              CASE WHEN p.measurement_type = 'area' THEN COALESCE(fsz.height_mm, fds.height_mm) END AS sheet_h
          FROM (${LOW_STOCK_SQL}) low
          JOIN material_plates p ON p.id = low.id
-         LEFT JOIN LATERAL (
-           SELECT s.id AS supplier_id, s.name AS supplier_name, s.phone AS supplier_phone,
-                  i.unit_price, o.purchase_date
-             FROM purchase_order_items i
-             JOIN purchase_orders o ON o.id = i.purchase_order_id AND o.deleted_at IS NULL
-             JOIN suppliers s ON s.id = o.supplier_id
-             JOIN material_plates ip ON ip.id = i.plate_id
-            WHERE i.deleted_at IS NULL AND o.shop_id = p.shop_id
-              -- tabaka alımı her seferinde yeni kalem açar: aynı tür/renk/kalınlıktaki alım da sayılır
-              AND (i.plate_id = p.id OR (ip.template_id = p.template_id
-                   AND ip.color_id IS NOT DISTINCT FROM p.color_id
-                   AND ip.thickness_mm IS NOT DISTINCT FROM p.thickness_mm))
-            ORDER BY (i.plate_id = p.id) DESC, o.purchase_date DESC
-            LIMIT 1
-         ) lp ON TRUE
+         LEFT JOIN material_sizes fsz ON fsz.id = p.size_id
+         LEFT JOIN material_templates ft ON ft.id = p.template_id
+         LEFT JOIN material_sizes fds ON fds.id = ft.default_size_id
+         LEFT JOIN LATERAL (${LAST_PURCHASE_SQL}) lp ON TRUE
         ORDER BY p.sku, p.id`,
       [shopId],
     );
@@ -223,6 +256,8 @@ export class PlateSuggestService {
         quantityInStock: qty,
         reorderLevel: reorder,
         suggestedQty: suggested,
+        sheetWidthMm: r.sheet_w != null ? Number(r.sheet_w) : null,
+        sheetHeightMm: r.sheet_h != null ? Number(r.sheet_h) : null,
         lastUnitPrice: price,
         lastPurchaseDate: r.purchase_date
           ? trDay(r.purchase_date)

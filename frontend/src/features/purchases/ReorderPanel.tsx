@@ -7,8 +7,17 @@ import { formatMoney, formatNumber } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import { waLink, waPhone } from '../quotes/QuoteFollowUp';
 
-function lineName(l: { name: string; plate?: Plate }): string {
-  if (l.plate) return displayPlateName(l.plate);
+/** Kalemin adı; tabakada kesilmiş kalanın değil, sipariş edilecek tam tabakanın ebadıyla. */
+function lineName(l: { name: string; plate?: Plate; sheetWidthMm?: number | null; sheetHeightMm?: number | null }): string {
+  const variant = l.plate?.variant?.trim();
+  const withVariant = (s: string) =>
+    variant && !s.toLocaleLowerCase('tr').includes(variant.toLocaleLowerCase('tr')) ? `${s} · ${variant}` : s;
+  if (l.plate && l.sheetWidthMm && l.sheetHeightMm) {
+    const base = withVariant(displayPlateName({ ...l.plate, widthMm: 0, heightMm: 0 }));
+    const written = new RegExp(`${l.sheetWidthMm}\\s*[x×]\\s*${l.sheetHeightMm}`, 'i').test(base);
+    return written ? base : `${base} · ${l.sheetWidthMm}×${l.sheetHeightMm} mm`;
+  }
+  if (l.plate) return withVariant(displayPlateName(l.plate));
   const clean = stripNamePlaceholders(l.name);
   return prettyAutoName(clean) ?? (clean || 'Malzeme');
 }

@@ -1,4 +1,5 @@
-import { fitsSheet, rankOffcuts, suggestQty } from './plate-suggest.service';
+import { ShopContext } from '../../../common/shop/shop-context';
+import { fitsSheet, LAST_PURCHASE_SQL, PlateSuggestService, rankOffcuts, suggestQty } from './plate-suggest.service';
 
 describe('plate-suggest helpers', () => {
   it('fitsSheet: döndürerek de sığar', () => {
@@ -27,5 +28,22 @@ describe('plate-suggest helpers', () => {
     expect(suggestQty(-3, 5)).toBe(10);
     expect(suggestQty(0, 0)).toBe(1);
     expect(suggestQty(1, 1)).toBe(1);
+  });
+});
+
+describe('reorderSuggestions', () => {
+  it('tam tabaka ebadını verir; aynı malın fiyatı yoksa uydurmaz, tedarikçisi silinmişse gruplamaz', async () => {
+    const row = { sku: 'A', qty: '1', reorder: '3', supplier_phone: null, purchase_date: null, sheet_w: '2050.00', sheet_h: '3050.00' };
+    const query = jest.fn().mockResolvedValue([
+      { ...row, id: '1', supplier_id: 's', supplier_name: 'Dost', unit_price: '3000' },
+      { ...row, id: '2', supplier_id: null, supplier_name: null, unit_price: null },
+    ]);
+    const svc = new PlateSuggestService({ query } as never, { findMany: async () => new Map() } as never);
+    const groups = await ShopContext.run({ shopId: 'shop' } as never, () => svc.reorderSuggestions());
+    expect(groups.map((g) => [g.supplier?.name ?? null, g.estimatedTotal])).toEqual([['Dost', 15000], [null, 0]]);
+    expect(groups[0].lines[0]).toMatchObject({ sheetWidthMm: 2050, sheetHeightMm: 3050, suggestedQty: 5 });
+    // Fiyat ve tarih yalnız aynı malın alımından; silinen tedarikçi önerilmez.
+    expect(LAST_PURCHASE_SQL).toContain('CASE WHEN m.same THEN m.unit_price END');
+    expect(LAST_PURCHASE_SQL).toContain('s.deleted_at IS NULL');
   });
 });
