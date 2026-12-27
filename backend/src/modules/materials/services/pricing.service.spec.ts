@@ -23,6 +23,8 @@ describe('PricingService', () => {
     rate?: number;
     /** Etkin fiyat çatıları (girdileriyle). */
     rules?: Record<string, unknown>[];
+    /** Katalogdaki ebatlar (kalemin kendi tabaka ebadı). */
+    sizes?: Record<string, unknown>[];
     /** Satın almalardan alış maliyeti (m² başına). */
     unitCost?: number;
   }) {
@@ -77,6 +79,7 @@ describe('PricingService', () => {
       currency as never,
       rules,
       costs as never,
+      { find: jest.fn(async () => opts.sizes ?? []) } as never,
     );
   }
 
@@ -113,6 +116,34 @@ describe('PricingService', () => {
     expect(p.retailPrice).toBeNull();
     expect(p.suggestedUnitPrice).toBeNull();
     expect(p.discountPercent).toBeNull();
+  });
+
+  it('tabaka fiyatı kalemin KENDİ tabaka ebadına bölünür; kesilmiş ölçü fiyatı değiştirmez', async () => {
+    const plate = { retailPrice: 1, sizeId: 's2', widthMm: 2000, heightMm: 400, template: { defaultSizeId: 's1', defaultSize: { widthMm: 1000, heightMm: 2000 } } };
+    const opts = { prices: [{ price: 3000, unit: PriceUnit.PER_PLATE }], sizes: [{ id: 's2', widthMm: 2000, heightMm: 3000 }] };
+    expect((await buildService({ plate, ...opts }).forPlate('p1')).marketCheapest).toBe(500);
+    const noStandard = { ...plate, template: { defaultSizeId: null, defaultSize: null } };
+    expect((await buildService({ plate: noStandard, ...opts }).forPlate('p1')).marketCheapest).toBe(500);
+  });
+
+  it('ebadı seçilmiş çatının tabaka fiyatı çatının ebadına bölünür, 0 girilmiş malzemeci en ucuz sayılmaz', async () => {
+    const service = buildService({
+      plate: { sizeId: 's2', template: { categoryId: 'c', defaultSizeId: 's1', defaultSize: { widthMm: 1000, heightMm: 2000 } } },
+      rules: [{
+        id: 'r', categoryId: 'c', sizeId: 's2', size: { widthMm: 2000, heightMm: 3000 }, unit: PriceUnit.PER_PLATE,
+        entries: [{ id: 'a', supplierId: 'x', price: 0, currency: 'TRY' }, { id: 'b', supplierId: 'y', price: 3000, currency: 'TRY' }],
+      }],
+    });
+    expect((await service.forPlate('p1')).suggestedUnitPrice).toBe(500);
+  });
+
+  it('silinen malzemecinin fiyatı başka fiyat varken seçilmez; tek fiyatsa liste fiyatı gibi görünmez', async () => {
+    const gone = { id: 'a', supplierId: 'x', supplier: null, price: 10, currency: 'TRY' };
+    const own = { id: 'b', supplierId: null, supplier: null, price: 80, currency: 'TRY' };
+    const run = (entries: object[]) =>
+      buildService({ plate: { template: { categoryId: 'c' } }, rules: [{ id: 'r', categoryId: 'c', unit: PriceUnit.PER_M2, entries }] }).forPlate('p1');
+    expect(await run([gone, own])).toMatchObject({ suggestedUnitPrice: 80, marketCheapest: 80 });
+    expect((await run([gone])).rule).toMatchObject({ price: 10, supplierName: 'Silinmiş malzemeci' });
   });
 
   it('tabaka başına tedarikçi fiyatını m² fiyatına çevirir', async () => {
@@ -437,6 +468,7 @@ describe('PricingService.forPlates (toplu)', () => {
       currency as never,
       rules as never,
       costs as never,
+      { find: jest.fn(async () => []) } as never,
     );
     return { service, platesRepo, pricesRepo, settings, rules, costs };
   }

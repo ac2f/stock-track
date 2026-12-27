@@ -273,7 +273,7 @@ export function ServicesPage() {
                 </span>
                 {canWrite && (
                   <span className="flex w-full justify-end gap-1">
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => setBundleForm({ id: b.id, input: bundleInput(b) })}>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => setBundleForm({ id: b.id, input: bundleInput(b, allTypes) })}>
                       Düzenle
                     </button>
                     <button
@@ -296,9 +296,10 @@ export function ServicesPage() {
   );
 }
 
-const bundleInput = (b: ServiceBundle): ServiceBundleInput => ({
+// Silinmiş hizmet formda görünmez: seçili kalsaydı kaldırılamaz, kayıt da reddedilirdi.
+const bundleInput = (b: ServiceBundle, types: ServiceType[]): ServiceBundleInput => ({
   name: b.name,
-  serviceTypeIds: b.serviceTypeIds,
+  serviceTypeIds: b.serviceTypeIds.filter((id) => types.some((t) => t.id === id)),
   discountKind: b.discountKind,
   discountValue: Number(b.discountValue),
   isActive: b.isActive,

@@ -41,6 +41,12 @@ import { MaterialColorsService } from './material-colors.service';
 import { MaterialSizesService } from './material-sizes.service';
 import { MaterialThicknessesService } from './material-thicknesses.service';
 
+/** Fiyatı duran malzemeci silinmiş mi (ilişki yüklü ama boş). Malzemecisi hiç olmayan satır işletmenin liste fiyatıdır. */
+export const supplierGone = (e: Pick<PriceRuleEntry, 'supplierId' | 'supplier'>): boolean => !!e.supplierId && e.supplier === null;
+
+/** Satırın görünen malzemecisi; boşsa işletmenin liste fiyatı. Silinen malzemecinin fiyatı liste fiyatı gibi görünmez. */
+const supplierNameOf = (e: PriceRuleEntry): string | null => e.supplier?.name ?? (e.supplierId ? 'Silinmiş malzemeci' : null);
+
 /** Çatının referans fiyatı (hangi malzemeci, seçildi mi, TRY karşılığı). */
 export interface RuleReference {
   entryId: string;
@@ -154,8 +160,8 @@ export class PriceRulesService {
 
   /**
    * Çatının referans fiyatı: seçilen malzemeci fiyatı, seçilmemişse (ya da
-   * silinmişse) TRY karşılığı en ucuz olan. Kuru olmayan döviz fiyatı en
-   * ucuz seçiminde atlanır.
+   * silinmişse) TRY karşılığı en ucuz olan. Kuru olmayan döviz fiyatı ve 0
+   * girilmiş fiyat en ucuz seçiminde atlanır.
    */
   async referenceOf(rule: PriceRule): Promise<RuleReference | null> {
     const entries = rule.entries ?? [];
@@ -167,9 +173,13 @@ export class PriceRulesService {
       return this.toReference(chosen, false, await this.toBase(chosen));
     }
     let best: { entry: PriceRuleEntry; base: number } | null = null;
+    // Silinen malzemecinin fiyatı, başka fiyat varken kendiliğinden seçilmez.
+    const live = entries.some((e) => !supplierGone(e) && Number(e.price) > 0);
     for (const e of entries) {
       const base = await this.toBase(e);
-      if (base == null) continue;
+      // 0 fiyat "bilinmiyor" demektir (SupplierPricesService.compare ile aynı kural): en ucuz sayılmaz.
+      if (!base) continue;
+      if (supplierGone(e) && live) continue;
       if (!best || base < best.base) best = { entry: e, base };
     }
     if (best) return this.toReference(best.entry, true, best.base);
@@ -504,7 +514,7 @@ export class PriceRulesService {
       entries.push({
         id: e.id,
         supplierId: e.supplierId ?? null,
-        supplierName: e.supplier?.name ?? null,
+        supplierName: supplierNameOf(e),
         price: Number(e.price),
         currency: e.currency,
         priceBase: await this.toBase(e),
@@ -561,7 +571,7 @@ export class PriceRulesService {
     return {
       entryId: e.id,
       supplierId: e.supplierId ?? null,
-      supplierName: e.supplier?.name ?? null,
+      supplierName: supplierNameOf(e),
       price: Number(e.price),
       currency: e.currency,
       priceBase,

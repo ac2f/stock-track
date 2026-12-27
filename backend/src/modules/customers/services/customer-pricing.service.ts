@@ -15,14 +15,21 @@ export class CustomerPricingService {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Son 12 ayın cirosu: satış ve işleme borçları (indirim/düzeltme hariç). */
+  /**
+   * Son 12 ayın cirosu: satış ve işleme borçları (indirim/düzeltme hariç). İptal edilen işin borcu defterde durur, karşısına
+   * alacak yazılır; iş iş netleştirilir ki iptal ciroya girmesin. Emanet malın sahip payı (borcu olmayan alacak) sayılmaz.
+   */
   async turnover12m(customerId: string): Promise<number> {
     const [row]: { v: string | null }[] = await this.dataSource.query(
-      `SELECT COALESCE(SUM(amount), 0) AS v
-         FROM customer_ledger_entries
-        WHERE shop_id = $1 AND customer_id = $2 AND deleted_at IS NULL
-          AND entry_type = 'debit' AND source_type IN ('sale', 'processing')
-          AND occurred_at >= now() - interval '365 days'`,
+      `SELECT COALESCE(SUM(GREATEST(debit - credit, 0)), 0) AS v
+         FROM (
+           SELECT SUM(amount) FILTER (WHERE entry_type = 'debit' AND occurred_at >= now() - interval '365 days') AS debit,
+                  COALESCE(SUM(amount) FILTER (WHERE entry_type = 'credit'), 0) AS credit
+             FROM customer_ledger_entries
+            WHERE shop_id = $1 AND customer_id = $2 AND deleted_at IS NULL AND source_type IN ('sale', 'processing')
+            GROUP BY source_type, COALESCE(source_id::text, id::text)
+         ) s
+        WHERE debit > 0`,
       [ShopContext.requireShopId(), customerId],
     );
     return Number(row?.v ?? 0);

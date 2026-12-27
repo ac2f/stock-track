@@ -7,10 +7,11 @@ import { roundMoney } from '../../../common/utils/area.util';
 import { CurrencyService } from '../../currency/currency.service';
 import { SettingsService } from '../../settings/settings.service';
 import { MaterialPlate } from '../entities/material-plate.entity';
+import { MaterialSize } from '../entities/material-size.entity';
 import { MaterialTemplate } from '../entities/material-template.entity';
 import { SupplierMaterialPrice } from '../entities/supplier-material-price.entity';
 import { PriceRule } from '../entities/price-rule.entity';
-import { PriceRulesService } from './price-rules.service';
+import { PriceRulesService, supplierGone } from './price-rules.service';
 import { PlateCost, PlateCostService } from './plate-cost.service';
 import { ruleLabel } from '../price-rule-match.util';
 
@@ -34,6 +35,9 @@ export interface PricingRuleRef {
   /** Çatıya özel kâr yüzdesi (yoksa null). */
   markupPercent: number | null;
 }
+
+/** Tabakanın tam ebadı (mm). */
+type SheetSize = Pick<MaterialSize, 'widthMm' | 'heightMm'>;
 
 /** Bir malzemenin satış fiyatı önerisi ve piyasa karşılaştırması. */
 export interface PlatePricing {
@@ -129,6 +133,8 @@ export class PricingService {
     private readonly currency: CurrencyService,
     private readonly rules: PriceRulesService,
     private readonly costs: PlateCostService,
+    @InjectRepository(MaterialSize)
+    private readonly sizesRepo: Repository<MaterialSize>,
   ) {}
 
   async forPlate(plateId: string): Promise<PlatePricing> {
@@ -145,7 +151,8 @@ export class PricingService {
       this.rules.activeRules(),
       this.costs.forPlates([plateId]),
     ]);
-    return this.compute(plate, prices, settings, rules, costs[plateId] ?? null);
+    const sheets = await this.sheetSizes([plate]);
+    return this.compute(plate, prices, settings, rules, costs[plateId] ?? null, null, sheets);
   }
 
   /**
@@ -188,6 +195,7 @@ export class PricingService {
       this.rules.activeRules(),
       this.costs.forPlates(plateIds),
     ]);
+    const sheets = await this.sheetSizes(plates);
     const byPlate = new Map<string, SupplierMaterialPrice[]>();
     for (const row of prices) {
       const list = byPlate.get(row.plateId);
@@ -202,6 +210,8 @@ export class PricingService {
         settings,
         rules,
         costs[plate.id] ?? null,
+        null,
+        sheets,
       );
     }
     return result;
@@ -263,7 +273,8 @@ export class PricingService {
       })
       .andWhere('p.retail_price IS NOT NULL')
       .andWhere('p.id != :id', { id: plateId })
-      .orderBy('p.updated_at', 'DESC')
+      // (join + take: ham sütun adı değil özellik adı; aksi halde TypeORM 'databaseName' hatası verir)
+      .orderBy('p.updatedAt', 'DESC')
       .take(40)
       .getMany();
 
@@ -309,8 +320,10 @@ export class PricingService {
     rules: PriceRule[],
     cost: PlateCost | null = null,
     forcedRule: PriceRule | null = null,
+    sheets: Map<string, SheetSize> = new Map(),
   ): Promise<PlatePricing> {
     const unit = (plate.measurementType ?? MeasurementType.AREA) as MeasurementType;
+    const sheet = this.sheetOf(plate, sheets);
     const retailPrice =
       plate.retailPrice != null ? Number(plate.retailPrice) : null;
     const retailCurrency = (plate.retailCurrency || this.currency.baseCurrency)
@@ -339,7 +352,7 @@ export class PricingService {
           unitPriceBase:
             ref.priceBase == null
               ? null
-              : this.roundOrNull(this.toUnitPrice(ref.priceBase, matched.unit, unit, plate)),
+              : this.roundOrNull(this.toUnitPrice(ref.priceBase, matched.unit, unit, matched.size ?? sheet)),
           markupPercent:
             matched.markupPercent != null ? Number(matched.markupPercent) : null,
         };
@@ -372,12 +385,13 @@ export class PricingService {
     const converted: number[] = [];
     for (const p of prices) {
       const base = await this.toBase(Number(p.price), (p.currency || this.currency.baseCurrency).toUpperCase());
-      const v = base == null ? null : this.toUnitPrice(base, p.unit, unit, plate);
+      const v = base == null ? null : this.toUnitPrice(base, p.unit, unit, sheet);
       if (v != null && v > 0) converted.push(v);
     }
     for (const e of matched?.entries ?? []) {
+      if (supplierGone(e)) continue;
       const base = await this.toBase(Number(e.price), (e.currency || this.currency.baseCurrency).toUpperCase());
-      const v = base == null ? null : this.toUnitPrice(base, matched!.unit, unit, plate);
+      const v = base == null ? null : this.toUnitPrice(base, matched!.unit, unit, matched!.size ?? sheet);
       if (v != null && v > 0) converted.push(v);
     }
 
@@ -422,20 +436,20 @@ export class PricingService {
 
   /**
    * Tedarikçi fiyatını malzemenin ölçü birimine çevirir.
-   * Tabaka başına fiyat, standart tabaka alanına bölünerek m² fiyatı olur.
+   * Tabaka başına fiyat, fiyatın geçerli olduğu tabakanın alanına bölünerek m² fiyatı olur.
    * Çevrilemiyorsa (alan bilinmiyor) null döner ve karşılaştırmaya girmez.
    */
   private toUnitPrice(
     price: number,
     from: PriceUnit,
     to: MeasurementType,
-    plate: MaterialPlate,
+    sheet: SheetSize | null,
   ): number | null {
     if (to === MeasurementType.AREA) {
       if (from === PriceUnit.PER_M2) return price;
       if (from === PriceUnit.PER_PLATE) {
-        const area = this.sheetAreaM2(plate);
-        return area && area > 0 ? price / area : null;
+        const area = (Number(sheet?.widthMm) / 1000) * (Number(sheet?.heightMm) / 1000);
+        return area > 0 ? price / area : null;
       }
       return null;
     }
@@ -459,13 +473,22 @@ export class PricingService {
     }
   }
 
-  /** Standart tabaka alanı (m²) — yoksa parçanın kendi ebadına düşülür. */
-  private sheetAreaM2(plate: MaterialPlate): number | null {
-    const std = plate.template?.defaultSize;
-    const w = Number(std?.widthMm ?? plate.widthMm);
-    const h = Number(std?.heightMm ?? plate.heightMm);
-    if (!w || !h) return null;
-    return (w / 1000) * (h / 1000);
+  /** Kalemlerin kendi tabaka ebatları (ürün türünün standardından farklı olanlar), kimliğe göre. */
+  private async sheetSizes(plates: MaterialPlate[]): Promise<Map<string, SheetSize>> {
+    const ids = [...new Set(plates.filter((p) => p.sizeId && p.sizeId !== p.template?.defaultSizeId).map((p) => p.sizeId!))];
+    if (!ids.length) return new Map();
+    const rows = await this.sizesRepo.find({ where: { id: In(ids) }, withDeleted: true });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /**
+   * Kalemin tam tabakası: kendi ebadı, yoksa ürün türünün standardı. Kalan (kesilmiş) ölçü yalnız ikisi de
+   * bilinmiyorsa kullanılır: kesildikçe küçülen alana bölünen tabaka fiyatı m² fiyatını şişirir.
+   */
+  private sheetOf(plate: MaterialPlate, sheets: Map<string, SheetSize>): SheetSize | null {
+    const std = (plate.sizeId ? sheets.get(plate.sizeId) : null) ?? plate.template?.defaultSize;
+    if (std) return std;
+    return plate.widthMm && plate.heightMm ? { widthMm: Number(plate.widthMm), heightMm: Number(plate.heightMm) } : null;
   }
 
   private empty(plateId: string): PlatePricing {

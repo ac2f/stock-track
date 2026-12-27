@@ -37,6 +37,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
+| Fiyat, hizmet kataloğu, sadakat | Fiyat çatısı, malzemeci fiyatı, kombinasyon indirimi | `materials/services/pric*`, `service-catalog`, `customer-pricing` | iyi | yüksek | T30: ilk kez, okuma + canlı → 7 hata |
 | Belgeler, dışa aktarma | Fiş, teklif, ekstre, CSV, Excel | `documents` | iyi | orta | T29: canlı çıktı, satır toplamları, gece saati → 7 hata |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
@@ -121,16 +122,8 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T25 (27.12.2026): müşteri paneli, müşteri değişimi, son tabaka (kısaltıldı)
 103-108. Teklifte müşteri değişikliği kaydedilmiyordu (eager nesne tuzağı); eski hesap yeni alıcının tutarını görebilirdi (`requestQuoteSql`); "Teklif null: ₺0,00"; aynı anda 4 bağ isteği (`lockAccount`); bağlı carinin davet kodu; son tabaka kullanılınca öneriden düşüyordu.
 
-### T26 (27.12.2026): giderler, silinip yeniden eklenen kayıtlar
-109. **Gider listesinde, CSV'de ve gider raporunda tür ve iş adı hep boştu** ("—"): sorgu kurucusu eager ilişkileri getirmez. Banka hareketi listesinde banka adı da aynı. Silinen türün adı eski giderlerde artık görünür.
-110. **Formdan girilen sürekli gider "bekliyor" kalıyor, "Ödendi" ile ikinci kez yazılabiliyordu** (`refreshExpenses`; "Ödendi" liste yenilenene dek kapalı).
-111. Gider listesi 50 kayıttan sonrasını göstermiyordu, CSV yalnız 50 satırdı. Sayfalama ve `fetchAllExpenses`. Rapor tablosu 1.000 satırda kesiliyordu (koddan).
-112. **Silinen kayıt aynı ad/kodla yeniden eklenemiyordu** ("zaten var"): gider türü, araç, depo, makine, malzeme türü, banka hesabı, tedarikçi fiyatı (son ikisi: fiyat yeni sürümde canlı, banka koddan). Merkez depo silinince bütün stok girişi duruyordu. `createOrRevive` eskiyi geri açar; malzeme türünde yeni kod.
-113. Ayın 29-31'i sürekli giderde vade 28 yazılıyordu. Geçersiz para birimi 400.
-114. Anonimleştirilen carinin teklif taleplerinde ad, telefon, e-posta, vergi no kalıyordu. Sabah özetindeki tekrarlayan iş sayısı anonimleri de sayıyordu.
-115. Müşteri panelinde "Tüm iller" seçilince profildeki ile geri dönüyordu; başka ildeki işletmeye talep gönderilemiyordu.
-Rehber tedarikçi ödemesini gider yazdırıyordu (kârdan iki kez düşer); düzeltildi, fikir 8 bundan çıktı.
-Sağlam: başka işletmenin gider türüne bağlama 403.
+### T26 (27.12.2026): giderler, silinip yeniden eklenen kayıtlar (kısaltıldı)
+109-115. Gider listesinde tür ve iş boştu; formdan girilen sürekli gider ikinci kez yazılabiliyordu; liste ve CSV 50 satırda kesiliyordu; silinen kayıt aynı adla açılamıyordu (`createOrRevive`); vade 29-31'de 28 oluyordu; anonim carinin talepte bilgisi kalıyordu; "Tüm iller" geri dönüyordu. Tedarikçi ödemesi rehberde düzeldi (fikir 8).
 
 ### T27 (27.12.2026): sayım, içe aktarma, depo
 116. **Excel'den içe aktarmada sayı hücresindeki üç ondalıklı değer bin katına çıkıyordu** (12,125 ₺ → 12.125 ₺; 2,125 → 2.125): `cellText` noktalı yazıyor, `parseNumber` binlik sanıyordu. Eskiden yanlış girmiş kayıtlar düzelmez.
@@ -158,6 +151,16 @@ Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karş�
 133. Teklif sayfasının kaynağında şablon açıklaması teklif bilgileriyle ikinci kez yazılıydı; 1080 pikselden dar ekranda "Yazdır" düğmesi başlığı örtüyordu.
 Kalan: hareketin saklanan açıklama metninde (`Satış: … 0,02 m²`) alan hâlâ iki hane; hesap etkilenmez.
 Sağlam: 13 sayfalık ekstre PDF'i (sütunlar, sayfa altlığı, toplam); mali rapor. Excel dosyaları okundu, açılmadı.
+
+### T30 (27.12.2026): fiyat çatıları, hizmet kataloğu, sadakat
+134. **Tabaka başına girilen fiyat m²'ye yanlış alanla bölünüyordu**: kalemin kendi ebadı yerine ürün türünün standardı (2×3 m tabaka 3.000 ₺ → 500 yerine 1.500 ₺/m²); türde standart ebat yoksa kalan ölçü (tabaka kesildikçe öneri 600 → 2.400). `sheetOf`, `matched.size`.
+135. Teklifte fiyatsız malzemeye "benzer fiyatlar" isteği hep 500 veriyordu (join + `take` ile ham sütun adı). Öteki `take`'li sorgular okundu, aynı hata yok.
+136. Çatıda 0 yazılmış malzemeci "en ucuz" seçiliyor, öneri 0 ₺ oluyordu.
+137. Silinen malzemecinin çatı fiyatı "kendi liste fiyatı" adıyla geçerli kalıyordu (`supplierGone`). Tek fiyat oysa kullanılır, "Silinmiş malzemeci" yazar.
+138. Hizmet başka gruba taşınınca "kaydedildi" deniyor, taşınmıyordu (yüklü ilişki nesnesi; 103 ile aynı tuzak).
+139. **İptal edilen iş sadakat cirosunda kalıyordu**: müşteri hak etmediği indirimi alıyordu. Ciro iş iş netleşir.
+140. İçindeki hizmet silinmiş kombinasyon indirimi düzenlenemiyordu (görünmeyen seçim kaydı reddettiriyordu).
+Sınır: ne kalemde ne türde ebat kaydı olan tabakada (ölçü elle yazılmış) kesim sonrası fiyat hâlâ kalan alana bölünür; ilk ölçü saklanmıyor.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -243,3 +246,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T27 · 27.12.2026 · sayım, içe aktarma, depo silme, ikinci depo, hata 116-123 · sunucu 1.262, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T28 · 27.12.2026 · silinen carinin izleri, KVKK dışa aktarımı, müşteri malının işlenmesi, hata 124-126 · sunucu 1.263 test, tsc, eslint; canlı ayrı veritabanında önce/sonra. Ön yüz değişmedi. Fikir 9 yazıldı.
 - T29 · 27.12.2026 · belgeler ve dosyalar, hata 127-133 · sunucu 1.274, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, belgeler görüntüyle. Yeni fikir yazılmadı.
+- T30 · 27.12.2026 · fiyat çatıları, hizmetler, sadakat, hata 134-140 · sunucu 1.278, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, indirim formu telefon boyunda. Yeni fikir yazılmadı.

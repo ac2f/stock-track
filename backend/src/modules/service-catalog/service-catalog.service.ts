@@ -108,6 +108,8 @@ export class ServiceCatalogService {
       if (fields.name) t.name = fields.name.trim();
       if (fields.measureLabel !== undefined) t.measureLabel = fields.measureLabel?.trim() || null;
       delete t.tiers;
+      // Yüklü grup nesnesi kayıtta yeni grubun kimliğini ezer (hizmet başka gruba taşınamıyordu).
+      delete t.group;
       await m.save(t);
       if (tiers) {
         const keep = tiers.map((x) => x.id).filter((x): x is string => !!x);
