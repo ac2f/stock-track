@@ -355,6 +355,16 @@ describe('CorelService', () => {
         expect(job.convertedAt).toBe('2026-03-02T09:00:00.000Z');
       });
 
+      it('yeniden istenenlerin açılmışları sorguda elenir (eskiler yeni isteğin yerini tutmaz)', async () => {
+        const svc = build({ quotes: [] });
+        const { quotesRepo } = svc as unknown as { quotesRepo: { find: jest.Mock } };
+        await svc.requestedJobs(50);
+        const opts = quotesRepo.find.mock.calls[0][0] as Record<string, any>;
+        expect(opts.take).toBe(50);
+        const sql = opts.where.foldersCreatedAt.getSql('Quote.foldersCreatedAt');
+        expect(sql).toBe('(Quote.foldersCreatedAt IS NULL OR Quote.foldersCreatedAt < Quote.foldersRequestedAt)');
+      });
+
       it('bugünün teklifinde tarihler dönüşüm anıdır', async () => {
         const svc = build({ quotes: [quote(items)] });
         const [job] = await svc.jobs();

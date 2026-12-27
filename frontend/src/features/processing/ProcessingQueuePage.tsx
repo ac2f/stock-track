@@ -1550,6 +1550,18 @@ function QueueJobCard({
   const suggested = (v: number | string | null | undefined) => (v != null && v !== '' ? String(Math.round(Number(v))) : '');
   const [offW, setOffW] = useState(() => suggested(job.suggestedOffcutWidthMm));
   const [offH, setOffH] = useState(() => suggested(job.suggestedOffcutHeightMm));
+  // Sayfa açıkken yeni kesim raporu gelirse (ya da öneri silinirse) alanlar da
+  // yenilenir; elle değiştirilmiş ölçüye dokunulmaz.
+  const sugW = suggested(job.suggestedOffcutWidthMm);
+  const sugH = suggested(job.suggestedOffcutHeightMm);
+  const [shownSug, setShownSug] = useState({ w: sugW, h: sugH });
+  if (shownSug.w !== sugW || shownSug.h !== sugH) {
+    if (offW === shownSug.w && offH === shownSug.h) {
+      setOffW(sugW);
+      setOffH(sugH);
+    }
+    setShownSug({ w: sugW, h: sugH });
+  }
   const fromCutReport = !!job.suggestedOffcutWidthMm && !!job.suggestedOffcutHeightMm;
   // #2 "Tamamla" öncesi işlenme/tamamlanma tarihleri (ops.; boş = korunur/şimdi).
   const [processedAt, setProcessedAt] = useState('');

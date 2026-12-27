@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, MoreThan, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { In, IsNull, MoreThan, MoreThanOrEqual, Not, Raw, Repository } from 'typeorm';
 import { QuoteLineKind, QuoteStatus } from '../../common/enums/quote-status.enum';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { Customer } from '../customers/entities/customer.entity';
@@ -48,6 +48,15 @@ const DEFAULT_JOBS = 50;
  * de dışarıda kalır (sorgularda `deletedAt: IsNull()`).
  */
 const WITH_SOLD_PLATES = { withDeleted: true } as const;
+
+/**
+ * Klasörü hiç açılmamış ya da son istekten önce açılmış. Süzme sorguda
+ * yapılır: açılmış eski istekler sayfayı doldurup yeni isteği dışarıda
+ * bırakmasın.
+ */
+const FOLDERS_PENDING = Raw(
+  (created) => `(${created} IS NULL OR ${created} < ${created.replace('foldersCreatedAt', 'foldersRequestedAt').replace('folders_created_at', 'folders_requested_at')})`,
+);
 
 /** Tabakadan parça kullanan teklif kalemi: plakalı ve m² ölçülen. */
 function isSheetItem(item: QuoteItem): boolean {
@@ -267,19 +276,18 @@ export class CorelService {
     const folders = await this.settings.getFolderSettings();
     if (!folders.enabled) return [];
     const quotes = await this.quotesRepo.find({
-      where: { status: QuoteStatus.CONVERTED, foldersRequestedAt: Not(IsNull()), deletedAt: IsNull() },
+      where: {
+        status: QuoteStatus.CONVERTED,
+        convertedAt: Not(IsNull()),
+        foldersRequestedAt: Not(IsNull()),
+        foldersCreatedAt: FOLDERS_PENDING,
+        deletedAt: IsNull(),
+      },
       order: { foldersRequestedAt: 'ASC' },
-      take: 200,
+      take: limit,
       ...WITH_SOLD_PLATES,
     });
-    const pending = quotes
-      .filter(
-        (q) =>
-          q.convertedAt &&
-          (!q.foldersCreatedAt || q.foldersCreatedAt < (q.foldersRequestedAt as Date)),
-      )
-      .slice(0, limit);
-    return this.toJobs(pending, folders);
+    return this.toJobs(quotes, folders);
   }
 
   /**

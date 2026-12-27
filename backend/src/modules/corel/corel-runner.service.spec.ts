@@ -115,6 +115,24 @@ describe('CorelRunnerService', () => {
     expect(rows[0].offlineNotifiedAt).toBeNull();
   });
 
+  it('ara (10 dk) içinde başlayıp süren sorun ara bitince bildirilir, bir kez', async () => {
+    const { service, rows, notifications } = build();
+    const subjects = () => notifications.notify.mock.calls.map((c: any[]) => c[0].subject);
+    await service.heartbeat({ host: 'PC', error: 'Gün klasörü bilinmiyor' });
+    await service.heartbeat({ host: 'PC', error: null });
+    await new Promise((r) => setTimeout(r, 5));
+    await service.heartbeat({ host: 'PC', error: 'Klasör açılamadı' });
+    expect(subjects()).toHaveLength(2);
+    // 11 dakika geçti, sorun sürüyor.
+    const back = (d: Date) => new Date(new Date(d).getTime() - 11 * 60 * 1000);
+    rows[0].alertNotifiedAt = back(rows[0].alertNotifiedAt);
+    rows[0].lastErrorAt = back(rows[0].lastErrorAt);
+    await service.heartbeat({ host: 'PC', error: 'Klasör açılamadı' });
+    await service.heartbeat({ host: 'PC', error: 'Klasör açılamadı' });
+    await service.heartbeat({ host: 'PC', error: null });
+    expect(subjects().slice(2)).toEqual(['⚠️ Runner sorun bildirdi', '✅ Runner sorunu giderildi']);
+  });
+
   it('bilinmeyen teklif için 404', async () => {
     const { service } = build();
     await expect(service.reportFolders('yok', { host: 'PC', folder: 'x' })).rejects.toBeInstanceOf(

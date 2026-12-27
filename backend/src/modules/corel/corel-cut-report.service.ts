@@ -88,11 +88,14 @@ export class CorelCutReportService {
 
   /**
    * Teklifin bekleyen / işlenen işlerine, aynı plakanın kalan parçasını öneri
-   * olarak yazar (her tabakanın kalanı bir işe). Önerilen iş sayısı.
+   * olarak yazar (her tabakanın kalanı bir işe). Rapor bir öncekinin yerine
+   * geçer: raporda olan plakanın artık kalanı yoksa eski öneri silinir (yoksa
+   * "Tamamla" olmayan bir parçayı stoğa ekler). Önerilen iş sayısı.
    */
   private async suggestOffcuts(quoteId: string, sheets: CutReportSheet[], now: Date): Promise<number> {
+    const reported = new Set(sheets.map((s) => s.plateId).filter(Boolean));
+    if (!reported.size) return 0;
     const left = sheets.filter((s) => s.plateId && s.offcutWidthMm && s.offcutHeightMm);
-    if (!left.length) return 0;
     const jobs = await this.jobsRepo.find({
       where: { quoteId, status: In([ProcessingStatus.PENDING, ProcessingStatus.IN_PROGRESS]) },
       order: { createdAt: 'ASC' },
@@ -100,7 +103,16 @@ export class CorelCutReportService {
     let n = 0;
     for (const job of jobs) {
       const i = left.findIndex((s) => s.plateId === job.plateId);
-      if (i < 0) continue;
+      if (i < 0) {
+        if (reported.has(job.plateId ?? null) && job.suggestedOffcutAt) {
+          await this.jobsRepo.update(job.id, {
+            suggestedOffcutWidthMm: null,
+            suggestedOffcutHeightMm: null,
+            suggestedOffcutAt: null,
+          });
+        }
+        continue;
+      }
       const [s] = left.splice(i, 1);
       await this.jobsRepo.update(job.id, {
         suggestedOffcutWidthMm: s.offcutWidthMm,

@@ -91,10 +91,13 @@ export class CorelRunnerService {
     const notices: [string, string][] = [];
     if (wasOffline) notices.push(['🟢 Runner yeniden bağlandı', `${host} yeniden çalışıyor.`]);
     const lastAlert = row.alertNotifiedAt ? new Date(row.alertNotifiedAt).getTime() : 0;
-    if (error && !prevError && now.getTime() - lastAlert >= ALERT_COOLDOWN_MS) {
+    // Ara dolmadan başlayan sorun sürüyorsa ara bitince bildirilir; yoksa son
+    // mesaj "giderildi" kalır ve klasörlerin açılmadığı fark edilmez.
+    const announced = !!row.lastErrorAt && lastAlert >= new Date(row.lastErrorAt).getTime();
+    if (error && !announced && now.getTime() - lastAlert >= ALERT_COOLDOWN_MS) {
       notices.push(['⚠️ Runner sorun bildirdi', `${host}: ${error}`]);
       row.alertNotifiedAt = now;
-    } else if (!error && prevError && row.lastErrorAt && lastAlert >= new Date(row.lastErrorAt).getTime()) {
+    } else if (!error && prevError && announced) {
       notices.push(['✅ Runner sorunu giderildi', `${host} yeniden sorunsuz çalışıyor.`]);
     }
     await this.runnersRepo.save(row);

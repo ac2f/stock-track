@@ -71,14 +71,36 @@ describe('CorelCutReportService', () => {
     expect(jobs[2].suggestedOffcutWidthMm).toBeUndefined();
   });
 
-  it('kalanı olmayan rapor işe bir şey yazmaz', async () => {
-    const { service, jobsRepo } = build([{ id: 'q1', items: [] }]);
+  it('yenilenen raporda artan kalmadıysa eski öneri silinir; raporda olmayan plakanınki durur', async () => {
+    const jobs: Record<string, any>[] = [
+      { id: 'j1', quoteId: 'q1', plateId: 'p1', status: 'pending' },
+      { id: 'j2', quoteId: 'q1', plateId: 'p1', status: 'pending' },
+      { id: 'j3', quoteId: 'q1', plateId: 'p2', status: 'pending' },
+    ];
+    const { service } = build([{ id: 'q1', items: [] }], jobs);
+    const p = (plateId: string, over = {}) => sheet({ plateId, ...over });
+    await service.report('q1', { host: 'PC', sheets: [p('p1'), p('p1'), p('p2')] });
+    const res = await service.report('q1', {
+      host: 'PC',
+      sheets: [p('p1', { offcutHeightMm: 300 }), p('p1', { offcutWidthMm: null, offcutHeightMm: null })],
+    });
+    expect(res.suggested).toBe(1);
+    expect(jobs[0]).toMatchObject({ suggestedOffcutWidthMm: 1220, suggestedOffcutHeightMm: 300 });
+    expect(jobs[1]).toMatchObject({ suggestedOffcutWidthMm: null, suggestedOffcutHeightMm: null, suggestedOffcutAt: null });
+    expect(jobs[2]).toMatchObject({ suggestedOffcutWidthMm: 1220, suggestedOffcutHeightMm: 940 });
+  });
+
+  it('kalanı olmayan rapor önerisi olmayan işe bir şey yazmaz', async () => {
+    const { service, jobsRepo } = build(
+      [{ id: 'q1', items: [] }],
+      [{ id: 'j1', quoteId: 'q1', plateId: 'p1', status: 'pending' }],
+    );
     const res = await service.report('q1', {
       host: 'PC',
       sheets: [sheet({ plateId: 'p1', offcutWidthMm: null, offcutHeightMm: null })],
     });
     expect(res.suggested).toBe(0);
-    expect(jobsRepo.find).not.toHaveBeenCalled();
+    expect(jobsRepo.update).not.toHaveBeenCalled();
   });
 
   it('teklif yoksa 404', async () => {

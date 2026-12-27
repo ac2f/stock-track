@@ -39,6 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
 | Fiyat, hizmet kataloğu, sadakat | Fiyat çatısı, malzemeci fiyatı, kombinasyon indirimi | `materials/services/pric*`, `service-catalog`, `customer-pricing` | iyi | yüksek | T30: ilk kez, okuma + canlı → 7 hata |
 | Belgeler, dışa aktarma | Fiş, teklif, ekstre, CSV, Excel | `documents` | iyi | orta | T29: canlı çıktı, satır toplamları, gece saati → 7 hata |
+| Makine bağlantısı | Corel listeleri, klasör açan runner, kesim raporu | `corel`, `stock-track-runner` deposu | iyi | orta | T31: ilk kez, okuma + canlı → 4 hata |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
@@ -125,21 +126,12 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T26 (27.12.2026): giderler, silinip yeniden eklenen kayıtlar (kısaltıldı)
 109-115. Gider listesinde tür ve iş boştu; formdan girilen sürekli gider ikinci kez yazılabiliyordu; liste ve CSV 50 satırda kesiliyordu; silinen kayıt aynı adla açılamıyordu (`createOrRevive`); vade 29-31'de 28 oluyordu; anonim carinin talepte bilgisi kalıyordu; "Tüm iller" geri dönüyordu. Tedarikçi ödemesi rehberde düzeldi (fikir 8).
 
-### T27 (27.12.2026): sayım, içe aktarma, depo
-116. **Excel'den içe aktarmada sayı hücresindeki üç ondalıklı değer bin katına çıkıyordu** (12,125 ₺ → 12.125 ₺; 2,125 → 2.125): `cellText` noktalı yazıyor, `parseNumber` binlik sanıyordu. Eskiden yanlış girmiş kayıtlar düzelmez.
-117. Sayımda 0 yazılan tabaka listede tam ebadıyla kalıyor, yeniden satılabiliyordu (`removeMissingSheet`). Tabakaya 1'den çok yazılınca tek kayda 3 adet biniyor, birinin satışında üçü birden düşüyordu (`assertSheetCount`).
-118. Tükenmiş/silinmiş kalemin stok kodu yeniden kullanılınca içe aktarma satır göstermeden toptan "zaten var" diyordu; şimdi satırı ve nedeni yazar.
-119. İçe aktarmada telefonsuz satır, telefonu kayıtlı aynı adlı cariyi ikinci kez açıyordu.
-120. İçinde mal olan depo silinebiliyordu (yalnız API); şimdi 409.
-121. **İkinci depodaki adet/metre malı satılamıyordu** ("Mevcut: 0"); işi bitince de stoktan sessizce düşmüyordu: ekran depo sormuyor, hep `MERKEZ` seçiliyordu. `resolveDefault(…, needs)` malın durduğu depoyu seçer. Eskiden düşmeyen işler düzelmez, sayımla düzeltilir.
-122. **Müşteriye devredilen tabakanın işi/satışı iptal edilince tabaka işletme stoğunda da beliriyordu** (`restoreSheet`; son tüketim hareketinin seviyesine döner).
-123. Stok hareketi CSV'sinde "Kaynak" İngilizceydi (`SOURCE_LABELS`).
-Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karşılayan depodan düşer, öteki kalem "Yetersiz stok" der (satışın tek deposu var).
+### T27 (27.12.2026): sayım, içe aktarma, depo (kısaltıldı)
+116-123. Excel'de üç ondalıklı sayı bin katına çıkıyordu (`cellText`); sayımda 0 yazılan tabaka listede kalıyordu; silinmiş kalemin kodu ve telefonsuz cari içe aktarmayı bozuyordu; içinde mal olan depo silinebiliyordu; ikinci depodaki mal satılamıyordu (`resolveDefault(…, needs)`); devredilen tabaka iptalde iki yerde beliriyordu (`restoreSheet`); CSV'de kaynak İngilizceydi.
+Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın tek deposu var.
 
-### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı
-124. **Cari silinince/anonimleşince kişisel bilgisinin kopyaları kalıyordu**: giden bildirim metni ve değişkenleri, randevu adresi, prova onayındaki ad ve IP, uygulama içi bildirimdeki ad, randevu denetim izindeki adres. `customer-traces.ts`, `redactEntity`. Bekleyen bildirim gönderilmez. Kanıt yolu: benzersiz adlı cariyle her türden kayıt, sonra bütün metin sütunlarında arama (`tur28.cjs` düzeni). Eskiden silinmiş carilerin izleri kalır (soru 10).
-125. Cari verisi dışa aktarımı "tüm veri" deyip çek, taksit, teklif talebi, randevu, prova ve bildirimleri vermiyordu.
-126. **Müşterinin getirdiği adet/metre malı işlenince müşterinin stoğundan düşmüyordu**; hemen biten iş "Yetersiz stok" diyor, rulo işletme stoğunu eksiye indiriyordu. `stockOwnerFor` (işletmenin malı yoksa işin müşterisininki), iade `consumedOwnerOf` ile düştüğü yere. Eski işler düzelmez, sayımla düzeltilir.
+### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı (kısaltıldı)
+124-126. Silinen carinin kişisel bilgisi bildirim, randevu ve provada kalıyordu (`customer-traces.ts`; eskiler için soru 10); veri dışa aktarımı eksikti; müşterinin getirdiği adet/metre malı stoğundan düşmüyordu (`stockOwnerFor`, `consumedOwnerOf`).
 
 ### T29 (27.12.2026): belgeler ve dosyalar
 127. **Müşteriye verilen satış fişinde "İşletme kârı" ve "Malzeme sahibi payı" yazıyordu.** Kaldırıldı; raporlarda duruyor.
@@ -161,6 +153,13 @@ Sağlam: 13 sayfalık ekstre PDF'i (sütunlar, sayfa altlığı, toplam); mali r
 139. **İptal edilen iş sadakat cirosunda kalıyordu**: müşteri hak etmediği indirimi alıyordu. Ciro iş iş netleşir.
 140. İçindeki hizmet silinmiş kombinasyon indirimi düzenlenemiyordu (görünmeyen seçim kaydı reddettiriyordu).
 Sınır: ne kalemde ne türde ebat kaydı olan tabakada (ölçü elle yazılmış) kesim sonrası fiyat hâlâ kalan alana bölünür; ilk ölçü saklanmıyor.
+
+### T31 (27.12.2026): makine bağlantısı (Corel, runner, kesim raporu)
+141. **"Klasörleri yeniden iste" bir süre sonra hiç çalışmaz oluyordu**: en eski 200 istek alınıp açılmışları sonra eleniyordu; 200 istek dolunca yenisi hiç görünmüyordu. Süzme sorguda (`FOLDERS_PENDING`).
+142. Runner sorunu, bir önceki bildirimden sonraki 10 dakika içinde başlarsa hiç bildirilmiyordu; son mesaj "giderildi" kalıyordu. Artık ara bitince bildirilir.
+143. **Yenilenen kesim raporunda artan kalmadıysa eski öneri kalıyordu**: "Tamamla" olmayan parçayı stoğa ekliyordu. Rapor bir öncekinin yerine geçer; raporda olmayan plakaya dokunulmaz. Açık duran kuyruk ekranı da yeni öneriyi alır (elle yazılana dokunmaz).
+144. **(stock-track-runner 1.4.1) İnternet kesikken dönen iş klasörsüz kalabiliyordu**: runner yalnız son açtığı işten sonrasını soruyordu; daha erken dönüp geç görünen iş atlanıyordu. 10 dakikada bir 2 gün geriye bakar (`look_from`, `floor`); işlenenler kimliğinden atlanır (eşitleme kimliği korur). Kurulu runner güncellenmeden geçerli değil.
+Bakıldı, sağlam: anahtar koruması, müşteri/malzeme araması, makineler, kesim fiyatı ayarı (okuma).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -186,6 +185,7 @@ Sınır: ne kalemde ne türde ebat kaydı olan tabakada (ölçü elle yazılmı�
 17. (kanıtlandı ve düzeltildi, T28, hata 124)
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
 19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
+- Runner: tek bir işin klasörü hep açılamıyorsa (yol çok uzun) sıradaki bütün işler bekler; sıra bozulmasın diye bilerek yazılmış, hata bildirilir.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -247,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T28 · 27.12.2026 · silinen carinin izleri, KVKK dışa aktarımı, müşteri malının işlenmesi, hata 124-126 · sunucu 1.263 test, tsc, eslint; canlı ayrı veritabanında önce/sonra. Ön yüz değişmedi. Fikir 9 yazıldı.
 - T29 · 27.12.2026 · belgeler ve dosyalar, hata 127-133 · sunucu 1.274, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, belgeler görüntüyle. Yeni fikir yazılmadı.
 - T30 · 27.12.2026 · fiyat çatıları, hizmetler, sadakat, hata 134-140 · sunucu 1.278, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, indirim formu telefon boyunda. Yeni fikir yazılmadı.
+- T31 · 27.12.2026 · makine bağlantısı, hata 141-144 · sunucu 1.281, ön yüz 253, runner 35 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, runner gerçek sunucuya karşı (Windows'ta denenmedi). Yeni fikir yazılmadı.
