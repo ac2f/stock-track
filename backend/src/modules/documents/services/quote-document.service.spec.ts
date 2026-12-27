@@ -97,4 +97,20 @@ describe('QuoteDocumentService — KDV dökümü', () => {
     expect(html).toContain(QUOTE_DISCLAIMER);
     expect(await build(quote()).quoteCsv('q1')).toContain(QUOTE_DISCLAIMER);
   });
+
+  it('küçük parçanın alanı yuvarlanmaz, gece teklifi Türkiye gününe yazılır, şablon açıklaması belgeye girmez', async () => {
+    const q = quote({ quoteDate: new Date('2026-12-25T22:30:00Z') });
+    Object.assign(q.items[0], { billingUnit: MeasurementType.AREA, widthMm: 150, heightMm: 150, unitPrice: 412.5, lineTotal: 9.28 });
+    const html = await build(q).quoteHtml('q1');
+    expect(html).toContain('>0,0225<');
+    expect(html).toContain('26.12.2026');
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+  });
+
+  it('CSV: ondalık virgüllü, formül başlatan ad etkisiz', async () => {
+    const q = quote({ total: 37.5 });
+    Object.assign(q.items[0], { itemName: '=1+1', quantity: 3, unitPrice: 12.5, lineTotal: 37.5 });
+    const csv = await build(q).quoteCsv('q1');
+    expect(csv).toContain("1;Satis;'=1+1;adet;3;12,5;37,5;TRY");
+  });
 });

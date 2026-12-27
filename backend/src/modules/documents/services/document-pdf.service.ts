@@ -552,6 +552,7 @@ export class DocumentPdfService implements OnModuleInit {
     const stamp = new Date().toLocaleString('tr-TR', {
       dateStyle: 'short',
       timeStyle: 'short',
+      timeZone: 'Europe/Istanbul',
     });
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);

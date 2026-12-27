@@ -198,7 +198,8 @@ export interface StatementFlatRow {
   group: string;
 }
 
-const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+/** Miktar dört haneye kadar: küçük parçada 0,0165 m² "0,02" görünürse ölçü × fiyat tutara çıkmaz. */
+const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 });
 const money2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 

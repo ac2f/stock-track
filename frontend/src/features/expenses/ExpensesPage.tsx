@@ -31,6 +31,7 @@ import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { useUrlParam } from '../../hooks/useUrlParam';
+import { toCsv } from '../../lib/csv';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 
 
@@ -154,14 +155,12 @@ export function ExpensesPage() {
         e.expenseDate,
         e.category?.name ?? '',
         e.project?.name ?? '',
-        String(e.amount),
+        Number(e.amount),
         e.currency,
         e.description ?? '',
       ]),
     ];
-    const csv =
-      '﻿' +
-      rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const csv = toCsv(rows);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = 'giderler.csv';

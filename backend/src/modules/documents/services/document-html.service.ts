@@ -1,3 +1,4 @@
+import { billedMeasureOf } from '../../customers/services/statement-details';
 import {
   dayLabel,
   flattenStatement,
@@ -5,8 +6,10 @@ import {
 import { Injectable, Optional } from '@nestjs/common';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { ShopAccessService } from '../../shops/shop-access.service';
+import { trDateText } from '../../../common/utils/tr-day.util';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { SalesService } from '../../sales/sales.service';
 import { ProcessingService } from '../../processing/services/processing.service';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -72,7 +75,7 @@ export class DocumentHtmlService {
     const showDocNo = this.access ? await this.access.advancedFinanceOf(ShopContext.requireShopId()) : true;
     const rows = (sale.items ?? []).map((it) => [
       it.plate || it.itemName ? lineMaterialName(it) : it.plateId?.slice(0, 8) ?? '—',
-      this.num(it.quantity),
+      this.saleMeasure(it),
       `${this.money.format(Number(it.unitPrice))}`,
       `${this.money.format(Number(it.lineTotal))}`,
     ]);
@@ -91,16 +94,7 @@ export class DocumentHtmlService {
             : []),
         ]
       : [['Toplam', this.cur(Number(sale.saleTotal), sale.currency)]];
-    if (Number(sale.ownerAmount) > 0) {
-      foot.push([
-        'Malzeme sahibi payı',
-        this.cur(Number(sale.ownerAmount), sale.currency),
-      ]);
-    }
-    foot.push([
-      'İşletme kârı',
-      this.cur(Number(sale.businessMargin), sale.currency),
-    ]);
+    // Fiş müşteriye verilir: işletme kârı ve malzeme sahibinin payı yazılmaz (raporlarda durur).
 
     return this.layout({
       business,
@@ -115,7 +109,7 @@ export class DocumentHtmlService {
       parties: [this.partyOf('Müşteri', sale.buyerCustomer)],
       sections: [
         {
-          headers: ['Kalem', 'Adet', 'Birim Fiyat', 'Tutar'],
+          headers: ['Kalem', 'Miktar', 'Birim Fiyat', 'Tutar'],
           rows,
           foot,
         },
@@ -138,6 +132,8 @@ export class DocumentHtmlService {
     if (Number(job.extraCost) > 0) {
       foot.push(['Ek maliyet', this.cur(Number(job.extraCost), job.currency)]);
     }
+    const discount = Number(job.laborCost) + Number(job.extraCost) - Number(job.totalCost);
+    if (discount > 0.004) foot.push(['İndirim', `−${this.cur(discount, job.currency)}`]);
     foot.push(['Genel toplam', this.cur(Number(job.totalCost), job.currency)]);
 
     return this.layout({
@@ -155,7 +151,7 @@ export class DocumentHtmlService {
           rows: [
             [
               job.plate ? lineMaterialName(job) : job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
-              `${this.num(job.quantityValue)} ${unit}`,
+              `${this.measureText(job.quantityValue)} ${unit}`,
               `${this.money.format(Number(job.ratePerUnit))}/${unit}`,
               `${this.money.format(Number(job.laborCost))}`,
             ],
@@ -258,7 +254,7 @@ export class DocumentHtmlService {
     const summary = await this.expensesService.summary(query);
 
     const rows = list.items.map((e) => [
-      e.expenseDate,
+      this.date(e.expenseDate),
       e.category?.name ?? '—',
       e.project?.name ?? '—',
       e.description ?? '',
@@ -438,6 +434,8 @@ export class DocumentHtmlService {
       tr.rs-sub td:first-child { padding-left: 24px; }
       .note { margin-top: 18px; color: #475569; white-space: pre-wrap; }
       .print-btn { position: fixed; top: 16px; right: 16px; background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+      /* Dar ekranda düğme belge başlığının üstüne binmesin. */
+      @media screen and (max-width: 1080px) { body { padding-top: 64px; } }
       @media print { .print-btn { display: none; } body { padding: 0; } }
     </style>
   </head>
@@ -532,12 +530,29 @@ export class DocumentHtmlService {
   }
 
   private date(d: Date | string): string {
-    return new Date(d).toLocaleDateString('tr-TR');
+    return trDateText(d);
   }
 
   private period(from?: string, to?: string): string {
     if (!from && !to) return 'Tüm zamanlar';
     return `${from ? this.date(from) : '…'} – ${to ? this.date(to) : '…'}`;
+  }
+
+  /** Satış kaleminin faturalanan ölçüsü: miktar × birim fiyat = tutar tutsun (m² satışta adet değil alan). */
+  private saleMeasure(it: SaleItem): string {
+    const unit = it.billingUnit ?? it.plate?.measurementType ?? MeasurementType.PIECE;
+    const qty = Number(it.quantity);
+    const pieces = `${this.num(qty)} ${UNIT_LABELS[MeasurementType.PIECE]}`;
+    const w = Number(it.widthMm) || 0;
+    const h = Number(it.heightMm) || 0;
+    const { measure, minimum } = billedMeasureOf(it);
+    const text = `${this.measureText(measure)} ${UNIT_LABELS[unit] ?? 'adet'}${minimum ? ' (asgari)' : ''}`;
+    return unit === MeasurementType.AREA && w && h ? `${pieces} · ${text}` : text;
+  }
+
+  /** Ölçü dört haneye kadar yazılır: 0,0225 m² "0,02" görünürse çarpım tutmaz. */
+  private measureText(value: number | string): string {
+    return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(Number(value));
   }
 
   private num(value: number | string): string {

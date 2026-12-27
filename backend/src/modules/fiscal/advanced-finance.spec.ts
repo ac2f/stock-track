@@ -105,5 +105,7 @@ describe('satış fişi: belge numarası gösterimi ve altbilgi', () => {
     const html = await ShopContext.run({ shopId: SHOP }, () => build(false).saleHtml('x'));
     expect(html).toContain(DOC_DISCLAIMER);
     expect(html).toContain('SATIŞ ÖZETİ — bilgi amaçlıdır');
+    // Müşteriye verilen fişte işletmenin kârı yazmaz.
+    expect(html).not.toMatch(/kâr|sahibi payı/i);
   });
 });

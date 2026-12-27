@@ -14,8 +14,9 @@ describe('csv.util', () => {
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
   });
 
-  it('negatif sayıyı olduğu gibi yazar, boşu boş bırakır', () => {
+  it('sayıyı Türkçe ondalıkla yazar, boşu boş bırakır', () => {
     expect(csvCell(-5)).toBe('-5');
+    expect(csvCell(-12.5)).toBe('-12,5');
     expect(csvCell(null)).toBe('');
   });
 

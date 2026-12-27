@@ -758,6 +758,7 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
 
 - **Satış fişi:** *Kuyruk › Malzeme satışları* listesinde satışın yazdır düğmesi. **İş fişi:** kuyrukta ya da
   geçmiş işlerde işin yazdır düğmesi. Belgeler yeni sekmede açılır, `Ctrl+P` ile PDF alınır.
+  Satış fişinde işletmenin kârı yazmaz; kâr yalnız listelerde ve raporlarda görünür.
 - Bu belgeler **fatura değildir**: altlarında "Bilgi amaçlıdır; mali değeri yoktur, fatura yerine geçmez." yazar;
   sistemde e-Fatura gönderimi yoktur. Resmî faturanızı muhasebe programınızdan kesin. Teklif belgesinde "Bu bir fiyat
   teklifidir" yazar.

@@ -53,3 +53,8 @@ export function validityPassed(until: Date | string | null | undefined, now = Da
   // Yalnız gün verilen tarih UTC gece yarısı olarak saklanır; Türkiye'de de aynı güne düşer (03:00).
   return trDayIndex(new Date(now)) > trDayIndex(at);
 }
+
+/** Belgede ve dosyada görünen gün (GG.AA.YYYY), Türkiye saatine göre: sunucu UTC'de çalışır, gece işlemi bir gün geri düşerdi. */
+export function trDateText(at: Date | string): string {
+  return new Date(at).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+}

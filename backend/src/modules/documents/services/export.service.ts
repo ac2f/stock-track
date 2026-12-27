@@ -1,3 +1,5 @@
+import { toCsv } from '../../../common/utils/csv.util';
+import { trDateText } from '../../../common/utils/tr-day.util';
 import { flattenStatement } from '../../customers/services/statement-view';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
@@ -17,12 +19,6 @@ const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.DISCOUNT]: 'İndirim',
   [LedgerSourceType.MANUAL_ADJUSTMENT]: 'Manuel',
 };
-
-/** CSV hücresini kaçışlar (noktalı virgül/çift tırnak/satır sonu içerirse). */
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 /**
  * Rapor ve cari dökümlerini gerçek .xlsx çalışma kitabına aktarır.
@@ -134,7 +130,7 @@ export class ExportService {
     // Kronolojik sıra ve yürüyen bakiye getStatement'ta hazırlanır.
     statement.entries.forEach((e) =>
       ws.addRow({
-        date: new Date(e.occurredAt).toLocaleDateString('tr-TR'),
+        date: trDateText(e.occurredAt),
         description: e.description ?? e.sourceType,
         debit: e.entryType === 'debit' ? Number(e.amount) : null,
         credit: e.entryType === 'credit' ? Number(e.amount) : null,
@@ -181,10 +177,7 @@ export class ExportService {
       ]);
     rows.push(['', '', '', `${customer.name} — Dönem sonu bakiye`, '', '', '', statement.closingBalance]);
     rows.push(['', '', '', DOC_DISCLAIMER, '', '', '', '']);
-    return (
-      '﻿' +
-      [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n')
-    );
+    return toCsv([header, ...rows]);
   }
 
   // ── Yardımcılar ─────────────────────────────────────────────────────

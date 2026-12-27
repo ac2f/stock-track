@@ -2,11 +2,11 @@
  * CSV hücresi (noktalı virgül ayraçlı, Excel uyumlu). İki koruma:
  *  - ayraç/tırnak/satır sonu içeren hücre çift tırnağa alınır;
  *  - formül başlatan hücreler (= + - @ sekme, satır başı) başına `'` konur (CSV/formül enjeksiyonu).
- * Sayılar olduğu gibi yazılır (negatif sayı formül sayılmaz).
+ * Sayının ondalığı virgülle yazılır: Türkçe Excel "12.5"i 12 Mayıs tarihi sanıyor, toplama girmiyordu.
  */
 export function csvCell(v: string | number | null | undefined): string {
   if (v == null) return '';
-  let s = typeof v === 'number' ? String(v) : v;
+  let s = typeof v === 'number' ? String(v).replace('.', ',') : v;
   if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }

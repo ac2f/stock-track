@@ -6,7 +6,7 @@
 import { EntityManager, In } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
-import { roundMoney } from '../../../common/utils/area.util';
+import { roundMoney, totalAreaM2 } from '../../../common/utils/area.util';
 import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 import { Sale } from '../../sales/entities/sale.entity';
 import { SaleItem } from '../../sales/entities/sale-item.entity';
@@ -99,6 +99,23 @@ const sizeOf = (w: Num, h: Num): string | null => {
   return a != null && b != null ? `${plain(a)}×${plain(b)}` : null;
 };
 
+/**
+ * Satış kaleminin faturalanan ölçüsü: m² kaleminde alan, diğerlerinde miktar. Tutar bundan belirgin büyükse kalem asgari
+ * ölçüyle faturalanmıştır, ölçü tutardan bulunur. Birim fiyatın kuruşa yuvarlanmasından doğan fark asgari sayılmaz.
+ */
+export function billedMeasureOf(it: SaleItem): { measure: number; minimum: boolean } {
+  const unit = it.billingUnit ?? it.plate?.measurementType ?? MeasurementType.PIECE;
+  const price = num(it.unitPrice);
+  const total = num(it.lineTotal);
+  const qty = num(it.quantity);
+  const w = num(it.widthMm);
+  const h = num(it.heightMm);
+  const area = unit === MeasurementType.AREA && w > 0 && h > 0 && qty > 0;
+  const measured = area ? totalAreaM2(w, h, qty) : qty;
+  const minimum = price > 0 && total - measured * price > 0.01 + measured * 0.005;
+  return { measure: minimum ? Math.round((total / price) * 1e4) / 1e4 : measured, minimum };
+}
+
 export function saleItemLine(it: SaleItem, currency: string, simple: boolean): StatementLine {
   const plate = it.plate ?? null;
   const unit = it.billingUnit ?? plate?.measurementType ?? MeasurementType.PIECE;
@@ -106,8 +123,7 @@ export function saleItemLine(it: SaleItem, currency: string, simple: boolean): S
   const price = num(it.unitPrice);
   const total = num(it.lineTotal);
   const qty = num(it.quantity);
-  // Faturalanan ölçü tutar/birim fiyattan: asgari ölçüyle faturalanan kalemde de doğru.
-  const measure = price > 0 ? roundMoney(total / price) : qty;
+  const { measure } = billedMeasureOf(it);
   return {
     kind: 'material',
     group: parts.group,

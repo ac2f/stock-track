@@ -14,7 +14,8 @@ import { formatMoney } from '../../lib/format';
  * Yazdırılan / indirilen ekstre (PDF, CSV) aynı yapıyı arka uçtan alır.
  */
 
-const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+/** Miktar dört haneye kadar: küçük parçada 0,0165 m² "0,02" görünürse ölçü × fiyat tutara çıkmaz. */
+const qty = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 });
 const dayFmt = new Intl.DateTimeFormat('tr-TR', {
   day: 'numeric',
   month: 'long',

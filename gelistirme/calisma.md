@@ -37,10 +37,11 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
+| Belgeler, dışa aktarma | Fiş, teklif, ekstre, CSV, Excel | `documents` | iyi | orta | T29: canlı çıktı, satır toplamları, gece saati → 7 hata |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 ve 9 karar bekliyor. Sıradaki: hata arama (19; teklif satırında müşteri malı ile karışık sahiplik; belgeler/PDF hiç bakılmadı).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 ve 9 karar bekliyor. Sıradaki: hata arama (19; teklif satırında müşteri malı ile karışık sahiplik; saklanan hareket açıklamasında alan yuvarlaması).
 
 ## Commit bekleyenler
 Yok.
@@ -111,30 +112,14 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T22 (27.12.2026): teklif, müşterinin yanıtı (kısaltıldı)
 89-92. Müşteri görmediği yeni fiyatı onaylıyordu (`quote-revision.ts` izi, 409); yeniden gönderilen teklife yanıt veremiyordu; aynı anda onay/ret tutarsız kalıyordu (yanıt teklif kilidi altında); hatırlatma sayacı sıfırlanıyordu. Müşteri panelinin ekranı canlı denenmedi.
 
-### T23 (27.12.2026): cari
-93. **Cari bilgisi düzenlenirken aynı anda hareket yazılınca bakiye defterden ayrılıyordu** (25 carinin 4'ü): okunan satırın tamamı geri kaydediliyordu. Yalnız gelen alanlar yazılır (`definedFields`). Aynı kalıp stok kalemi düzenleme ve perakende fiyatta stok adedi için vardı (orada koddan görüldü, yarış canlı üretilmedi).
-94. Borca göre sıralı listede bakiyesi eşit cariler sayfalar arasında kayıyordu: 436 carinin 34'ü hiç görünmedi. İkincil sıra kimlik; satış, iş ve gider listesine de eklendi (oralarda koddan görüldü).
-95. Hareketi olmayan ama emanet malzemesi duran cari silinince malzeme sahipsiz kalıyordu. Emanet, çek, taksit de kayıt sayılır → anonimleşir.
-96. Ekstrede yalnız bitiş günü seçilince, o günden sonra borç kapandıysa ekstre boş ve 0 çıkıyordu.
-97. Eksi açılış bakiyesi kaydediliyor, bakiyeye yansımıyordu: müşteri artık alacaklı başlar. API'den gelen grup, özel indirim ve Telegram kimliği yeni caride düşüyordu.
-Çalıştırılan: sunucu testleri, tsc, eslint; 93-97 ayrı veritabanında önce/sonra. Ön yüz değişmedi, koşulmadı. Örnek veritabanında defterden ayrılmış bakiye: 0.
+### T23 (27.12.2026): cari (kısaltıldı)
+93-97. Cari düzenlenirken aynı anda yazılan hareket bakiyeyi defterden ayırıyordu (`definedFields`); eşit bakiyeli cariler sayfalar arasında kayboluyordu; emaneti olan cari silinebiliyordu; yalnız bitiş günü seçilen ekstre boştu; eksi açılış bakiyesi yansımıyordu.
 
-### T24 (27.12.2026): satın alma ve tedarikçi
-98. **Tabakada "azalan stok" yanlıştı**: kayıt başına adet hep 1 olduğu için 4 tabaka dururken seviye 2 dört ayrı uyarı veriyordu (öneri, sabah özeti, pano sayısı). Aynı tabakalar birlikte sayılır (`low-stock.util.ts`).
-99. Standart ebadı kayıtlı olmayan tabakanın alımı ekrandan hiç kaydedilemiyordu ("en ve boy tanımlı olmalı", soracak alan yok). Form en/boy sorar (`needsSheetSize`).
-100. Metre/adet alımının stok hareketi alış belgesine bağlanmıyordu (`linkMovements` girişten önce çağrılıyordu). Eski hareketler bağsız kaldı.
-101. Fiyatı boş bırakılan alım tedarikçinin liste fiyatını 0 yapıyor, teklifteki ortalama düşüyordu; "en ucuz" da kura bakmadan seçiliyordu (10 USD < 100 TL). 0 fiyat yazılmaz ve sayılmaz.
-102. Tedarikçiye giden sipariş metni metre ve kg malzemede "adet" yazıyordu; alım formu ve geçmişi kg'da aynı. Stok hareketi CSV'si Türkiye saatinden 3 saat geriydi; alım geçmişi günü UTC'ye göreydi, para birimi hep TL görünüyordu (koddan).
-Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
+### T24 (27.12.2026): satın alma ve tedarikçi (kısaltıldı)
+98-102. Tabakada "azalan stok" yanlıştı (`low-stock.util.ts`); ebadı kayıtsız tabakanın alımı kaydedilemiyordu; alım hareketi belgeye bağlanmıyordu; boş fiyat liste fiyatını 0 yapıyordu; sipariş metninde birim, hareket CSV'sinde saat yanlıştı.
 
-### T25 (27.12.2026): müşteri paneli, düzenlemede müşteri değişimi, son tabaka
-103. **Teklif düzenlenirken müşteri değiştirilince "kaydedildi" deniyor, eski müşteri kalıyordu**: eager yüklenen `buyerCustomer` nesnesi kayıtta kimliği eziyordu. Giderin türü/projesi aynı (sütun yazılır). Eski yanlış kayıtlar düzelmez. Öteki eager ilişkiler okundu, aynı hata bulunmadı.
-104. Teklif başka müşteriye çevrilince talebi açan hesap teklifin no ve tutarını görmeye devam ederdi (103 yüzünden bugüne kadar oluşamıyordu). `requestQuoteSql` ve talep sorguları alıcıyı da karşılaştırır.
-105. İşletme teklifi hazırlarken müşteri "Teklif hazır / Teklif null: ₺0,00" görüyordu (`requestLabel`, `requestQuoteText`). Açılamayan ayrıntı sonsuz yükleniyordu, şimdi nedeni ve geri düğmesi var (koddan).
-106. Aynı anda gönderilen bağ isteği 4 kayıt açıyordu; talep sınırı da işlem içinde, hesap kilidiyle sayılır (`lockAccount`; sınır aşımı eski sürümde canlı gösterilmedi).
-107. Başka hesaba bağlanmış cariye ait davet kodu "Bu kayıt zaten var" diyordu; şimdi "geçersiz". Onayda o carinin açık daveti, cari silinince/anonimleşince hesap bağı kapanır.
-108. **Son tabaka da kullanılınca kalem satın alma önerisinden, panodan ve sabah özetinden düşüyordu.** Son 30 günde tükenen tabaka 0 adetle sayılır; yeni alınan tabakaya uyarı seviyesi geçer.
-"İşletme gördü" yazımı iptal edilen talebi yeniden açamaz (koşullu; yarış canlıda üretilemedi).
+### T25 (27.12.2026): müşteri paneli, müşteri değişimi, son tabaka (kısaltıldı)
+103-108. Teklifte müşteri değişikliği kaydedilmiyordu (eager nesne tuzağı); eski hesap yeni alıcının tutarını görebilirdi (`requestQuoteSql`); "Teklif null: ₺0,00"; aynı anda 4 bağ isteği (`lockAccount`); bağlı carinin davet kodu; son tabaka kullanılınca öneriden düşüyordu.
 
 ### T26 (27.12.2026): giderler, silinip yeniden eklenen kayıtlar
 109. **Gider listesinde, CSV'de ve gider raporunda tür ve iş adı hep boştu** ("—"): sorgu kurucusu eager ilişkileri getirmez. Banka hareketi listesinde banka adı da aynı. Silinen türün adı eski giderlerde artık görünür.
@@ -162,6 +147,17 @@ Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karş�
 124. **Cari silinince/anonimleşince kişisel bilgisinin kopyaları kalıyordu**: giden bildirim metni ve değişkenleri, randevu adresi, prova onayındaki ad ve IP, uygulama içi bildirimdeki ad, randevu denetim izindeki adres. `customer-traces.ts`, `redactEntity`. Bekleyen bildirim gönderilmez. Kanıt yolu: benzersiz adlı cariyle her türden kayıt, sonra bütün metin sütunlarında arama (`tur28.cjs` düzeni). Eskiden silinmiş carilerin izleri kalır (soru 10).
 125. Cari verisi dışa aktarımı "tüm veri" deyip çek, taksit, teklif talebi, randevu, prova ve bildirimleri vermiyordu.
 126. **Müşterinin getirdiği adet/metre malı işlenince müşterinin stoğundan düşmüyordu**; hemen biten iş "Yetersiz stok" diyor, rulo işletme stoğunu eksiye indiriyordu. `stockOwnerFor` (işletmenin malı yoksa işin müşterisininki), iade `consumedOwnerOf` ile düştüğü yere. Eski işler düzelmez, sayımla düzeltilir.
+
+### T29 (27.12.2026): belgeler ve dosyalar
+127. **Müşteriye verilen satış fişinde "İşletme kârı" ve "Malzeme sahibi payı" yazıyordu.** Kaldırıldı; raporlarda duruyor.
+128. İş fişinde indirim satırı yoktu: 301,50 + 20 = 271,50 görünüyordu.
+129. **Fiş, teklif, ekstre PDF/Excel tarihleri sunucu saatine göreydi**: 00:00-03:00 arası bir gün geri (`trDateText`). Gider raporunda tarih 2026-12-27 biçimindeydi.
+130. **CSV'lerde ondalık noktaydı** (teklif, ekstre, stok hareketi, gider): Türkçe Excel 12.5'i tarih, 123.75'i metin sayar (Excel kuralından; Excel'de açılıp bakılmadı). Teklif, ekstre ve gider CSV'si formül başlatan adı da etkisizleştirmiyordu. Ortak: `csv.util.ts`, ön yüzde `lib/csv.ts`.
+131. Satış fişinde "Adet 2 × 412,50 = 123,75" gibi tutmayan satırlar; ölçü ve birim yazılır, asgari belirtilir. Küçük parçanın alanı fişte, teklifte ve ekstrede iki haneye yuvarlanıyordu (0,0165 → 0,02).
+132. Ekstre adedi tutardan geri hesaplıyordu: yuvarlanmış fiyatta 300 adet "300,3 adet" (`billedMeasureOf`, fiş ile ortak).
+133. Teklif sayfasının kaynağında şablon açıklaması teklif bilgileriyle ikinci kez yazılıydı; 1080 pikselden dar ekranda "Yazdır" düğmesi başlığı örtüyordu.
+Kalan: hareketin saklanan açıklama metninde (`Satış: … 0,02 m²`) alan hâlâ iki hane; hesap etkilenmez.
+Sağlam: 13 sayfalık ekstre PDF'i (sütunlar, sayfa altlığı, toplam); mali rapor. Excel dosyaları okundu, açılmadı.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -246,3 +242,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.
 - T27 · 27.12.2026 · sayım, içe aktarma, depo silme, ikinci depo, hata 116-123 · sunucu 1.262, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T28 · 27.12.2026 · silinen carinin izleri, KVKK dışa aktarımı, müşteri malının işlenmesi, hata 124-126 · sunucu 1.263 test, tsc, eslint; canlı ayrı veritabanında önce/sonra. Ön yüz değişmedi. Fikir 9 yazıldı.
+- T29 · 27.12.2026 · belgeler ve dosyalar, hata 127-133 · sunucu 1.274, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, belgeler görüntüyle. Yeni fikir yazılmadı.

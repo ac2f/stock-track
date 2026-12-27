@@ -1,3 +1,5 @@
+import { toCsv } from '../../../common/utils/csv.util';
+import { trDateText } from '../../../common/utils/tr-day.util';
 import { logoImg } from './document-html.service';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -26,6 +28,9 @@ const STATUS_LABELS: Record<QuoteStatus, string> = {
 
 /** Ölçü (mm): 1500 → "1.500", 1220,5 → "1.220,5". */
 const mm = (v: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(v);
+
+/** Miktar: küçük parçada (0,0225 m²) iki haneye yuvarlanırsa miktar × fiyat tutara çıkmıyordu. */
+const qty = (v: number) => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v);
 
 const UNIT_LABELS: Record<MeasurementType, string> = {
   [MeasurementType.AREA]: 'm²',
@@ -151,10 +156,7 @@ export class QuoteDocumentService {
     lines.push(['', '', '', '', '', '', Number(q.total), q.currency]);
     lines.push(['', QUOTE_DISCLAIMER, '', '', '', '', '', '']);
     // UTF-8 BOM → Excel Türkçe karakterleri doğru gösterir.
-    return (
-      '﻿' +
-      [header, ...lines].map((r) => r.map(csvCell).join(';')).join('\r\n')
-    );
+    return toCsv([header, ...lines]);
   }
 
   /** KDV dökümü satırları (KDV kapalıysa boş: belge eski biçimiyle basılır). */
@@ -185,7 +187,7 @@ export class QuoteDocumentService {
       `<td>${index}</td>`,
       `<td><strong>${esc(lineMaterialName(it, '—'))}</strong> <span class="muted">(${kind})</span>${desc}${drawing}</td>`,
       `<td>${UNIT_LABELS[m.unit]}</td>`,
-      `<td class="num">${this.money.format(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
+      `<td class="num">${qty(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
       `<td class="num">${this.money.format(Number(it.unitPrice))}</td>`,
       `<td class="num">${this.money.format(Number(it.lineTotal))}</td>`,
       '</tr>',
@@ -220,11 +222,12 @@ export class QuoteDocumentService {
 
   private loadTemplate(): string {
     // dev (src) ve prod (dist) için aynı göreli yol — html asset olarak kopyalanır.
-    return readFileSync(join(__dirname, '..', 'templates', 'quote.html'), 'utf-8');
+    // Baştaki açıklama yorumu belgeye girmez (içindeki alanlar da dolup teklifi kaynakta ikinci kez yazıyordu).
+    return readFileSync(join(__dirname, '..', 'templates', 'quote.html'), 'utf-8').replace(/^\s*<!--[\s\S]*?-->\s*/, '');
   }
 
   private date(d: Date): string {
-    return new Date(d).toLocaleDateString('tr-TR');
+    return trDateText(d);
   }
 }
 
@@ -234,9 +237,4 @@ function esc(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
