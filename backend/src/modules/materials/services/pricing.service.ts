@@ -265,26 +265,42 @@ export class PricingService {
     });
     if (!plate?.template) return [];
 
-    const siblings = await this.platesRepo
+    // Her tabaka ayrı kayıttır: önce veri tabanında malzeme başına bir kayda indirilir, yoksa aynı
+    // malzemenin 40 tabakası sınırı doldurup öteki fiyatları listeden düşürür.
+    const picked = await this.platesRepo
       .createQueryBuilder('p')
+      .select('p.id', 'id')
+      .distinctOn(['p.brand_id', 'p.brand', 'p.color_id', 'p.color', 'p.thickness_id', 'p.retail_price', 'p.retail_currency'])
       .innerJoin('p.template', 't')
       .where('t.category_id = :categoryId', {
         categoryId: plate.template.categoryId,
       })
       .andWhere('p.retail_price IS NOT NULL')
       .andWhere('p.id != :id', { id: plateId })
-      // (join + take: ham sütun adı değil özellik adı; aksi halde TypeORM 'databaseName' hatası verir)
-      .orderBy('p.updatedAt', 'DESC')
-      .take(40)
-      .getMany();
+      .orderBy('p.brand_id')
+      .addOrderBy('p.brand')
+      .addOrderBy('p.color_id')
+      .addOrderBy('p.color')
+      .addOrderBy('p.thickness_id')
+      .addOrderBy('p.retail_price')
+      .addOrderBy('p.retail_currency')
+      .addOrderBy('p.updated_at', 'DESC')
+      .getRawMany<{ id: string }>();
+    if (!picked.length) return [];
+    // `find` türü de yükler; ad ondan türer.
+    const siblings = await this.platesRepo.find({
+      where: { id: In(picked.map((r) => r.id)) },
+      order: { updatedAt: 'DESC' },
+      take: 40,
+    });
 
     // Aynı malzemenin farklı parçaları aynı fiyatı taşır → tek satır göster.
     const seen = new Set<string>();
     const rows: RetailPriceSuggestion[] = [];
     for (const s of siblings) {
       const key = [
-        s.brandId ?? '',
-        s.colorId ?? '',
+        s.brandId ?? s.brand ?? '',
+        s.colorId ?? s.color ?? '',
         s.thicknessId ?? '',
         Number(s.retailPrice),
         s.retailCurrency,

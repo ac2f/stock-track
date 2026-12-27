@@ -166,8 +166,9 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 194. **Onay beklerken borç başka yerden kapanınca ikinci tahsilat yazılıyordu.** `paymentSave` artık `requireDebt` ile kilit altında bakar (web gibi).
 195. Yöntem değiştirilince önceki çalışan/hesap taşınıp kayıt reddediliyordu. 196. Stok menüsü 12'den sonraki türleri gizliyordu. 197. Ekipte silinen personel telefonu geri geliyordu.
 Bot canlı denemesi: `createApplicationContext` + `installShopScope` + `handle()` (api taklit; süzgeç `main.ts`'te kurulur, elle eklenmezse dükkânlar karışık görünür). Sağlam: teklif düzenlemede müşteri/makine, tekrarlayan iş müşterisi.
-### T49 (27.12.2026): tarih süzgeçleri
-198. **Raporda yalnız "Bitiş" seçilince başlangıç bu ayın başı sayılıyor, geçmiş bitişte her şey 0 çıkıyordu** (Kâr-Zarar ise baştan hesaplıyordu). `reportPeriod`: yalnız `to` varsa başlangıç sınırsız. Satışın sunucu süzgeci de tek ucu yok sayıyordu (ekran hep iki uç gönderir). Sağlam: teklif, iş, stok, cari, tahsilat, alım, gider.
+### T49-T50 (27.12.2026): tarih süzgeçleri, kısaltılan listeler
+198. Raporda yalnız "Bitiş" seçilince başlangıç bu ayın başı sayılıyor, geçmiş bitişte her şey 0 çıkıyordu (`reportPeriod`). Satışın sunucu süzgeci de tek ucu yok sayıyordu.
+199-200. Perakende fiyat önerisi "son 40 kayıt"a bakıyordu; tek malzemenin 40 tabakası öteki fiyatları düşürüyordu, adı da `—[—] —x—x—` geliyordu (`distinctOn` + `find`). 201. Teklifteki satış ve işleme seçicisi ile işletmeler arası seçici ilk 100 kalemi gösterip söylemiyordu (`lib/pickLimit.ts`). Marka/renk çipleri hâlâ ilk 100'den kurulur, not bunu söyler. Sağlam: satın alma, stoktan işleme, son satışlar.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -240,11 +241,10 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T34 · 27.12.2026 · tükenen/silinen kayda bağlı teklif ve satış, hata 154-156 · sunucu 1.300 test, tsc, eslint, derleme; ön yüz değişmedi; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T35 · 27.12.2026 · teklifte fiyat düzeltme ve düzenleme, hata 157-158 · sunucu 1.303 test, tsc, eslint, derleme; canlı önce/sonra; düzenleme tarayıcıda; ön yüz değişmedi. Yeni fikir yazılmadı.
 - T36 · 27.12.2026 · işleme, hata 159-161 · sunucu 1.305, ön yüz 256 test, tsc, eslint, derleme; canlı önce/sonra, geçmiş iş düzenleme tarayıcıda (tahsilat düzenleme yalnız testle). Yeni fikir yazılmadı.
-- T37 · 27.12.2026 · internet kesikken çalışma, hata 162-164 · sunucu 1.305 (değişmedi), ön yüz 261 test, tsc, eslint, derleme; tarayıcıda bağlantı kesilerek önce/sonra. Fikir 10 yazıldı.
-- T38 · 27.12.2026 · azalan stok ve sipariş metni, hata 165-166 · sunucu 1.306, ön yüz 262 test, tsc, eslint, derleme; canlı önce/sonra, panel tarayıcıda. Yeni fikir yazılmadı.
+- T37-T38 · 27.12.2026 · internet kesikken çalışma, azalan stok ve sipariş metni, hata 162-166, fikir 10 yazıldı · bütün testler, tsc, eslint, derleme; tarayıcıda ve canlı önce/sonra.
 - T39 · 27.12.2026 · uyarı seviyesi, hata 167-168, soru 14 · sunucu 1.307, ön yüz 263 test, tsc, eslint, derleme; canlı önce/sonra (rozet yalnız testle). Yeni fikir yazılmadı.
 - T40-T41 · 27.12.2026 · hızlı arama, stok hareketleri, müşterinin gördüğü miktarlar, hata 169-174 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
 - T42-T43 · 27.12.2026 · sabah özeti, stok uyarısı, kuyruk ve iş föyü, hata 175-179 · bütün testler, tsc, eslint, derleme; canlı önce/sonra.
 - T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
 - T46-T48 · 27.12.2026 · yeni stok formu, tahsilat ve cari düzeltme, Telegram'da borç kapatma, hata 185-197 · bütün testler, tsc, eslint, derleme; tarayıcıda ve bot canlı kopyada.
-- T49 · 27.12.2026 · tarih süzgeçleri, hata 198 · sunucu 621 + 714, ön yüz 271 test, tsc, eslint, derleme; beş rapor canlı önce/sonra, tarayıcıda. Fikir 11 (satıştan iade) deftere yazıldı.
+- T49-T50 · 27.12.2026 · tarih süzgeçleri, kısaltılan listeler, hata 198-201, fikir 11 yazıldı · sunucu 621 + 715, ön yüz 272 test, tsc, eslint, derleme; canlı önce/sonra, tarayıcıda.

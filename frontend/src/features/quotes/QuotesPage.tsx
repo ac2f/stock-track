@@ -16,6 +16,7 @@ import { PromisedBadge } from '../processing/PromisedDay';
 import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
+import { pickLimitNote } from '../../lib/pickLimit';
 import { bestBundle, bundleLabel } from '../../lib/services';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
@@ -278,6 +279,7 @@ function PlatePicker({
         filterLocally={false}
         loading={isFetching}
         stale={term.trim() !== search || isFetching}
+        notice={pickLimitNote(items.length, data?.meta.total)}
         onSearchChange={setTerm}
         onOpenChange={setOpen}
         onChange={(id) => onPick(id, merged.find((p) => p.id === id))}
@@ -349,6 +351,7 @@ function SalePlatePicker({
   });
 
   const all = data?.items ?? [];
+  const limitNote = pickLimitNote(all.length, data?.meta.total);
   // Tür içinde marka / kalınlık / ebat / renk çipleriyle daraltma.
   const { simpleCatalog } = useAuth();
   const plateFacets = simpleCatalog ? SIMPLE_PLATE_FACETS : PLATE_FACETS;
@@ -433,6 +436,7 @@ function SalePlatePicker({
       </div>
 
       {(categoryId || term.trim()) && <FacetChips facets={plateFacets} state={facets} />}
+      {limitNote && <p className="px-1 text-[11px] text-amber-700 dark:text-amber-400">{limitNote}</p>}
 
       <div className="max-h-72 space-y-2 overflow-y-auto overscroll-contain">
         {isFetching && !all.length && (

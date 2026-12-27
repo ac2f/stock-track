@@ -16,6 +16,7 @@ import {
 import { SearchSelect } from '../../components/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounced } from '../../hooks/useDebounced';
+import { pickLimitNote } from '../../lib/pickLimit';
 import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import { displayPlateName, plateRemainingLabel } from '../../lib/plateLabel';
 import { apiErrorMessage, toast } from '../../lib/toast';
@@ -75,6 +76,7 @@ export function TransferPlatePicker({
       filterLocally={false}
       loading={isFetching}
       stale={term.trim() !== search || isFetching}
+      notice={pickLimitNote(items.length, data?.meta.total)}
       onSearchChange={setTerm}
       onOpenChange={setOpen}
       onChange={(id) => {

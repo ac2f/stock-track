@@ -1,3 +1,4 @@
+import { MaterialPlate } from '../entities/material-plate.entity';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { PricingService } from './pricing.service';
@@ -498,5 +499,40 @@ describe('PricingService.forPlates (toplu)', () => {
     const { service, platesRepo } = build();
     expect(await service.forPlates([])).toEqual({});
     expect(platesRepo.find).not.toHaveBeenCalled();
+  });
+});
+
+describe('PricingService.retailSuggestions', () => {
+  it('aynı malzemenin 45 tabakası öteki fiyatları listeden düşürmez, ad türden gelir', async () => {
+    const template = { categoryId: 'c1', category: { name: 'Dekota' } };
+    const row = (id: string, retailPrice: number) =>
+      Object.assign(new MaterialPlate(), { id, retailPrice, retailCurrency: 'TRY', template });
+    const same = Array.from({ length: 45 }, (_, i) => row(`s${i}`, 100));
+    const all = [...same, row('x', 777)];
+    let limit = Infinity;
+    const qb: Record<string, jest.Mock> = {};
+    for (const m of ['innerJoin', 'where', 'andWhere', 'select', 'distinctOn', 'orderBy', 'addOrderBy']) qb[m] = jest.fn(() => qb);
+    qb.take = jest.fn((n: number) => { limit = n; return qb; });
+    // Sorgu kurucu ilişkileri kendiliğinden yüklemez.
+    qb.getMany = jest.fn(async () => all.slice(0, limit).map((p) => Object.assign(new MaterialPlate(), p, { template: undefined })));
+    qb.getRawMany = jest.fn(async () => [{ id: 's0' }, { id: 'x' }]);
+    const platesRepo = {
+      createQueryBuilder: jest.fn(() => qb),
+      findOne: jest.fn(async () => row('p', 0)),
+      find: jest.fn(async () => all.filter((p) => ['s0', 'x'].includes(p.id))),
+    };
+    const service = new PricingService(
+      platesRepo as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { baseCurrency: 'TRY', toBase: jest.fn(async (n: number) => n) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const list = await service.retailSuggestions('p');
+    expect(list.map((x) => x.retailPrice).sort()).toEqual([100, 777]);
+    expect(list[0].name).toContain('Dekota');
   });
 });
