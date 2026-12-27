@@ -126,8 +126,10 @@ export class SalesService {
     // Kalemlerin plakalarını yükle (m² bazlı fiyatlama ölçüm tipine göre yapılır).
     // Serbest (plakasız) kalemler atlanır.
     // Tek sorguda (eskiden kalem başına ayrı sorgu + piyasa fiyatları ilişkisi yükleniyordu).
+    // Taahhüt edilmiş satışta (teklif dönüşümü) tabaka bu arada başka işte tükenip stoktan kalkmış olabilir: yine satılır.
     const plateById = await this.platesService.findMany(
       dto.items.map((it) => it.plateId).filter((id): id is string => !!id),
+      opts.allowNegativeStock ?? false,
     );
 
     // Malzemeci fiyatlarına göre müşteriye sağlanan indirim — cari ekstrede

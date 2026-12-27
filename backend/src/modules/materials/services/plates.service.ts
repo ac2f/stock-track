@@ -1037,7 +1037,10 @@ export class PlatesService {
     if (!plate) return;
     if (widthMm) plate.widthMm = (Number(plate.widthMm) || 0) + widthMm;
     if (heightMm) plate.heightMm = (Number(plate.heightMm) || 0) + heightMm;
-    const wasDepleted = !!plate.deletedAt;
+    // Tükenmiş tabakadan kesilen ikinci iş geri alınırken öteki eksen hâlâ 0'dır: tabaka ancak iki ölçüsü de varken döner
+    // (yoksa stokta "2000×0" bir tabaka görünürdü).
+    const gone = (v?: number | null) => v != null && Number(v) <= 0;
+    const wasDepleted = !!plate.deletedAt && !gone(plate.widthMm) && !gone(plate.heightMm);
     if (wasDepleted) {
       plate.deletedAt = null;
       plate.isActive = true;

@@ -460,4 +460,13 @@ describe('SalesService — konsinye satışta sahip payı', () => {
       expect((r2.result.sale as unknown as Record<string, unknown>).dueDate).toBe('2026-04-15');
     });
   });
+
+  it('teklif dönüşümünde tükenip stoktan kalkmış tabaka da okunur; doğrudan satışta okunmaz', async () => {
+    const { service, manager } = buildService({});
+    const findMany = (service as unknown as { platesService: { findMany: jest.Mock } }).platesService.findMany;
+    const dto = { buyerCustomerId: BUYER, items: [{ plateId: PLATE_A, quantity: 1, unitPrice: 10 }] };
+    await service.persist(manager, dto, 'u1', { allowNegativeStock: true });
+    await service.persist(manager, dto, 'u1');
+    expect(findMany.mock.calls.map((c) => c[1])).toEqual([true, false]);
+  });
 });

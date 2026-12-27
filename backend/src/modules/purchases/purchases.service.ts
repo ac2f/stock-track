@@ -207,7 +207,8 @@ export class PurchasesService {
   }
 
   async findOne(id: string): Promise<PurchaseOrder> {
-    const order = await this.ordersRepo.findOne({ where: { id } });
+    // Listedeki gibi: silinen malzemecinin, tükenen kalemin adı kayıtta görünmeye devam eder.
+    const order = await this.ordersRepo.findOne({ where: { id, deletedAt: IsNull() }, withDeleted: true });
     if (!order) {
       throw new NotFoundException('Satın alma kaydı bulunamadı.');
     }

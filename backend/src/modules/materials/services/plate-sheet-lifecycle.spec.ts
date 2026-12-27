@@ -136,6 +136,16 @@ describe('PlatesService sheet lifecycle', () => {
       expect(levels.save).toHaveBeenCalled();
     });
 
+    it('öteki ölçüsü hâlâ 0 olan tabaka stoğa dönmez (2000×0 hayalet tabaka)', async () => {
+      const service = build();
+      const p = plate({ widthMm: 1500, heightMm: 0, deletedAt: new Date(), isActive: false });
+      const { manager, levels } = managerFor(p, []);
+      await service.restoreSheet('p1', 500, 0, manager as never);
+      expect(Number(p.widthMm)).toBe(2000);
+      expect(p.deletedAt).not.toBeNull();
+      expect(levels.restore).not.toHaveBeenCalled();
+    });
+
     it('silinmemiş tabakada yalnız ebat ekler, seviyelere dokunmaz', async () => {
       const service = build();
       const p = plate({ widthMm: 1000, heightMm: 1200 });
