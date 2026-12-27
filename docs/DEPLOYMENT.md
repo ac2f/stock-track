@@ -16,7 +16,8 @@ başlatır. İlk **OWNER** hesabı API açılışında otomatik oluşur. Bitince
 erişim adresi ve giriş bilgileri yazılır.
 
 > Mevcut bir `backend/.env` varsa script onu **korur** (parolanız/secret'larınız
-> değişmez), yalnızca eksik kök `.env`'i yazar ve servisleri yeniden başlatır.
+> değişmez), kök `.env`'de yalnız veritabanı ve Redis satırlarını yazar (elle eklediğiniz
+> `DOMAIN`, `VITE_API_URL` gibi satırlar kalır) ve servisleri yeniden başlatır.
 > Güncelleme: `git pull` ardından tekrar script.
 
 Aşağıdaki bölümler, adımları elle yapmak isteyenler içindir.
@@ -26,7 +27,7 @@ Aşağıdaki bölümler, adımları elle yapmak isteyenler içindir.
 Genellikle nedeni, **eski bir veritabanı volume'ünün** yeni kurulumla parola/şema
 uyuşmazlığıdır (örn. daha önce farklı bir parolayla kurulup volume silinmeden
 yeniden kurulması). Belirti: giriş ekranı "ulaşılamıyor" ya da "parola hatalı"
-der. Temiz başlangıç için (veritabanı SİLİNİR):
+der. Temiz başlangıç için (veritabanı SİLİNİR; yedek klasörü ve yedek anahtarı kalır):
 
 ```bash
 ./install.sh --reset           # Windows: install.bat --reset
@@ -115,7 +116,7 @@ docker compose -f docker-compose.prod.yml down            # durdur (veri korunur
 docker compose -f docker-compose.prod.yml up -d --build   # yeniden derle/başlat
 ```
 
-> ⚠️ `down -v` veritabanı volume'ünü de siler — verileri kaybetmemek için kullanmayın.
+> ⚠️ `down -v` veritabanını, yedekleri ve yedek şifre çözme anahtarını da siler — kullanmayın.
 
 ### Üretim kontrol listesi
 

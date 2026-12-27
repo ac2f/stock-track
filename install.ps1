@@ -2,7 +2,7 @@
 # StockTrack ERP — TEK KOMUTLA otomatik kurulum (Windows / PowerShell)
 #
 #   Çift tıkla:  install.bat                (normal kurulum/güncelleme)
-#   Sıfırlama :  install.bat --reset        (veritabanını SİLER, baştan kurar)
+#   Sıfırlama :  install.bat --reset        (veritabanını SİLER, baştan kurar; yedekler kalır)
 #   veya:        powershell -ExecutionPolicy Bypass -File install.ps1 [-Reset]
 #
 # Docker Desktop kurulu ve ÇALIŞIR olmalıdır. Gerisini script halleder.
@@ -31,9 +31,9 @@ function New-Secret([int]$bytes = 32) {
 function Set-EnvValue($file, $key, $val) {
   $lines = @(Get-Content -LiteralPath $file -Encoding UTF8)
   $done = $false
-  $out = foreach ($l in $lines) {
+  $out = @(foreach ($l in $lines) {
     if ($l -match "^$([regex]::Escape($key))=") { "$key=$val"; $done = $true } else { $l }
-  }
+  })
   if (-not $done) { $out += "$key=$val" }
   Write-Utf8NoBom $file @($out)
 }
@@ -78,22 +78,17 @@ try { docker version | Out-Null } catch {
   Fail 'Docker bulunamadi. Docker Desktop kurun: https://www.docker.com/products/docker-desktop/'
   Wait-Enter 'Cikmak icin Enter'; exit 1
 }
-try { docker info | Out-Null } catch {
+$dockerUp = $false; try { docker info | Out-Null; $dockerUp = ($LASTEXITCODE -eq 0) } catch { }
+if (-not $dockerUp) {
   Fail 'Docker calismiyor. Docker Desktop uygulamasini baslatip tekrar deneyin.'
   Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 Ok 'Docker hazir.'
 $prod = @('compose', '-f', 'docker-compose.prod.yml')
 
-# 2) --reset
-if ($Reset) {
-  Warn '--reset: mevcut veritabani (volume) ve container''lar siliniyor...'
-  docker @prod down -v --remove-orphans 2>$null | Out-Null
-  Ok 'Eski durum temizlendi.'
-}
-
 # 3) backend/.env  (Postgres host'a acik degil → DB parolasi sabit; JWT rastgele)
-if (-not (Test-Path 'backend/.env')) {
+$newEnv = -not (Test-Path 'backend/.env')
+if ($newEnv) {
   Copy-Item 'backend/.env.example' 'backend/.env'
   Set-EnvValue 'backend/.env' 'NODE_ENV' 'production'
   Set-EnvValue 'backend/.env' 'DB_SYNCHRONIZE' 'true'
@@ -111,16 +106,35 @@ $dbPass = Get-EnvValue 'backend/.env' 'DB_PASSWORD'; if (-not $dbPass) { $dbPass
 $dbUser = Get-EnvValue 'backend/.env' 'DB_USERNAME'; if (-not $dbUser) { $dbUser = 'stocktrack' }
 $dbName = Get-EnvValue 'backend/.env' 'DB_NAME';     if (-not $dbName) { $dbName = 'stocktrack' }
 # Redis parolasi: varsa korunur (degisirse Redis ile API arasindaki bag kopar), yoksa uretilir.
-$redisPass = $null; if (Test-Path '.env') { $redisPass = Get-EnvValue '.env' 'REDIS_PASSWORD' }
+if (-not (Test-Path '.env')) { Write-Utf8NoBom '.env' @('# Docker Compose interpolation (Postgres, Redis) - backend/.env ile ESLESMELI.') }
+$redisPass = Get-EnvValue '.env' 'REDIS_PASSWORD'
 if (-not $redisPass) { $redisPass = New-Secret }
-Write-Utf8NoBom '.env' @(
-  '# Docker Compose interpolation (Postgres) - backend/.env ile ESLESMELI.'
-  "DB_USERNAME=$dbUser"
-  "DB_PASSWORD=$dbPass"
-  "REDIS_PASSWORD=$redisPass"
-  "DB_NAME=$dbName"
-)
+# Yalniz bu dort satir yazilir: elle eklenen ayarlar (DOMAIN, VITE_API_URL, REDIS_MAXMEMORY ...) korunur.
+Set-EnvValue '.env' 'DB_USERNAME' $dbUser
+Set-EnvValue '.env' 'DB_PASSWORD' $dbPass
+Set-EnvValue '.env' 'DB_NAME' $dbName
+Set-EnvValue '.env' 'REDIS_PASSWORD' $redisPass
 Ok 'Kok .env yazildi.'
+
+# 4b) --reset (.env dosyalari hazir olmali: compose onlarsiz calismaz)
+if ($Reset) {
+  Warn '--reset: mevcut veritabani (volume) ve container''lar siliniyor...'
+  # Yalniz veritabani birimi silinir. 'down -v' KULLANILMAZ: yedek birimini (api_backups) ve icindeki yedek
+  # sifreleme anahtarini da silerdi; veri bir daha geri getirilemezdi.
+  $proj = ((Split-Path -Leaf (Get-Location).Path).ToLowerInvariant() -replace '[^a-z0-9_-]', '')
+  $vol = ''
+  $cid = docker ps -aq --filter 'name=^/?stocktrack-postgres$' | Select-Object -First 1
+  if ($cid) { $vol = docker inspect $cid --format '{{range .Mounts}}{{if eq .Destination `/var/lib/postgresql/data`}}{{.Name}}{{end}}{{end}}' | Select-Object -First 1 }
+  if (-not $vol) { $vol = docker volume ls -q --filter "label=com.docker.compose.project=$proj" --filter 'label=com.docker.compose.volume=pgdata' | Select-Object -First 1 }
+  docker @prod down --remove-orphans
+  if ($LASTEXITCODE -ne 0) { Fail 'Servisler durdurulamadi; hicbir sey silinmedi.'; Wait-Enter 'Cikmak icin Enter'; exit 1 }
+  if (-not $vol) { Warn 'Silinecek veritabani birimi bulunamadi (ilk kurulum olabilir); devam ediliyor.' }
+  else {
+    docker volume rm $vol | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "Veritabani birimi silinemedi: $vol"; Wait-Enter 'Cikmak icin Enter'; exit 1 }
+    Ok "Veritabani silindi ($vol). Yedek klasoru korundu."
+  }
+}
 
 # 5) Derle + baslat
 Say 'Imajlar derleniyor ve servisler baslatiliyor (ilk sefer birkac dakika surebilir)...'
@@ -149,7 +163,10 @@ Ok 'Container''lar baslatildi.'
 # 6) API hazir olana kadar bekle
 Say "API'nin hazir olmasi bekleniyor..."
 $ready = $false
-for ($i = 0; $i -lt 60; $i++) {
+# Guncellemede once tam yedek alinir, sonra sema yenilenir; buyuk veritabaninda dakikalar surer (en cok 10 dk).
+$until = (Get-Date).AddMinutes(10); $told = $false; $start = Get-Date
+while ((Get-Date) -lt $until) {
+  if (-not $told -and ((Get-Date) - $start).TotalSeconds -gt 90) { $told = $true; Say 'Suruyor: guncellemede once yedek alinir, buyuk veritabaninda birkac dakika surebilir...' }
   try {
     $r = Invoke-WebRequest -Uri 'http://localhost:3000/api/v1/health' -UseBasicParsing -TimeoutSec 3
     if ($r.StatusCode -eq 200) { $ready = $true; break }
@@ -165,10 +182,17 @@ $oPass  = Get-EnvValue 'backend/.env' 'SEED_OWNER_PASSWORD'; if (-not $oPass)  {
 
 if (-not $ready) {
   Fail 'API beklenen surede yanit vermedi. Son API kayitlari:'
-  docker @prod logs --tail 40 api
-  Write-Host ''
-  Write-Host 'Ipucu: DB parolasi eski bir volume ile uyusmuyorsa, SIFIRLAYIP yeniden kurun:' -ForegroundColor Yellow
-  Write-Host '  install.bat --reset      (veritabanini siler)' -ForegroundColor Yellow
+  $logs = (docker @prod logs --tail 40 api | Out-String)
+  Write-Host $logs
+  if ($logs -match 'password authentication failed') {
+    Write-Host 'Veritabani parolasi, daha onceki bir kurulumdan kalan veritabaniyla uyusmuyor. Verileriniz duruyor.' -ForegroundColor Yellow
+    Write-Host '  - Veriler gerekliyse: eski kurulumun backend/.env dosyasindaki DB_PASSWORD degerini yazip yeniden calistirin.' -ForegroundColor Yellow
+    Write-Host '  - Gerekli degilse:    install.bat --reset   (veritabanindaki HER SEY silinir)' -ForegroundColor Yellow
+  } else {
+    Write-Host 'Verileriniz duruyor. API hala aciliyor olabilir; birkac dakika sonra bakin:' -ForegroundColor Yellow
+    Write-Host '  docker compose -f docker-compose.prod.yml logs --tail 40 api' -ForegroundColor Yellow
+    Write-Host 'Acilmiyorsa yukaridaki ilk hata satirini iletin.' -ForegroundColor Yellow
+  }
   Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 Ok 'API hazir.'
@@ -184,9 +208,10 @@ Write-Host ' Kurulum tamamlandi!' -ForegroundColor Green
 Write-Host " Arayuz : http://$ip/            (bu bilgisayar: http://localhost/)"
 Write-Host " API    : http://$ip`:3000/api"
 if ($Sessiz) { Write-Host " Giris  : $oEmail  (parola: backend/.env, SEED_OWNER_PASSWORD)" }
-else { Write-Host " Giris  : $oEmail  /  $oPass" }
+elseif ($newEnv) { Write-Host " Giris  : $oEmail  /  $oPass" }
+else { Write-Host " Giris  : $oEmail  /  $oPass   (ilk kurulum parolasi; degistirdiyseniz kendi parolaniz)" }
 Write-Host '------------------------------------------------------------' -ForegroundColor Green
 Write-Host ' Durdur : docker compose -f docker-compose.prod.yml down'
-Write-Host ' Sifirla: install.bat --reset   (veritabanini siler)'
+Write-Host ' Sifirla: install.bat --reset   (veritabanini siler, yedekler kalir)'
 Write-Host '============================================================' -ForegroundColor Green
 Wait-Enter 'Kapatmak icin Enter'

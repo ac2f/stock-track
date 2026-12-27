@@ -3,7 +3,7 @@
 # StockTrack ERP — TEK KOMUTLA otomatik kurulum (Linux / macOS)
 #
 #   ./install.sh            normal kurulum/güncelleme (veri korunur)
-#   ./install.sh --reset    veritabanını SIFIRLAYIP yeniden kurar (veri SİLİNİR)
+#   ./install.sh --reset    veritabanını SIFIRLAYIP yeniden kurar (veri SİLİNİR; yedek klasörü kalır)
 #
 # Yaptıkları:
 #   • Docker'ı kontrol eder.
@@ -55,19 +55,14 @@ set_env() {
 }
 get_env() { grep -E "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2- || true; }
 
-# 3) --reset: veritabanını sıfırla ──────────────────────────────────────────
-if [ "$RESET" -eq 1 ]; then
-  warn "--reset: mevcut veritabanı (volume) ve container'lar siliniyor…"
-  $PROD down -v --remove-orphans >/dev/null 2>&1 || true
-  ok "Eski durum temizlendi."
-fi
-
-# 4) backend/.env ───────────────────────────────────────────────────────────
+# 3) backend/.env ───────────────────────────────────────────────────────────
 # NOT: Postgres yalnızca Docker ağı içinde erişilebilir (host'a açık DEĞİL), bu
 # nedenle DB parolası sabit/deterministik bırakılır — böylece kalıcı volume ile
 # .env arasında parola uyuşmazlığı (bağlantı hatası) hiç oluşmaz. JWT secret'ları
 # güvenlik açısından kritik olduğundan rastgele üretilir.
+NEWENV=0
 if [ ! -f backend/.env ]; then
+  NEWENV=1
   cp backend/.env.example backend/.env
   set_env backend/.env NODE_ENV production
   set_env backend/.env DB_SYNCHRONIZE true
@@ -84,21 +79,39 @@ else
   fi
 fi
 
-# 5) Kök .env (compose Postgres bilgisi = backend/.env) ─────────────────────
+# 4) Kök .env (compose Postgres bilgisi = backend/.env) ─────────────────────
 DBPASS="$(get_env backend/.env DB_PASSWORD)";  DBPASS="${DBPASS:-stocktrack}"
 DBUSER="$(get_env backend/.env DB_USERNAME)";  DBUSER="${DBUSER:-stocktrack}"
 DBNAME="$(get_env backend/.env DB_NAME)";      DBNAME="${DBNAME:-stocktrack}"
 # Redis parolası: varsa korunur (değişirse Redis ile API arasındaki bağ kopar), yoksa üretilir.
-REDISPASS=""; [ -f .env ] && REDISPASS="$(get_env .env REDIS_PASSWORD)"
+[ -f .env ] || echo "# Docker Compose interpolation (Postgres, Redis) — backend/.env ile EŞLEŞMELİ." > .env
+REDISPASS="$(get_env .env REDIS_PASSWORD)"
 REDISPASS="${REDISPASS:-$(rand)}"
-{
-  echo "# Docker Compose interpolation (Postgres, Redis) — backend/.env ile EŞLEŞMELİ."
-  echo "DB_USERNAME=$DBUSER"
-  echo "DB_PASSWORD=$DBPASS"
-  echo "DB_NAME=$DBNAME"
-  echo "REDIS_PASSWORD=$REDISPASS"
-} > .env
+# Yalnız bu dört satır yazılır: elle eklenen ayarlar (DOMAIN, VITE_API_URL, REDIS_MAXMEMORY …) korunur.
+set_env .env DB_USERNAME "$DBUSER"
+set_env .env DB_PASSWORD "$DBPASS"
+set_env .env DB_NAME "$DBNAME"
+set_env .env REDIS_PASSWORD "$REDISPASS"
 ok "Kök .env yazıldı (compose ↔ API eşleşmesi)."
+
+# 5) --reset: veritabanını sıfırla (.env dosyaları hazır olmalı: compose onlarsız çalışmaz) ──────────────────────────────────────────
+if [ "$RESET" -eq 1 ]; then
+  warn "--reset: mevcut veritabanı (volume) ve container'lar siliniyor…"
+  # Yalnız veritabanı birimi silinir. `down -v` KULLANILMAZ: yedek birimini (api_backups) ve içindeki yedek
+  # şifreleme anahtarını da silerdi; veri bir daha geri getirilemezdi.
+  VOL="$(docker inspect stocktrack-postgres --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true)"
+  [ -n "$VOL" ] || VOL="$(docker volume ls -q --filter label=com.docker.compose.project="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')" --filter label=com.docker.compose.volume=pgdata | head -n1)"
+  if ! $PROD down --remove-orphans; then
+    err "Servisler durdurulamadı; hiçbir şey silinmedi. Yukarıdaki hataya bakın."; exit 1
+  fi
+  if [ -z "$VOL" ]; then
+    warn "Silinecek veritabanı birimi bulunamadı (ilk kurulum olabilir); devam ediliyor."
+  elif docker volume rm "$VOL" >/dev/null; then
+    ok "Veritabanı silindi ($VOL). Yedek klasörü korundu."
+  else
+    err "Veritabanı birimi silinemedi: $VOL"; exit 1
+  fi
+fi
 
 # 6) Derle + başlat ─────────────────────────────────────────────────────────
 say "İmajlar derleniyor ve servisler başlatılıyor (ilk sefer birkaç dakika sürebilir)…"
@@ -129,7 +142,9 @@ ok "Container'lar başlatıldı."
 say "API'nin hazır olması bekleniyor…"
 HEALTH="http://localhost:3000/api/v1/health"
 READY=0
-for _ in $(seq 1 60); do
+# Güncellemede önce tam yedek alınır, sonra şema yenilenir; büyük veritabanında dakikalar sürer (en çok 10 dk).
+for i in $(seq 1 300); do
+  [ "$i" -eq 45 ] && say "Sürüyor: güncellemede önce yedek alınır, büyük veritabanında birkaç dakika sürebilir…"
   if command -v curl >/dev/null 2>&1; then
     code="$(curl -s -o /dev/null -w '%{http_code}' "$HEALTH" 2>/dev/null || echo 000)"
   elif command -v wget >/dev/null 2>&1; then
@@ -147,14 +162,24 @@ OPASS="$(get_env backend/.env SEED_OWNER_PASSWORD)";  OPASS="${OPASS:-Owner123!}
 
 if [ "$READY" -ne 1 ]; then
   err "API beklenen sürede yanıt vermedi. Son API kayıtları:"
-  $PROD logs --tail=40 api || true
-  cat <<EOF
+  LOGS="$($PROD logs --tail=40 api 2>&1 || true)"
+  printf '%s\n' "$LOGS"
+  case "$LOGS" in
+    *"password authentication failed"*) cat <<EOF
 
-İpucu: Veritabanı parolası eski bir volume ile uyuşmuyorsa (örn. daha önceki bir
-kurulumdan kalan), şu komutla SIFIRLAYIP yeniden kurun (veri silinir):
-
-  ./install.sh --reset
+Veritabanı parolası, daha önceki bir kurulumdan kalan veritabanıyla uyuşmuyor. Verileriniz duruyor.
+  • Veriler gerekliyse: eski kurulumun backend/.env dosyasındaki DB_PASSWORD değerini yazıp yeniden çalıştırın.
+  • Gerekli değilse:    ./install.sh --reset   (veritabanındaki HER ŞEY silinir)
 EOF
+    ;;
+    *) cat <<EOF
+
+Verileriniz duruyor. API hâlâ açılıyor olabilir; birkaç dakika sonra bakın:
+  $PROD logs --tail=40 api
+Açılmıyorsa yukarıdaki ilk hata satırını iletin.
+EOF
+    ;;
+  esac
   exit 1
 fi
 ok "API hazır."
@@ -162,6 +187,9 @@ ok "API hazır."
 # 8) İlk hesap/varsayılanları kesinleştir (idempotent + görünür) ─────────────
 say "İlk kullanıcı ve varsayılanlar kontrol ediliyor…"
 $PROD run --rm api node dist/database/seed.js || warn "Tohumlama adımı uyarı verdi — yukarıdaki kayıtlara bakın."
+
+# Var olan kurulumda dosyadaki parola yalnız ilk açılışın parolasıdır; sonradan değiştirilmişse geçmez.
+[ "$NEWENV" -eq 1 ] || OPASS="$OPASS   (ilk kurulum parolası; değiştirdiyseniz kendi parolanız)"
 
 cat <<EOF
 
@@ -173,6 +201,6 @@ cat <<EOF
 ------------------------------------------------------------
  Durdur : $PROD down
  Başlat : $PROD up -d
- Sıfırla: ./install.sh --reset   (veritabanını siler)
+ Sıfırla: ./install.sh --reset   (veritabanını siler, yedekler kalır)
 ============================================================
 EOF

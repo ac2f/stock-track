@@ -40,26 +40,15 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (kurulum betiği, KDV açık işletme).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (en eski bakılan parçalar: teklif, cari).
 
 ## Commit bekleyenler
 Yok.
 
 ## Bulgular
-Hepsi T1 (27.12.2026), önce canlı uygulamada gösterildi, sonra bozulan testle.
-
-1. Aynı anda iki "para almadan borç kapat" borcu birden çok kez siliyordu (1.000 borç → −2.000 alacak). Neden: tutar kilitsiz okunuyordu. `lockBalance`.
-2. Paralı borç kapatmaya üst üste basınca üç ayrı tahsilat yazılıyordu. Borç kilit altında yeniden sorulur (`requireDebt`), sonrakiler 400 alır.
-3. Borç kapatma tahsilatını aynı anda iki kişi düzeltince bakiye kayıyordu (6/6). Önceki tutar artık kilit altında defterden okunur.
-4. Borç kapatmanın yalnız tarihi düzeltilince bağlı indirim eski günde kalıyordu.
-5. Kapatma indirimi geri alındıktan sonra tahsilat düzeltilince fark "fazla ödeme" ile yutuluyordu (950 yazınca borç 50 yerine 100). İndirim geri alınınca ödeme borç kapatma sayılmaz.
-6. Aynı gün içinde yalnız günü yazılan tahsilat, saatli işin önüne geçiyordu; ekstre "son kapatmadan sonra"yı bulamayıp kapanmış borcu yeniden listeliyordu. Sıra: Türkiye günü, sonra kayıt anı (`sortLedger`).
-7. Ödeme sorgusunda bitiş günü dışarıda kalıyordu; ekstre ve ödeme gün sınırları sunucu saatine bağlıydı. `tr-day.util.ts`.
-8. Silinen tahsilat ya da gider, banka hareketinde "eşleşti" görünmeye devam ediyordu. `release-match.ts`.
-9. Banka adı Türkçe harfsiz yazınca ("SAHIN TABELA") müşteri tanınmıyordu (12 örnekte 3 → 12).
-
-Çalıştırılan: sunucu 1.086 test, rastgele 60 dizi (30'u düzeltmeden önce, 30'u sonra, UTC'de), eslint, tsc, ekstre ekranı masaüstü ve telefon. Ön yüz değişmedi (237 test düzeltmelerden önce geçti).
-Sağlam bulunan: sıralı işlemlerde bakiye = defter toplamı = ekstre; KDV'li tahsilat düzeltme/silme; aynı teklifi iki kez dönüştürme (409).
+T1 (27.12.2026, kısaltıldı)
+1-9. Aynı anda borç kapatma borcu birden çok siliyor, tahsilatı çoğaltıyordu (kilit: `lockBalance`, `requireDebt`); kapatma düzeltilince bakiye ve indirim günü kayıyordu; geri alınan indirim ödemeyi yutuyordu; ekstre sırası (`sortLedger`); ödeme gün sınırı (`tr-day.util.ts`); silinen tahsilat bankada "eşleşti" kalıyordu (`release-match.ts`); Türkçe harfsiz banka adı tanınmıyordu.
+Sağlam: sıralı işlemlerde bakiye = defter = ekstre; KDV'li tahsilat düzeltme/silme; aynı teklifi iki kez dönüştürme (409).
 
 ### T2 (27.12.2026): stok ve üretim kuyruğu (kısaltıldı)
 10-17. Düşmeyen işin silinmesi stoğu artırıyordu; bitmiş iş yeniden bitirilince tutar değişiyordu; iptal edilip yeniden bitirilen işe borç yazılmıyordu; başka depodaki malzemeyle iş bitmiyordu; eksi metrajda iş silinemiyordu; aynı tabaka iki satırda satılıp silinince iki katına çıkıyordu; sayım açıkken satılan mal iki kez düşüyordu; yedi listede gün sınırı kayıyordu.
@@ -69,13 +58,9 @@ Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla d
 18-24. Dönemin son gün gideri sayılmıyordu; aynı ay ekranda kâr, dosyalarda zarardı (`profitLoss` artık `ProfitAnalysisService.analyze`); kâr-zarar dosyası seçili dönemi değil hepsini indiriyordu; geçmiş dönem yaşlandırması sonraki borçları gösteriyordu; kuyruk özeti dövizi TL gibi topluyordu; ay sınırı sunucu saatindendi; "8.0000 adet".
 Sağlam: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma toplamı = toplam alacak.
 
-### T4 (27.12.2026): yetki ve müşteri paneli
-25. Müşteri paneli, portal (prova, dosya), saha panosu ve takvimde stoktaki malzeme "İş"/"Kalem" görünüyordu: ham SQL boş kalan `material_plates.name` sütununu okuyordu. Adlar `line-name.loader.ts` ile üretilir; `mp.name` okuyan sorguyu test yakalar.
-26. Geçerliliği bugün biten teklif, son gününde sabah 03:00'ten sonra "süresi dolmuş" sayılıyordu (panel ve paylaşım bağlantısı). `validityPassed`: son gün dahil. Tarihi bugün yalnız API yazıyor, etkisi düşük.
-
-Sağlam bulunan (canlı): oturumsuz 574 uç; izinsiz çalışan; müşteri hesabı işletme uçlarında 403; komşu işletmenin tam yetkili yöneticisi başka işletmenin kayıt numaralarıyla 4.765 deneme, veri dönmedi; ikinci müşteri ilkinin teklif, ekstre, bağ ve talebine 404. Vitrin uçları (`showcase`, `customer-reviews`) hız sınırına takıldı, vitrin turunda denenecek.
-Çalıştırılan: sunucu 1.114 test, eslint, tsc, derleme. Ön yüz değişmedi, testleri koşulmadı; panele tarayıcıda bakılmadı (yanıtlar okundu).
-İzinsiz çalışan form listelerini görür (tedarikçi telefonu, banka IBAN'ı, kâr oranı): bilerek açık (`@AnyShopMember`), daraltmak güvenlik ayarı → Sorular 2.
+### T4 (27.12.2026): yetki ve müşteri paneli (kısaltıldı)
+25-26. Panel, portal ve takvimde malzeme adı "İş"/"Kalem" görünüyordu (`line-name.loader.ts`); teklif son gününde "süresi dolmuş" sayılıyordu (`validityPassed`).
+Sağlam (canlı): oturumsuz 574 uç; müşteri hesabı işletme uçlarında 403; komşu işletme yöneticisi 4.765 deneme, veri dönmedi. İzinsiz çalışanın form listelerini görmesi bilerek açık → Sorular 2.
 
 ### T8 (27.12.2026): güne göre sıralama
 29. Kuyrukta arama ya da süzgeç açıkken (ya da gruplu görünümde) sürüklenen işler, görünmeyen işlerin önüne atlıyordu: `reorderQueue` verilen işlere 0,1,2 yazıyordu. `placeInSlots`: yalnız kendi yerleri arasında yer değişir. Aynı anda sürükleme dükkân başına danışma kilidiyle (satır kilidi denendi, 36 kilitlenme verdi).
@@ -186,6 +171,13 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 84. Alış listesi süzgeci bitiş gününü dışarıda bırakıyor, yalnız başlangıç verilince süzmüyordu (ekranda süzgeç yok, yalnız API).
 Çalıştırılan: sunucu 1.224 test, tsc, eslint; hepsi canlı ayrı veritabanında (80-82 önce ve sonra, 83-84 yalnız sonra). Ön yüz değişmedi, testleri çalıştırılmadı. Rapor değerleri canlı hesaplandığı için geçmiş dönem kârı da değişir.
 
+### T21 (27.12.2026): kurulum betikleri (`install.sh`, `install.ps1`)
+85. `--reset` "veritabanını siler" derken yedek klasörünü ve yedek şifre anahtarını da siliyordu (`down -v`). Artık yalnız `pgdata`; servisler durmazsa hiçbir şey silinmez (eskiden "temizlendi" yazıp sürüyordu).
+86. Her güncelleme kök `.env`'i baştan yazıyor, elle eklenen `DOMAIN`, `VITE_API_URL` siliniyordu.
+87. API 2 dakikada açılmazsa "sıfırlayın (veri silinir)" öneriliyordu; oysa güncellemede yedek ve şema dakikalar sürebilir. Bekleme 10 dk; sıfırlama yalnız parola uyuşmazlığında, ikinci yol olarak anılır.
+88. Güncellemede ilk kurulum parolası geçerliymiş gibi yazılıyordu. Windows'ta Docker kapalıyken "Docker hazır" deniyordu.
+Çalıştırılan: `bash scripts/test_kurulum.sh` (sahte docker; eski betikte 5/5 kaldı, yenide geçti), aynı durumlar Windows betiğinde PowerShell 7 ile, `test_ihub_veri.py`. Gerçek Docker ve gerçek Windows'ta denenmedi (burada Docker çalışmıyor). Uygulama kodu değişmedi.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -214,6 +206,7 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 4. Yedek arayüzden en çok 20 MB yüklenebiliyor (`frontend/nginx.conf`, bütün yüklemeler için koruyucu sınır). Yalnız geri yükleme adresi için yükseltilsin mi?
 5. Her yerel sunucuya bütün işletmelerin kullanıcıları (parola özetleriyle) ve dükkân kayıtları gidiyor (`scope: global`, belgelenmiş). Yalnız o dükkânların çalışanları ve sistem sahipleri gönderilsin mi? (güvenlik ayarı; koddan okundu, canlı denenmedi)
 6. Kullanılmayan cari için "pasife al" seçeneği yapılsın mı? Limit sayımı bunu zaten biliyor, ekranı ve sunucu alanı yok; bugün tek yol silmek.
+7. KDV açık işletmede kâr ve maliyet KDV'yi de içeriyor (`docs/MALI.md` bilinçli sınır; şüphe 16). Raporlarda KDV ayrılsın mı? Öneri: evet.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -251,3 +244,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.
 - T19 · 27.12.2026 · lisans ve paket sınırları, hata 76-79 · sunucu 1.216, ön yüz 247 test, tsc, eslint; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: stok değeri raporu.
 - T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.
+- T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
