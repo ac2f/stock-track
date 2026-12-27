@@ -116,3 +116,48 @@ describe('Sabah özeti ekleri', () => {
     expect(t).toContain('🔁 Bugün kuyruğa düşen tekrarlayan iş: 2');
   });
 });
+
+describe('Sabah özetinde söz verilen gün', () => {
+  const base = { business: 'X', date: new Date('2026-12-15T22:30:00Z'), timeZone: 'Europe/Istanbul', needs: [], low: [], quotes: [] };
+  const job = (customer: string | null, plate: string, promisedDate: string | null) => ({ machine: null, customer, plate, quantity: 1, promisedDate });
+
+  // Türkiye'de 16.12.2026 01:30: gün Türkiye takvimine göre sayılır.
+  it('en çok geciken önce; bugünkü ayrı; günü gelmemiş ve yazılmamış iş bölümlerde yok', () => {
+    const t = buildMorningSummary({
+      ...base,
+      jobs: [
+        job('Şahin Tabela', 'Totem', '2026-12-15'),
+        job(null, 'Afiş', '2026-12-13'),
+        job('Mavi', 'Folyo', '2026-12-16'),
+        job('Mavi', 'Branda', '2026-12-17'),
+        job('Mavi', 'Kutu harf', null),
+      ],
+    });
+    expect(t).toContain('🔴 Geciken işler (2)\n• Afiş ×1 · 3 gün gecikti\n• Şahin Tabela — Totem ×1 · 1 gün gecikti\n\n📅 Bugün yetişecek işler (1)\n• Mavi — Folyo ×1\n\n🛠 Bekleyen işler (5)');
+  });
+
+  it('gün yazılmamışsa özet eskisi gibidir', () => {
+    const t = buildMorningSummary({ ...base, jobs: [job('Mavi', 'Folyo', null)] });
+    expect(t).not.toMatch(/Geciken|Bugün yetişecek/);
+  });
+
+  it('çok gecikmede ilk 10 iş yazılır, kalanı sayıyla', () => {
+    const t = buildMorningSummary({ ...base, jobs: Array.from({ length: 14 }, (_, i) => job(null, `İş ${i}`, '2026-12-01')) });
+    expect(t).toContain('🔴 Geciken işler (14)');
+    expect(t).toContain('… ve 4 geciken iş daha');
+  });
+
+  it('uzun malzeme listesi azalan stoğu ve teklifleri mesajdan düşürmez', () => {
+    const long = Array.from({ length: 80 }, (_, i) => `Pleksi 2.8mm Akpolimer Dökme Beyaz 1220x2440 no ${i}`);
+    const t = buildMorningSummary({
+      ...base,
+      jobs: long.map((p) => job('Uzun Müşteri Adı Reklam Ltd.', p, '2026-12-01')),
+      needs: long.map((plate) => ({ plate, needed: 2, inStock: 0 })),
+      low: long.map((plate) => ({ plate, inStock: 1, reorderLevel: 2 })),
+      quotes: long.map((_, i) => ({ quoteNo: `TKF-2026-${i}`, customer: 'Uzun Müşteri Adı Reklam Ltd.', total: 12500, currency: 'TRY' })),
+      waitingQuotes: 3,
+    });
+    expect(t.length).toBeLessThanOrEqual(3902);
+    for (const x of ['🔴', '🛠', '📦', '📉', '📄 Onaylı, işe dönüşmemiş teklifler (80)', '⏳']) expect(t).toContain(x);
+  });
+});

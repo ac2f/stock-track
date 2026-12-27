@@ -43,7 +43,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişiklikler:**
 
 ## 2. Söz verilen teslim günü
-**Durum:** Yapılıyor · 27.12.2026 (1 ve 2. parça bitti)
+**Durum:** Bitti · 27.12.2026
 
 **Tek cümleyle:** Her işe müşteriye söylediğiniz günü yazarsınız; program geciken ve bugün yetişmesi gereken işleri kendisi öne çıkarır.
 
@@ -66,7 +66,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 - [x] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
 - [x] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
 - [x] 3: Güne göre sıralama
-- [ ] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
+- [x] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
 
 **Değişmeyecekler:** Kuyruğu elle dizme, işi bitirme, borç ve stok hesabı, takvimdeki randevular. Gün yazmadığınız işler bugünkü gibi görünür.
 **Zor yanı:** Günü yazmazsanız program bir şey söyleyemez. Program işin yetişip yetişmeyeceğini de hesaplamaz, yalnız günün geçtiğini söyler. Kayıtlara yeni bir alan eklenmesi gerekir; eski işlerde boş kalır.

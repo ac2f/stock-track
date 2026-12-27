@@ -35,11 +35,11 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
-| Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | bakılmadı |
+| Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; borç hatırlatması ve bot bakılmadı |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 parça 1, 2, 3 bitti (T5, T6, T8). Sıradaki: fikir 2 parça 4 (sabah özetinde geciken ve bugünkü işler; `notifications/morning-summary.service.ts`), sonra fikir 3 parça 1. Hata arama turu: T10 civarı.
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Sıradaki: fikir 3 parça 1 (raporda dönemin firesi, m² ve lira), sonra parça 2. Hata arama turu: T11 ya da T12.
 
 ## Commit bekleyenler
 Yok.
@@ -100,6 +100,13 @@ Sağlam bulunan (canlı): oturumsuz 574 uç; izinsiz çalışan; müşteri hesab
 Güne göre sıralama yalnız ekranda (`sortNodesByDay`, `localStorage` `st_queue_sort`); `queue_order` değişmez, o sırada sürükleme kapalı.
 Sağlam bulunan (canlı, adında tür eksik mi): teklif, kuyruk, iş geçmişi, müşteri ekstresi ve hareketleri, stok.
 
+### T9 (27.12.2026): sabah özeti
+31. Son parçası kullanılıp stoktan kalkan tabakanın bekleyen işi özette "Hizmet" görünüyordu: malzeme `withDeleted` olmadan yükleniyordu.
+32. Uzun "Gereken plakalar" listesi 3.900 karakteri doldurunca azalan stok ve teklif bölümleri mesajdan düşüyordu. `ROW_STEPS`: sığana kadar her bölüm kısalır, bölüm düşmez.
+
+Geciken ve bugünkü işler `render` içinde, Türkiye gününe göre (`trDayIndex`), bölüm başına en çok 10 satır.
+Sağlam: "bugün kuyruğa düşen tekrarlayan iş" sayısı (işler 06:40, özet 08:00, ikisi de Türkiye saatiyle).
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -140,3 +147,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T6 · 27.12.2026 · fikir 2, parça 2 (teklifte gün, işlere geçmesi) + hata 27: limitten muaf sistem sahibine "Yeni kayıt eklenemez" yazıyordu (`UsageLimitNotice`, testi `licensing.api.test.ts`) · sunucu 1.120, ön yüz 240 test, eslint, tsc; canlı: bağlantı, panel, siparişler, belge ve CSV'de gün yok; tarayıcıda telefon ve masaüstü.
 - T7 · 27.12.2026 · mali işler ve gün hesabı · hata 28: 00:00-03:00 arasında (Docker, UTC) stok girişi, kalan parça, gider, sayım, çek günü bir gün geri; vade bir gün eksik; yılbaşı gecesi teklif/satış/alış/transfer numarası eski yılda; dünkü teklif geriye dönük sayılmıyor. Neden: `toISOString().slice(0,10)` ve `getFullYear()`. Ortak yardımcı `trDay` (`tr-day.util.ts`); yeni kodda "bugün" için hep o. Deneme yolu: `node -r` ile saati kaydırılmış ikinci sunucu ve veritabanı kopyası; 11'de 11 yanlış → gece ve gündüz 11'de 11 doğru. Sunucu 1.123 test, eslint, tsc; ön yüz değişmedi, testleri çalıştırılmadı.
 - T8 · 27.12.2026 · fikir 2, parça 3 (güne göre sıralama) + hata 29 ve 30 · sunucu 1.128, ön yüz 243 test, eslint, tsc; tarayıcıda telefon ve masaüstü, gerçek sürükleme; 180 eşzamanlı sıralama hatasız. Sıradaki: fikir 2 parça 4.
+- T9 · 27.12.2026 · fikir 2, parça 4 (sabah özetinde geciken ve bugünkü işler), fikir 2 bitti + hata 31 ve 32 · sunucu 1.133, ön yüz 243 test, eslint, tsc; özet canlı okundu, Telegram'a gönderim denenmedi (jeton yok). Sıradaki: fikir 3 parça 1.

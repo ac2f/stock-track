@@ -1,5 +1,7 @@
+import { trDayIndex } from '../../common/utils/tr-day.util';
+
 /**
- * Sabah özeti metni (saf fonksiyon): bekleyen işler, gereken plakalar ve
+ * Sabah özeti metni (saf fonksiyon): geciken ve bugün yetişecek işler, bekleyen işler, gereken plakalar ve
  * stok durumu, azalan stok, işe dönüşmemiş onaylı teklifler. Telegram'a düz
  * metin gider; 4096 karakter sınırı için uzun listeler kısaltılır.
  */
@@ -11,6 +13,8 @@ export interface SummaryJob {
   quantity: number;
   /** Süreyle faturalanan işte dakika. */
   minutes?: number | null;
+  /** Müşteriye söz verilen gün (YYYY-MM-DD). */
+  promisedDate?: string | null;
 }
 
 export interface SummaryNeed {
@@ -50,6 +54,9 @@ export interface MorningSummaryData {
 
 const MAX_CHARS = 3900; // Telegram sınırı 4096; pay bırakılır
 const MAX_JOBS = 25;
+const MAX_URGENT = 10;
+/** Mesaj sığmazsa her bölüm sırayla bu kadar satıra iner: son bölümler (azalan stok, teklifler) düşmesin. */
+const ROW_STEPS = [Infinity, 25, 15, 10, 7, 5, 3];
 
 function qty(n: number): string {
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(n);
@@ -66,7 +73,25 @@ function money(n: number, currency: string): string {
   );
 }
 
+/** Listenin ilk satırları; fazlası "… ve 4 iş daha". */
+function rows<T>(items: T[], max: number, line: (item: T) => string, what: string): string[] {
+  const out = items.slice(0, max).map(line);
+  if (items.length > max) out.push(`… ve ${items.length - max} ${what} daha`);
+  return out;
+}
+
+const jobLine = (j: SummaryJob): string => `• ${j.customer ? `${j.customer} — ` : ''}${j.plate} ×${qty(j.quantity)}`;
+
 export function buildMorningSummary(d: MorningSummaryData): string {
+  let text = '';
+  for (const max of ROW_STEPS) {
+    text = render(d, max);
+    if (text.length <= MAX_CHARS) return text;
+  }
+  return text.slice(0, MAX_CHARS).replace(/\n[^\n]*$/, '') + '\n…';
+}
+
+function render(d: MorningSummaryData, max: number): string {
   const day = d.date.toLocaleDateString('tr-TR', {
     timeZone: d.timeZone,
     weekday: 'long',
@@ -82,6 +107,25 @@ export function buildMorningSummary(d: MorningSummaryData): string {
       `💰 Dün: ciro ${money(d.yesterday.turnover, d.yesterday.currency)} · tahsilat ${money(d.yesterday.collected, d.yesterday.currency)}`,
       '',
     );
+  }
+
+  // ── Söz verilen günü geçmiş ve bugün olan işler ──
+  const today = trDayIndex(d.date);
+  const promised = d.jobs
+    .filter((j) => j.promisedDate)
+    .map((j) => ({ ...j, late: today - trDayIndex(j.promisedDate!) }));
+  const late = promised.filter((j) => j.late > 0).sort((a, b) => b.late - a.late);
+  const dueToday = promised.filter((j) => j.late === 0);
+  const urgentMax = Math.min(MAX_URGENT, max);
+  if (late.length > 0) {
+    out.push(
+      `🔴 Geciken işler (${late.length})`,
+      ...rows(late, urgentMax, (j) => `${jobLine(j)} · ${j.late} gün gecikti`, 'geciken iş'),
+      '',
+    );
+  }
+  if (dueToday.length > 0) {
+    out.push(`📅 Bugün yetişecek işler (${dueToday.length})`, ...rows(dueToday, urgentMax, jobLine, 'iş'), '');
   }
 
   // ── Bekleyen işler, makineye göre ──
@@ -102,10 +146,9 @@ export function buildMorningSummary(d: MorningSummaryData): string {
     for (const [machine, jobs] of byMachine) {
       out.push(`${machine} (${jobs.length})`);
       for (const j of jobs) {
-        if (shown >= MAX_JOBS) break;
-        const who = j.customer ? `${j.customer} — ` : '';
+        if (shown >= Math.min(MAX_JOBS, max)) break;
         const time = j.minutes ? ` · ${qty(Number(j.minutes))} dk` : '';
-        out.push(`• ${who}${j.plate} ×${qty(j.quantity)}${time}`);
+        out.push(`${jobLine(j)}${time}`);
         shown++;
       }
     }
@@ -116,33 +159,26 @@ export function buildMorningSummary(d: MorningSummaryData): string {
   // ── Gereken plakalar ──
   if (d.needs.length > 0) {
     out.push('', '📦 Gereken plakalar');
-    for (const n of d.needs) {
+    const line = (n: SummaryNeed) => {
       const short = n.needed - n.inStock;
-      out.push(
+      return (
         `• ${n.plate} — ${qty(n.needed)} gerekli, stokta ${qty(n.inStock)}` +
-          (short > 0 ? ` ⚠️ ${qty(short)} eksik` : ''),
+        (short > 0 ? ` ⚠️ ${qty(short)} eksik` : '')
       );
-    }
+    };
+    out.push(...rows(d.needs, max, line, 'malzeme'));
   }
 
   // ── Azalan stok ──
   if (d.low.length > 0) {
     out.push('', '📉 Azalan stok');
-    for (const l of d.low) {
-      out.push(
-        `• ${l.plate} — ${qty(l.inStock)} (sipariş seviyesi ${qty(l.reorderLevel)})`,
-      );
-    }
+    out.push(...rows(d.low, max, (l) => `• ${l.plate} — ${qty(l.inStock)} (sipariş seviyesi ${qty(l.reorderLevel)})`, 'malzeme'));
   }
 
   // ── Onaylı ama işe dönüşmemiş teklifler ──
   if (d.quotes.length > 0) {
     out.push('', `📄 Onaylı, işe dönüşmemiş teklifler (${d.quotes.length})`);
-    for (const q of d.quotes) {
-      out.push(
-        `• ${q.quoteNo} · ${q.customer} · ${money(q.total, q.currency)}`,
-      );
-    }
+    out.push(...rows(d.quotes, max, (q) => `• ${q.quoteNo} · ${q.customer} · ${money(q.total, q.currency)}`, 'teklif'));
   }
 
   // ── Yanıt bekleyen teklifler / tekrarlayan işler ──
@@ -151,11 +187,7 @@ export function buildMorningSummary(d: MorningSummaryData): string {
   if (d.recurringToday) extra.push(`🔁 Bugün kuyruğa düşen tekrarlayan iş: ${d.recurringToday}`);
   if (extra.length) out.push('', ...extra);
 
-  let text = out.join('\n');
-  if (text.length > MAX_CHARS) {
-    text = text.slice(0, MAX_CHARS).replace(/\n[^\n]*$/, '') + '\n…';
-  }
-  return text;
+  return out.join('\n');
 }
 
 /** "Pleksi 2.8mm Akpolimer Dökme Beyaz 1220x2440" — plaka için kısa ad. */

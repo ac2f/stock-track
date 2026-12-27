@@ -88,9 +88,11 @@ export class MorningSummaryService {
     const jobs = await this.jobsRepo.find({
       where: {
         status: In([ProcessingStatus.PENDING, ProcessingStatus.IN_PROGRESS]),
+        deletedAt: IsNull(),
       },
       relations: ['machine', 'customer'],
       order: { processedAt: 'ASC' },
+      withDeleted: true, // tükenip stoktan kalkan tabakanın adı da yazılsın
     });
 
     // Henüz stoğu düşülmemiş işlerin plakaları: gereken ve mevcut adet.
@@ -150,7 +152,7 @@ export class MorningSummaryService {
     return buildMorningSummary({
       ...extras,
       business: business.name,
-      date: new Date(),
+      date: ShopContext.now(),
       timeZone: TIME_ZONE,
       jobs: jobs.map((j) => ({
         machine: j.machine?.name ?? null,
@@ -159,6 +161,7 @@ export class MorningSummaryService {
         plate: j.plate ? plateText(j.plate) : j.title?.trim() || 'Hizmet',
         quantity: Number(j.quantity),
         minutes: j.durationMinutes != null ? Number(j.durationMinutes) : null,
+        promisedDate: j.promisedDate ?? null,
       })),
       needs,
       low,

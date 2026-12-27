@@ -153,8 +153,8 @@ export const SECTIONS: SectionMeta[] = [
     icon: '☀️',
     title: 'Sabah özeti',
     short: 'Sabah özeti',
-    description: 'Her sabah Telegram’a bekleyen işler, stok ve teklif durumu.',
-    keywords: 'günlük rapor telegram bekleyen iş plaka stok teklif',
+    description: 'Her sabah Telegram’a geciken, bugünkü ve bekleyen işler, stok ve teklif durumu.',
+    keywords: 'günlük rapor telegram geciken bekleyen iş plaka stok teklif',
   },
   {
     id: 'yedek',

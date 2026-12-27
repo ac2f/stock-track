@@ -1109,10 +1109,12 @@ uygulanır; teklifteki m² kalemleri değişmedi.
 
 ## Sabah özeti (Telegram)
 
-Her sabah (varsayılan 08:00, Türkiye saati) Telegram'a: bekleyen işler
+Her sabah (varsayılan 08:00, Türkiye saati) Telegram'a: söz verilen günü geçen (kaç gün) ve
+bugün yetişecek işler (`promisedDate`), bekleyen işler
 (makineye göre, süreyle işlerde dakika), henüz stoğu düşülmemiş işlerin
 gerektirdiği plakalar ve stokta olup olmadığı, sipariş seviyesinin altına
-düşen malzemeler, onaylanıp işe dönüşmemiş teklifler.
+düşen malzemeler, onaylanıp işe dönüşmemiş teklifler. Mesaj Telegram sınırına
+sığmazsa her bölüm kısalır ("… ve 4 iş daha"), bölüm düşmez.
 
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|

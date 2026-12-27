@@ -1049,8 +1049,9 @@ için ad, hizmet ettiği dükkânlar, son görülme ve gecikme.
 **📬 Hangi bildirim nereye gitsin?** Her konu (satışlar, tahsilat, kritik stok, borç hatırlatma, sabah özeti …)
 bildirim grubuna, *Başka grup*a gidebilir ya da *Kapalı* olabilir; her satırda deneme düğmesi vardır.
 
-**☀️ Sabah özeti** (*Ayarlar › Sabah özeti*): her sabah Telegram'a bekleyen işler, gereken plakalar ve stok durumu,
-azalan stok, işe dönüşmemiş onaylı teklifler.
+**☀️ Sabah özeti** (*Ayarlar › Sabah özeti*): her sabah Telegram'a söz verdiğiniz günü geçen işler (kaç gün
+geciktiğiyle), bugün yetişecek işler, bekleyen işler, gereken plakalar ve stok durumu, azalan stok, işe dönüşmemiş
+onaylı teklifler. Uzun listeler kısaltılır ve kalanı sayıyla yazılır.
 
 **Çalışanın botu kullanması:** *Ekip* ekranında çalışanın **Telegram kullanıcı kimliği** yazılırsa bot ona yalnız
 üye olduğu dükkânları, o dükkândaki izinleriyle gösterir. Bot menüsü için grupta `/menu`.

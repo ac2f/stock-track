@@ -977,7 +977,7 @@ function PricingCard() {
 }
 
 /**
- * ☀️ Sabah özeti: her sabah Telegram'a bekleyen işler, gereken plakalar ve
+ * ☀️ Sabah özeti: her sabah Telegram'a geciken ve bugünkü işler, bekleyen işler, gereken plakalar ve
  * stok durumu, azalan stok, işe dönüşmemiş onaylı teklifler.
  */
 function MorningSummaryCard() {
@@ -1006,7 +1006,8 @@ function MorningSummaryCard() {
   return (
     <SettingsSection id="sabah-ozeti" badge={data && <OnOffBadge on={on} />}>
       <p className="text-sm text-slate-500">
-        Her sabah {when ?? '08:00'}'de Telegram'a: bekleyen işler (makineye göre),
+        Her sabah {when ?? '08:00'}'de Telegram'a: söz verilen günü geçen ve bugün
+        yetişecek işler, bekleyen işler (makineye göre),
         gereken plakalar ve stokta olup olmadığı, sipariş seviyesinin altına
         düşen malzemeler, onaylanıp işe dönüşmemiş teklifler.
       </p>
