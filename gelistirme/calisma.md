@@ -33,14 +33,14 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
-| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
+| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; T19: süre ve sınırlar → 4 hata |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 6 karar bekliyor, 5 iptal. Sıradaki: hata arama (lisans sınırları, stok değeri raporu, kurulum betiği).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 6 karar bekliyor, 5 iptal. Sıradaki: hata arama (stok değeri raporu, kurulum betiği).
 
 ## Commit bekleyenler
 Yok.
@@ -61,17 +61,8 @@ Hepsi T1 (27.12.2026), önce canlı uygulamada gösterildi, sonra bozulan testle
 Çalıştırılan: sunucu 1.086 test, rastgele 60 dizi (30'u düzeltmeden önce, 30'u sonra, UTC'de), eslint, tsc, ekstre ekranı masaüstü ve telefon. Ön yüz değişmedi (237 test düzeltmelerden önce geçti).
 Sağlam bulunan: sıralı işlemlerde bakiye = defter toplamı = ekstre; KDV'li tahsilat düzeltme/silme; aynı teklifi iki kez dönüştürme (409).
 
-### T2 (27.12.2026): stok ve üretim kuyruğu
-10. Stok yetmediği için hiç düşmeyen iş silinince/iptal edilince stok yoktan artıyordu (0 → 5). `consumedQuantity` 0 ise iade 0.
-11. Bitmiş iş eski ekrandan yeniden bitirilince tutarı değişiyor, borç değişmiyordu; borcu yazılmış iş kuyruğa dönebiliyordu; kalan parça iki kez eklenirdi. Aynı istek sessizce geçer, farklısı 409 (`effectsApplied`).
-12. Hemen borç yazılan iş iptal edilip yeniden bitirilince borç yazılmıyordu.
-13. Malzeme başka depodaysa iş "Yetersiz stok" deyip hiç bitmiyordu. Mevcut artık işin deposundan, kilitli okunur.
-14. Eksiye düşmüş metrajlı stokta iş silinemiyordu ("Yetersiz stok"). `adjustStock` yalnız düşüşü reddeder.
-15. Aynı tabaka teklifte iki satırda satılıp teklif silinince tabaka iki katına çıkıyordu (3000 → 6000 mm). `reverseSale`.
-16. Sayım açıkken satılan mal ikinci kez düşülüyordu (rafta 6, stok 3). `expected_qty` satır sayıldığında yenilenir.
-17. Teklif, müşteri, iş, satış, stok hareketi, işlem kaydı ve teklif istatistiği listelerinde gün sınırları: teklif ve müşteride bitiş günü dışarıda kalıyordu, ötekiler sunucu saatine bağlıydı. `filterFrom`/`filterTo`.
-
-Çalıştırılan: sunucu 1.102 test, ön yüz testleri, eslint, tsc, rastgele 269 dizi (UTC; hepsi geri alınınca stok ve borç başa döndü), 12 canlı örnek önce ve sonra.
+### T2 (27.12.2026): stok ve üretim kuyruğu (kısaltıldı)
+10-17. Düşmeyen işin silinmesi stoğu artırıyordu; bitmiş iş yeniden bitirilince tutar değişiyordu; iptal edilip yeniden bitirilen işe borç yazılmıyordu; başka depodaki malzemeyle iş bitmiyordu; eksi metrajda iş silinemiyordu; aynı tabaka iki satırda satılıp silinince iki katına çıkıyordu; sayım açıkken satılan mal iki kez düşüyordu; yedi listede gün sınırı kayıyordu.
 Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla düzeltilir.
 
 ### T3 (27.12.2026): raporlar
@@ -186,6 +177,15 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 74. Ayrılmış çalışana atanmış randevu düzenlenemiyordu; formda "Ayrılmış çalışan" olarak görünür, çıkarılabilir.
 75. Düzenlemede boşaltılan alan gönderilmiyor, eski değer kalıyordu: teklif notu, tedarikçi yetkili/telefon/not, randevu adres/not, stokta varyant ve tarihler.
 
+### T19 (27.12.2026): lisans ve paket sınırları
+76. Ana işletmenin süresi (Platform ya da lisans) uzatılınca şubeleri eski bitişte kilitli kalıyordu; paket ve özellik de geçmiyordu. `licensing/branch-sync.ts` aynı işlemde şubelere yazar.
+77. Askıya alınan işletme şubesinden çalışmayı sürdürüyordu. Durum yalnız ana işletmeyle aynı durumdaki şubelere geçer. Sonuç: şubesi tek başına askıdayken ana işletme de askıya alınıp açılırsa şube de açılır.
+78. Aynı anda dört içe aktarma 5 boş yere 20 cari ekleyebiliyordu. Limit artık yazma işleminin içinde, kilitli sayılır (önceki erken ret de durur).
+79. Dolan cari ve stok limitinde "pasife alın" yazıyordu; böyle bir seçenek yok (sunucu `isActive`'i reddediyor). İletiler, kart ve rehber silmeyi önerir.
+Çalıştırılan: sunucu 1.216, ön yüz 247 test, tsc, eslint; dört hata canlı ayrı veritabanında önce ve sonra. Kart yazısına tarayıcıda bakılmadı.
+Okundu, sorun görülmedi (canlı denenmedi): çalışan/şube/cihaz kilidi, lisans sürümleme, vitrin hakkı, özel değer > paket > varsayılan.
+Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bitiş yeniden kaydedilince) eşitlenir; gerçek veriye dokunulmadı.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -204,6 +204,7 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
 
 14. TypeORM boş kimlik tuzağı (hata 61): nesne alanından kimlik alan çağrılar T18'de okundu, sorunlu bulunmadı; `where: { id }` biçimindeki 160 çağrı tek tek izlenmedi.
+15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -211,6 +212,7 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 3. Ayın 29-31'ine kurulan aylık tekrarlayan iş Şubat'tan sonra 28'inde kalıyor (31.01 → 28.02 → 28.03 → 28.04, kanıtlı). Düzeltmek için ayın günü saklanmalı: `recurring_jobs` içine yeni sütun. Eklensin mi?
 4. Yedek arayüzden en çok 20 MB yüklenebiliyor (`frontend/nginx.conf`, bütün yüklemeler için koruyucu sınır). Yalnız geri yükleme adresi için yükseltilsin mi?
 5. Her yerel sunucuya bütün işletmelerin kullanıcıları (parola özetleriyle) ve dükkân kayıtları gidiyor (`scope: global`, belgelenmiş). Yalnız o dükkânların çalışanları ve sistem sahipleri gönderilsin mi? (güvenlik ayarı; koddan okundu, canlı denenmedi)
+6. Kullanılmayan cari için "pasife al" seçeneği yapılsın mı? Limit sayımı bunu zaten biliyor, ekranı ve sunucu alanı yok; bugün tek yol silmek.
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
@@ -245,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
 - T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.
 - T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.
+- T19 · 27.12.2026 · lisans ve paket sınırları, hata 76-79 · sunucu 1.216, ön yüz 247 test, tsc, eslint; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: stok değeri raporu.
