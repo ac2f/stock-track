@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 karar bekliyor. Sıradaki: hata arama (işletmeler arası ve vitrin, hatırlatma ve bot, saha, lisans sınırları).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 5 karar bekliyor. Sıradaki: hata arama (işletmeler arası ve vitrin, hatırlatma ve bot, saha, lisans sınırları).
 
 ## Commit bekleyenler
 Yok.
@@ -181,6 +181,7 @@ Sağlam: 60 rastgele teklif (KDV'li ve KDV'siz, tevkifatlı, TRY ve USD): önizl
    Parça 2: `quotes.promised_date`, `QuotePromised.tsx`, doğrulama `common/validators/is-promised-day.decorator.ts`. `quote-reprice` işleri günceller, yeniden açmaz: elle yazılan gün kalır.
 **3. Fire:** `sale_items` ve `processing_jobs` içinde `consumed_width_mm`/`consumed_height_mm` var; düşen alan = düşen eksen × tabakanın öteki kenarı (`material_plates`, tükenende yalnız düşen eksen 0'lanır), satılan alan = kalem ebadı × adet. Yaklaşık: tabaka sonradan öteki yönde kesildiyse kenar değişmiştir; kesin olsun diye yeni kayıtta düşen alan saklanabilir (yeni sütun). Kalan parça (`offcut`) işten sonra yeni plaka açar, işe bağı yok: bağ gerekir. Örnek veride: satış 4,68 → 8,21 m², iş 9 → 27 m². Maliyet `PlateCostService`.
 **4. Birlikte kesme:** deneme `plan.py` (giyotin yerleştirme, 30 deneme, 150 örnek): düşen alan 3/5/8/12 işte 4,3→4,3, 6,8→6,4, 10,8→9,9, 16,4→14,8 m². `SheetDiagram.tsx` yalnız gösterim. 3. parçada `consumed_*` işlere bölünmeli ki geri alma ve fire çalışsın.
+**5. Şekil çıkarma (kullanıcının fikri, 27.12.2026):** deneme `opencv` ile proje dışında (4 işaret, homografi, Otsu, 1,5 m yükseklik, 12 MP, 9 koşul × 8). Kalınlık düzeltmesi kameranın yerinden: `q += (C - q)·h/Cz`. iyicam tarafı hazır: `Controller.set_sheet_outline_from_selection`, DXF okuma `formats/dxf.py`. Tarayıcı kamerası `QrScanButton.tsx`'te var. Yeni bağımlılık (görüntü işleme) ve plakada şekil sütunu onay ister.
 Elenen adaylar (T3): yaşlandırmadan toplu borç hatırlatma (hatırlatma zaten var), rapor ay karşılaştırması (küçük).
 Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar eden işlerde otomatik malzeme siparişi (dayanağı zayıf).
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).

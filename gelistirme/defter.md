@@ -8,8 +8,10 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | No | Fikir | Ne kazandırır | Durum |
 |---|---|---|---|
 | 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
-| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Yapılıyor |
-| 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Onaylandı |
+| 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Bitti |
+| 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Bitti |
+| 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Karar bekliyor |
+| 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -139,3 +141,37 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Değişmeyecekler:** Fiyatlar, müşterinin gördüğü belgeler, tek tek bitirilen işlerin stok düşümü, kuyruk sırası.
 **Zor yanı:** Kazanç iş sayısına bağlı. Rastgele ölçülerle denedim: 3 işte fark yok, 5 işte %6, 8-12 işte %8-10 daha az malzeme gitti. Kesim payı bu denemede yoktu; gerçek işlerinizde sonuç başka olabilir. Yalnız dikdörtgen ölçüyle çalışır, harf gibi şekilli parçaların iç içe geçmesini hesaplamaz. 3. parça stok düşümüne dokunduğu için en dikkatli yapılacak yer orası.
 **Büyüklük:** büyük
+
+## 5. Fire parçanın şeklini fotoğrafla çıkarma
+**Durum:** Karar bekliyor · 27.12.2026 (sizin fikriniz)
+
+**Tek cümleyle:** Artan parçayı telefonla üstten çekersiniz; program gerçek şeklini ve ölçüsünü çıkarıp stoğa yazar, sonraki kesimde o parçayı kullanırsınız.
+
+**Bugün nasıl:** İş bitince artan parçayı stoğa yalnız en ve boy olarak ekleyebiliyorsunuz. Köşesi kesilmiş ya da içinden harf çıkmış bir parça dikdörtgen gibi görünüyor, üstüne ne sığacağı belli olmuyor. iyiCAM'de tabakaya istediğiniz şekli verebiliyorsunuz ama o şekli elle çizmeniz gerekiyor.
+
+**Nasıl çalışacak:**
+1. Ölçüsü bilinen dört işareti bir kez yazdırıp düz bir masaya ya da mata sabitlersiniz.
+2. Artan parçayı işaretlerin arasına koyar, StockTrack'te "Şeklini çek"e basıp üstten fotoğraflarsınız.
+3. Program eğik duruşu düzeltir, kenarı bulur ve fotoğrafın üstüne çizer. Yanlış köşeyi parmağınızla düzeltirsiniz.
+4. "Stoğa ekle" dersiniz. Parça küçük çizimi, en büyük eni ve boyu ve gerçek metrekaresiyle görünür.
+5. Kesim için şekli DXF (çizim dosyası) olarak indirir, iyiCAM'de tabakanın sınırı yaparsınız. Yerleşim o şeklin içinde kalır.
+
+**Örnek:** 3 mm pleksiden bir köşesi kesik, 800×600'lük bir parça arttı. Bugün stokta 0,48 m² dikdörtgen görünür. Çekince 0,41 m² ve kesik köşesiyle görünür; iyiCAM o köşeye harf koymaz.
+
+**iPhone'un LiDAR sensörü:** Milimetrik ölçü için uygun değil, santimetre düzeyinde ölçüyor. StockTrack tarayıcıda çalıştığı için o sensöre erişemez de; ayrı bir iPhone uygulaması gerekirdi. Fotoğraf yolu her telefonda çalışır.
+
+**Sizden beklenen kararlar:**
+1. Ne kadar hassas olsun? a) 1-2 mm, kesimde kenardan 5 mm pay bırakılır. b) 1 mm'nin altı; sabit bir çekim yeri ve telefonun bir kez ayarlanması gerekir. Önerim: a, çünkü artan parçada kenar payı zaten bırakılır.
+2. En büyük parça ne kadar? a) 1 metreye kadar, tek fotoğraf. b) Daha büyük, birkaç fotoğraf birleştirilir. Önerim: önce a, çünkü birleştirme işi büyütür ve hatayı artırır.
+3. Saydam pleksi çok mu? a) Çoğu renkli ya da mat, folyosu üstünde. b) Çoğu saydam. Önerim: b ise önce sizden birkaç gerçek fotoğraf alıp deneyelim, çünkü saydam kenarı bulmak en zor kısım.
+
+**Parçalar:**
+- [ ] 1: İşaret sayfası, fotoğraftan şekil çıkarma, elle düzeltme ve DXF indirme (stoka dokunmaz)
+- [ ] 2: Şekli stoktaki parçaya bağlama: küçük çizim ve gerçek metrekare
+- [ ] 3: iyiCAM'de tek adımda "artan parçadan tabaka aç"
+
+**Değişmeyecekler:** Artan parçayı bugünkü gibi en ve boyla ekleme, tabaka stoğu, fiyatlar, fire raporundaki eski kayıtlar.
+**Zor yanı:** Bilgisayarda ürettiğim 72 yapay fotoğrafla denedim (dört işaret, yaklaşık 80 cm'lik parçalar). Malzemenin kalınlığı bilinince hata çoğunlukla 0,4 mm, en kötüsü 0,8 mm; parça zeminle neredeyse aynı renkteyken 1,7 mm oldu. Kalınlık hesaba katılmazsa 10 mm'lik malzemede 3 mm'yi, telefonun mercek bozulması düzeltilmezse 4 mm'ye yakını buldu. Kalınlık stokta kayıtlı olduğu için ilki çözülür; ikincisi telefona göre değişir. Gölge, parlama ve saydam malzeme denenmedi, gerçek fotoğrafta sonuç daha kötü olabilir.
+**Büyüklük:** büyük
+
+**Değişiklikler:**
