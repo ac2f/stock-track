@@ -299,7 +299,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Müşteri sayfasında malzemesi ve hareketleri (28.12.2026)
-- [ ] 2: Yazdırılan ve gönderilen döküm
+- [x] 2: Yazdırılan ve gönderilen döküm (28.12.2026)
 - [ ] 3: Müşteri panelinde görünme
 
 **Değişmeyecekler:** Müşteri malının girilmesi, işlenmesi, satılması ve fiyatlar. Dökümde tutar yazmaz.

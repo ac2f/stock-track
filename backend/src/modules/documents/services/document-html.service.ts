@@ -23,6 +23,8 @@ import { FinancialReportsService } from '../../reports/services/financial-report
 import { QueryExpenseDto } from '../../expenses/dto/expense.dto';
 import { SettingsService } from '../../settings/settings.service';
 import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
+import { OwnerMaterialsService } from '../../stock/owner-materials.service';
+import { ownerMaterialsDoc } from './owner-materials-doc';
 import { hasVat, vatFootRows } from './vat-rows';
 import { reportPeriod } from '../../reports/report-period';
 import { lineMaterialName } from '../../materials/line-name';
@@ -61,6 +63,7 @@ export class DocumentHtmlService {
     private readonly expensesService: ExpensesService,
     private readonly financialReports: FinancialReportsService,
     private readonly settings: SettingsService,
+    private readonly ownerMaterials: OwnerMaterialsService,
     @Optional() private readonly access?: ShopAccessService,
   ) {
     this.money = new Intl.NumberFormat('tr-TR', {
@@ -170,6 +173,20 @@ export class DocumentHtmlService {
     query: QueryStatementDto = {},
   ): Promise<string> {
     return this.layout(await this.customerStatementDoc(customerId, query));
+  }
+
+  /** Müşterinin sizdeki malzemesi (döküm); ekrandaki listeyle aynı hesap. */
+  async ownerMaterialsDoc(customerId: string): Promise<DocModel> {
+    const [business, customer, view] = await Promise.all([
+      this.settings.getBusinessWithLogo(),
+      this.customersService.findOne(customerId),
+      this.ownerMaterials.forCustomer(customerId),
+    ]);
+    return ownerMaterialsDoc(business, customer, view, new Date());
+  }
+
+  async ownerMaterialsHtml(customerId: string): Promise<string> {
+    return this.layout(await this.ownerMaterialsDoc(customerId));
   }
 
   /** Ekstrenin içeriği: HTML ve PDF aynı modelden üretilir. */

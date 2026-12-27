@@ -1,3 +1,13 @@
+import { fold } from './search';
+
+/** Dosya adında kullanılacak kısa ad: ASCII, küçük harf, en çok 40 karakter (boş dönebilir). */
+export const nameSlug = (name: string): string =>
+  fold(name)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+
 /**
  * Cari ekstre indirme adı (PDF/CSV):
  *  - İki uçlu aralık        → ekstre-ad_01.11.2026-30.11.2026

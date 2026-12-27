@@ -90,6 +90,7 @@ describe('satış fişi: belge numarası gösterimi ve altbilgi', () => {
       {} as never,
       {} as never,
       { getBusinessWithLogo: jest.fn(async () => ({ name: 'Atölye', phone: '', address: '', logoPng: null })) } as never,
+      {} as never,
       { advancedFinanceOf: async () => on } as never,
     );
 

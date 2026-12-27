@@ -11,6 +11,7 @@ function build(over: { sale?: unknown; job?: unknown; expenses?: unknown[] }) {
     { findExpenses: async () => ({ items: over.expenses }), summary: async () => ({ total: 10, byCategory: [] }) } as never,
     {} as never,
     { getBusinessWithLogo: async () => ({ name: 'Atölye', defaultCurrency: 'TRY', logoPng: null }) } as never,
+    {} as never,
   );
   return <T>(fn: (s: DocumentHtmlService) => Promise<T>) => ShopContext.run({ shopId: SHOP }, () => fn(service));
 }

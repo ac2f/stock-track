@@ -33,6 +33,7 @@ const IMPORT_TO_USAGE = { plates: 'stock', customers: 'customer', suppliers: nul
     MaterialsModule,
     WarehousesModule,
   ],
+  exports: [OwnerMaterialsService],
   controllers: [StockController, ImportController, ShopSetupController],
   providers: [
     StockLedgerService,

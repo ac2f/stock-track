@@ -155,6 +155,22 @@ export class DocumentsController {
     );
   }
 
+  // Müşterinin sizdeki malzemesinin dökümü: HTML ve PDF (tutar yok, stok okuma izni).
+  @ShopAccess('stock', 'read')
+  @Get('customers/:id/materials/print')
+  async ownerMaterials(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response): Promise<string> {
+    res.set({ 'Content-Type': HTML });
+    return this.html.ownerMaterialsHtml(id);
+  }
+
+  @ShopAccess('stock', 'read')
+  @Get('customers/:id/materials.pdf')
+  async ownerMaterialsPdf(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const doc = await this.stage<DocModel>('Döküm hazırlanamadı', () => this.html.ownerMaterialsDoc(id));
+    const buf = await this.stage('PDF oluşturulamadı', () => this.pdf.render(doc));
+    return this.stream(res, buf, PDF, `malzeme-${fileSlug(doc.parties[0]?.lines[0] ?? '')}.pdf`, 'inline');
+  }
+
   // Gider raporu (yazdırılabilir HTML).
   @ShopAccess('expenses', 'read')
   @Get('expenses/report/print')

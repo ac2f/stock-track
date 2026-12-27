@@ -17,6 +17,8 @@ interface Props {
   filename: string;
   /** PDF alınamazsa önerilecek yazdırılabilir sürümün yolu. */
   fallbackPath?: string;
+  /** Verilirse dosya paylaşabilen cihazda (telefon) "Paylaş" düğmesi çıkar: PDF WhatsApp'a dosya olarak gider. */
+  shareable?: boolean;
   onClose: () => void;
 }
 
@@ -25,7 +27,7 @@ type State =
   | { phase: 'ready'; blob: Blob; url: string }
   | { phase: 'error'; message: string };
 
-export function PdfViewer({ title, path, filename, fallbackPath, onClose }: Props) {
+export function PdfViewer({ title, path, filename, fallbackPath, shareable, onClose }: Props) {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -79,6 +81,9 @@ export function PdfViewer({ title, path, filename, fallbackPath, onClose }: Prop
     }
   }, [ready]);
 
+  const file = shareable && ready ? new File([ready.blob], filename, { type: 'application/pdf' }) : null;
+  const canShare = !!file && !!navigator.canShare?.({ files: [file] });
+
   return (
     <div
       className="animate-fade fixed inset-0 z-[80] flex flex-col bg-slate-900/60 p-0 sm:p-4"
@@ -88,7 +93,7 @@ export function PdfViewer({ title, path, filename, fallbackPath, onClose }: Prop
     >
       <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden bg-white shadow-2xl sm:rounded-2xl dark:bg-slate-800">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+          <h2 className="min-w-0 basis-full truncate text-sm font-semibold sm:flex-1 sm:basis-0">{title}</h2>
           <button
             className="btn-primary btn-sm"
             disabled={!ready}
@@ -105,6 +110,16 @@ export function PdfViewer({ title, path, filename, fallbackPath, onClose }: Prop
           >
             🖨 Yazdır
           </button>
+          {canShare && (
+            <button
+              className="btn-success btn-sm"
+              // Kullanıcı paylaşımı kapatırsa hata sayılmaz.
+              onClick={() => void navigator.share({ files: [file], title }).catch(() => undefined)}
+              title="PDF'i WhatsApp ya da başka bir uygulamayla gönder"
+            >
+              📤 Paylaş
+            </button>
+          )}
           <button
             className="btn-secondary btn-sm"
             disabled={!ready}

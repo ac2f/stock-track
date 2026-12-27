@@ -255,6 +255,7 @@ describe('Cari ekstre belgesi', () => {
     {} as never,
     {} as never,
     { getBusinessWithLogo: jest.fn(() => Promise.resolve(business)) } as never,
+    {} as never,
   );
 
   it('dönem toplamları ve kapanış bakiyesi son satırlarda', async () => {

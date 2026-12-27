@@ -33,3 +33,13 @@ export function entriesOf(entries: OwnerEntry[], plateIds: string[] | null): Own
   const ids = new Set(plateIds);
   return entries.filter((e) => e.plateIds.some((id) => ids.has(id)));
 }
+
+const MAX_LINES = 30;
+
+/** WhatsApp'a yazılacak metin: yalnız elde kalan mal (tutar yok). Uzun listede kalanı sayıyla söylenir. */
+export function ownerSummaryText(name: string, remaining: OwnerStock[]): string {
+  if (!remaining.length) return `Merhaba ${name}, bizde malzemeniz kalmadı.`;
+  const lines = remaining.slice(0, MAX_LINES).map((r) => `• ${r.name}: ${stockText(r)}`);
+  const rest = remaining.length - lines.length;
+  return [`Merhaba ${name}, bizde duran malzemeniz:`, ...lines, ...(rest ? [`… ve ${rest} kalem daha`] : [])].join('\n');
+}

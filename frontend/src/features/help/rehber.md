@@ -347,6 +347,9 @@ Müşterinin getirdiği ya da sizde emanet duran malzeme **Sahiplik: Müşteriye
   gerekir). Üstte elinizde kalan mallar, altta hareketleri durur: ne zaman ne geldi, hangi işte ne kadar düştü,
   sonra ne kaldı. Bir mala dokununca yalnız onun hareketleri kalır. Tabakada düşen kısım "boydan 1525 mm" gibi yazar.
   İptal edilen ya da silinen iş görünmez. Tutar yazmaz.
+  - **📄 Dökümü ver:** listeyi kâğıda basılacak PDF olarak açar; indirin, yazdırın ya da telefonda **📤 Paylaş** ile
+    WhatsApp'tan dosya olarak gönderin. Malı başka müşteriye sattıysanız belgede yalnız "Satıldı" yazar, alıcının adı çıkmaz.
+  - **WhatsApp:** kalan malı mesaj olarak yazar, siz gönderirsiniz. Müşteride telefon yazılıysa görünür.
 
 <a id="kalan-parca"></a>
 ### 4.3 Kalan parça (fire) ve tabaka kesimi

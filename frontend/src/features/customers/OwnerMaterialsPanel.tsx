@@ -1,16 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchOwnerMaterials, type OwnerEntry } from '../../api/stock.api';
+import { PdfViewer } from '../../components/PdfViewer';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { formatDate } from '../../lib/format';
-import { amountText, entriesOf, leftText, stockText } from '../../lib/ownerMaterials';
+import { amountText, entriesOf, leftText, ownerSummaryText, stockText } from '../../lib/ownerMaterials';
+import { nameSlug } from '../../lib/statementFileName';
 import { apiErrorMessage } from '../../lib/toast';
+import type { Customer } from '../../types';
+import { waLink, waPhone } from '../quotes/QuoteFollowUp';
 
 const PAGE = 20;
 
 /** Müşterinin sizdeki malzemesi: elde kalan ve hareketleri. Kalan mala dokununca yalnız onun hareketleri kalır. */
-export function OwnerMaterialsPanel({ customerId }: { customerId: string }) {
+export function OwnerMaterialsPanel({ customer }: { customer: Pick<Customer, 'id' | 'name' | 'phone'> }) {
+  const customerId = customer.id;
+  const [pdfOpen, setPdfOpen] = useState(false);
   // Kesim, iptal, sayım hep bunu değiştirir: açılınca yeniden okunur.
   const { data, isLoading, error } = useQuery({
     queryKey: ['stock-movements', 'owner', customerId],
@@ -43,8 +49,36 @@ export function OwnerMaterialsPanel({ customerId }: { customerId: string }) {
 
   return (
     <div className="mt-3 space-y-4 border-t border-slate-100 pt-3">
+      {pdfOpen && (
+        <PdfViewer
+          title={`Malzeme dökümü · ${customer.name}`}
+          path={`/customers/${customerId}/materials.pdf`}
+          filename={`malzeme-${nameSlug(customer.name) || customerId.slice(0, 8)}.pdf`}
+          fallbackPath={`/customers/${customerId}/materials/print`}
+          shareable
+          onClose={() => setPdfOpen(false)}
+        />
+      )}
       <section>
-        <h4 className="mb-2 text-sm font-semibold">Elinizde kalan</h4>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">Elinizde kalan</h4>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setPdfOpen(true)}>
+              📄 Dökümü ver
+            </button>
+            {waPhone(customer.phone) && (
+              <a
+                className="btn-success btn-sm"
+                href={waLink(customer.phone, ownerSummaryText(customer.name, data.remaining))}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Kalan malı mesaj olarak yazar; mesajı siz gönderirsiniz"
+              >
+                WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
         {data.remaining.length ? (
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.remaining.map((r) => {

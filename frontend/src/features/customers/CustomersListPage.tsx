@@ -33,7 +33,6 @@ import { downloadFile } from '../../api/documents.api';
 import { downloadCustomerData } from '../../api/compliance.api';
 import { customerOrigin } from '../../api/system.api';
 import { PdfViewer } from '../../components/PdfViewer';
-import { fold } from '../../lib/search';
 import { useBankAccounts, useDisplaySettings, useStaff } from '../../hooks/useReferenceData';
 import { useAuth } from '../../context/AuthContext';
 import { useListDensity, DensityToggle } from '../../context/DensityContext';
@@ -48,7 +47,7 @@ import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
-import { statementFileName } from '../../lib/statementFileName';
+import { nameSlug, statementFileName } from '../../lib/statementFileName';
 import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
 import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
@@ -1088,7 +1087,7 @@ function CustomerRow({
         <CustomerStatement customerId={customer.id} customerName={customer.name} />
       </Collapse>
       <Collapse open={openMaterials}>
-        <OwnerMaterialsPanel customerId={customer.id} />
+        <OwnerMaterialsPanel customer={customer} />
       </Collapse>
     </div>
   );
@@ -1353,13 +1352,7 @@ function CustomerStatement({
   });
 
   // Dosya adı ASCII: Türkçe harfler sadeleşir (indirme adlarında sorun çıkmaz).
-  const fileSlug =
-    fold(customerName)
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      // Çok uzun ünvanlı müşterilerde dosya adı makul kalsın.
-      .slice(0, 40)
-      .replace(/-+$/, '') || customerId.slice(0, 8);
+  const fileSlug = nameSlug(customerName) || customerId.slice(0, 8);
 
   // İndirme adı dönemi taşır (geçmiş uç tarih, bugün ucu tarih+saat).
   const exportName = (ext: 'pdf' | 'csv') =>

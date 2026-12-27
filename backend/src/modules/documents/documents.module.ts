@@ -5,6 +5,7 @@ import { QuotesModule } from '../quotes/quotes.module';
 import { CustomersModule } from '../customers/customers.module';
 import { ReportsModule } from '../reports/reports.module';
 import { ExpensesModule } from '../expenses/expenses.module';
+import { StockModule } from '../stock/stock.module';
 import { SettingsModule } from '../settings/settings.module';
 import { DocumentsController } from './documents.controller';
 import { ExportService } from './services/export.service';
@@ -26,6 +27,7 @@ import { DocumentPdfService } from './services/document-pdf.service';
     ReportsModule,
     ExpensesModule,
     SettingsModule,
+    StockModule,
   ],
   controllers: [DocumentsController],
   providers: [

@@ -129,6 +129,10 @@ function stepsOf(plate: OwnedPlate, movements: OwnedMovement[], uses: SheetUse[]
   return steps.filter((s) => s.quantity || s.cutW || s.cutH).sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** Sıradaki yeri: geliş günü elle daha eski girildiyse o günün başı (Türkiye), yoksa hareketin anı. */
+const orderOf = (e: OwnerEntry): number =>
+  e.day && e.day < trClockOf(e.at).day ? Date.parse(`${e.day}T00:00:00+03:00`) : e.at.getTime();
+
 export function ownerMaterials(
   plates: OwnedPlate[],
   movements: OwnedMovement[],
@@ -185,10 +189,11 @@ export function ownerMaterials(
     }
   }
 
-  // Aynı gün gelen eş tabakalar tek satır ("5 tabaka geldi"): her tabaka ayrı stok kaydıdır.
+  // Aynı gün gelen eş tabakalar tek satır ("5 tabaka geldi"): her tabaka ayrı stok kaydıdır. Eskiden yeniye gezilir:
+  // satır ilk gelişin yerinde durur, yoksa gün içindeki kesimler gelişten önce görünür.
   const merged: OwnerEntry[] = [];
   const arrivals = new Map<string, OwnerEntry>();
-  for (const e of entries.sort((a, b) => b.at.getTime() - a.at.getTime())) {
+  for (const e of entries.reverse().sort((a, b) => orderOf(a) - orderOf(b))) {
     const plainIn = e.isSheet && e.quantity > 0 && !e.cutWidthMm && !e.cutHeightMm;
     if (plainIn) {
       const day = e.day ?? trClockOf(e.at).day;
@@ -205,5 +210,5 @@ export function ownerMaterials(
     merged.push(e);
   }
   const collate = (a: OwnerStock, b: OwnerStock) => a.name.localeCompare(b.name, 'tr') || b.widthMm * b.heightMm - a.widthMm * a.heightMm;
-  return { remaining: [...remaining.values()].sort(collate), entries: merged };
+  return { remaining: [...remaining.values()].sort(collate), entries: merged.reverse() };
 }

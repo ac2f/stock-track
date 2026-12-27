@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OwnerEntry } from '../api/stock.api';
-import { amountText, entriesOf, leftText, stockText } from './ownerMaterials';
+import { amountText, entriesOf, leftText, ownerSummaryText, stockText } from './ownerMaterials';
 
 const e = (p: Partial<OwnerEntry>): OwnerEntry => ({
   plateIds: ['a'], name: 'Pleksi', at: '2026-01-01T09:00:00Z', day: null, type: 'processing', label: 'İşte kullanıldı', refId: 'j', isSheet: true, unit: 'adet',
@@ -26,5 +26,11 @@ describe('müşteri malı yazıları', () => {
     const rows = [e({ plateIds: ['a'] }), e({ plateIds: ['a', 'b'], quantity: 2 }), e({ plateIds: ['c'] })];
     expect(entriesOf(rows, ['b'])).toEqual([rows[1]]);
     expect(entriesOf(rows, null)).toHaveLength(3);
+  });
+  it('WhatsApp metni: kalan mal; boşsa kalmadığı, uzunsa kaç kalem daha olduğu', () => {
+    const r = { plateIds: ['a'], name: 'Pleksi', isSheet: true, unit: 'adet', widthMm: 2050, heightMm: 3050, quantity: 2 };
+    expect(ownerSummaryText('Ayşe', [r])).toBe('Merhaba Ayşe, bizde duran malzemeniz:\n• Pleksi: 2 tabaka · 2050×3050 mm');
+    expect(ownerSummaryText('Ayşe', [])).toContain('kalmadı');
+    expect(ownerSummaryText('Ayşe', Array(33).fill(r))).toMatch(/… ve 3 kalem daha$/);
   });
 });

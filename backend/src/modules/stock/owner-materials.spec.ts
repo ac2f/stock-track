@@ -30,6 +30,19 @@ describe('müşteri malı dökümü', () => {
     expect(entries.find((e) => e.refId === 'jc')).toMatchObject({ quantity: -1, cutHeightMm: 3050, leftQuantity: 0 });
   });
 
+  it('geliş, o malın kesiminden önce durur: gün içinde parça parça gelse de, günü sonradan elle girilse de', () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 0, 5, h));
+    const plates = [sheet('a', { heightMm: 1525, addedAt: '2026-01-05' }), sheet('b', { addedAt: '2026-01-05' }), sheet('c', { heightMm: 1000, addedAt: '2026-01-02' })];
+    const moves = [
+      { ...move('a', 5, 'initial', 1), at: at(6) },
+      { ...move('b', 5, 'initial', 1), at: at(9) },
+      { ...move('c', 5, 'initial', 1), at: at(10) },
+    ];
+    const { entries } = ownerMaterials(plates, moves, [{ ...cut('a', 'j1', 0, 1525), at: at(8) }]);
+    // Yeniden eskiye: kesim, 5'inde gelen iki tabaka, 2'sinde geldiği yazılan tabaka.
+    expect(entries.map((e) => [e.type, e.quantity, e.day])).toEqual([['processing', 0, null], ['initial', 2, '2026-01-05'], ['initial', 1, '2026-01-02']]);
+  });
+
   it('iptal edilen kesim görünmez (geri alma harekete yazılmasa da); yeniden tamamlanan iş bir kez görünür', () => {
     const iptal = ownerMaterials([sheet('a')], [move('a', 1, 'initial', 1), move('a', 2, 'processing', 0, 'j1')], []);
     expect(iptal.entries.map((e) => e.type)).toEqual(['initial']);
