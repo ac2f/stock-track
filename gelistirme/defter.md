@@ -143,35 +143,43 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Büyüklük:** büyük
 
 ## 5. Fire parçanın şeklini fotoğrafla çıkarma
-**Durum:** Karar bekliyor · 27.12.2026 (sizin fikriniz)
+**Durum:** Karar bekliyor · 27.12.2026 (sizin fikriniz; yanıtlarınızla yenilendi)
 
-**Tek cümleyle:** Artan parçayı telefonla üstten çekersiniz; program gerçek şeklini ve ölçüsünü çıkarıp stoğa yazar, sonraki kesimde o parçayı kullanırsınız.
+**Tek cümleyle:** Artan parçayı telefonla çeker, köşelerine dokunursunuz; program gerçek şeklini ve ölçüsünü çıkarıp stoğa yazar, sonraki kesimde o parçayı kullanırsınız.
 
 **Bugün nasıl:** İş bitince artan parçayı stoğa yalnız en ve boy olarak ekleyebiliyorsunuz. Köşesi kesilmiş ya da içinden harf çıkmış bir parça dikdörtgen gibi görünüyor, üstüne ne sığacağı belli olmuyor. iyiCAM'de tabakaya istediğiniz şekli verebiliyorsunuz ama o şekli elle çizmeniz gerekiyor.
 
 **Nasıl çalışacak:**
-1. Ölçüsü bilinen dört işareti bir kez yazdırıp düz bir masaya ya da mata sabitlersiniz.
-2. Artan parçayı işaretlerin arasına koyar, StockTrack'te "Şeklini çek"e basıp üstten fotoğraflarsınız.
-3. Program eğik duruşu düzeltir, kenarı bulur ve fotoğrafın üstüne çizer. Yanlış köşeyi parmağınızla düzeltirsiniz.
-4. "Stoğa ekle" dersiniz. Parça küçük çizimi, en büyük eni ve boyu ve gerçek metrekaresiyle görünür.
+1. Ölçüsü bilinen dört işareti bir kez yazdırıp duvara ya da zemine sabitlersiniz. 150×300'lük tabakanın firesi için araları ona göre açılır.
+2. Parçayı işaretlerin arasına koyar, StockTrack'te "Şeklini çek"e basıp karşıdan fotoğraflarsınız.
+3. Köşelere sırayla dokunursunuz. Dokunurken parmağınızın altı büyütülmüş görünür. Malzemenin rengi ve saydam olması fark etmez, köşeyi sizin görmeniz yeter.
+4. Program eğik duruşu düzeltir, şekli milimetre olarak çizer. "Stoğa ekle" dersiniz; parça küçük çizimi ve gerçek metrekaresiyle görünür.
 5. Kesim için şekli DXF (çizim dosyası) olarak indirir, iyiCAM'de tabakanın sınırı yaparsınız. Yerleşim o şeklin içinde kalır.
 
-**Örnek:** 3 mm pleksiden bir köşesi kesik, 800×600'lük bir parça arttı. Bugün stokta 0,48 m² dikdörtgen görünür. Çekince 0,41 m² ve kesik köşesiyle görünür; iyiCAM o köşeye harf koymaz.
+**Örnek:** 150×300 tabakadan bir köşesi kesik, 150×120'lik parça arttı. Bugün stokta 1,80 m² dikdörtgen görünür. Beş köşesine dokunursunuz; 1,62 m² ve kesik köşesiyle görünür, iyiCAM o köşeye harf koymaz.
 
-**iPhone'un LiDAR sensörü:** Milimetrik ölçü için uygun değil, santimetre düzeyinde ölçüyor. StockTrack tarayıcıda çalıştığı için o sensöre erişemez de; ayrı bir iPhone uygulaması gerekirdi. Fotoğraf yolu her telefonda çalışır.
+**LiDAR neden ilk yol değil:**
+- StockTrack tarayıcıda çalışıyor; iPhone'un tarayıcısı bu sensörü sitelere açmıyor. Ayrı bir iPhone uygulaması gerekir, o da yalnız LiDAR'lı modellerde çalışır.
+- LiDAR rengi değil uzaklığı görür. Masada yatan 3 mm'lik levha ile masa arasındaki fark, sensörün yaklaşık 1 cm'lik hatasının altında kalır; kenarı seçemez. Parça boşlukta durursa (ör. sehpa üstünde) bu engel azalır.
+- Cam gibi yansıtan yüzeylerde ölçümleri bozuluyor. Yani en çok yardım beklediğiniz saydam parçada en zayıf olduğu yer orası.
+
+Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme karşılıyor.
 
 **Sizden beklenen kararlar:**
-1. Ne kadar hassas olsun? a) 1-2 mm, kesimde kenardan 5 mm pay bırakılır. b) 1 mm'nin altı; sabit bir çekim yeri ve telefonun bir kez ayarlanması gerekir. Önerim: a, çünkü artan parçada kenar payı zaten bırakılır.
-2. En büyük parça ne kadar? a) 1 metreye kadar, tek fotoğraf. b) Daha büyük, birkaç fotoğraf birleştirilir. Önerim: önce a, çünkü birleştirme işi büyütür ve hatayı artırır.
-3. Saydam pleksi çok mu? a) Çoğu renkli ya da mat, folyosu üstünde. b) Çoğu saydam. Önerim: b ise önce sizden birkaç gerçek fotoğraf alıp deneyelim, çünkü saydam kenarı bulmak en zor kısım.
+1. LiDAR ne olsun? a) Bu fikirde olmasın. b) Fotoğraf yolu bitince ayrı bir iPhone uygulamasıyla denensin. Önerim: a, çünkü ayrı uygulama ayrı bakım ve Apple'ın yıllık geliştirici üyeliğini ister, saydam parçayı da çözmez.
+2. Büyük parçayı nerede çekersiniz? a) Duvara dayalı. b) Yerde. Önerim: a, çünkü 3 metrelik parça için yaklaşık 3 metre uzaktan çekmek gerekir; yerde bunun için merdivene çıkmanız gerekir.
+
+**Verdiğiniz yanıtlar:** Santimetreye kadar hata kabul, daha azı daha iyi. Parçalar 1 metreyi geçebiliyor (150×300'ün firesi). Çoğu saydam değil ama saydam olan da var.
 
 **Parçalar:**
-- [ ] 1: İşaret sayfası, fotoğraftan şekil çıkarma, elle düzeltme ve DXF indirme (stoka dokunmaz)
+- [ ] 1: İşaret sayfası, fotoğrafta köşelere dokunma, ölçülü şekil ve DXF indirme (stoka dokunmaz)
 - [ ] 2: Şekli stoktaki parçaya bağlama: küçük çizim ve gerçek metrekare
-- [ ] 3: iyiCAM'de tek adımda "artan parçadan tabaka aç"
+- [ ] 3: Kenarı programın kendi bulması: zeminden rengi ayrılan malzemede dokunmaya gerek kalmaz, yuvarlak kenarlar da çıkar. Saydamda yine dokunursunuz
+- [ ] 4: iyiCAM'de tek adımda "artan parçadan tabaka aç"
 
 **Değişmeyecekler:** Artan parçayı bugünkü gibi en ve boyla ekleme, tabaka stoğu, fiyatlar, fire raporundaki eski kayıtlar.
-**Zor yanı:** Bilgisayarda ürettiğim 72 yapay fotoğrafla denedim (dört işaret, yaklaşık 80 cm'lik parçalar). Malzemenin kalınlığı bilinince hata çoğunlukla 0,4 mm, en kötüsü 0,8 mm; parça zeminle neredeyse aynı renkteyken 1,7 mm oldu. Kalınlık hesaba katılmazsa 10 mm'lik malzemede 3 mm'yi, telefonun mercek bozulması düzeltilmezse 4 mm'ye yakını buldu. Kalınlık stokta kayıtlı olduğu için ilki çözülür; ikincisi telefona göre değişir. Gölge, parlama ve saydam malzeme denenmedi, gerçek fotoğrafta sonuç daha kötü olabilir.
-**Büyüklük:** büyük
+**Zor yanı:** Hassasiyet dokunmanın özenine bağlı. Bilgisayarda hesapladım, gerçek fotoğrafla denemedim. 150×300'lük alanda özenli dokunuşta en kötü köşe genelde 8 mm, özensiz dokunuşta 16-20 mm şaşıyor. 1 metrelik parçada özensiz dokunuşta bile 9 mm. Yani küçük parçada 1 cm tutuyor, büyükte büyüteç ve özen gerekiyor. 3. parçada program kenarı kendisi bulunca hata düşer: 80 cm'lik yapay fotoğraflarda çoğunlukla 0,4 mm çıktı. Kesimde kenardan pay bırakmak yine gerekir.
+**Büyüklük:** büyük; ilk parça orta
 
 **Değişiklikler:**
+- 27.12.2026: Yanıtlarınız işlendi. Köşelere dokunma ilk parçaya alındı (saydam ve her renk için), büyük parça için duvarda çekim eklendi, kenarı kendi bulma 3. parçaya kaydı. LiDAR'ın sınırları yazıldı.
