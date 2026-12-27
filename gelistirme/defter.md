@@ -265,7 +265,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Sizden beklenen kararlar:**
 1. Eski alımlar borç sayılsın mı? a) Hayır, tedarikçiye bir açılış borcu yazarsınız. b) Evet, hepsi borç olarak gelir. Önerim: a, çünkü eskilerin çoğu ödenmiştir ve program bunu bilmiyor.
-2. Yeni alımda hazır seçili gelen hangisi olsun? a) Borç yaz. b) Peşin ödedim. Önerim: işinizde hangisi daha sıksa o; bilmediğim için size soruyorum.
+2. Yeni alımda hazır seçili gelen hangisi olsun? a) Borç yaz. b) Peşin ödedim. Önerim: işinizde hangisi daha sıksa o; bilmediğim için size soruyorum. **Kararınız: a, borç yaz.**
 3. Tedarikçi borcunu kim görsün? a) Satın alma yetkisi olanlar. b) Yalnız yönetici. Önerim: a, alış fiyatlarını zaten onlar giriyor.
 
 **Parçalar:**
@@ -276,6 +276,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişmeyecekler:** Müşteri carileri, stok, alış maliyeti ve kâr hesabı. Ödeme takibi istemeyen işletme "peşin" seçip bugünkü gibi çalışır.
 **Zor yanı:** Dövizli alımda borç o para biriminde tutulmalı, yoksa kur değişince kalan tutar yanlış görünür. Bugüne kadar ödemeleri gider yazdıysanız eski kayıtlar kendiliğinden ayıklanmaz.
 **Büyüklük:** büyük
+**Değişiklikler:** 28.12.2026 · Karar 2: yeni alımda "Borç yaz" hazır seçili gelir.
 
 ## 9. Müşteri malı dökümü
 **Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)

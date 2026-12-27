@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { SECRET_BODY_SQL } from './secret-response';
 
 /** Yarım kalmış (sunucu çökmüş) bir işlemin anahtarı bu süreden sonra yeniden kullanılabilir. */
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -19,7 +20,7 @@ export type BeginResult =
  * "yoksa ekle" tek adımda ve yarışsız olmalı.
  */
 @Injectable()
-export class IdempotencyService {
+export class IdempotencyService implements OnApplicationBootstrap {
   private readonly logger = new Logger(IdempotencyService.name);
   private readonly ttlDays: number;
   private readonly schedulerEnabled: boolean;
@@ -30,6 +31,13 @@ export class IdempotencyService {
   ) {
     this.ttlDays = Math.max(1, Number(process.env.IDEMPOTENCY_TTL_DAYS) || 14);
     this.schedulerEnabled = configService.get<boolean>('scheduler.enabled') ?? true;
+  }
+
+  /** Önceki sürümün sakladığı gizli yanıtlar (giriş belgeleri, kurtarma kodları) açılışta silinir. */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.dataSource
+      .query(`DELETE FROM "idempotency_keys" WHERE "state" = 'done' AND ${SECRET_BODY_SQL}`)
+      .catch((err: Error) => this.logger.warn(`Gizli yanıtlar temizlenemedi: ${err.message}`));
   }
 
   async begin(

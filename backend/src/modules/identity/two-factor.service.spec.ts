@@ -51,6 +51,15 @@ function setup(recovery: string[] = []) {
 }
 
 describe('iki adımlı doğrulama: kod doğrulama', () => {
+  it('aynı anda gelen yanlış kodlar sınırı birlikte geçemez; doğru kod sayılmaz', async () => {
+    const { svc } = setup();
+    const out = await Promise.all(Array.from({ length: 40 }, () => svc.verifyCode('u1', '000000').catch((e) => e)));
+    expect(out.filter((e) => e instanceof TwoFactorLimitedException)).toHaveLength(30);
+    const codes = generateRecoveryCodes(15);
+    const other = setup(codes);
+    for (const c of codes) expect(await other.svc.verifyCode('u1', c)).toBe('recovery');
+  });
+
   it('güncel kod kabul edilir; aynı kod (aynı adım) ikinci kez REDDEDİLİR', async () => {
     const { svc } = setup();
     const code = codeAt(totpStep(Date.now()));

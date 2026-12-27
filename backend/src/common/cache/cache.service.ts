@@ -59,6 +59,12 @@ redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2])
 return 1
 `;
 
+/** Sayılan bir denemeyi geri alır; pencere kapandıysa yeni (süresiz) sayaç açmaz. */
+const LUA_UNHIT = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end
+return 0
+`;
+
 /** Sabit pencereli sayaç: ilk artışta süre konur. [sayı, kalan sn] döner. */
 const LUA_HIT = `
 local n = redis.call('INCR', KEYS[1])
@@ -152,6 +158,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     client.defineCommand('stSetFresh', { numberOfKeys: 3, lua: LUA_SET_FRESH });
     client.defineCommand('stInvalidate', { numberOfKeys: 2, lua: LUA_INVALIDATE });
     client.defineCommand('stHit', { numberOfKeys: 1, lua: LUA_HIT });
+    client.defineCommand('stUnhit', { numberOfKeys: 1, lua: LUA_UNHIT });
     client.on('ready', () => {
       this.ready = true;
       this.logger.log('Redis bağlantısı hazır.');
@@ -354,6 +361,21 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     return { count: cur.n, retryAfter: Math.max(1, Math.ceil((cur.expiresAt - now) / 1000)) };
   }
 
+  /** `hit` ile sayılan denemeyi geri alır (deneme başarılı çıktı). */
+  async unhit(key: string): Promise<void> {
+    if (this.client && this.ready) {
+      try {
+        await (this.client as unknown as RedisCommands).stUnhit(`${this.cfg.prefix}:rl:${key}`);
+        return;
+      } catch (err) {
+        this.counters.errors++;
+        this.logError('Sayaç geri alınamadı', err as Error);
+      }
+    }
+    const cur = this.memCounters.get(key);
+    if (cur && cur.n > 0) cur.n--;
+  }
+
   /** `hit` sayacının şu anki değeri; bu bakış sayılmaz (sayaç yoksa 0). */
   async peek(key: string): Promise<{ count: number; retryAfter: number }> {
     const redisKey = `${this.cfg.prefix}:rl:${key}`;
@@ -539,4 +561,5 @@ interface RedisCommands {
   stSetFresh(...args: string[]): Promise<number>;
   stInvalidate(...args: string[]): Promise<number>;
   stHit(...args: string[]): Promise<[number, number]>;
+  stUnhit(...args: string[]): Promise<number>;
 }

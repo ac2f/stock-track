@@ -48,7 +48,7 @@ function setup(opts: { enabled?: boolean; codeOk?: boolean; openError?: Error } 
   const audit = { record: jest.fn(async () => undefined) };
   const jwt = { signAsync: jest.fn(async () => 'jwt') };
   const config = { get: () => ({ accessSecret: 'a', refreshSecret: 'r', accessExpiresIn: '15m', refreshExpiresIn: '7d' }) };
-  const throttle = { assertAllowed: jest.fn(), failed: jest.fn() };
+  const throttle = { reserve: jest.fn(), release: jest.fn() };
   const auth = new AuthService(users as never, jwt as never, config as never, throttle as never, sessions as never, identity as never, twoFactor as never, audit as never, { query } as never);
   return { auth, sessions, tokens, twoFactor, identity, user };
 }

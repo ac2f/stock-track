@@ -20,7 +20,7 @@ import {
 import { seedShopDefaults } from '../../database/seed';
 import { SettingsService } from '../settings/settings.service';
 import { User } from '../users/entities/user.entity';
-import { normalizeEmail, releaseDeletedAccount } from '../users/users.service';
+import { normalizeEmail, releaseDeletedAccount, voidResetLinks } from '../users/users.service';
 import {
   AddMemberDto,
   CreateShopDto,
@@ -406,6 +406,7 @@ export class ShopsService {
       user.passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
       // Yönetici parolayı değiştirince (ör. çalınan hesap) kişinin açık oturumları da düşer.
       user.passwordChangedAt = new Date();
+      await voidResetLinks(this.dataSource, user.id);
     }
     if (dto.telegramUserId !== undefined) {
       const tg = dto.telegramUserId.trim() || null;

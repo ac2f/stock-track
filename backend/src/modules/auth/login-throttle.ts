@@ -20,7 +20,7 @@ export class LoginLimitedException extends HttpException {
 }
 
 /**
- * Giriş denemesi sınırı. Yalnız BAŞARISIZ denemeler sayılır: doğru parolayla giren kullanıcı sayaç
+ * Giriş denemesi sınırı. Yalnız BAŞARISIZ denemeler sayılı kalır: doğru parolayla giren kullanıcı sayaç
  * doldurmaz. Hesap başına sınır adres başına sınırla birlikte tutulur. Eskiden hesap başına sınırı
  * (50 istek, başarılılar dahil) başkası doldurabiliyor, gerçek kullanıcı da kendi doğru parolasıyla
  * 15 dakika giremiyordu (hesap kilitleme saldırısı).
@@ -38,18 +38,20 @@ export class LoginThrottle {
     ];
   }
 
-  /** Denemeden ÖNCE: sınır dolmuşsa 429 (parola hiç denenmez). */
-  async assertAllowed(email: string, ip: string): Promise<void> {
+  /**
+   * Denemeden ÖNCE: deneme sayılır, sınır dolmuşsa 429 (parola hiç denenmez). Önce sayılır ki aynı anda gelen yüzlerce
+   * istek, hiçbiri henüz sayılmadan sınırı birlikte geçemesin. Dar sınır önce: dolmuşsa hesabın genel sayacı artmaz
+   * (tek adres hesabı herkese kilitleyemez).
+   */
+  async reserve(email: string, ip: string): Promise<void> {
     for (const [key, limit] of this.keys(email, ip)) {
-      const { count, retryAfter } = await this.cache.peek(key);
-      if (count >= limit) {
-        throw new LoginLimitedException(retryAfter);
-      }
+      const { count, retryAfter } = await this.cache.hit(key, LOGIN_WINDOW_SECONDS);
+      if (count > limit) throw new LoginLimitedException(retryAfter);
     }
   }
 
-  /** Hatalı denemeden sonra sayaçlar artar. */
-  async failed(email: string, ip: string): Promise<void> {
-    for (const [key] of this.keys(email, ip)) await this.cache.hit(key, LOGIN_WINDOW_SECONDS);
+  /** Parola doğru çıktı: deneme sayılmaz. */
+  async release(email: string, ip: string): Promise<void> {
+    for (const [key] of this.keys(email, ip)) await this.cache.unhit(key);
   }
 }

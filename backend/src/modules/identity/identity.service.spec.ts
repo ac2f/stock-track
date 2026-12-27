@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { UsersService } from '../users/users.service';
 import * as bcrypt from 'bcrypt';
 import { IdentityService, RESET_TTL_MS, sha256 } from './identity.service';
 
@@ -16,7 +17,7 @@ function fakeDs() {
       return [];
     }
     if (/^UPDATE auth_tokens SET used_at = now\(\) WHERE user_id/.test(s)) {
-      for (const t of tokens) if (t.user_id === p[0] && (p[1] === undefined || t.purpose === p[1]) && !t.used) t.used = true;
+      for (const t of tokens) if (t.user_id === p[0] && (p[1] === undefined ? !/purpose = 'password_reset'/.test(s) || t.purpose === 'password_reset' : t.purpose === p[1]) && !t.used) t.used = true;
       return [];
     }
     if (s.startsWith('SELECT user_id FROM auth_tokens')) {
@@ -235,5 +236,32 @@ describe('yeni cihaz uyarısı', () => {
     expect(text).toContain('203.0.113.5');
     expect(text).toMatch(/Zaman: /);
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'login.new_device' }));
+  });
+});
+
+describe('parola ya da e-posta değişince bekleyen sıfırlama bağlantısı', () => {
+  it('parola değişince önceden istenmiş bağlantı işlemez', async () => {
+    const { svc, mail } = await setup();
+    await svc.requestPasswordReset('ali.usta@firma.com', '1.2.3.4');
+    const t = tokenFromMail(mail);
+    await svc.changePassword({ id: 'u1', email: 'ali.usta@firma.com' } as never, { currentPassword: 'Eski-Parola-77', newPassword: 'Yepyeni-Parola-91' });
+    await expect(svc.resetPassword(t, 'Baska-Parola-1234')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('sistem sahibi e-postayı ya da parolayı değiştirince de; yalnız ad değişince bağlantı yaşar', async () => {
+    const query = jest.fn(async (_s: string, _p: unknown[]) => []);
+    const repo = {
+      manager: { query },
+      findOne: jest.fn(async () => ({ id: 'u1', email: 'eski@x.local', fullName: 'A' })),
+      save: jest.fn(async (u: unknown) => u),
+      createQueryBuilder: () => ({ addSelect: () => ({ where: () => ({ getOne: async () => null }) }) }),
+    };
+    const users = new UsersService(repo as never);
+    await users.update('u1', { fullName: 'B', email: 'ESKI@x.local' } as never);
+    expect(query).not.toHaveBeenCalled();
+    await users.update('u1', { email: 'yeni@x.local' } as never);
+    await users.update('u1', { password: 'Yepyeni-Parola-91' } as never);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][0]).toMatch(/password_reset/);
   });
 });

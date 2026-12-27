@@ -91,6 +91,14 @@ describe('giriş denemesi sınırı (yalnız başarısız denemeler)', () => {
     expect((err as LoginLimitedException).retryAfter).toBeGreaterThan(0);
   });
 
+  it('aynı anda gelen denemeler sınırı birlikte geçemez', async () => {
+    const auth = await authWith(memoryCache());
+    const errs = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => auth.login({ email: 'kurban@x.local', password: `tahmin-${i}` }, '198.51.100.7').catch((e) => e)),
+    );
+    expect(errs.filter((e) => e instanceof LoginLimitedException)).toHaveLength(40 - LOGIN_LIMITS.accountIp);
+  });
+
   it('başarılı girişler sayılmaz', async () => {
     const auth = await authWith(memoryCache());
     for (let i = 0; i < LOGIN_LIMITS.accountIp + 5; i++) {

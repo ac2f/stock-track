@@ -59,9 +59,10 @@ export class TwoFactorService {
     return `2fa-fail:${userId}`;
   }
 
-  private async assertNotLimited(userId: string): Promise<void> {
-    const { count, retryAfter } = await this.cache.peek(this.failKey(userId));
-    if (count >= FAIL_LIMIT) throw new TwoFactorLimitedException(retryAfter);
+  /** Kod denenmeden ÖNCE sayılır: aynı anda gelen yüzlerce kod sınırı birlikte geçemesin. */
+  private async reserveAttempt(userId: string): Promise<void> {
+    const { count, retryAfter } = await this.cache.hit(this.failKey(userId), FAIL_WINDOW_SECONDS);
+    if (count > FAIL_LIMIT) throw new TwoFactorLimitedException(retryAfter);
   }
 
   // ── Kodu doğrulama ────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ export class TwoFactorService {
    * kullanılınca listeden çıkar. Satır kilitlenir: iki eşzamanlı istek aynı kodu birlikte tüketemez.
    */
   async verifyCode(userId: string, rawCode: string): Promise<CodeKind | null> {
-    await this.assertNotLimited(userId);
+    await this.reserveAttempt(userId);
     const code = String(rawCode ?? '').trim();
     const kind = await this.ds.transaction(async (m): Promise<CodeKind | null> => {
       const row = rowsOf<{ totp_secret: string | null; totp_last_step: string | null; recovery_hashes: string[] }>(
@@ -98,10 +99,8 @@ export class TwoFactorService {
       await m.query(`UPDATE user_security SET totp_last_step = $2, updated_at = now() WHERE user_id = $1`, [userId, step]);
       return 'totp';
     });
-    if (!kind) {
-      await this.cache.hit(this.failKey(userId), FAIL_WINDOW_SECONDS);
-      return null;
-    }
+    if (!kind) return null;
+    await this.cache.unhit(this.failKey(userId)); // doğru kod sayılmaz
     if (kind === 'recovery') {
       await this.audit.record({
         action: '2fa.recovery_used',
@@ -141,18 +140,18 @@ export class TwoFactorService {
 
   /** Uygulamadaki ilk kodu doğrular, 2FA'yı açar ve 10 kurtarma kodunu BİR KEZ gösterir. */
   async enable(user: AuthenticatedUser, code: string): Promise<{ recoveryCodes: string[] }> {
-    await this.assertNotLimited(user.id);
     const row = rowsOf<{ totp_pending_secret: string | null; totp_enabled_at: Date | null }>(
       await this.ds.query(`SELECT totp_pending_secret, totp_enabled_at FROM user_security WHERE user_id = $1`, [user.id]),
     )[0];
     if (row?.totp_enabled_at) throw new ConflictException('İki adımlı doğrulama zaten açık.');
     const secret = row?.totp_pending_secret ? open(row.totp_pending_secret, this.key) : null;
     if (!secret) throw new BadRequestException('Önce kurulumu başlatın.');
+    await this.reserveAttempt(user.id);
     const step = verifyTotp(base32Decode(secret), String(code ?? '').replace(/\s/g, ''));
     if (step === null) {
-      await this.cache.hit(this.failKey(user.id), FAIL_WINDOW_SECONDS);
       throw new BadRequestException('Kod hatalı. Uygulamadaki güncel 6 haneli kodu girin.');
     }
+    await this.cache.unhit(this.failKey(user.id));
     const codes = generateRecoveryCodes(10);
     await this.ds.query(
       `UPDATE user_security SET totp_secret = totp_pending_secret, totp_pending_secret = NULL, totp_enabled_at = now(),

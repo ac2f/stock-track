@@ -8,7 +8,7 @@ import { passwordProblem } from '../../common/utils/password-policy';
 import { AuditService } from '../audit/audit.service';
 import { SessionsService } from '../licensing/sessions.service';
 import { User } from '../users/entities/user.entity';
-import { UsersService } from '../users/users.service';
+import { UsersService, voidResetLinks } from '../users/users.service';
 import { AuthTokenPurpose } from './entities/auth-token.entity';
 import { MailService } from './mail/mail.service';
 import * as bcrypt from 'bcrypt';
@@ -155,7 +155,7 @@ export class IdentityService {
     const revoked = await this.sessions.revokeOwnOthers(userId, null, 'password');
     // Postayı alabildiğini kanıtladı: adres doğrulanmış sayılır; açık diğer sıfırlama bağlantıları ölür.
     await this.markVerified(userId, user.email);
-    await this.ds.query(`UPDATE auth_tokens SET used_at = now() WHERE user_id = $1 AND purpose = 'password_reset' AND used_at IS NULL`, [userId]);
+    await voidResetLinks(this.ds, userId);
     await this.audit.record({
       action: 'password.reset',
       entity: 'auth',
@@ -192,6 +192,7 @@ export class IdentityService {
     if (problem) throw new BadRequestException(problem);
 
     await this.ds.getRepository(User).update(row.id, { passwordHash: await bcrypt.hash(dto.newPassword, SALT_ROUNDS) });
+    await voidResetLinks(this.ds, row.id);
     let revoked = 0;
     if (dto.revokeOthers !== false) revoked = await this.sessions.revokeOwnOthers(row.id, user.sessionId ?? null, 'password');
     await this.audit.record({

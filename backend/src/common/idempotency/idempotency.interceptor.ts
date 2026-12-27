@@ -11,6 +11,7 @@ import { from, Observable, of, throwError } from 'rxjs';
 import { catchError, mergeMap } from 'rxjs/operators';
 import { ShopContext } from '../shop/shop-context';
 import { IdempotencyService } from './idempotency.service';
+import { hasSecret } from './secret-response';
 
 const KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -58,7 +59,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
             return next.handle().pipe(
               mergeMap(async (body) => {
                 // Gövdeyi kendisi yazan uçlar (@Res) için saklanacak yanıt yok.
-                if (body === undefined) await this.store.abandon(key);
+                // Gizli yanıt (oturum belgesi, kurtarma kodu) da saklanmaz: tablo ve yedekleri düz metindir.
+                if (body === undefined || hasSecret(body)) await this.store.abandon(key);
                 else await this.store.finish(key, res.statusCode, body);
                 return body;
               }),

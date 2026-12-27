@@ -59,11 +59,10 @@ export class AuthService {
 
   /** `ip`: istemci adresi (başarısız deneme sınırı için; bkz. LoginThrottle). */
   async login(dto: LoginDto, ip = '?', userAgent?: string): Promise<AuthResult | TwoFactorChallenge> {
-    await this.throttle.assertAllowed(dto.email, ip);
+    await this.throttle.reserve(dto.email, ip);
     const user = await this.usersService.findByEmailWithPassword(dto.email);
     if (!user || !user.isActive) {
       await UsersService.burnPasswordCheck(dto.password);
-      await this.throttle.failed(dto.email, ip);
       throw new UnauthorizedException('E-posta veya parola hatalı.');
     }
     const valid = await UsersService.verifyPassword(
@@ -71,9 +70,9 @@ export class AuthService {
       user.passwordHash,
     );
     if (!valid) {
-      await this.throttle.failed(dto.email, ip);
       throw new UnauthorizedException('E-posta veya parola hatalı.');
     }
+    await this.throttle.release(dto.email, ip);
     // İki adımlı doğrulama açıksa oturum/cihaz kaydı AÇILMAZ: yalnız kısa ömürlü ara belirteç verilir.
     if (await this.twoFactor.isEnabled(user.id)) {
       const twoFactorToken = await this.identity.issueToken(user.id, 'two_factor_login', TWO_FACTOR_LOGIN_TTL_MS, ip);

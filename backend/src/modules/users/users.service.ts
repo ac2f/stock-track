@@ -56,6 +56,14 @@ export async function releaseDeletedAccount(m: EntityManager, email: string): Pr
   );
 }
 
+/**
+ * Bekleyen parola sıfırlama bağlantılarını geçersiz kılar. Parola ya da e-posta değişince çağrılır: eski posta
+ * kutusunu ele geçiren biri önceden istediği bağlantıyla hesabı geri alamasın.
+ */
+export async function voidResetLinks(m: Pick<EntityManager, 'query'>, userId: string): Promise<void> {
+  await m.query(`UPDATE auth_tokens SET used_at = now() WHERE user_id = $1 AND purpose = 'password_reset' AND used_at IS NULL`, [userId]);
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -121,11 +129,13 @@ export class UsersService {
       const taken = await this.findByEmailWithPassword(rest.email);
       if (taken && taken.id !== id) throw new ConflictException('Bu e-posta zaten kayıtlı.');
     }
+    const emailChanged = rest.email !== undefined && rest.email !== user.email;
     Object.assign(user, rest);
     if (password) {
       user.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
       user.passwordChangedAt = new Date();
     }
+    if (password || emailChanged) await voidResetLinks(this.usersRepo.manager, id);
     return this.usersRepo.save(user);
   }
 
