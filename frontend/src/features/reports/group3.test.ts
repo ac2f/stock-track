@@ -36,6 +36,9 @@ describe('grup 3 yardımcıları', () => {
     ];
     expect(pickTier({ measureLabel: 'Harf boyu (cm)', tiers }, 20)?.name).toBe('10-30 cm');
     expect(pickTier({ measureLabel: 'Harf boyu (cm)', tiers }, 50)).toBeNull();
+    // Sınırdaki ölçü teklifteki gibi üst kademeye girer (üst sınır hariç).
+    const joined = [tiers[0], { ...tiers[1], minMeasure: 10 }];
+    expect(pickTier({ measureLabel: 'Harf boyu (cm)', tiers: joined }, 10)?.name).toBe('10-30 cm');
     expect(pickTier({ measureLabel: null, tiers }, null)?.name).toBe('10 cm altı');
     expect(estimate(tiers[1], 12)).toBe(300);
     expect(estimate(tiers[1], 0)).toBeNull();

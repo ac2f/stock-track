@@ -33,13 +33,13 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
-| İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; vitrin ve yorumlar bakılmadı |
+| İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; borç hatırlatması ve bot bakılmadı |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 5 karar bekliyor. Sıradaki: hata arama (vitrin, hatırlatma ve bot, saha, lisans sınırları).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 5 karar bekliyor. Sıradaki: hata arama ( hatırlatma ve bot, saha, lisans sınırları).
 
 ## Commit bekleyenler
 Yok.
@@ -159,6 +159,13 @@ Sağlam: 60 rastgele teklif (KDV'li ve KDV'siz, tevkifatlı, TRY ve USD): önizl
 Sağlam: beklerken kesilen tabaka onayda reddedilir, veri değişmez; üç aynı anda onaydan biri geçer; geri alma stok ve cariyi eski hâline getirir; 25 rastgele belgede teklif = satış = alış = kalem toplamı.
 Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden teklifi kendiliğinden onaylanır).
 
+### T16 (27.12.2026): vitrin ve yorumlar
+56. İşletme yanıt yazınca müşterinin yorumu "düzenlendi" görünüyordu. Yanıt ve gizleme artık `updated_at`e dokunmaz; eski kayıtta yanıt anı sayılmaz (yanıtı silinmiş ya da gizlenip açılmış eski yorumlar ayırt edilemez).
+57. Sistem sahibinin gizlediği yorum silinip yeniden yazılınca yayına dönüyordu. Yenisi de gizli başlar (`hiddenBefore`).
+58. Vitrin hesaplayıcısı sınırdaki ölçüde (ör. tam 10 cm) alt kademenin fiyatını gösteriyor, teklif üst kademeyi alıyordu.
+59. İşletmenin yazdığı yorumda "İşletme" etiketi hiç çıkmıyor, yönetici ekranında "müşteri" yazıyordu (`business` / `shop`; tür artık dar).
+60. Süresi dolmuş öne çıkarma "etkinleştir" deyince sessizce yayına girmiyordu; şimdi nedenini söyler. Profil türünde her zaman hata veren "Görsel ekle" düğmesi kaldırıldı.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -212,3 +219,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T13 · 27.12.2026 · hata arama: merkez-yerel eşitleme, hata 42-49 · sunucu 1.173, ön yüz 247 test, eslint, tsc, derleme; ayrı veritabanlarında bir merkez, iki yerel sunucu. Yeni soru 5. Tarayıcıda bakılmadı (görünen değişiklik yalnız kalem sırası ve bağlantı adresi).
 - T14 · 27.12.2026 · KDV ve kur, hata 50 ve 51 · sunucu testleri, eslint, tsc; canlı 60 rastgele teklif; ön yüz değişmedi, testleri çalıştırılmadı.
 - T15 · 27.12.2026 · işletmeler arası işlem, hata 52-55 · sunucu testleri, eslint, tsc; canlı ayrı veritabanında; ön yüz değişmedi, testleri çalıştırılmadı. Fikir 5 (kullanıcının) deftere yazıldı. Sıradaki: vitrin ve yorumlar.
+- T16 · 27.12.2026 · vitrin ve yorumlar, hata 56-60 · sunucu 1185, ön yüz 247 test, tsc, eslint, derleme; yorum akışı canlı ayrı veritabanında, etiket tarayıcıda. Fikir 6 yazıldı. `quote_requests.account_id` boş olamaz: fikir 6 bu sütunu ve bir köken alanını ister; dönüştürme `shop-customer-requests.service.ts`. Sıradaki: borç hatırlatma ve Telegram botu.

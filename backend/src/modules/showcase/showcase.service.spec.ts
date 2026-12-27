@@ -164,6 +164,21 @@ describe('öne çıkarma', () => {
     expect(live.limits.assertShowcaseSlot).not.toHaveBeenCalled();
   });
 
+  it('süresi dolmuş öğe yeni bitiş tarihi verilmeden etkinleşmez (sessizce yayında değil kalmaz)', async () => {
+    const row = { kind: 'profile', title: null, is_active: false, live: false, expired: true };
+    await expect(build({ profile, itemRow: row }).svc.updateFeatured(SHOP, 'it1', { isActive: true })).rejects.toThrow(/süresi dolmuş/);
+    await expect(build({ profile, itemRow: row }).svc.updateFeatured(SHOP, 'it1', { isActive: true, endsAt: null })).resolves.toBeDefined();
+  });
+
+  it('yorum yanıtı ve gizleme yazarın düzenleme zamanını (updated_at) değiştirmez', async () => {
+    const { svc, log } = build({ profile });
+    await svc.reply(SHOP, 'rv', USER, { text: 'Teşekkürler' }).catch(() => undefined);
+    await svc.removeReply(SHOP, 'rv').catch(() => undefined);
+    const ups = log.filter((l) => /^UPDATE shop_reviews/.test(l.sql));
+    expect(ups).toHaveLength(2);
+    for (const u of ups) expect(u.sql).not.toMatch(/updated_at/);
+  });
+
   it('yoruma yanıt yalnız bu işletmenin yayındaki yorumuna yazılır', async () => {
     const { svc, log } = build({ profile });
     await expect(svc.reply(SHOP, 'rv', USER, { text: 'Teşekkürler' })).rejects.toBeInstanceOf(NotFoundException);

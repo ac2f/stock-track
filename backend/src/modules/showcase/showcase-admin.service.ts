@@ -65,7 +65,7 @@ export class ShowcaseAdminService {
   async hideReview(id: string, note: string | null, adminId: string) {
     return this.ds.transaction(async (m) => {
       const rows: unknown[] = await updateReturning(m,
-        `UPDATE shop_reviews SET status = 'hidden', hidden_note = $2, hidden_at = now(), open_reports = 0, updated_at = now()
+        `UPDATE shop_reviews SET status = 'hidden', hidden_note = $2, hidden_at = now(), open_reports = 0
           WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
         [id, note],
       );
@@ -77,7 +77,7 @@ export class ShowcaseAdminService {
 
   async unhideReview(id: string) {
     const rows: unknown[] = await updateReturning(this.ds,
-      `UPDATE shop_reviews SET status = 'visible', hidden_note = NULL, hidden_at = NULL, updated_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+      `UPDATE shop_reviews SET status = 'visible', hidden_note = NULL, hidden_at = NULL WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
       [id],
     );
     if (!rows.length) throw new NotFoundException('Yorum bulunamadı.');

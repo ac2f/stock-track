@@ -81,9 +81,12 @@ export interface PublicShopDetail {
   featured: { id: string; kind: 'profile' | 'card'; title: string | null; body: string | null; hasImage: boolean } | null;
 }
 
+/** Yorumu yazan: müşteri hesabı ya da işletme (sunucudaki değerler). */
+export type ReviewAuthorKind = 'account' | 'shop';
+
 export interface PublicReview {
   id: string;
-  authorKind: 'customer' | 'business' | string;
+  authorKind: ReviewAuthorKind;
   authorName: string;
   rating: number;
   body: string;
@@ -346,7 +349,7 @@ export interface FeaturedInput {
 
 export interface IncomingReview {
   id: string;
-  authorKind: string;
+  authorKind: ReviewAuthorKind;
   authorName: string;
   rating: number;
   body: string;
@@ -419,7 +422,7 @@ export interface AdminReview {
   id: string;
   shopName: string;
   slug: string | null;
-  authorKind: string;
+  authorKind: ReviewAuthorKind;
   authorName: string;
   rating: number;
   body: string;

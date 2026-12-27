@@ -65,8 +65,8 @@ function ReviewForm({ slug, as }: { slug: string; as: ReviewAs }) {
   };
   const save = useMutation({
     mutationFn: () => reviewApi.save(as, slug, { rating: rating ?? existingRating, body: (body ?? existingBody).trim() }),
-    onSuccess: () => {
-      toast.success('Yorumunuz yayınlandı');
+    onSuccess: (r) => {
+      toast.success(r.status === 'hidden' ? 'Yorumunuz kaydedildi, yayında değil' : 'Yorumunuz yayınlandı');
       setEditing(false);
       setRating(null);
       setBody(null);
@@ -210,7 +210,7 @@ function ReviewItem({ r, as }: { r: PublicReview; as: ReviewAs | null }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <span className="font-medium">{r.authorName}</span>
-          {r.authorKind === 'business' && <span className="badge ml-1.5 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">İşletme</span>}
+          {r.authorKind === 'shop' && <span className="badge ml-1.5 bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">İşletme</span>}
           {r.verified && (
             <span className="badge ml-1.5 bg-emerald-100 text-emerald-800" title="Bu işletmeyle gerçek bir iş/alışveriş kaydı bulunan yazar">
               ✓ Doğrulanmış müşteri

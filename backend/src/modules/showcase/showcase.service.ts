@@ -299,8 +299,9 @@ export class ShowcaseService {
 
   async updateFeatured(shopId: string, itemId: string, dto: Partial<FeaturedDto> & { isActive?: boolean }): Promise<FeaturedView> {
     await this.ds.transaction(async (m) => {
-      const rows: { kind: 'profile' | 'card'; title: string | null; is_active: boolean; live: boolean }[] = await m.query(
-        `SELECT i.kind, i.title, i.is_active, (${ACTIVE_ITEM_SQL}) AS live FROM shop_showcase_items i
+      const rows: { kind: 'profile' | 'card'; title: string | null; is_active: boolean; live: boolean; expired: boolean }[] = await m.query(
+        `SELECT i.kind, i.title, i.is_active, (${ACTIVE_ITEM_SQL}) AS live,
+                COALESCE(i.ends_at <= now(), false) AS expired FROM shop_showcase_items i
           WHERE i.id = $1 AND i.shop_id = $2 AND i.deleted_at IS NULL FOR UPDATE`,
         [itemId, shopId],
       );
@@ -310,6 +311,9 @@ export class ShowcaseService {
       const title = dto.title !== undefined ? dto.title : cur.title;
       this.assertCardFields(kind, title);
       const endsAt = this.parseEndsAt(dto.endsAt);
+      if (dto.isActive === true && cur.expired && endsAt === undefined) {
+        throw new BadRequestException('Bu öne çıkarmanın süresi dolmuş; kaldırıp yeni bitiş tarihiyle yeniden ekleyin.');
+      }
       const willBeActive = dto.isActive ?? cur.is_active;
       // Yeniden etkinleştirme ya da süresi dolmuşu uzatma yeni bir hak harcar: limiti denetle.
       if (willBeActive && (!cur.live || (dto.isActive === true && !cur.is_active))) {
@@ -382,7 +386,7 @@ export class ShowcaseService {
   /** Yoruma işletme yanıtı (tek; yeniden yazılırsa değişir). Yalnız bu işletmenin, gizlenmemiş yorumuna. */
   async reply(shopId: string, reviewId: string, userId: string, dto: ReplyDto) {
     const rows: unknown[] = await updateReturning(this.ds,
-      `UPDATE shop_reviews SET reply_text = $3, reply_at = now(), reply_by_id = $4, updated_at = now()
+      `UPDATE shop_reviews SET reply_text = $3, reply_at = now(), reply_by_id = $4
         WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL AND status = 'visible' RETURNING id`,
       [reviewId, shopId, dto.text, userId],
     );
@@ -392,7 +396,7 @@ export class ShowcaseService {
 
   async removeReply(shopId: string, reviewId: string): Promise<void> {
     const rows: unknown[] = await updateReturning(this.ds,
-      `UPDATE shop_reviews SET reply_text = NULL, reply_at = NULL, reply_by_id = NULL, updated_at = now()
+      `UPDATE shop_reviews SET reply_text = NULL, reply_at = NULL, reply_by_id = NULL
         WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL RETURNING id`,
       [reviewId, shopId],
     );

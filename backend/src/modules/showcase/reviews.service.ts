@@ -119,6 +119,17 @@ export class ReviewsService {
     return rows[0] ?? null;
   }
 
+  /** Yazarın buradaki son silinen yorumu gizlenmişse o durum: silip yeniden yazmak sistem sahibinin kararını aşmasın. */
+  private async hiddenBefore(author: Author, shopId: string): Promise<{ hidden_note: string | null; hidden_at: Date | null } | null> {
+    const rows: { status: string; hidden_note: string | null; hidden_at: Date | null }[] = await this.ds.query(
+      `SELECT status, hidden_note, hidden_at FROM shop_reviews WHERE shop_id = $1 AND deleted_at IS NOT NULL
+          AND (($2::uuid IS NOT NULL AND author_account_id = $2::uuid) OR ($3::uuid IS NOT NULL AND author_shop_id = $3::uuid))
+        ORDER BY deleted_at DESC LIMIT 1`,
+      [shopId, author.accountId, author.shopId],
+    );
+    return rows[0]?.status === 'hidden' ? rows[0] : null;
+  }
+
   private async denial(author: Author, target: Target, isEdit: boolean): Promise<string | null> {
     const flags = await this.flags.get();
     let selfReview = false;
@@ -187,6 +198,7 @@ export class ReviewsService {
     const reason = await this.denial(author, target, !!ex);
     if (reason) throw new ForbiddenException(reason);
     const verified = await this.verified(author, target.id);
+    const hidden = ex ? null : await this.hiddenBefore(author, target.id);
     try {
       const rows: Record<string, unknown>[] = ex
         ? await updateReturning(this.ds,
@@ -195,10 +207,11 @@ export class ReviewsService {
             [ex.id, dto.rating, dto.body, verified],
           )
         : await this.ds.query(
-            `INSERT INTO shop_reviews (shop_id, author_kind, author_account_id, author_shop_id, author_user_id, author_name, rating, body, verified)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            `INSERT INTO shop_reviews (shop_id, author_kind, author_account_id, author_shop_id, author_user_id, author_name, rating, body, verified, status, hidden_note, hidden_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              RETURNING id, rating, body, verified, status, reply_text, reply_at, created_at, updated_at`,
-            [target.id, author.kind, author.accountId, author.shopId, author.userId, author.name, dto.rating, dto.body, verified],
+            [target.id, author.kind, author.accountId, author.shopId, author.userId, author.name, dto.rating, dto.body, verified,
+              hidden ? 'hidden' : 'visible', hidden?.hidden_note ?? null, hidden?.hidden_at ?? null],
           );
       return this.view(rows[0]);
     } catch (e) {
@@ -207,7 +220,7 @@ export class ReviewsService {
     }
   }
 
-  /** Kendi yorumunu siler (yeniden yazabilir). */
+  /** Kendi yorumunu siler (yeniden yazabilir; gizlenmişse yenisi de gizli başlar). */
   async removeMine(actor: ReviewActor, slug: string): Promise<void> {
     const [author, target] = await Promise.all([this.author(actor), this.target(slug)]);
     const ex = await this.existing(author, target.id);

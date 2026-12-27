@@ -354,9 +354,11 @@ function FeaturedRow({ it, onChanged }: { it: FeaturedItem; onChanged: () => voi
         <button className="btn-secondary btn-sm" disabled={run.isPending} onClick={() => run.mutate(() => showcaseApi.updateFeatured(it.id, { isActive: !it.isActive }))}>
           {it.isActive ? 'Pasifleştir' : 'Yeniden etkinleştir'}
         </button>
-        <button className="btn-secondary btn-sm" disabled={run.isPending} onClick={() => input.current?.click()}>
-          {it.hasImage ? 'Görseli değiştir' : 'Görsel ekle'}
-        </button>
+        {it.kind === 'card' && (
+          <button className="btn-secondary btn-sm" disabled={run.isPending} onClick={() => input.current?.click()}>
+            {it.hasImage ? 'Görseli değiştir' : 'Görsel ekle'}
+          </button>
+        )}
         {it.hasImage && (
           <button className="btn-ghost btn-sm" disabled={run.isPending} onClick={() => run.mutate(() => showcaseApi.removeFeaturedImage(it.id))}>
             Görseli kaldır

@@ -252,7 +252,7 @@ export class PublicShowcaseService {
          JOIN service_groups g ON g.id = t.group_id AND g.deleted_at IS NULL AND g.is_active
          JOIN service_tiers r ON r.type_id = t.id AND r.deleted_at IS NULL
         WHERE t.shop_id = $1 AND t.deleted_at IS NULL AND t.is_active AND t.show_on_showcase
-        ORDER BY g.sort_order, g.name, t.sort_order, t.name, r.sort_order`,
+        ORDER BY g.sort_order, g.name, t.sort_order, t.name, r.sort_order, r.min_measure NULLS FIRST`,
       [String(s.id)],
     );
     const types = new Map<string, { id: string; name: string; group: string; unit: string; measureLabel: string | null; tiers: unknown[] }>();
@@ -294,12 +294,18 @@ export class PublicShowcaseService {
         verified: !!r.verified,
         reply: r.reply_text ? { text: String(r.reply_text), at: new Date(r.reply_at as string).toISOString() } : null,
         createdAt: new Date(r.created_at as string).toISOString(),
-        edited: new Date(r.updated_at as string).getTime() - new Date(r.created_at as string).getTime() > 60_000,
+        edited: this.editedByAuthor(r),
       })),
       Number(n),
       q.page,
       q.limit,
     );
+  }
+
+  /** Yazar yorumu sonradan değiştirdi mi? Eski kayıtlarda işletmenin yanıtı da `updated_at`i değiştirmişti: o an düzenleme sayılmaz. */
+  private editedByAuthor(r: Record<string, unknown>): boolean {
+    const at = (v: unknown) => (v ? new Date(v as string).getTime() : 0);
+    return at(r.updated_at) - at(r.created_at) > 60_000 && at(r.updated_at) !== at(r.reply_at);
   }
 
   /** Öne çıkanlar şeridi: etkin öğeler, açık işletmelerle (en yeni üstte, en çok 12). */

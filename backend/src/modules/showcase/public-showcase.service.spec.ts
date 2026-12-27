@@ -6,7 +6,7 @@ const SHOP_ID = '11111111-1111-4111-8111-111111111111';
 const PHONE = '0532 111 22 33';
 const WEB = 'https://gizli-web.example';
 
-function build(opts: { enabled?: boolean; reviews?: boolean; contactShow?: object; shopOpen?: boolean } = {}) {
+function build(opts: { review?: object; enabled?: boolean; reviews?: boolean; contactShow?: object; shopOpen?: boolean } = {}) {
   const log: string[] = [];
   const shopRow = {
     id: SHOP_ID, name: 'Öz Tabela', province: 'Ankara', district: 'Çankaya', phone: PHONE, website: WEB, member_since: new Date(),
@@ -22,7 +22,7 @@ function build(opts: { enabled?: boolean; reviews?: boolean; contactShow?: objec
     if (/SELECT id FROM shop_profile_photos/.test(s)) return [{ id: 'p1' }];
     if (/COUNT\(\*\) AS n FROM shop_reviews/.test(s)) return [{ n: '1' }];
     if (/FROM shop_reviews WHERE shop_id/.test(s)) {
-      return [{ id: 'rv1', author_kind: 'account', author_name: 'Ahmet Y.', rating: 5, body: 'iyi', verified: true, reply_text: null, reply_at: null, created_at: new Date(), updated_at: new Date() }];
+      return [{ id: 'rv1', author_kind: 'account', author_name: 'Ahmet Y.', rating: 5, body: 'iyi', verified: true, reply_text: null, reply_at: null, created_at: new Date(), updated_at: new Date(), ...opts.review }];
     }
     if (/COUNT\(\*\) AS n FROM shops s/.test(s)) return [{ n: '1' }];
     if (/FROM shops s JOIN shop_profiles/.test(s) && /ORDER BY/.test(s)) {
@@ -92,6 +92,14 @@ describe('herkese açık vitrin — sızıntı yok', () => {
     await svc.reviews('oz-tabela', q());
     const s = log.find((x) => /FROM shop_reviews WHERE shop_id = \$1 AND deleted_at IS NULL AND status = 'visible'\s+ORDER BY/.test(x));
     expect(s).toBeDefined();
+  });
+
+  it('işletmenin yanıtı yorumu "düzenlendi" göstermez; yazarın değişikliği gösterir', async () => {
+    const created_at = new Date('2026-01-01T10:00:00Z');
+    const later = new Date('2026-01-03T10:00:00Z');
+    const edited = async (review: object) => (await build({ review: { created_at, ...review } }).svc.reviews('oz-tabela', q())).items[0].edited;
+    expect(await edited({ updated_at: later, reply_text: 'Teşekkürler', reply_at: later })).toBe(false);
+    expect(await edited({ updated_at: later })).toBe(true);
   });
 
   it('açık olmayan/yok işletme 404', async () => {

@@ -24,6 +24,8 @@ interface World {
   dup: boolean;
   reviewAuthorUser: string;
   alreadyReported: boolean;
+  /** Yazarın bu işletmedeki son silinen yorumu gizlenmişti. */
+  lastWasHidden?: boolean;
 }
 const base = (): World => ({
   platformOn: true,
@@ -64,13 +66,16 @@ function build(w: World) {
     }
     if (/SELECT COALESCE\(parent_shop_id, id\) AS root/.test(s)) return [{ root: w.myRoot }];
     if (/COUNT\(\*\) AS n FROM shop_reviews WHERE author_user_id/.test(s)) return [{ n: String(w.last24h) }];
+    if (/SELECT status, hidden_note, hidden_at FROM shop_reviews/.test(s)) {
+      return w.lastWasHidden ? [{ status: 'hidden', hidden_note: 'küfür', hidden_at: new Date() }] : [];
+    }
     if (/SELECT id FROM shop_reviews WHERE shop_id/.test(s)) return w.existing ? [{ id: 'r1' }] : [];
     if (/FROM quote_requests r/.test(s)) return w.verifiedAccount ? [{ '?column?': 1 }] : [];
     if (/FROM shop_transfers t/.test(s)) return w.verifiedShop ? [{ '?column?': 1 }] : [];
     if (/^UPDATE shop_reviews SET rating/.test(s)) return [row({ verified: params[3] })];
     if (/^INSERT INTO shop_reviews/.test(s)) {
       if (w.dup) throw Object.assign(new Error('dup'), { code: '23505' });
-      return [row({ rating: params[6], body: params[7], verified: params[8] })];
+      return [row({ rating: params[6], body: params[7], verified: params[8], status: params[9] ?? 'visible' })];
     }
     if (/SELECT id, rating, body, verified/.test(s)) return [row()];
     if (/FROM shop_reviews WHERE id = \$1 AND deleted_at IS NULL AND status = 'visible' FOR UPDATE/.test(s)) return [{ id: 'r1', author_user_id: w.reviewAuthorUser }];
@@ -157,6 +162,11 @@ describe('yorum yazma (ReviewsService.submit)', () => {
     await svc.submit(account, 'hedef', dto);
     expect(log.some((l) => /^UPDATE shop_reviews SET rating/.test(l.sql))).toBe(true);
     expect(log.some((l) => /^INSERT INTO shop_reviews/.test(l.sql))).toBe(false);
+  });
+
+  it('gizlenen yorumu silip yeniden yazmak yayına döndürmez; gizli kalır, sistem sahibi açar', async () => {
+    const { svc } = build({ ...base(), lastWasHidden: true });
+    expect((await svc.submit(account, 'hedef', dto)).status).toBe('hidden');
   });
 
   it('eşzamanlı ikinci ekleme benzersiz dizine takılırsa 409 döner', async () => {

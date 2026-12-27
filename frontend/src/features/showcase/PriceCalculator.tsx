@@ -6,13 +6,13 @@ import { formatMoney } from '../../lib/format';
 
 const UNIT: Record<string, string> = { area: 'm²', length: 'metre', piece: 'adet', time: 'saat', weight: 'kg' };
 
-/** Ölçüye uyan kademe (ölçü sorulmuyorsa ilk kademe). */
+/** Ölçüye uyan kademe (ölçü sorulmuyorsa ilk kademe); teklifteki gibi alt sınır dahil, üst sınır hariç. */
 export function pickTier(t: Pick<PublicPriceType, 'measureLabel' | 'tiers'>, measure: number | null): PublicPriceTier | null {
   if (!t.tiers.length) return null;
   if (!t.measureLabel) return t.tiers[0];
   if (measure == null || !Number.isFinite(measure)) return null;
   return (
-    t.tiers.find((x) => (x.minMeasure == null || measure >= x.minMeasure) && (x.maxMeasure == null || measure <= x.maxMeasure)) ?? null
+    t.tiers.find((x) => (x.minMeasure == null || measure >= x.minMeasure) && (x.maxMeasure == null || measure < x.maxMeasure)) ?? null
   );
 }
 

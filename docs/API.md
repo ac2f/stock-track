@@ -1389,7 +1389,7 @@ Kimlik olarak dahili uuid değil `slug` kullanılır; yanıtlarda e-posta, kulla
 | GET / DELETE | `/showcase/photos/:id` | Kendi fotoğrafı (önizleme) / sil |
 | GET | `/showcase/featured` | `{ items, slots{limit,used,remaining} }` |
 | POST | `/showcase/featured` | `{ kind: profile\|card, title?, body?, endsAt? }` — hak yoksa 409 `SHOWCASE_LIMIT` (ana dükkân kilitli, ekleme aynı işlemde) |
-| PATCH / DELETE | `/showcase/featured/:id` | Düzenle (`isActive`, `endsAt` dahil; yeniden etkinleştirme hak harcar) / kaldır |
+| PATCH / DELETE | `/showcase/featured/:id` | Düzenle (`isActive`, `endsAt` dahil; yeniden etkinleştirme hak harcar; süresi dolmuşsa yeni `endsAt` ister, yoksa 400) / kaldır |
 | POST / DELETE | `/showcase/featured/:id/image` | Kart görseli (≤2 MB) |
 | GET | `/showcase/reviews` | Gelen yorumlar (sayfalı; gizlenenler `status: hidden`) |
 | POST / DELETE | `/showcase/reviews/:id/reply` | Tek yanıt yaz/değiştir (yalnız bu işletmenin yayındaki yorumuna) / sil |
@@ -1404,7 +1404,7 @@ Kimlik olarak dahili uuid değil `slug` kullanılır; yanıtlarda e-posta, kulla
 **Yorum kuralları** (`showcase.util.ts › reviewDenial`, 403 + Türkçe ileti): sistem anahtarı açık; hedef işletme açık ve `reviewsEnabled`;
 yazar işletme ise `canReview` açık ve YÖNETİCİ (sistem sahibi yazamaz); kendi işletme grubuna (ana dükkân/şube) yorum yok; yeni yorum için
 hesap ≥ 24 saatlik ve son 24 saatte ≤ 5 yeni yorum (silinenler dahil sayılır; düzenleme sayılmaz). Aynı yazar + aynı işletme tek yorum
-(kısmi benzersiz dizin; düzenleme günceller, yanıt/gizlenme korunur). **Doğrulanmış**: müşteri için `quote_requests` (teklifi çıkmış) ya da
+(kısmi benzersiz dizin; düzenleme günceller, yanıt/gizlenme korunur; gizlenen yorum silinip yeniden yazılırsa yenisi de gizli başlar). **Doğrulanmış**: müşteri için `quote_requests` (teklifi çıkmış) ya da
 etkin cari bağı + gönderilmiş/kabul teklif ya da satış; işletme için tamamlanmış `shop_transfers` (iki yön).
 Puan sıralaması Bayes: `(n·ort + 5·3.5) / (n + 5)`.
 

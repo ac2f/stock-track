@@ -12,6 +12,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Bitti |
 | 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Karar bekliyor |
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Karar bekliyor |
+| 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -183,3 +184,32 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Değişiklikler:**
 - 27.12.2026: Yanıtlarınız işlendi. Köşelere dokunma ilk parçaya alındı (saydam ve her renk için), büyük parça için duvarda çekim eklendi, kenarı kendi bulma 3. parçaya kaydı. LiDAR'ın sınırları yazıldı.
+
+## 6. Vitrinden doğrudan teklif isteği
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Vitrininize bakan kişi üye olmadan teklif ister; istek "Gelen talepler"inize düşer, siz tek düğmeyle taslak teklife çevirirsiniz.
+
+**Bugün nasıl:** Vitrindeki fiyat hesaplayıcı tahmini tutarı gösteriyor ama sonunda yalnız WhatsApp mesajı açıyor. Gelen mesajdaki hizmeti, ölçüyü ve adedi teklife elle yazıyorsunuz. WhatsApp numarası göstermeyen işletmede bu düğme hiç çıkmıyor. Programın içinden talep göndermek için kişinin müşteri hesabı açması gerekiyor, vitrin sayfasında da buna götüren bir düğme yok.
+
+**Nasıl çalışacak:**
+1. Kişi vitrin sayfanızda hizmeti, ölçüyü ve adedi seçip "Teklif iste"ye basar.
+2. Adını ve telefonunu yazar, isterse not ekler, bilgilerinin size iletileceğini onaylar.
+3. İstek "Gelen talepler" ekranınıza düşer. Yanında "vitrinden" yazar.
+4. "Teklife çevir" dersiniz. Müşteri, hizmet, ölçü ve adet dolu gelir. Fiyatı siz kontrol edip gönderirsiniz.
+5. İstemediğiniz isteği bugünkü gibi reddedersiniz.
+
+**Örnek:** Ayşe akşam 11'de vitrininizde 20 cm'lik kutu harften 12 adet hesaplar, 300 ₺ görür ve "Teklif iste"ye basar. Sabah talebi açarsınız, 12 adet ve 20 cm yazılıdır. Montajı ekleyip teklifi gönderirsiniz.
+
+**Sizden beklenen kararlar:**
+1. Kim istek gönderebilsin? a) Üye olmadan, ad ve telefonla. b) Yalnız müşteri hesabı olanlar. Önerim: a, çünkü bir kez fiyat soracak kişi hesap açmaz.
+2. Bu düğme açık mı gelsin? a) Kapalı gelsin, her işletme kendisi açsın. b) Herkeste açık olsun. Önerim: a, çünkü gelen isteklere bakacak biri gerekir.
+
+**Parçalar:**
+- [ ] 1: Vitrinde "Teklif iste" formu ve isteğin "Gelen talepler"e düşmesi
+- [ ] 2: "Teklife çevir" deyince seçilen hizmetin, ölçünün ve adedin teklif satırına dolması
+- [ ] 3: İstek gelince uygulama içi bildirim, bağlıysa Telegram mesajı
+
+**Değişmeyecekler:** WhatsApp düğmesi, müşteri hesabından gelen talepler, fiyatlarınız. Kendiliğinden teklif gönderilmez.
+**Zor yanı:** Üye olmayan kişi sahte ya da alay için istek yollayabilir. Aynı yerden ve aynı numaradan gelen istek sayısı sınırlanır, ama yanlış yazılmış bir numarayı program anlayamaz. Kişinin adı ve telefonu saklanacağı için forma aydınlatma metni konur.
+**Büyüklük:** orta

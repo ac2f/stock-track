@@ -54,7 +54,7 @@ function ReviewRow({ r, onChanged }: { r: AdminReview; onChanged: () => void }) 
     <li className="space-y-1.5 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">
-          {r.authorName} <span className="text-xs font-normal text-slate-500">({r.authorKind === 'business' ? 'işletme' : 'müşteri'}) →</span>{' '}
+          {r.authorName} <span className="text-xs font-normal text-slate-500">({r.authorKind === 'shop' ? 'işletme' : 'müşteri'}) →</span>{' '}
           {r.slug ? (
             <Link className="text-blue-700 underline dark:text-blue-300" to={shopPath(r.slug)} target="_blank">
               {r.shopName}
