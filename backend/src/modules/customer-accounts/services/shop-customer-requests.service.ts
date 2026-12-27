@@ -162,7 +162,7 @@ export class ShopCustomerRequestsService {
           name: req.companyName || req.contactName,
           companyName: req.companyName ?? undefined,
           phone: req.contactPhone,
-          email: req.contactEmail,
+          email: req.contactEmail || undefined,
           address: [req.district, req.province].filter(Boolean).join(' / ') || undefined,
           taxNumber: req.shareBilling ? req.taxId ?? undefined : undefined,
         });
@@ -176,7 +176,7 @@ export class ShopCustomerRequestsService {
       const quote = await this.quotes.create(
         {
           buyerCustomerId: customer.id,
-          note: `Müşteri talebinden (${req.title}).`,
+          note: `${req.source === 'showcase' ? 'Vitrinden gelen istekten' : 'Müşteri talebinden'} (${req.title}).`,
           items: [
             {
               lineKind: QuoteLineKind.PROCESSING,
@@ -427,6 +427,8 @@ export class ShopCustomerRequestsService {
       title: r.title,
       description: r.description,
       status: r.status,
+      source: r.source,
+      pick: r.showcasePick ?? null,
       createdAt: r.createdAt,
       seenAt: r.seenAt ?? null,
       decidedAt: r.decidedAt ?? null,
@@ -440,7 +442,7 @@ export class ShopCustomerRequestsService {
         name: r.contactName,
         companyName: r.companyName ?? null,
         phone: r.contactPhone,
-        email: r.contactEmail,
+        email: r.contactEmail || null,
         province: r.province ?? null,
         district: r.district ?? null,
       },

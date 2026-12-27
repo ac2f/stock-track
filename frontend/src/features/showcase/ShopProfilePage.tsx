@@ -131,7 +131,7 @@ export function ShopProfilePage() {
 
           <Gallery shop={shop} />
 
-          <PriceCalculator slug={shop.slug} whatsappLink={shop.contact.whatsapp?.link} />
+          <PriceCalculator slug={shop.slug} whatsappLink={shop.contact.whatsapp?.link} requestTo={shop.quoteRequests ? shop.name : null} />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {shop.hours && <Hours hours={shop.hours} />}

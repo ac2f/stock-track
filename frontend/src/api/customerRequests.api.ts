@@ -1,20 +1,23 @@
 import { api } from './client';
 import type { Paginated } from '../types';
 
-/** İşletme tarafı: müşteri hesaplarından gelen talepler ve hesap bağlama. */
+/** İşletme tarafı: müşteri hesaplarından ve vitrinden gelen talepler, hesap bağlama. */
 
 export interface IncomingRequest {
   id: string;
   title: string;
   description: string;
   status: 'new' | 'seen' | 'converting' | 'quoted' | 'declined' | 'cancelled';
+  /** Müşteri hesabından mı, üye olmadan vitrinden mi geldi. */
+  source: 'account' | 'showcase';
+  pick: { typeId: string; typeName: string; measureLabel: string | null; measure: number | null; quantity: number; unit: string; estimate: number | null; currency: string | null } | null;
   createdAt: string;
   quantity: number;
   widthMm: number | null;
   heightMm: number | null;
   materialPreference: string | null;
   declineReason: string | null;
-  contact: { name: string; companyName: string | null; phone: string; email: string; province: string | null; district: string | null };
+  contact: { name: string; companyName: string | null; phone: string; email: string | null; province: string | null; district: string | null };
   billing: { taxId: string | null; taxOffice: string | null } | null;
   attachmentCount: number;
   customerId: string | null;

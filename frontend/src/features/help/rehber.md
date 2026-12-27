@@ -1021,6 +1021,16 @@ il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresin
 - **Moderasyon:** tanıtım ve fotoğraflar yayın öncesi onaya girmez; uygunsuz içeriği sistem sahibi yayından kaldırabilir.
   Profilinizi kaldırırsa yeniden açamazsınız. Kiralama süresi biten işletme vitrinde görünmez.
 
+**Vitrinden teklif isteği**
+
+- *Vitrinden teklif isteği alayım* kutusu **kapalı** başlar. Açıp kaydedince sayfanızdaki fiyat hesaplayıcının altında
+  **📝 Teklif iste** düğmesi çıkar (Hizmetler ekranında en az bir hizmet **Vitrine koy** ile işaretli olmalı).
+- Kişi hizmeti, ölçüyü ve miktarı seçer, adını ve telefonunu yazar, isterse not ekler. Üye olması gerekmez.
+- İstek **Gelen talepler** ekranına **🪪 vitrinden** etiketiyle düşer; kişinin gördüğü tahmini tutar da yazılıdır.
+  Kendiliğinden teklif gitmez. Reddederseniz kişiye haber verilmez.
+- Aynı numaradan en çok 3 isteğiniz yanıt bekleyebilir; aynı bağlantıdan art arda gönderilen istekler durdurulur.
+  Numaranın gerçekten o kişinin olduğunu program denetleyemez; arayarak doğrulayın.
+
 **Yorum ve puan**
 
 - Yorum yapabilenler: **müşteri hesapları** ve **başka işletmeler** (işletme yöneticisi, işletme adına). 1-5 yıldız ve en çok

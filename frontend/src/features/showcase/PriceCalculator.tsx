@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { publicShowcase, type PublicPriceTier, type PublicPriceType } from '../../api/showcase.api';
 import { formatMoney } from '../../lib/format';
+import { QuoteRequestForm } from './QuoteRequestForm';
 
 const UNIT: Record<string, string> = { area: 'm²', length: 'metre', piece: 'adet', time: 'saat', weight: 'kg' };
 
@@ -24,9 +25,9 @@ export function estimate(tier: PublicPriceTier | null, qty: number): number | nu
 
 /**
  * 🧮 Vitrin fiyat hesaplayıcı: işletmenin "vitrine koy" dediği hizmetler için tahmini fiyat.
- * Kesin fiyat için WhatsApp'tan hesaplanan bilgiyle yazılır.
+ * Kesin fiyat için WhatsApp'tan hesaplanan bilgiyle yazılır ya da (işletme açtıysa) buradan teklif istenir.
  */
-export function PriceCalculator({ slug, whatsappLink }: { slug: string; whatsappLink?: string | null }) {
+export function PriceCalculator({ slug, whatsappLink, requestTo }: { slug: string; whatsappLink?: string | null; /** Teklif isteği alan işletmenin adı (almıyorsa null). */ requestTo?: string | null }) {
   const { data } = useQuery({ queryKey: ['public-prices', slug], queryFn: () => publicShowcase.prices(slug), retry: false, staleTime: 300_000 });
   const [typeId, setTypeId] = useState('');
   const [measure, setMeasure] = useState('');
@@ -82,6 +83,16 @@ export function PriceCalculator({ slug, whatsappLink }: { slug: string; whatsapp
           </a>
         )}
       </div>
+      {requestTo && (
+        <QuoteRequestForm
+          slug={slug}
+          shopName={requestTo}
+          serviceTypeId={t.id}
+          measure={t.measureLabel && measure !== '' ? Number(measure) : null}
+          quantity={Number(qty)}
+          summary={[t.name, t.measureLabel && measure !== '' ? `${t.measureLabel}: ${measure}` : null, `${qty || 0} ${unit || 'adet'}`, total != null && tier ? `≈ ${formatMoney(total, tier.currency)}` : null].filter(Boolean).join(' · ')}
+        />
+      )}
     </section>
   );
 }

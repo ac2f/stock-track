@@ -45,6 +45,7 @@ interface Draft {
   contactShow: { phone: boolean; whatsapp: boolean; website: boolean };
   reviewsEnabled: boolean;
   canReview: boolean;
+  quoteRequestsEnabled: boolean;
 }
 
 const toDraft = (p: ShowcaseProfile): Draft => ({
@@ -56,6 +57,7 @@ const toDraft = (p: ShowcaseProfile): Draft => ({
   contactShow: { ...p.contactShow },
   reviewsEnabled: p.reviewsEnabled,
   canReview: p.canReview,
+  quoteRequestsEnabled: p.quoteRequests.enabled,
 });
 
 /** Oturumlu görsel (başlık gerektiren uçlar): blob olarak çekilip gösterilir. */
@@ -103,6 +105,7 @@ function VisibilityCard({ profile }: { profile: ShowcaseProfile }) {
         contactShow: d.contactShow,
         reviewsEnabled: d.reviewsEnabled,
         canReview: d.canReview,
+        quoteRequestsEnabled: d.quoteRequestsEnabled,
       }),
     onSuccess: (p) => {
       qc.setQueryData(['showcase-profile'], p);
@@ -245,6 +248,19 @@ function VisibilityCard({ profile }: { profile: ShowcaseProfile }) {
           onChange={(v) => set('canReview', v)}
           title="İşletmem başka işletmelere yorum yapabilsin"
           hint="Kapalıyken işletme yöneticileri diğer işletmelere işletme adına yorum yazamaz."
+        />
+        <Check
+          checked={d.quoteRequestsEnabled}
+          disabled={!profile.quoteRequests.allowed && !d.quoteRequestsEnabled}
+          onChange={(v) => set('quoteRequestsEnabled', v)}
+          title="Vitrinden teklif isteği alayım"
+          hint={
+            !profile.quoteRequests.allowed
+              ? 'Müşteri talepleri özelliği işletmenizde kapalı; açılması için sistem sahibine sorun.'
+              : `Sayfanızdaki fiyat hesaplayıcının altında "Teklif iste" düğmesi çıkar. Kişi üye olmadan adını ve telefonunu yazar, istek "Gelen talepler" ekranınıza düşer.${
+                  profile.quoteRequests.hasServices ? '' : ' Düğmenin çıkması için Hizmetler ekranında en az bir hizmeti "Vitrine koy" ile işaretleyin.'
+                }`
+          }
         />
       </div>
 

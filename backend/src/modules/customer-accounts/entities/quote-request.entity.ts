@@ -6,6 +6,18 @@ export type QuoteRequestStatus = 'new' | 'seen' | 'converting' | 'quoted' | 'dec
 /** Müşteriye "açık" (işletmenin yanıt vermediği) talep durumları. */
 export const OPEN_REQUEST_STATUSES: QuoteRequestStatus[] = ['new', 'seen'];
 
+/** Vitrindeki hesaplayıcıda seçilen hizmet, ölçü ve miktar (istek anındaki kopya; tutar o an görülen tahmindir). */
+export interface ShowcasePick {
+  typeId: string;
+  typeName: string;
+  measureLabel: string | null;
+  measure: number | null;
+  quantity: number;
+  unit: string;
+  estimate: number | null;
+  currency: string | null;
+}
+
 /**
  * Müşteri hesabının bir işletmeye gönderdiği teklif talebi. İşletmeye aittir (dükkâna bağlı: işletmenin
  * sorguları kendiliğinden kendi talepleriyle süzülür); müşteri tarafı `account_id` ile açıkça süzer.
@@ -17,8 +29,16 @@ export const OPEN_REQUEST_STATUSES: QuoteRequestStatus[] = ['new', 'seen'];
 @Index(['shopId', 'status'])
 @Index(['accountId', 'createdAt'])
 export class QuoteRequest extends ShopScopedEntity {
-  @Column({ name: 'account_id', type: 'uuid' })
-  accountId: string;
+  /** Talebi gönderen müşteri hesabı; vitrinden üye olmadan gönderilen istekte boştur. */
+  @Column({ name: 'account_id', type: 'uuid', nullable: true })
+  accountId?: string | null;
+
+  /** Nereden geldi: müşteri hesabından ya da herkese açık vitrin sayfasından. */
+  @Column({ type: 'varchar', length: 12, default: 'account' })
+  source: 'account' | 'showcase';
+
+  @Column({ name: 'showcase_pick', type: 'jsonb', nullable: true })
+  showcasePick?: ShowcasePick | null;
 
   @Column({ type: 'varchar', length: 120 })
   title: string;

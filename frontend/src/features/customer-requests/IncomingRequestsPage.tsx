@@ -44,7 +44,7 @@ export function IncomingRequestsPage() {
   ];
   return (
     <div>
-      <PageHeader icon="📥" title="Gelen talepler" subtitle="Müşteri hesaplarından gelen teklif talepleri; tek tıkla teklif taslağına çevrilir." />
+      <PageHeader icon="📥" title="Gelen talepler" subtitle="Müşteri hesaplarından ve vitrininizden gelen teklif talepleri; tek tıkla teklif taslağına çevrilir." />
       <div ref={slideTabs} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
         {tabs.map((t) => (
           <button
@@ -97,6 +97,7 @@ function RequestsList() {
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'new' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>{STATUS_LABEL[r.status] ?? r.status}</span>
               </div>
               <p className="text-xs text-slate-500">
+                {r.source === 'showcase' && <FromShowcase />}
                 {r.contact.companyName || r.contact.name} · {r.contact.phone} · {formatDateTime(r.createdAt)}
               </p>
             </button>
@@ -106,6 +107,9 @@ function RequestsList() {
     </div>
   );
 }
+
+/** Üye olmadan, vitrin sayfasından gelen istek. */
+const FromShowcase = () => <span className="mr-1.5 rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900 dark:bg-sky-900/40 dark:text-sky-200">🪪 vitrinden</span>;
 
 function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient();
@@ -133,6 +137,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
     onError: (e) => toast.error('Reddedilemedi', apiErrorMessage(e)),
   });
   if (!data) return <LoadingBlock rows={4} />;
+  const fromShowcase = data.source === 'showcase';
   const open = data.status === 'new' || data.status === 'seen';
   return (
     <div className="space-y-3">
@@ -145,18 +150,27 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <span className="text-xs text-slate-500">{STATUS_LABEL[data.status] ?? data.status}</span>
         </div>
         <p className="whitespace-pre-wrap text-sm">{data.description}</p>
+        {fromShowcase ? (
+          <p className="text-xs text-slate-500">
+            <FromShowcase />
+            {data.pick?.estimate != null && data.pick.currency
+              ? `Vitrinde gördüğü tahmini tutar: ${formatMoney(data.pick.estimate, data.pick.currency)}`
+              : 'Vitrinde bu ölçü için fiyat görmedi.'}
+          </p>
+        ) : (
         <p className="text-xs text-slate-500">
           {data.quantity} adet{data.widthMm && data.heightMm ? ` · ${data.widthMm}×${data.heightMm} mm` : ''}
           {data.materialPreference ? ` · ${data.materialPreference}` : ''}
         </p>
+        )}
         <div className="rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-800/60">
           <b>{data.contact.companyName || data.contact.name}</b>
           {data.contact.companyName && <span> ({data.contact.name})</span>}
           <br />
           <a className="text-blue-700" href={`tel:${data.contact.phone}`}>
             {data.contact.phone}
-          </a>{' '}
-          · {data.contact.email} · {[data.contact.district, data.contact.province].filter(Boolean).join('/')}
+          </a>
+          {[data.contact.email, [data.contact.district, data.contact.province].filter(Boolean).join('/')].filter(Boolean).map((x) => ` · ${x}`)}
           {data.billing && (
             <span className="block text-xs text-slate-500">
               Vergi bilgisi: {data.billing.taxId ?? '—'} {data.billing.taxOffice ? `/ ${data.billing.taxOffice}` : ''}
@@ -200,12 +214,12 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
             {convert.isPending && <Spinner />} Teklif taslağına çevir
           </button>
           <div className="flex gap-2">
-            <input className="input flex-1" placeholder="Reddederken müşteriye kısa not (ops.)" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input className="input flex-1" placeholder={fromShowcase ? 'Kendiniz için kısa not (ops.)' : 'Reddederken müşteriye kısa not (ops.)'} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
             <button
               className="btn-secondary"
               disabled={decline.isPending}
               onClick={async () => {
-                if (await confirmDialog({ title: 'Talep reddedilsin mi?', message: 'Müşteri panelinde "yanıtlanamadı" görünür.', confirmText: 'Reddet' })) decline.mutate();
+                if (await confirmDialog({ title: 'Talep reddedilsin mi?', message: fromShowcase ? 'İstek vitrinden geldi: kişiye haber gitmez, isterseniz telefonla arayın.' : 'Müşteri panelinde "yanıtlanamadı" görünür.', confirmText: 'Reddet' })) decline.mutate();
               }}
             >
               Reddet

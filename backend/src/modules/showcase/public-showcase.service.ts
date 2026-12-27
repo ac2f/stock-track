@@ -25,6 +25,15 @@ export interface PublicShopCard {
   rating: { average: number; count: number; score: number };
 }
 
+export interface PublicPriceType {
+  id: string;
+  name: string;
+  group: string;
+  unit: string;
+  measureLabel: string | null;
+  tiers: { name: string; minMeasure: number | null; maxMeasure: number | null; unit: string; price: number; currency: string }[];
+}
+
 /**
  * Herkese açık vitrin okumaları (oturumsuz erişilebilir). SIZINTI KURALI: yalnız `PUBLIC_SHOP_SQL` ile açık sayılan
  * işletmeler ve yalnız aşağıda adıyla seçilen alanlar döner — cari, fiyat, stok, kullanıcı/e-posta, dahili kimlik yok.
@@ -169,13 +178,20 @@ export class PublicShowcaseService {
     if (!(await this.enabled())) throw new NotFoundException('İşletme bulunamadı.');
     const rows: Record<string, unknown>[] = await this.ds.query(
       `SELECT s.id, s.name, s.province, s.district, s.phone, s.website, s.created_at AS member_since,
-              p.slug, p.intro, p.hours, p.whatsapp, p.contact_show, p.reviews_enabled, p.can_review
+              p.slug, p.intro, p.hours, p.whatsapp, p.contact_show, p.reviews_enabled, p.can_review,
+              p.quote_requests_enabled AND COALESCE((s.features ->> 'customerRequests')::boolean, true) AS accepts_requests
          FROM shops s JOIN shop_profiles p ON p.shop_id = s.id AND p.deleted_at IS NULL
         WHERE p.slug = $1 AND ${PUBLIC_SHOP_SQL}`,
       [String(slug).toLowerCase()],
     );
     if (!rows[0]) throw new NotFoundException('İşletme bulunamadı.');
     return rows[0];
+  }
+
+  /** Teklif isteğinin gideceği işletme (iç kimlik dışarı dönmez); düğmeyi açmış ve "müşteri talepleri" özelliği açıksa alır. */
+  async requestTarget(slug: string): Promise<{ shopId: string; accepts: boolean }> {
+    const s = await this.open(slug);
+    return { shopId: String(s.id), accepts: s.accepts_requests === true };
   }
 
   /** Profil sayfası verisi. İletişim bilgileri YALNIZ işletmenin görünür dediği kadarıyla. */
@@ -224,6 +240,7 @@ export class PublicShowcaseService {
       labels: labels.get(id) ?? [],
       hasLogo: logo.length > 0,
       photoIds: photos.map((p) => p.id),
+      quoteRequests: s.accepts_requests === true,
       memberSince: new Date(s.member_since as string).toISOString(),
       reviews: {
         enabled: showReviews,
@@ -240,7 +257,7 @@ export class PublicShowcaseService {
    * Vitrin fiyat hesaplayıcısı: yalnız işletmenin "vitrinde göster" dediği etkin hizmet türleri ve
    * kademe fiyatları (başka hiçbir fiyat/stok bilgisi dönmez). Tahmini fiyattır.
    */
-  async priceList(slug: string) {
+  async priceList(slug: string): Promise<PublicPriceType[]> {
     const s = await this.open(slug);
     const rows: {
       tid: string; tname: string; unit: string; measure_label: string | null; gname: string;
@@ -255,7 +272,7 @@ export class PublicShowcaseService {
         ORDER BY g.sort_order, g.name, t.sort_order, t.name, r.sort_order, r.min_measure NULLS FIRST`,
       [String(s.id)],
     );
-    const types = new Map<string, { id: string; name: string; group: string; unit: string; measureLabel: string | null; tiers: unknown[] }>();
+    const types = new Map<string, PublicPriceType>();
     for (const r of rows) {
       const t = types.get(r.tid) ?? { id: r.tid, name: r.tname, group: r.gname, unit: r.unit, measureLabel: r.measure_label, tiers: [] };
       t.tiers.push({

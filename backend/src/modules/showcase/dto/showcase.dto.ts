@@ -1,13 +1,17 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  Equals,
   IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -64,6 +68,55 @@ export class UpdateShowcaseProfileDto {
   @IsOptional()
   @IsBoolean()
   canReview?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  quoteRequestsEnabled?: boolean;
+}
+
+/** Vitrinden üye olmadan gönderilen teklif isteği. */
+export class ShowcaseQuoteRequestDto {
+  @IsUUID()
+  serviceTypeId: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  measure?: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.001, { message: 'Miktar sıfırdan büyük olmalı.' })
+  @Max(100_000)
+  quantity: number;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(2, { message: 'Adınızı yazın.' })
+  @MaxLength(120)
+  name: string;
+
+  /** Alan koduyla birlikte (en az 10 rakam): işletme bu numaradan döner. */
+  @Transform(trim)
+  @IsString()
+  @MaxLength(40)
+  @Matches(/^[\d\s()+./-]+$/, { message: 'Telefon numaranızı alan koduyla yazın.' })
+  @Matches(/(\d\D*){10}/, { message: 'Telefon numaranızı alan koduyla yazın.' })
+  phone: string;
+
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @MaxLength(1000)
+  note?: string | null;
+
+  /** Bilgilerinin işletmeye iletileceğini okudu. Ham değere bakılır: örtük dönüşüm "false" yazısını true yapar. */
+  @Transform(({ obj }) => (obj as { accepted?: unknown }).accepted)
+  @Equals(true, { message: 'Bilgilendirme metnini okuduğunuzu işaretleyin.' })
+  accepted: boolean;
 }
 
 export class ReviewDto {

@@ -10,6 +10,7 @@ import { UserRole } from '../../common/enums/user-role.enum';
 import { ANY_SHOP_MEMBER_KEY, NO_SHOP_KEY } from '../../common/shop/shop-access.decorator';
 import { PRIMARY_ONLY_KEY } from '../sync/sync.decorators';
 import { CustomerReviewsController } from './customer-reviews.controller';
+import { PublicQuoteRequestController } from './public-quote-request.controller';
 import { PublicShowcaseController } from './public-showcase.controller';
 import { ShowcaseAdminController } from './showcase-admin.controller';
 import { ShowcaseController } from './showcase.controller';
@@ -42,6 +43,14 @@ describe('vitrin uçları — erişim sınıfları', () => {
       expect(meta<unknown[]>(RATE_LIMIT_KEY, PublicShowcaseController, r.handler)?.length).toBeGreaterThan(0);
       expect(Reflect.getMetadata(METHOD_METADATA, r.handler)).toBe(0); // RequestMethod.GET
     }
+  });
+
+  it('vitrindeki tek yazma ucu teklif isteğidir: @Public, yalnız merkez, adres başına iki sınır', () => {
+    const rs = routes(PublicQuoteRequestController);
+    expect(rs.map((r) => r.key)).toEqual(['create']);
+    expect(meta<boolean>(IS_PUBLIC_KEY, PublicQuoteRequestController, rs[0].handler)).toBe(true);
+    expect(meta<boolean>(PRIMARY_ONLY_KEY, PublicQuoteRequestController, rs[0].handler)).toBe(true);
+    expect(meta<{ by: string }[]>(RATE_LIMIT_KEY, PublicQuoteRequestController, rs[0].handler)!.map((x) => x.by)).toEqual(['ip', 'ip']);
   });
 
   it('işletme vitrin uçları: dükkân üyeliği, yalnız merkez, herkese açık değil, müşteri jetonuna kapalı', () => {

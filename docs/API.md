@@ -1377,6 +1377,11 @@ kiralaması bitmemiş (`subscription_until`), profili açık ve moderasyonla kal
 | GET | `/public/shops/:slug/logo` · `/photos/:photoId` | Görsel (`nosniff`, sandbox'lı CSP) |
 | GET | `/public/showcase` · `/public/showcase/items/:itemId/image` | "Öne çıkanlar" şeridi (en çok 12) ve kart görseli |
 
+Tek yazma ucu: `POST /public/shops/:slug/quote-requests` `{ serviceTypeId, measure?, quantity, name, phone, note?, accepted: true }` → `{ ok }`
+(oturumsuz, `@PrimaryOnly`; adres başına dakikada 5, saatte 15). İşletme `quoteRequestsEnabled` açmadıysa ya da `customerRequests` kapalıysa 404,
+hizmet vitrinde değilse 400, aynı numaranın 3 açık isteği varsa 409, günlük sınırda (numara 10, işletme 100) 429. Tahmini tutarı sunucu hesaplar;
+talep `source: showcase`, `pick` ile Gelen talepler'e düşer. `GET /public/shops/:slug` yanıtındaki `quoteRequests` düğmenin çıkıp çıkmayacağını söyler.
+
 Kimlik olarak dahili uuid değil `slug` kullanılır; yanıtlarda e-posta, kullanıcı/dükkân uuid'i, cari, fiyat, stok yoktur.
 
 ### İşletme yönetimi (`X-Shop-Id`; yalnız işletme yöneticisi / sistem sahibi, çalışan 403)
@@ -1384,7 +1389,7 @@ Kimlik olarak dahili uuid değil `slug` kullanılır; yanıtlarda e-posta, kulla
 | Yöntem | Yol | Açıklama |
 |--------|-----|----------|
 | GET | `/showcase/profile` | "Profil ve vitrin" ekranının tüm verisi: ayarlar, slug, saatler, iletişim seçimi, fotoğraflar, puan, öne çıkarma + kalan hak (`featuredSlots`), `platform` anahtarları. İlk çağrıda profil (kapalı) oluşur |
-| PATCH | `/showcase/profile` | `{ isPublic?, slug?, intro?, hours?[7], whatsapp?, contactShow?{phone,whatsapp,website}, reviewsEnabled?, canReview? }`. Slug çakışması 409; sistem sahibi kaldırdıysa `isPublic:true` 403 |
+| PATCH | `/showcase/profile` | `{ isPublic?, slug?, intro?, hours?[7], whatsapp?, contactShow?{phone,whatsapp,website}, reviewsEnabled?, canReview?, quoteRequestsEnabled? }`. Slug çakışması 409; sistem sahibi kaldırdıysa `isPublic:true` 403 |
 | POST | `/showcase/photos` | multipart `file` (JPG/PNG/WebP, ≤3 MB, en çok 6; içerik imzadan doğrulanır, PDF/SVG 400, sınır 409) |
 | GET / DELETE | `/showcase/photos/:id` | Kendi fotoğrafı (önizleme) / sil |
 | GET | `/showcase/featured` | `{ items, slots{limit,used,remaining} }` |

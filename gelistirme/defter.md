@@ -212,7 +212,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 2. Bu düğme açık mı gelsin? a) Kapalı gelsin, her işletme kendisi açsın. b) Herkeste açık olsun. Önerim: a, çünkü gelen isteklere bakacak biri gerekir.
 
 **Parçalar:**
-- [ ] 1: Vitrinde "Teklif iste" formu ve isteğin "Gelen talepler"e düşmesi
+- [x] 1: Vitrinde "Teklif iste" formu ve isteğin "Gelen talepler"e düşmesi
 - [ ] 2: "Teklife çevir" deyince seçilen hizmetin, ölçünün ve adedin teklif satırına dolması
 - [ ] 3: İstek gelince uygulama içi bildirim, bağlıysa Telegram mesajı
 

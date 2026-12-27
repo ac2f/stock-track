@@ -34,6 +34,7 @@ export interface ProfileRow {
   contact_show: ContactShow | null;
   reviews_enabled: boolean;
   can_review: boolean;
+  quote_requests_enabled: boolean;
   moderation_hidden: boolean;
   moderation_note: string | null;
 }
@@ -104,7 +105,7 @@ export class ShowcaseService {
   /** "Profil ve vitrin" ekranının tüm verisi. */
   async view(shopId: string) {
     const p = await this.ensureProfile(shopId);
-    const [shopRows, labels, photos, rating, featured, slots, flags, logo] = await Promise.all([
+    const [shopRows, labels, photos, rating, featured, slots, flags, logo, requests] = await Promise.all([
       this.ds.query(`SELECT name, province, district, phone, website FROM shops WHERE id = $1`, [shopId]) as Promise<
         { name: string; province: string | null; district: string | null; phone: string | null; website: string | null }[]
       >,
@@ -125,6 +126,14 @@ export class ShowcaseService {
       this.limits.showcaseSlots(shopId),
       this.flags.get(),
       this.ds.query(`SELECT 1 FROM app_settings WHERE shop_id = $1 AND business_logo_at IS NOT NULL AND deleted_at IS NULL LIMIT 1`, [shopId]) as Promise<unknown[]>,
+      this.ds.query(
+        `SELECT COALESCE((s.features ->> 'customerRequests')::boolean, true) AS allowed,
+                EXISTS (SELECT 1 FROM service_types t JOIN service_groups g ON g.id = t.group_id AND g.deleted_at IS NULL AND g.is_active
+                         WHERE t.shop_id = s.id AND t.deleted_at IS NULL AND t.is_active AND t.show_on_showcase
+                           AND EXISTS (SELECT 1 FROM service_tiers r WHERE r.type_id = t.id AND r.deleted_at IS NULL)) AS services
+           FROM shops s WHERE s.id = $1`,
+        [shopId],
+      ) as Promise<{ allowed: boolean; services: boolean }[]>,
     ]);
     const s = shopRows[0];
     return {
@@ -139,6 +148,12 @@ export class ShowcaseService {
       contactShow: { phone: !!p.contact_show?.phone, whatsapp: !!p.contact_show?.whatsapp, website: !!p.contact_show?.website },
       reviewsEnabled: p.reviews_enabled,
       canReview: p.can_review,
+      quoteRequests: {
+        enabled: p.quote_requests_enabled === true,
+        // Düğmenin çıkması için: sistem sahibi özelliği kapatmamış ve en az bir hizmet vitrinde.
+        allowed: requests[0]?.allowed !== false,
+        hasServices: requests[0]?.services === true,
+      },
       moderation: { hidden: p.moderation_hidden, note: p.moderation_note },
       // Profilin dışarıdan gelen alanları (işletme bilgileri ekranından düzenlenir).
       shop: { province: s?.province ?? null, district: s?.district ?? null, phone: s?.phone ?? null, website: s?.website ?? null },
@@ -188,6 +203,7 @@ export class ShowcaseService {
     }
     if (dto.reviewsEnabled !== undefined) patch.reviews_enabled = dto.reviewsEnabled;
     if (dto.canReview !== undefined) patch.can_review = dto.canReview;
+    if (dto.quoteRequestsEnabled !== undefined) patch.quote_requests_enabled = dto.quoteRequestsEnabled;
 
     const cols = Object.keys(patch);
     if (cols.length) {

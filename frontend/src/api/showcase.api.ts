@@ -70,6 +70,8 @@ export interface PublicShopDetail {
   labels: ShopLabel[];
   hasLogo: boolean;
   photoIds: string[];
+  /** İşletme vitrinden teklif isteği alıyor mu? */
+  quoteRequests: boolean;
   memberSince: string;
   reviews: {
     enabled: boolean;
@@ -257,6 +259,13 @@ export const publicShowcase = {
   async prices(slug: string): Promise<PublicPriceType[]> {
     return (await api.get<PublicPriceType[]>(`/public/shops/${encodeURIComponent(slug)}/prices`)).data;
   },
+  /** Üye olmadan teklif isteği: işletmenin "Gelen talepler"ine düşer. */
+  async requestQuote(
+    slug: string,
+    body: { serviceTypeId: string; measure?: number; quantity: number; name: string; phone: string; note: string | null; accepted: boolean },
+  ): Promise<void> {
+    await api.post(`/public/shops/${encodeURIComponent(slug)}/quote-requests`, body, { silent: true });
+  },
   async strip(): Promise<{ items: ShowcaseStripItem[] }> {
     return (await api.get<{ items: ShowcaseStripItem[] }>('/public/showcase')).data;
   },
@@ -317,6 +326,8 @@ export interface ShowcaseProfile {
   contactShow: { phone: boolean; whatsapp: boolean; website: boolean };
   reviewsEnabled: boolean;
   canReview: boolean;
+  /** Vitrinden teklif isteği: açık mı, özellik izinli mi, vitrinde hizmet var mı. */
+  quoteRequests: { enabled: boolean; allowed: boolean; hasServices: boolean };
   moderation: { hidden: boolean; note: string | null };
   shop: { province: string | null; district: string | null; phone: string | null; website: string | null };
   labels: ShopLabel[];
@@ -338,6 +349,7 @@ export type ShowcaseProfilePatch = Partial<{
   contactShow: { phone?: boolean; whatsapp?: boolean; website?: boolean };
   reviewsEnabled: boolean;
   canReview: boolean;
+  quoteRequestsEnabled: boolean;
 }>;
 
 export interface FeaturedInput {

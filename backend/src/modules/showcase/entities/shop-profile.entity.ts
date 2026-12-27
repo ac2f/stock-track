@@ -66,6 +66,10 @@ export class ShopProfile extends BaseEntity {
   @Column({ name: 'can_review', default: true })
   canReview: boolean;
 
+  /** Vitrindeki hesaplayıcıda "Teklif iste" düğmesi çıksın mı? Öntanımlı KAPALI (işletme bilerek açar). */
+  @Column({ name: 'quote_requests_enabled', default: false })
+  quoteRequestsEnabled: boolean;
+
   /** Sistem sahibi profili yayından kaldırdı (moderasyon); işletme tekrar açamaz. */
   @Column({ name: 'moderation_hidden', default: false })
   moderationHidden: boolean;

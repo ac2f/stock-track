@@ -21,6 +21,7 @@ Müşteri hesabı bir işletme DEĞİLDİR: dükkân açılmaz, işletme ekranla
 - `POST /customer-panel/requests` (açıklama, ölçü, adet, malzeme tercihi, isteğe bağlı fatura bilgisi paylaşımı). Sınırlar: işletme başına 5, toplam 30 açık talep; günde 20 talep.
 - Ek: `POST /customer-panel/requests/:id/attachments` — en çok 5 dosya, her biri 5 MB; tür dosya adından/başlıktan değil **imza baytlarından** belirlenir: yalnız PNG/JPEG/WebP/PDF. SVG, HTML, XML reddedilir. İndirme `attachment` + `nosniff` + `CSP sandbox` ile.
 - İşletme: **Gelen talepler** (`/customer-requests`, `customerRequests` özelliği + `quotes` yetkisi). İlk açılışta "görüldü". `POST /customer-requests/:id/convert` tek tıkla teklif taslağı açar; müşteri kaydı telefonla eşleşir (ya da seçilir) ya da yeni açılır. Reddetme notu müşteriye görünür.
+- Vitrinden üye olmadan gelen istek de aynı tabloya düşer (`source = showcase`, `account_id` boş, seçilen hizmet `showcase_pick`); müşteri panelinde görünmez (docs/API.md › Vitrin).
 - Bildirim: yeni talep / yanıt işletmenin Telegram satış konusuna gider (`customer-portal.activity`).
 
 ## Teklif görüntüleme ve onay
