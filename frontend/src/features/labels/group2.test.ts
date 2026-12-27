@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inAppPath } from '../../components/QrScanButton';
-import { parseLabelIds, plateLabelPath } from './PlateLabelsPage';
-import { sheetActions, sheetMeasure } from '../processing/JobSheetPage';
+import { missingText, parseLabelIds, plateLabelPath } from './PlateLabelsPage';
+import { sheetActions } from '../processing/JobSheetPage';
 import { orderText } from '../purchases/ReorderPanel';
 import { offcutLabel } from '../quotes/OffcutHint';
 
@@ -30,9 +30,11 @@ describe('QR etiket / iş föyü yardımcıları', () => {
     expect(sheetActions('completed')).toEqual({ start: false, finish: false });
   });
 
-  it('föy ölçüsü', () => {
-    expect(sheetMeasure({ billingUnit: 'time', durationMinutes: 30, quantityValue: 0.5 })).toBe('30 dk');
-    expect(sheetMeasure({ billingUnit: 'area', durationMinutes: null, quantityValue: 1.5 })).toBe('1,5 m²');
+  it('yazdırılamayan seçim söylenir', () => {
+    expect(missingText(`${ID},${ID}`, 1, 'iş föyü')).toBeNull();
+    const many = Array.from({ length: 70 }, (_, i) => ID.slice(0, -2) + String(i).padStart(2, '0')).join(',');
+    expect(missingText(many, 60, 'iş föyü')).toContain('70');
+    expect(missingText(ID, 0, 'iş föyü')).toContain('açılamadı');
   });
 });
 

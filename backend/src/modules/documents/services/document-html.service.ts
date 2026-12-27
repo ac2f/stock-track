@@ -12,6 +12,7 @@ import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum'
 import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { SalesService } from '../../sales/sales.service';
 import { ProcessingService } from '../../processing/services/processing.service';
+import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { CustomersService } from '../../customers/services/customers.service';
 import {
   CustomerStatement,
@@ -151,7 +152,7 @@ export class DocumentHtmlService {
           rows: [
             [
               job.plate ? lineMaterialName(job) : job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
-              `${this.measureText(job.quantityValue)} ${unit}`,
+              `${this.jobPieces(job)}${this.measureText(job.quantityValue)} ${unit}`,
               `${this.money.format(Number(job.ratePerUnit))}/${unit}`,
               `${this.money.format(Number(job.laborCost))}`,
             ],
@@ -548,6 +549,13 @@ export class DocumentHtmlService {
     const { measure, minimum } = billedMeasureOf(it);
     const text = `${this.measureText(measure)} ${UNIT_LABELS[unit] ?? 'adet'}${minimum ? ' (asgari)' : ''}`;
     return unit === MeasurementType.AREA && w && h ? `${pieces} · ${text}` : text;
+  }
+
+  /** Birden çok parçalı işte adet: "10 adet · " (malzemesiz işte miktar zaten ölçünün kendisidir). */
+  private jobPieces(job: ProcessingJob): string {
+    const qty = Number(job.quantity) || 0;
+    const separate = job.billingUnit !== MeasurementType.PIECE && !(job.billingUnit === MeasurementType.LENGTH && job.lengthM == null);
+    return job.plateId && qty > 1 && separate ? `${this.num(qty)} adet · ` : '';
   }
 
   /** Ölçü dört haneye kadar yazılır: 0,0225 m² "0,02" görünürse çarpım tutmaz. */

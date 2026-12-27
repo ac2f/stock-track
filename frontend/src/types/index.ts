@@ -578,6 +578,11 @@ export interface ProcessingJob {
   customer?: { name: string };
   status: ProcessingStatus;
   billingUnit: MeasurementType;
+  /** Parça adedi (malzemesiz hizmette hizmetin birimindeki miktar). */
+  quantity?: number | string;
+  widthMm?: number | string | null;
+  heightMm?: number | string | null;
+  lengthM?: number | string | null;
   quantityValue: number;
   durationMinutes?: number | null;
   totalCost: number;

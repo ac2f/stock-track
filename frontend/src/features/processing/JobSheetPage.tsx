@@ -5,7 +5,8 @@ import { appUrl, QrCode } from '../../components/QrCode';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
-import { parseLabelIds } from '../labels/PlateLabelsPage';
+import { jobMeasureText } from '../../lib/jobMeasure';
+import { missingText, parseLabelIds } from '../labels/PlateLabelsPage';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
 
 type SheetJob = ProcessingJob & { machine?: { name: string } | null };
@@ -16,13 +17,6 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   completed: { label: 'Bitti', cls: 'bg-emerald-100 text-emerald-800' },
   cancelled: { label: 'İptal', cls: 'bg-red-100 text-red-800' },
 };
-
-const UNIT: Record<string, string> = { area: 'm²', length: 'm', piece: 'adet', weight: 'kg', time: 'saat' };
-
-export function sheetMeasure(job: Pick<ProcessingJob, 'billingUnit' | 'durationMinutes' | 'quantityValue'>): string {
-  if (job.billingUnit === 'time' && job.durationMinutes != null) return `${Number(job.durationMinutes)} dk`;
-  return `${Number(job.quantityValue).toLocaleString('tr-TR', { maximumFractionDigits: 3 })} ${UNIT[job.billingUnit] ?? ''}`;
-}
 
 /** Hangi düğmeler görünür: bekleyen işte "Başladım", açık işte "Bitti". */
 export function sheetActions(status: string): { start: boolean; finish: boolean } {
@@ -42,7 +36,7 @@ function SheetBody({ job, showPrice }: { job: SheetJob; showPrice: boolean }) {
           <dt className="text-slate-500">Müşteri</dt>
           <dd className="font-medium">{job.customer?.name ?? 'Müşterisiz'}</dd>
           <dt className="text-slate-500">Ölçü</dt>
-          <dd className="font-medium">{sheetMeasure(job)}</dd>
+          <dd className="font-medium">{jobMeasureText(job)}</dd>
           {job.machine?.name && (
             <>
               <dt className="text-slate-500">Makine</dt>
@@ -160,6 +154,8 @@ export function JobSheetsPrintPage() {
     queries: ids.map((id) => ({ queryKey: ['processing-job', id], queryFn: () => fetchProcessingJob(id) })),
   });
   const jobs = results.map((r) => r.data).filter((j): j is SheetJob => !!j);
+  const loading = results.some((r) => r.isLoading);
+  const missing = loading ? null : missingText(params.get('ids'), jobs.length, 'iş föyü');
   return (
     <div className="min-h-screen bg-white p-4 text-slate-900 print:p-0">
       <div className="no-print mb-4 flex items-center gap-2">
@@ -167,10 +163,11 @@ export function JobSheetsPrintPage() {
           ← Kuyruk
         </Link>
         <p className="flex-1 text-sm text-slate-600">{jobs.length} iş föyü</p>
-        <button type="button" className="btn-primary btn-sm" disabled={!jobs.length} onClick={() => window.print()}>
+        <button type="button" className="btn-primary btn-sm" disabled={loading || !jobs.length} onClick={() => window.print()}>
           🖨️ Yazdır
         </button>
       </div>
+      {missing && <p className="no-print mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{missing}</p>}
       <div className="space-y-4">
         {jobs.map((j) => (
           <div key={j.id} className="break-after-page rounded-xl border border-slate-300 p-4" data-testid="job-sheet">

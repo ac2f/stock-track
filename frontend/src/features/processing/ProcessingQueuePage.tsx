@@ -43,7 +43,7 @@ import { changedDay, formatDate, formatMoney, isoDay, relativeDay, todayIso, day
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
-import { mapLimit } from '../../lib/concurrency';
+import { jobMeasureText } from '../../lib/jobMeasure';
 import { bulkReport, runBulk } from '../../lib/bulk';
 import { useSelection } from '../../lib/selection';
 import {
@@ -880,21 +880,8 @@ function HistoryJobCard({
   );
 }
 
-const unitLabel: Record<string, string> = {
-  area: 'm²',
-  length: 'm',
-  piece: 'adet',
-  weight: 'kg',
-  time: 'saat',
-};
-
-/** İşin ölçüsü: süreyle işte dakika ("30 dk"), diğerlerinde miktar + birim. */
-function jobMeasure(job: ProcessingJob): string {
-  if (job.billingUnit === 'time' && job.durationMinutes != null) {
-    return `${Number(job.durationMinutes).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} dk`;
-  }
-  return `${formatNumber(job.quantityValue, 4)} ${unitLabel[job.billingUnit] ?? ''}`;
-}
+/** İşin ölçüsü; asgariyle ücretlenen işte ücret ölçüsü de yazılır. */
+const jobMeasure = (job: ProcessingJob) => jobMeasureText(job, { billed: true });
 
 /**
  * Üretim Kuyruğu — bekleyen/işlenen işler makineye göre gruplu. Çalışan işi
@@ -992,20 +979,14 @@ export function ProcessingQueuePage() {
   // düşümü çakışmasın). Biri başarısız olsa da diğerleri tamamlanır ve sonuç
   // ne olursa olsun listeler tazelenir.
   const bulkComplete = useMutation({
-    mutationFn: async (jobs: { id: string; plateId?: string | null }[]) => {
+    mutationFn: async (jobs: ProcessingJob[]) => {
       // (aynı plakanın işleri sırayla; malzemesiz hizmet işleri her biri kendi başına)
-      const byPlate = new Map<string, string[]>();
-      for (const j of jobs) {
-        const key = j.plateId ?? `job:${j.id}`;
-        const ids = byPlate.get(key);
-        if (ids) ids.push(j.id);
-        else byPlate.set(key, [j.id]);
-      }
-      const results = await mapLimit([...byPlate.values()], 4, async (ids) => {
-        for (const id of ids) await setProcessingStatus(id, 'completed');
+      const res = await runBulk(jobs, (j) => setProcessingStatus(j.id, 'completed', { silent: true }), {
+        serialKey: (j) => j.plateId ?? `job:${j.id}`,
+        label: (j) => jobName(j, 'İş'),
       });
-      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-      if (failed) throw failed.reason;
+      const rep = bulkReport('iş', { done: 'tamamlandı', notDone: 'tamamlanamadı' }, res);
+      toast[rep.tone](rep.title, rep.detail);
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['queue'] });
@@ -1058,7 +1039,7 @@ export function ProcessingQueuePage() {
       confirmText: 'Tümünü tamamla',
       danger: false,
     });
-    if (ok) bulkComplete.mutate(allJobs.map((j) => ({ id: j.id, plateId: j.plateId })));
+    if (ok) bulkComplete.mutate(allJobs);
   };
 
   const renderCard = (job: ProcessingJob, handle?: ReactNode) => (

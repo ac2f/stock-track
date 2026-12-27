@@ -155,10 +155,12 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 169-172. Hızlı arama önceki aramanın müşterisini açıyordu (`resultsMatch`); hareketlerde bitiş tarihi düşüyordu; "Son kullanılanlar" kullanıcılara ortaktı; rulo "adet", tabaka "m2" yazıyordu (`stockUnitOf`).
 ### T41 (27.12.2026): müşterinin gördüğü miktarlar (kısaltıldı)
 173-174. Teklif bağlantısı, müşteri paneli, Siparişlerim, saha panosu ve toplu giriş taslağı metreye, saate "adet" yazıyordu; ortak kural `quotes/quote-measure.ts`. Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç canlı çağrılmalı.
-### T42 (27.12.2026): sabah özeti ve stok uyarısı
-175. **Sabah özeti "Gereken plakalar" yanlıştı** (`needsOf`): tek tabakadan 10 parça "9 eksik" yazıyordu; 4 × 2,5 m rulo işi "4 gerekli, stokta 6" deyip gerçek eksiği gizliyordu; sığmayan kesim söylenmiyordu; aynı teklifte satılan tabaka ve stoktan düşmeyecek iş "eksik" görünüyordu. Miktar kuralı artık stok düşümüyle ortak (`stockUseOf`).
-176. Sabah özeti ve "Kritik stok uyarısı" birim yazmıyordu.
-Sağlam: değişiklik talepleri ve araçlar okundu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı, ekranda soruluyor.
+### T42 (27.12.2026): sabah özeti ve stok uyarısı (kısaltıldı)
+175-176. "Gereken plakalar" parça sayısını tabaka sayıyor, rulo boyunu saymıyor, satılmış tabakaya "eksik" diyordu (`needsOf`, ortak kural `stockUseOf`); özet ve uyarı birim yazmıyordu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı.
+### T43 (27.12.2026): kuyruk ve iş föyü
+177. **İş föyünde ve kuyruk kartında parça adedi yoktu**: 10 parçalık iş "0,5 m²" (asgari ücret ölçüsü) yazıyordu. Ortak metin `lib/jobMeasure.ts`; müşteri iş fişi `jobPieces`.
+178. "Tümünü Tamamla"da bir iş hata verince aynı malzemenin kalan işleri denenmiyor, söylenmiyordu (`runBulk`a bağlandı).
+179. 60'tan çok seçilen föy ve etiketin kalanı sessizce yazdırılmıyordu (`missingText`); etikette stok birimsizdi.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -225,11 +227,8 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T13-T16 · 27.12.2026 · eşitleme, KDV ve kur, işletmeler arası, vitrin; hata 42-60, soru 5, fikir 5 ve 6 yazıldı. Fikir 6 notu: `quote_requests.account_id` boş olamaz, köken alanı ister; dönüştürme `shop-customer-requests.service.ts`.
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
 - T17-T19 · 27.12.2026 · Telegram botu ve borç hatırlatma, tekrarlayan işler ve saha, lisans sınırları; hata 61-79 (gerçek Telegram'a gönderilmedi). Not: arayüz `NODE_ENV` ayarlıyken derlenirse adres 3000'e gömülür: `env -u NODE_ENV`.
-- T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.
-- T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
-- T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.
-- T23 · 27.12.2026 · cari, hata 93-97 · sunucu testleri; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: satın alma ve tedarikçi.
-- T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
+- T20-T21 · 27.12.2026 · stok değeri ve maliyet, hata 80-84; kurulum betikleri, hata 85-88.
+- T22-T24 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92; cari, hata 93-97; satın alma ve tedarikçi, hata 98-102.
 - T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.
 - T27 · 27.12.2026 · sayım, içe aktarma, depo silme, ikinci depo, hata 116-123 · sunucu 1.262, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T40 · 27.12.2026 · hızlı arama ve stok hareketleri, hata 169-172 · sunucu 1.308, ön yüz 264 test, tsc, eslint, derleme; tarayıcıda önce/sonra (sayım ekranı ve ikinci kullanıcı açılmadı). Yeni fikir yazılmadı.
 - T41 · 27.12.2026 · müşterinin gördüğü miktarlar, hata 173-174 · sunucu 1.315, ön yüz 266 test, tsc, eslint, derleme; bağlantı, panel, saha panosu tarayıcıda (toplu giriş taslağı açılmadı). Yeni fikir yazılmadı.
 - T42 · 27.12.2026 · sabah özeti ve stok uyarısı, hata 175-176 · sunucu testlerinin hepsi (613 + 705), tsc, eslint, derleme; canlı önce/sonra (Telegram'a gerçek gönderim denenmedi). Yeni fikir yazılmadı.
+- T43 · 27.12.2026 · kuyruk ve iş föyü, hata 177-179 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; föy, kuyruk, toplu tamamlama tarayıcıda (60'tan çok seçim yalnız testle). Yeni fikir yazılmadı.

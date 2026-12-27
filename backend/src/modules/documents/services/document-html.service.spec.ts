@@ -65,6 +65,13 @@ describe('DocumentHtmlService', () => {
     expect(cells(await run({ laborCost: 301.5, extraCost: 20, totalCost: 321.5 }))).not.toContain('İndirim');
   });
 
+  it('iş fişinde parça adedi yazılır', async () => {
+    const job = { id: 'abcdef12', processedAt: new Date(), currency: 'TRY', plateId: 'p', title: 'Kesim', ratePerUnit: 100, laborCost: 50, totalCost: 50 };
+    const run = (over: object) => build({ job: { ...job, ...over } })((s) => s.processingHtml('x'));
+    expect(cells(await run({ billingUnit: 'area', quantity: '10.00', quantityValue: 0.5 }))).toContain('10 adet · 0,5 m²');
+    expect(cells(await run({ billingUnit: 'length', quantity: 12, quantityValue: 12 }))).toContain('12 metre');
+  });
+
   it('gider raporunda tarih Türkçe yazılır', async () => {
     const html = await build({ expenses: [{ expenseDate: '2026-12-27', amount: 10 }] })((s) => s.expensesReportHtml({} as never));
     expect(cells(html)).toContain('27.12.2026');
