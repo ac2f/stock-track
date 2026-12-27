@@ -561,7 +561,8 @@ export class SalesService {
     }
     const [items, total] = await this.salesRepo.findAndCount({
       where,
-      order: { saleDate: 'DESC' },
+      // Aynı tarihli satışlar sayfalar arasında kaymasın.
+      order: { saleDate: 'DESC', id: 'DESC' },
       skip: query.skip,
       take: query.limit,
       // Liste alıcı adını ve kalemleri (plaka adı + ölçü birimi) gösterir;

@@ -133,6 +133,7 @@ export class ExpensesService {
     const qb = this.applyFilters(query);
     qb.orderBy('e.expense_date', 'DESC')
       .addOrderBy('e.created_at', 'DESC')
+      .addOrderBy('e.id', 'DESC')
       .skip(query.skip)
       .take(query.limit);
     const [items, total] = await qb.getManyAndCount();

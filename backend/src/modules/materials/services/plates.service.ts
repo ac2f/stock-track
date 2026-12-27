@@ -1,3 +1,4 @@
+import { definedFields } from "../../../common/utils/defined-fields.util";
 import {
   BadRequestException,
   Injectable,
@@ -614,7 +615,10 @@ export class PlatesService {
       std?.widthMm ?? null,
       std?.heightMm ?? null,
     );
-    const saved = await this.platesRepo.save(plate);
+    // Yalnız gelen alanlar yazılır: stok adedi bu arada değişmiş olabilir (bkz. definedFields).
+    const patch = definedFields({ ...rest, ...(attributes && { attributes: plate.attributes }) });
+    if (Object.keys(patch).length) await this.platesRepo.update(id, patch as Parameters<typeof this.platesRepo.update>[1]);
+    const saved = await this.findOne(id);
 
     // Tabaka (AREA) malzemede kalan m² tükendiyse plakayı stoktan düş.
     if (

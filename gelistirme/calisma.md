@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (en eski bakılan parça: cari).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (satın alma, tedarikçi).
 
 ## Commit bekleyenler
 Yok.
@@ -68,24 +68,13 @@ Sağlam (canlı): oturumsuz 574 uç; müşteri hesabı işletme uçlarında 403;
 ### T9 (27.12.2026): sabah özeti (kısaltıldı)
 31-32. Tükenen tabakanın işi "Hizmet" görünüyordu; uzun plaka listesi öbür bölümleri mesajdan düşürüyordu (`ROW_STEPS`).
 
-### T10 (27.12.2026): fire raporu
-33. Kalan parçası stoğa eklenmiş iş iptal edilince ya da silinince tabaka tam ebadıyla dönüyor, parça da stokta kalıyordu. Parça artık işe bağlı (`stock_movements` ilk giriş satırı, `ref_type='processing_job'`); `withdrawOffcuts` kullanılmamışsa geri alır. Eski parçalarda bağ yok: elle çıkarılmalı, fireden de düşmez.
+### T10 (27.12.2026): fire raporu (kısaltıldı)
+33. İptal edilen işin stoğa eklenmiş kalan parçası stokta kalıyordu (`withdrawOffcuts`). Fire: `waste.util.ts`, `waste-report.service.ts`; 473 rastgele kesimde bağımsız sayımla aynı. Aynı tabakanın satış + işlemede iki kez düşmesi belgelenmiş davranış.
 
-Fire: `reports/services/waste.util.ts` + `waste-report.service.ts`. Yeni sütun yok: kesim anındaki öteki kenar, bugünkü ebattan kesimler sondan başa geri eklenerek bulunur; ebat elle değiştirildiyse yaklaşık.
-Sağlam: 473 rastgele kesim, bağımsız sayımla ±0,01 m². Aynı tabakanın satış + işlemede iki kez düşmesi belgelenmiş davranış (REHBER "Aynı tabaka"), hata değil; fire de iki kez sayılır.
-
-### T11 (27.12.2026): yedek alma ve geri yükleme
-34. **Satır sonunda kesilmiş yedek "tamamlandı" diyordu, veri gidiyordu** (stok hareketi 2.825 → 3, bütün anahtar ve indeksler yok): psql yarım COPY'yi hatasız sayar. `restore-plan.util.ts` `inspectDump` son satırı arar, yoksa veritabanına dokunmadan reddeder.
-35. Ortasında hata olan geri yükleme veritabanını yarım bırakıyordu. Artık `--single-transaction`.
-36. Yedekten sonra tablo eklenmişse eski sürümün yedeği yüklenemiyor, anahtarların çoğu siliniyordu. Tam yedekte önce şema aynı işlemde boşaltılır (`CLEAR_SCHEMA_SQL`); yanıt `restartNeeded`. `DEPLOYMENT.md` "Geri dönmek" komutunda aynı hata vardı.
-37. Yükseltme öncesi yedek ilk gece siliniyordu (ada göre sıralama). Ayıklama yalnız gece yedeklerine bakar.
-38. Disk dolunca yarım `.sql` en yeni yedek gibi duruyordu. `.partial` adıyla yazılır, bitince adı değişir.
-39. Açık anahtar dosyası kaybolunca gizli anahtarın üzerine yenisi yazılıyordu: eski şifreli yedekler açılamazdı. Açık anahtar hep gizli anahtardan türetilir, bozuk dosyanın üzerine yazılmaz.
-40. `DELETE /backups?keep=` (boş) bütün yedekleri siliyordu. Telegram günü ve saatleri, dosya adları UTC'ydi; Türkiye saati oldu. Geri yükleme önbelleği boşaltmıyordu.
-41. **Fare üstüne gelince renkli düğmelerin yazısı kayboluyordu** (beyaz yazı, açık gri zemin; uygulamanın bütün `btn-primary`, `btn-danger` … düğmeleri): `@apply btn`, sade düğmenin `:hover` kuralını da kopyalıyor. `styles/buttons.test.ts`. Ders: ekran görüntüsünde fareyi düğmenin üstünde de bırak.
-
-Sağlam: geri yüklenen veritabanı yedekle birebir (tek fark kendi denetim kaydı); üç geri yükleme sırasında 1.163 istek, 0 hata; şifreli yedek. Telegram'a gerçek gönderim denenmedi (jeton yok).
-Araç notu: arayüz sunucusu `vite.sh ac|kapat` ile, tek kapıda (`--strictPort`); veriyi silen deneme yalnız ayrı veritabanında.
+### T11 (27.12.2026): yedek alma ve geri yükleme (kısaltıldı)
+34-40. Yarım kesilmiş yedek "tamamlandı" diyordu (`inspectDump`); hatalı geri yükleme veritabanını yarım bırakıyordu (`--single-transaction`); eski sürüm yedeği yüklenemiyordu (`CLEAR_SCHEMA_SQL`); yükseltme öncesi yedek ilk gece siliniyordu; yarım dosya yedek gibi duruyordu (`.partial`); gizli anahtarın üzerine yazılıyordu; boş `keep` bütün yedekleri siliyordu.
+41. Fare üstüne gelince renkli düğmelerin yazısı kayboluyordu (`styles/buttons.test.ts`).
+Araç notu: arayüz sunucusu `vite.sh ac|kapat` ile, tek kapıda; veriyi silen deneme yalnız ayrı veritabanında. Telegram'a gerçek gönderim denenmedi.
 
 ### T12 (27.12.2026): fire sıralaması
 Fikir 3 bitti. `sumWaste` + `rankWaste` (`waste.util.ts`), malzeme ebatsız adla (`MaterialPlate.kindName`) toplanır. Sağlam: 36 rastgele kesim, malzeme ve iş sırası bağımsız sayımla birebir; malzemelerin ve işlerin toplamı = genel toplam.
@@ -178,6 +167,14 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 Önlem: `share` okuduğu durumu geri yazmaz (dönüştürmeyle yarış; canlı 1 denemede görülmedi). Sağlam: "kaydet ve tamamla" tek teklif açar.
 Çalıştırılan: sunucu 1.231, ön yüz 247 test, tsc, eslint, derleme; 89-92 canlı (ayrı veritabanı); 89 bağlantı sayfasında tarayıcıda, telefon boyunda. Müşteri panelinin ekranı ve ucu canlı denenmedi (aynı denetimi kullanır).
 
+### T23 (27.12.2026): cari
+93. **Cari bilgisi düzenlenirken aynı anda hareket yazılınca bakiye defterden ayrılıyordu** (25 carinin 4'ü): okunan satırın tamamı geri kaydediliyordu. Yalnız gelen alanlar yazılır (`definedFields`). Aynı kalıp stok kalemi düzenleme ve perakende fiyatta stok adedi için vardı (orada koddan görüldü, yarış canlı üretilmedi).
+94. Borca göre sıralı listede bakiyesi eşit cariler sayfalar arasında kayıyordu: 436 carinin 34'ü hiç görünmedi. İkincil sıra kimlik; satış, iş ve gider listesine de eklendi (oralarda koddan görüldü).
+95. Hareketi olmayan ama emanet malzemesi duran cari silinince malzeme sahipsiz kalıyordu. Emanet, çek, taksit de kayıt sayılır → anonimleşir.
+96. Ekstrede yalnız bitiş günü seçilince, o günden sonra borç kapandıysa ekstre boş ve 0 çıkıyordu.
+97. Eksi açılış bakiyesi kaydediliyor, bakiyeye yansımıyordu: müşteri artık alacaklı başlar. API'den gelen grup, özel indirim ve Telegram kimliği yeni caride düşüyordu.
+Çalıştırılan: sunucu testleri, tsc, eslint; 93-97 ayrı veritabanında önce/sonra. Ön yüz değişmedi, koşulmadı. Örnek veritabanında defterden ayrılmış bakiye: 0.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -199,6 +196,8 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
+17. Anonimleştirilen carinin talep kayıtlarında (`quote_requests.contact_*`) ad ve telefon kalıyor, tekrarlayan işleri sürüyor olabilir (koddan; canlı denenmedi).
+
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
 2. Hiç izni olmayan çalışan tedarikçi telefonunu, banka IBAN'ını ve varsayılan kâr oranını okuyabiliyor (formlar için açık). Kapatılsın mı?
@@ -207,6 +206,8 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 5. Her yerel sunucuya bütün işletmelerin kullanıcıları (parola özetleriyle) ve dükkân kayıtları gidiyor (`scope: global`, belgelenmiş). Yalnız o dükkânların çalışanları ve sistem sahipleri gönderilsin mi? (güvenlik ayarı; koddan okundu, canlı denenmedi)
 6. Kullanılmayan cari için "pasife al" seçeneği yapılsın mı? Limit sayımı bunu zaten biliyor, ekranı ve sunucu alanı yok; bugün tek yol silmek.
 7. KDV açık işletmede kâr ve maliyet KDV'yi de içeriyor (`docs/MALI.md` bilinçli sınır; şüphe 16). Raporlarda KDV ayrılsın mı? Öneri: evet.
+8. Elle girilen cari hareketini ve 3 günden eski tahsilatı yalnız sistem sahibi geri alabiliyor; kiralayan işletmenin yöneticisi kendi kaydını alamıyor (ekran ve sunucu aynı). İşletme yöneticisine açılsın mı? (yetki) Öneri: evet.
+9. Geçmişte 93 yüzünden kaymış bakiyeler bir kez taranıp defterden düzeltilsin mi? (gerçek veri) Öneri: önce yalnız liste.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -246,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.
 - T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
 - T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.
+- T23 · 27.12.2026 · cari, hata 93-97 · sunucu testleri; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: satın alma ve tedarikçi.

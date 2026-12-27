@@ -219,12 +219,12 @@ export class PricingService {
     if (!plate) {
       throw new NotFoundException('Stok kalemi bulunamadı.');
     }
-    plate.retailPrice = input.retailPrice;
-    plate.retailCurrency = (input.currency ?? this.currency.baseCurrency).toUpperCase();
-    if (input.markupPercent !== undefined) {
-      plate.markupPercent = input.markupPercent;
-    }
-    await this.platesRepo.save(plate);
+    // Yalnız fiyat alanları yazılır: stok adedi bu arada değişmiş olabilir (bkz. definedFields).
+    await this.platesRepo.update(plateId, {
+      retailPrice: input.retailPrice,
+      retailCurrency: (input.currency ?? this.currency.baseCurrency).toUpperCase(),
+      ...(input.markupPercent !== undefined && { markupPercent: input.markupPercent }),
+    });
     return this.forPlate(plateId);
   }
 

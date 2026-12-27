@@ -171,6 +171,12 @@ describe('CustomersService — ekstre dönemi', () => {
     ['2026-03-20', 'debit', 200],
   ];
 
+  it('yalnız bitiş günü verilince o günden sonraki kapatma ekstreyi boşaltmaz', async () => {
+    const s = await buildService(LEDGER).getStatement('c1', { to: '2026-01-31', scope: 'since-settlement' });
+    expect(s.entries).toHaveLength(1);
+    expect(s.closingBalance).toBe(1000);
+  });
+
   it('varsayılan olarak son borç kapatmadan sonrasını gösterir', async () => {
     const service = buildService(LEDGER);
 
@@ -256,11 +262,11 @@ describe('CustomersService — ekstre dönemi', () => {
 
 
 describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
-  function build(counts: { ledger?: number; sales?: number }) {
+  function build(counts: { ledger?: number; sales?: number; stock?: number; cheques?: number }) {
     const calls: { op: string; entity: string; arg: unknown }[] = [];
     const manager = {
       count: (entity: { name: string }) =>
-        Promise.resolve(entity.name === 'CustomerLedgerEntry' ? (counts.ledger ?? 0) : entity.name === 'Sale' ? (counts.sales ?? 0) : 0),
+        Promise.resolve(entity.name === 'CustomerLedgerEntry' ? (counts.ledger ?? 0) : entity.name === 'Sale' ? (counts.sales ?? 0) : entity.name === 'StockLevel' ? (counts.stock ?? 0) : entity.name === 'Cheque' ? (counts.cheques ?? 0) : 0),
       update: (entity: { name: string }, _w: unknown, set: unknown) => (calls.push({ op: 'update', entity: entity.name, arg: set }), Promise.resolve()),
       delete: (entity: { name: string }, w: unknown) => (calls.push({ op: 'delete', entity: entity.name, arg: w }), Promise.resolve()),
     };
@@ -281,6 +287,10 @@ describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
     expect(set).toMatchObject({ name: 'Silinmiş müşteri #abcdef12', phone: null, email: null, address: null, taxNumber: null, isActive: false });
     expect(set.anonymizedAt).toBeInstanceOf(Date);
     expect(calls.map((c) => c.entity)).toEqual(['Customer']); // satış/tahsilat/defter hiç silinmedi
+  });
+
+  it.each([{ stock: 1 }, { cheques: 1 }])('emanet malzemesi ya da çeki olan müşteri silinmez: %j', async (counts) => {
+    expect((await build(counts).service.remove('abcdef12-0000')).mode).toBe('anonymized');
   });
 
   it('hareketsiz müşteri gerçekten silinir', async () => {

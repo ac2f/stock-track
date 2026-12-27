@@ -46,7 +46,7 @@ describe('gelişmiş mali özellikler kapısı', () => {
       const customer: Record<string, unknown> = { id: 'c1', creditLimit: null };
       const repo = {
         findOne: jest.fn(async () => customer),
-        save: jest.fn(async (c: Record<string, unknown>) => (saved.push({ ...c }), c)),
+        update: jest.fn(async (_id: string, set: Record<string, unknown>) => void saved.push({ ...set })),
       };
       const service = new CustomersService(
         repo as never,
@@ -60,7 +60,7 @@ describe('gelişmiş mali özellikler kapısı', () => {
     };
     const off = build(false);
     await run(() => off.service.update('c1', { creditLimit: 5000, name: 'Yeni' } as never));
-    expect(off.saved[0]).toMatchObject({ creditLimit: null, name: 'Yeni' });
+    expect(off.saved[0]).toEqual({ name: 'Yeni' });
     const on = build(true);
     await run(() => on.service.update('c1', { creditLimit: 5000 } as never));
     expect(on.saved[0]).toMatchObject({ creditLimit: 5000 });

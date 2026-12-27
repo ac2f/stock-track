@@ -13,6 +13,8 @@ import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum'
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { roundMoney } from '../../../common/utils/area.util';
+import { definedFields } from '../../../common/utils/defined-fields.util';
+import { normalizePhone } from '../../../common/utils/phone.util';
 import { filterFrom, filterTo, trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
 import {
   buildPaginatedResult,
@@ -23,6 +25,10 @@ import { LimitsService } from '../../licensing/limits.service';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { Payment } from '../entities/payment.entity';
+import { Cheque } from '../../fiscal/entities/cheque.entity';
+import { InstallmentPlan } from '../../fiscal/entities/installment.entity';
+import { StockLevel } from '../../materials/entities/stock-level.entity';
+import { StockMovement } from '../../stock/entities/stock-movement.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
@@ -101,6 +107,9 @@ export class CustomersService {
         notifyEmail: dto.notifyEmail ?? true,
         notifyWhatsapp: dto.notifyWhatsapp ?? true,
         creditLimit: (await this.creditLimitAllowed()) ? (dto.creditLimit ?? null) : null,
+        telegramChatId: dto.telegramChatId,
+        segment: dto.segment ?? null,
+        discountPercent: dto.discountPercent ?? null,
         openingBalance: dto.openingBalance ?? 0,
         currentBalance: 0,
       });
@@ -112,6 +121,14 @@ export class CustomersService {
           amount: dto.openingBalance,
           sourceType: LedgerSourceType.OPENING,
           description: 'Açılış bakiyesi',
+        });
+      } else if (dto.openingBalance && dto.openingBalance < 0) {
+        // Eksi açılış: müşteri alacaklı başlar (eskiden kaydediliyor ama bakiyeye hiç yansımıyordu).
+        await this.accountService.applyCredit(manager, {
+          customerId: saved.id,
+          amount: -dto.openingBalance,
+          sourceType: LedgerSourceType.OPENING,
+          description: 'Açılış bakiyesi (müşteri alacaklı)',
         });
       }
       return manager.findOneOrFail(Customer, { where: { id: saved.id } });
@@ -161,6 +178,9 @@ export class CustomersService {
       default:
         qb.orderBy('customer.name', 'ASC');
     }
+    // Bakiyesi (ya da adı) eşit cariler sayfalar arasında kaymasın: bazıları iki kez görünüyor, bazıları hiç görünmüyordu.
+    if (query.sort === 'balance') qb.addOrderBy('customer.name', 'ASC');
+    qb.addOrderBy('customer.id', 'ASC');
 
     qb.skip(query.skip).take(query.limit);
     const [items, total] = await qb.getManyAndCount();
@@ -177,16 +197,19 @@ export class CustomersService {
   }
 
   async update(id: string, dto: UpdateCustomerDto): Promise<Customer> {
-    const customer = await this.findOne(id);
+    await this.findOne(id); // yoksa 404
     const { creditLimit, ...rest } = dto;
-    Object.assign(customer, rest);
-    if (creditLimit !== undefined && (await this.creditLimitAllowed())) customer.creditLimit = creditLimit;
-    return this.customersRepo.save(customer);
+    // Yalnız gelen alanlar yazılır: bakiye bu arada değişmiş olabilir (bkz. definedFields).
+    const patch: Partial<Customer> = definedFields(rest) as Partial<Customer>;
+    if ('phone' in patch) patch.phoneNormalized = normalizePhone(patch.phone);
+    if (creditLimit !== undefined && (await this.creditLimitAllowed())) patch.creditLimit = creditLimit;
+    if (Object.keys(patch).length) await this.customersRepo.update(id, patch);
+    return this.findOne(id);
   }
 
   /**
    * Müşteri silme (docs/UYUM.md). MALİ KAYITLAR SİLİNMEZ: satış, tahsilat, cari
-   * hareket, teklif ya da iş kaydı olan müşteri ANONİMLEŞTİRİLİR (kişisel
+   * hareket, teklif, iş, emanet malzeme, çek ya da taksit kaydı olan müşteri ANONİMLEŞTİRİLİR (kişisel
    * bilgiler temizlenir, tutarlar ve defter kalır; vergi/ticari kayıt saklama
    * yükümlülüğü). Hiç hareketi olmayan müşteri gerçekten silinir.
    */
@@ -211,7 +234,7 @@ export class CustomersService {
     });
   }
 
-  /** Müşteriye bağlı mali/ticari kayıt (defter, tahsilat, satış, teklif, iş) var mı? */
+  /** Müşteriye bağlı mali/ticari kayıt (defter, tahsilat, satış, teklif, iş, emanet, çek, taksit) var mı? */
   private async hasFinancialRecords(manager: EntityManager, id: string): Promise<boolean> {
     const counts = await Promise.all([
       manager.count(CustomerLedgerEntry, { where: { customerId: id }, withDeleted: true }),
@@ -219,6 +242,11 @@ export class CustomersService {
       manager.count(Sale, { where: [{ buyerCustomerId: id }, { ownerCustomerId: id }], withDeleted: true }),
       manager.count(Quote, { where: [{ buyerCustomerId: id }, { ownerCustomerId: id }], withDeleted: true }),
       manager.count(ProcessingJob, { where: { customerId: id }, withDeleted: true }),
+      // Emanet malzemesi, çeki ya da taksidi olan cari de silinmez (silinirse malzeme sahipsiz, çek kaydı yok olur).
+      manager.count(StockLevel, { where: { ownerCustomerId: id }, withDeleted: true }),
+      manager.count(StockMovement, { where: { ownerCustomerId: id }, withDeleted: true }),
+      manager.count(Cheque, { where: { customerId: id }, withDeleted: true }),
+      manager.count(InstallmentPlan, { where: { customerId: id }, withDeleted: true }),
     ]);
     return counts.some((n) => n > 0);
   }
@@ -265,17 +293,19 @@ export class CustomersService {
     await this.findOne(id);
     const all = await this.accountService.listLedger(id);
 
-    // Bakiyenin en son sıfırlandığı hareket = en son borç kapatma.
+    // Gün sınırları Türkiye saatine göre; bitiş günü tamamıyla dahildir.
+    const fromDate = query.from ? trDayStartOf(query.from) : null;
+    const toDate = query.to ? trDayEndOf(query.to) : null;
+
+    // Bakiyenin en son sıfırlandığı hareket = en son borç kapatma. Bitiş günü verildiyse o günden sonraki kapatma
+    // sayılmaz: "15 Ağustos'a kadar" istenince, eylülde kapanan borç ekstreyi boşaltıyordu.
     let settledIndex = -1;
     all.forEach((entry, i) => {
+      if (toDate && new Date(entry.occurredAt) > toDate) return;
       if (roundMoney(Number(entry.balanceAfter)) === 0) settledIndex = i;
     });
     const lastSettledAt =
       settledIndex >= 0 ? new Date(all[settledIndex].occurredAt) : null;
-
-    // Gün sınırları Türkiye saatine göre; bitiş günü tamamıyla dahildir.
-    const fromDate = query.from ? trDayStartOf(query.from) : null;
-    const toDate = query.to ? trDayEndOf(query.to) : null;
 
     let startIndex = 0;
     let scope: StatementScope;

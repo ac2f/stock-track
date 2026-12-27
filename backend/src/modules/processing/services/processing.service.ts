@@ -604,7 +604,9 @@ export class ProcessingService {
       // ÖNEMLİ: sayfalama (skip/take) + join ile orderBy, entity PROPERTY adıyla
       // verilmelidir ('processedAt') — ham kolon adı ('processed_at') TypeORM'un
       // select-birleştirmesinde "databaseName of undefined" hatası (500) veriyordu.
-      .orderBy("j.processedAt", "DESC");
+      .orderBy("j.processedAt", "DESC")
+      // Aynı tarihli işler sayfalar arasında kaymasın.
+      .addOrderBy("j.id", "DESC");
 
     if (query.customerId) {
       qb.andWhere("j.customer_id = :customerId", {
