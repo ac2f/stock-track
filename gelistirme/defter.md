@@ -16,7 +16,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Onaylandı |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Onaylandı |
-| 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Yapılıyor |
+| 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 
 ## 1. Havaleden tek dokunuşla tahsilat
@@ -306,7 +306,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 10. Yanlış girilen alımı düzeltme
-**Durum:** Yapılıyor · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Bitti · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Satın almada yanlış yazdığınız fiyatı, adedi ya da tedarikçiyi sonradan düzeltir, hiç olmaması gereken alımı geri alırsınız.
 
@@ -328,12 +328,13 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Parçalar:**
 - [x] 1: Fiyat, tedarikçi, tarih ve belge bilgisini düzeltme (stok değişmez)
 - [x] 2: Alımı geri alma
-- [ ] 3: Adet düzeltme
+- [x] 3: Adet düzeltme
 
 **Değişmeyecekler:** Yeni alım girme, stok ve satışlar. Geri alma mal kullanıldıysa satışa dokunmaz.
 **Zor yanı:** Tabaka alımında her tabaka ayrı kayıttır; bir kısmı kesildiyse geri alma yalnız dokunulmamış tabakalar için yapılabilir. Fikir 8 de yapılırsa düzeltme tedarikçi borcunu da değiştirmelidir.
 **Büyüklük:** orta
 **Değişiklikler:** 27.12.2026 · Kararlar önerilen gibi alındı (yalnız yönetici, süre sınırı yok, değişiklik geçmişi görünür). Alımla birlikte tedarikçi fiyat listesine yazılmış yanlış fiyat da düzelir. İşletmeler arası alım buradan düzeltilmez.
+27.12.2026 · Bitti. Denemek için: Satın Alma ekranında bir alımın altındaki "Düzelt", "Geri al" ve "Düzeltme geçmişi".
 
 ## 11. Satıştan iade
 **Durum:** Reddedildi · 27.12.2026 (istemediniz)

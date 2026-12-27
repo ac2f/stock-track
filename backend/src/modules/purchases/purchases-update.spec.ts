@@ -4,6 +4,7 @@ import { SupplierMaterialPrice } from '../materials/entities/supplier-material-p
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { PurchaseUndoService } from './purchase-undo.service';
 import { PurchasesService } from './purchases.service';
 
 /** Yanlış girilen alımı düzeltme: fiyat, tedarikçi, tarih, not. Stok hiç değişmez. */
@@ -11,7 +12,7 @@ describe('PurchasesService.update', () => {
   const createdAt = new Date('2026-01-10T09:00:00Z');
   function build(o: { vat?: boolean; transfer?: boolean; listPrice?: { price: number; at: Date } } = {}) {
     const order: Record<string, unknown> = {
-      id: 'a1', supplierId: 's1', purchaseDate: createdAt, createdAt, note: 'irsaliye 5', currency: 'TRY',
+      id: 'a1', warehouseId: 'd1', supplierId: 's1', purchaseDate: createdAt, createdAt, note: 'irsaliye 5', currency: 'TRY',
       totalAmount: 180000, vatMode: o.vat ? 'excluded' : 'none', netTotal: 0, vatTotal: 0, withholdingTotal: 0,
       paymentTermDays: 30, dueDate: '2026-02-09',
     };
@@ -27,7 +28,9 @@ describe('PurchasesService.update', () => {
         return null;
       }),
       find: jest.fn(async (e: unknown) => (e === PurchaseOrderItem ? items : e === SupplierMaterialPrice ? list : [])),
-      query: jest.fn(async () => (o.transfer ? [{ n: 1 }] : [])),
+      query: jest.fn(async (sql: string) =>
+        sql.includes('shop_transfers') ? (o.transfer ? [{ n: 1 }] : []) : sql.includes('stock_levels') ? [{ quantity: '6.00' }] : []),
+      softRemove: jest.fn(async (_e: unknown, v: unknown) => v),
       save: jest.fn(async (v: unknown) => (saved.push(v), v)),
     };
     const plates = { adjustStock: jest.fn(), create: jest.fn() };
@@ -40,6 +43,7 @@ describe('PurchasesService.update', () => {
       {} as never,
       { get: jest.fn() } as never,
       audit as never,
+      new PurchaseUndoService({} as never, plates as never, audit as never),
     );
     const run = (dto: object, id = 'a1') => ShopContext.run({}, () => service.update(id, dto as never));
     return { run, order, items, list, plates, audit, saved };
@@ -93,6 +97,25 @@ describe('PurchasesService.update', () => {
     expect(b.list[0].price).toBe('18000');
   });
 
+  it('miktar değişince stok aradaki fark kadar değişir, toplam yeni miktardan', async () => {
+    const a = build();
+    await a.run({ items: [{ id: 'k1', quantity: 12 }] });
+    expect(a.plates.adjustStock.mock.calls[0].slice(0, 3)).toEqual(['p1', 'd1', 2]);
+    expect(a.order.totalAmount).toBe(216000);
+    const b = build();
+    await b.run({ items: [{ id: 'k1', quantity: 5, unitPrice: 100 }] });
+    expect(b.plates.adjustStock.mock.calls[0].slice(0, 3)).toEqual(['p1', 'd1', -5]);
+    expect(b.order.totalAmount).toBe(500);
+    expect((b.audit.record.mock.calls as unknown as { summary: string }[][])[0][0].summary).toContain('miktarı: 10 → 5');
+  });
+
+  it('kullanılmış malın altına inilemez; hepsi 0 olursa geri almaya yönlendirir', async () => {
+    await expect(build().run({ items: [{ id: 'k1', quantity: 3 }] })).rejects.toThrow(/en az 4 olabilir/);
+    const a = build();
+    a.items[0].quantity = '6.00';
+    await expect(a.run({ items: [{ id: 'k1', quantity: 0 }] })).rejects.toThrow(/Geri al/);
+  });
+
   it('işletmeler arası alım buradan değişmez; başka alımın kalemi ve olmayan alım reddedilir', async () => {
     await expect(build({ transfer: true }).run({ note: 'x' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(build().run({ items: [{ id: 'yok', unitPrice: 1 }] })).rejects.toBeInstanceOf(BadRequestException);
@@ -110,7 +133,7 @@ describe('PurchasesService okuma', () => {
       ],
     });
     const repo = { findOne: async () => order(), findAndCount: async () => [[order()], 1] };
-    const s = new PurchasesService(repo as never, {} as never, {} as never, {} as never, {} as never, { get: jest.fn() } as never, {} as never);
+    const s = new PurchasesService(repo as never, {} as never, {} as never, {} as never, {} as never, { get: jest.fn() } as never, {} as never, {} as never);
     expect((await s.findOne('a1')).items.map((i) => i.id)).toEqual(['k1']);
     expect((await s.findAll({ page: 1, limit: 20 } as never)).items[0].items.map((i) => i.id)).toEqual(['k1']);
   });

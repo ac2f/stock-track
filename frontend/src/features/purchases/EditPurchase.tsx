@@ -9,7 +9,7 @@ import { stockQtyUnit } from '../../lib/plateLabel';
 import { purchaseChanges } from '../../lib/purchaseChanges';
 import { apiErrorMessage, toast } from '../../lib/toast';
 
-/** Geri almada stok da değişir. */
+/** Geri almada ve adet düzeltmede stok da değişir. */
 const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 'purchase-undo'];
 
 /** Alım düzeltilince değişebilen listeler: alış maliyeti, kâr, fiyat önerisi, raporlar. */
@@ -27,7 +27,7 @@ const AFTER_EDIT_KEYS = [
   'audit',
 ];
 
-/** Kayıtlı alımı düzeltme (yalnız yönetici): fiyat, tedarikçi, tarih, not. Stok değişmez. */
+/** Kayıtlı alımı düzeltme (yalnız yönetici): adet, fiyat, tedarikçi, tarih, not. */
 export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDone: () => void }) {
   const qc = useQueryClient();
   const { data: suppliers } = useSuppliers();
@@ -37,18 +37,27 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.unitPrice))])),
   );
-  const input = purchaseChanges(order, { supplierId, day, note, prices });
-  const invalid = order.items.some((i) => !(prices[i.id]?.trim() && Number(prices[i.id]) >= 0));
-  const total = order.items.reduce((s, i) => s + Number(i.quantity) * (Number(prices[i.id]) || 0), 0);
+  const [quantities, setQuantities] = useState<Record<string, string>>(() =>
+    Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.quantity))])),
+  );
+  const input = purchaseChanges(order, { supplierId, day, note, prices, quantities });
+  const stockChanges = !!input?.items?.some((i) => i.quantity !== undefined);
+  const allZero = order.items.every((i) => Number(quantities[i.id]) === 0);
+  const bad = (v?: string) => !(v?.trim() && Number(v) >= 0);
+  const invalid = allZero || order.items.some((i) => bad(prices[i.id]) || bad(quantities[i.id]));
+  const total = order.items.reduce((s, i) => s + (Number(quantities[i.id]) || 0) * (Number(prices[i.id]) || 0), 0);
 
   const mut = useMutation({
     mutationFn: () => updatePurchase(order.id, input!),
     onSuccess: () => {
-      toast.success('Alım düzeltildi', 'Stok değişmedi; stok değeri ve kâr yeni fiyata göre hesaplanır.');
+      toast.success(
+        'Alım düzeltildi',
+        stockChanges ? 'Stok aradaki fark kadar değişti.' : 'Stok değişmedi; stok değeri ve kâr yeni fiyata göre hesaplanır.',
+      );
       onDone();
     },
     onSettled: () => {
-      for (const k of AFTER_EDIT_KEYS) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of stockChanges ? [...AFTER_EDIT_KEYS, ...STOCK_KEYS] : AFTER_EDIT_KEYS) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
 
@@ -80,12 +89,24 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
         </label>
       </div>
       {order.items.map((it) => (
-        <label key={it.id} className="grid grid-cols-[1fr_9rem] items-end gap-2">
-          <span className="min-w-0 text-xs text-slate-600 dark:text-slate-300">
+        <div key={it.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_7rem_9rem]">
+          <span className="col-span-2 min-w-0 text-xs sm:col-span-1 text-slate-600 dark:text-slate-300">
             <span className="block break-words font-medium">{it.plate?.name ?? '—'}</span>
             {formatNumber(it.quantity)} {stockQtyUnit(it.plate?.measurementType)} · şu an {formatMoney(it.unitPrice, order.currency)}
           </span>
-          <span className="block min-w-0">
+          <label className="block min-w-0">
+            <span className="label">Miktar ({stockQtyUnit(it.plate?.measurementType)})</span>
+            <input
+              className="input text-right tabular-nums"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step={it.plate?.measurementType === 'area' ? 1 : 'any'}
+              value={quantities[it.id] ?? ''}
+              onChange={(e) => setQuantities((p) => ({ ...p, [it.id]: e.target.value }))}
+            />
+          </label>
+          <label className="block min-w-0">
             <span className="label">Birim alış fiyatı</span>
             <input
               className="input text-right tabular-nums"
@@ -96,14 +117,16 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
               value={prices[it.id] ?? ''}
               onChange={(e) => setPrices((p) => ({ ...p, [it.id]: e.target.value }))}
             />
-          </span>
-        </label>
+          </label>
+        </div>
       ))}
       <p className="text-xs text-slate-500">
         Kalem toplamı: <b className="tabular-nums">{formatMoney(total, order.currency)}</b> (şu an{' '}
-        {formatMoney(order.items.reduce((s, i) => s + Number(i.lineTotal), 0), order.currency)}). Adet değişmez, stok yerinde kalır;
-        bu maldan yapılmış geçmiş satışların kârı yeni fiyata göre değişir.
+        {formatMoney(order.items.reduce((s, i) => s + Number(i.lineTotal), 0), order.currency)}). Miktarı
+        değiştirirseniz stok da aradaki fark kadar değişir (0 kalemi alımdan çıkarır). Bu maldan yapılmış geçmiş satışların
+        kârı yeni fiyata göre değişir.
       </p>
+      {allZero && <p className="text-sm text-amber-700 dark:text-amber-400">Hiç mal kalmıyor; bunun yerine "Geri al" kullanın.</p>}
       {mut.isError && (
         <p role="alert" className="text-sm text-red-600">
           {apiErrorMessage(mut.error)}

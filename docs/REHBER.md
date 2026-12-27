@@ -886,8 +886,9 @@ salt okunurdur; müşteri bir şey değiştiremez.
    Standart ebadı kayıtlı olmayan tabakada **Tabaka eni/boyu** da sorulur; seçtiğiniz kalemin ebadıyla dolu gelir.
 3. **Alış fiyatlarını tedarikçi fiyat listesine işle** işaretliyse fiyatlar piyasa karşılaştırmasına yazılır.
 4. **Alımı kaydet (stok girer).** Tabaka alımında her tabaka ayrı stok kaydı olarak açılır.
-5. Yanlış yazdıysanız alımın altındaki **Düzelt** ile birim fiyatı, tedarikçiyi, tarihi ve notu değiştirin (yalnız
-   işletme yöneticisi). Adet ve stok değişmez; stok değeri ve bu maldan yapılmış satışların kârı yeni fiyata göre
+5. Yanlış yazdıysanız alımın altındaki **Düzelt** ile miktarı, birim fiyatı, tedarikçiyi, tarihi ve notu değiştirin
+   (yalnız işletme yöneticisi). Miktarı değiştirirseniz stok da aradaki fark kadar artar ya da azalır; kullanılmış malın
+   altına inemezsiniz, 0 yazarsanız kalem alımdan çıkar. Stok değeri ve bu maldan yapılmış satışların kârı yeni fiyata göre
    hesaplanır. **Düzeltme geçmişi** kimin neyi değiştirdiğini eski ve yeni değeriyle gösterir.
 6. Hiç olmaması gereken alım için **Geri al** (yalnız işletme yöneticisi): gelen mal stoktan çıkar, alım listeden
    kalkar. Malın bir kısmı satıldıysa, kesildiyse ya da açık bir teklifteyse hangisi olduğu yazar ve yalnız kalanı geri

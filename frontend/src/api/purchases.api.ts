@@ -73,7 +73,8 @@ export interface UpdatePurchaseInput {
   purchaseDate?: string;
   /** Boş metin notu siler. */
   note?: string;
-  items?: { id: string; unitPrice: number }[];
+  /** `quantity` 0 kalemi alımdan çıkarır; stok aradaki fark kadar değişir. */
+  items?: { id: string; unitPrice?: number; quantity?: number }[];
 }
 
 export interface PurchaseUndoPreview {
@@ -94,7 +95,7 @@ export async function undoPurchase(id: string, expected: number): Promise<{ remo
   return data;
 }
 
-/** Kayıtlı alımı düzeltir (yalnız yönetici); stok değişmez. */
+/** Kayıtlı alımı düzeltir (yalnız yönetici); stok yalnız miktar değişirse değişir. */
 export async function updatePurchase(id: string, input: UpdatePurchaseInput): Promise<PurchaseOrder> {
   const { data } = await api.patch<PurchaseOrder>(`/purchases/${id}`, input);
   return data;

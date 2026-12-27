@@ -18,6 +18,7 @@ describe('PurchasesService.findAll', () => {
       {} as never,
       { get: jest.fn() } as never,
       {} as never,
+      {} as never,
     );
     return { service, ordersRepo };
   }
@@ -74,6 +75,7 @@ describe('PurchasesService.create — stok hareketi belgesine bağlanır', () =>
       { transaction: (cb: (m: unknown) => unknown) => cb(manager) } as never,
       { computeVat: async () => null, resolveTermDays: async () => null, nextDocNo: async () => 'A-1' } as never,
       { get: jest.fn() } as never,
+      {} as never,
       {} as never,
     );
     await ShopContext.run({}, () =>

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { sortLines } from '../../common/utils/line-order';
+import { trDay } from '../../common/utils/tr-day.util';
 import { roundMoney } from '../../common/utils/area.util';
 import { AuditService } from '../audit/audit.service';
 import { PlatesService } from '../materials/services/plates.service';
@@ -29,7 +30,7 @@ export interface UndoPreview {
   lines: UndoLine[];
 }
 
-interface Line extends UndoLine {
+export interface PurchaseLine extends UndoLine {
   item: PurchaseOrderItem;
   /** Geri alınacak tabakalar ve yerinde kalacaklar (yalnız tabaka alımında). */
   free: string[];
@@ -37,6 +38,12 @@ interface Line extends UndoLine {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Kalemi başka tabakaya bağlar. Yüklenmiş malzeme nesnesi de değişir: değişmezse kayıtta yeni kimliği ezer. */
+function pointTo(item: PurchaseOrderItem, plateId: string): void {
+  item.plateId = plateId;
+  item.plate = Object.assign(Object.create(Object.getPrototypeOf(item.plate) as object), item.plate, { id: plateId });
+}
 
 /** İşletmeler arası alım karşı tarafın satışıyla aynı kalmalıdır; buradan değiştirilemez. */
 export async function assertNotTransfer(manager: EntityManager, orderId: string): Promise<void> {
@@ -108,7 +115,7 @@ export class PurchaseUndoService {
           l.item.quantity = quantity;
           l.item.lineTotal = roundMoney(quantity * Number(l.item.unitPrice));
           // Satırın gösterdiği tabaka çıktıysa kalanlardan birini gösterir.
-          if (l.kept.length && !l.kept.includes(l.item.plateId)) l.item.plateId = l.kept[0];
+          if (l.kept.length && !l.kept.includes(l.item.plateId)) pointTo(l.item, l.kept[0]);
           left.push(l.item);
         }
         applyPurchaseTotals(order, left);
@@ -134,7 +141,69 @@ export class PurchaseUndoService {
     return { removed };
   }
 
-  private async takeBack(manager: EntityManager, order: PurchaseOrder, l: Line, movement: MovementMeta): Promise<void> {
+  /**
+   * Kalemin miktarını düzeltir; stok aradaki fark kadar artar ya da azalır. Azaltmada yalnız dokunulmamış mal
+   * çıkar; kullanılan kısmın altına inilemez.
+   */
+  async changeQuantity(manager: EntityManager, order: PurchaseOrder, l: PurchaseLine, target: number): Promise<void> {
+    const diff = round2(target - l.quantity);
+    if (!diff) return;
+    if (l.unit === 'sheet' && !Number.isInteger(target)) {
+      throw new BadRequestException(`${l.name}: tabaka alımında adet tam sayı olmalıdır (kesirli tabaka yok).`);
+    }
+    if (diff < 0) {
+      if (-diff > l.returnable) {
+        const why = l.used.slice(0, 5).join('; ') + (l.used.length > 5 ? ' …' : '');
+        throw new BadRequestException(
+          `${l.name}: miktar en az ${round2(l.quantity - l.returnable)} olabilir, gerisi kullanılmış (${why}).`,
+        );
+      }
+      const movement: MovementMeta = { type: 'adjustment', refType: 'purchase', refId: order.id, note: 'Alım adedi düzeltildi' };
+      // Kalemin gösterdiği ilk tabaka en son çıkar.
+      const free = l.free.filter((id) => id !== l.item.plateId);
+      if (free.length < l.free.length) free.unshift(l.item.plateId);
+      const out = l.unit === 'sheet' ? free.slice(free.length + diff) : [];
+      await this.takeBack(manager, order, { ...l, returnable: -diff, free: out }, movement);
+      const left = [...l.kept, ...l.free].filter((id) => !out.includes(id));
+      if (left.length && !left.includes(l.item.plateId)) pointTo(l.item, left[0]);
+    } else {
+      await this.addStock(manager, order, l, diff);
+    }
+    l.item.quantity = target;
+  }
+
+  private async addStock(manager: EntityManager, order: PurchaseOrder, l: PurchaseLine, quantity: number): Promise<void> {
+    const movement: MovementMeta = { type: 'purchase', refType: 'purchase', refId: order.id, note: 'Alım adedi düzeltildi' };
+    const p = l.item.plate;
+    if (l.unit !== 'sheet') {
+      if (p?.deletedAt) {
+        throw new BadRequestException(`${l.name} stok listesinden silinmiş; eksik miktarı yeni alım olarak girin.`);
+      }
+      await this.plates.adjustStock(l.item.plateId, order.warehouseId, quantity, null, manager, false, movement);
+      return;
+    }
+    // Alımdaki gibi: her tabaka ayrı kayıt, alışta yazılan ölçüde (yazılmadıysa tam ebat).
+    await this.plates.create(
+      {
+        templateId: p.templateId,
+        brandId: p.brandId ?? undefined,
+        colorId: p.colorId ?? undefined,
+        sizeId: p.sizeId ?? undefined,
+        thicknessId: p.thicknessId ?? undefined,
+        variant: p.variant ?? undefined,
+        widthMm: l.item.widthMm != null ? Number(l.item.widthMm) : undefined,
+        heightMm: l.item.heightMm != null ? Number(l.item.heightMm) : undefined,
+        quantityInStock: quantity,
+        warehouseId: order.warehouseId,
+        addedAt: trDay(order.purchaseDate),
+        reorderLevel: p.reorderLevel ?? undefined,
+      },
+      manager,
+      movement,
+    );
+  }
+
+  private async takeBack(manager: EntityManager, order: PurchaseOrder, l: PurchaseLine, movement: MovementMeta): Promise<void> {
     if (l.returnable <= 0) return;
     if (l.unit === 'sheet') {
       for (const plateId of l.free) await this.plates.removeMissingSheet(manager, plateId, movement, true);
@@ -143,7 +212,8 @@ export class PurchaseUndoService {
     await this.plates.adjustStock(l.item.plateId, order.warehouseId, -l.returnable, null, manager, false, movement);
   }
 
-  private async inspect(manager: EntityManager, order: PurchaseOrder, lock: boolean): Promise<Line[]> {
+  /** Alımın kalemleri ve her birinin ne kadarının hâlâ dokunulmadan stokta olduğu. */
+  async inspect(manager: EntityManager, order: PurchaseOrder, lock: boolean): Promise<PurchaseLine[]> {
     // withDeleted: tükenmiş malzemenin adı ve türü de okunsun.
     const items = await manager.find(PurchaseOrderItem, {
       where: { purchaseOrderId: order.id, deletedAt: IsNull() },
@@ -158,7 +228,7 @@ export class PurchaseUndoService {
     );
 
     const stockLeft = new Map<string, number>();
-    const lines: Line[] = [];
+    const lines: PurchaseLine[] = [];
     for (const item of items) {
       const quantity = Number(item.quantity);
       const base = { item, itemId: item.id, name: item.plate?.name ?? 'malzeme', quantity };
@@ -244,7 +314,7 @@ export class PurchaseUndoService {
   }
 }
 
-function toPreview(lines: Line[]): UndoPreview {
+function toPreview(lines: PurchaseLine[]): UndoPreview {
   const returnable = round2(lines.reduce((s, l) => s + l.returnable, 0));
   return {
     full: lines.length > 0 && lines.every((l) => l.returnable >= l.quantity),

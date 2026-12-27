@@ -17,10 +17,10 @@ import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchaseDto } from './dto/query-purchase.dto';
-import { UpdatePurchaseDto } from './dto/update-purchase.dto';
+import { UpdatePurchaseDto, UpdatePurchaseItemDto } from './dto/update-purchase.dto';
 import { ShopContext } from '../../common/shop/shop-context';
 import { applyPurchaseTotals } from './purchase-totals';
-import { assertNotTransfer } from './purchase-undo.service';
+import { assertNotTransfer, PurchaseUndoService } from './purchase-undo.service';
 import { AuditService } from '../audit/audit.service';
 import { SupplierMaterialPrice } from '../materials/entities/supplier-material-price.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
@@ -51,6 +51,7 @@ export class PurchasesService {
     private readonly fiscal: FiscalService,
     configService: ConfigService,
     private readonly audit: AuditService,
+    private readonly undoService: PurchaseUndoService,
   ) {
     this.defaultWarehouseCode =
       configService.get<string>('business.defaultWarehouseCode') ?? 'MERKEZ';
@@ -193,7 +194,7 @@ export class PurchasesService {
   }
 
   /**
-   * Kayıtlı alımı düzeltir: fiyat, tedarikçi, tarih, not. Stok DEĞİŞMEZ; maliyet ve kâr alıştan okunduğu
+   * Kayıtlı alımı düzeltir: miktar, fiyat, tedarikçi, tarih, not. Stok yalnız miktar farkı kadar değişir; maliyet ve kâr alıştan okunduğu
    * için kendiliğinden yeni fiyata döner. Eski ve yeni değerler hareket geçmişine yazılır.
    */
   async update(id: string, dto: UpdatePurchaseDto): Promise<PurchaseOrder> {
@@ -244,38 +245,50 @@ export class PurchasesService {
         order.note = note as string; // boş not NULL yazılır (undefined kaydedilmez)
       }
     }
-    if (dto.items?.length) changes.push(...(await this.applyPrices(manager, order, oldSupplierId, dto.items)));
+    if (dto.items?.length) changes.push(...(await this.applyItems(manager, order, oldSupplierId, dto.items)));
     if (changes.length) await manager.save(order);
     return changes;
   }
 
-  private async applyPrices(
+  private async applyItems(
     manager: EntityManager,
     order: PurchaseOrder,
     listSupplierId: string,
-    prices: { id: string; unitPrice: number }[],
+    edits: UpdatePurchaseItemDto[],
   ): Promise<string[]> {
-    // Tükenen (silinmiş) malzemenin adı da geçmişte görünsün.
-    const items = await manager.find(PurchaseOrderItem, {
-      where: { purchaseOrderId: order.id, deletedAt: IsNull() },
-      withDeleted: true,
-    });
+    // Kalemler ve stoktaki durumları kilitlenerek okunur (tükenmiş malzemenin adı da gelir).
+    const lines = await this.undoService.inspect(manager, order, true);
     const changes: string[] = [];
     const changed: { item: PurchaseOrderItem; old: number }[] = [];
-    for (const p of prices) {
-      const item = items.find((i) => i.id === p.id);
-      if (!item) throw new BadRequestException('Kalem bu alımda bulunamadı; sayfayı yenileyip tekrar deneyin.');
+    for (const p of edits) {
+      const line = lines.find((l) => l.itemId === p.id);
+      if (!line) throw new BadRequestException('Kalem bu alımda bulunamadı; sayfayı yenileyip tekrar deneyin.');
+      const { item } = line;
+      if (p.quantity !== undefined && p.quantity !== line.quantity) {
+        await this.undoService.changeQuantity(manager, order, line, p.quantity);
+        changes.push(`${line.name} miktarı: ${line.quantity} → ${p.quantity}`);
+      }
       const old = Number(item.unitPrice);
-      if (old === p.unitPrice) continue;
-      changes.push(`${item.plate?.name ?? 'malzeme'} fiyatı: ${money(old)} → ${money(p.unitPrice)} ${order.currency}`);
-      item.unitPrice = p.unitPrice;
-      item.lineTotal = roundMoney(Number(item.quantity) * p.unitPrice);
-      changed.push({ item, old });
+      if (p.unitPrice !== undefined && p.unitPrice !== old) {
+        changes.push(`${line.name} fiyatı: ${money(old)} → ${money(p.unitPrice)} ${order.currency}`);
+        item.unitPrice = p.unitPrice;
+        changed.push({ item, old });
+      }
+      item.lineTotal = roundMoney(Number(item.quantity) * Number(item.unitPrice));
     }
-    if (!changed.length) return [];
+    if (!changes.length) return [];
+    const left = lines.map((l) => l.item).filter((i) => Number(i.quantity) > 0);
+    if (!left.length) {
+      throw new BadRequestException('Alımda hiç mal kalmıyor; bunun yerine "Geri al" kullanın.');
+    }
+    for (const l of lines) {
+      if (Number(l.item.quantity) > 0) continue;
+      l.item.quantity = l.quantity; // çıkarılan kalem eski haliyle silinir
+      await manager.softRemove(PurchaseOrderItem, l.item);
+    }
 
-    applyPurchaseTotals(order, items);
-    await manager.save(items);
+    applyPurchaseTotals(order, left);
+    await manager.save(left);
     await this.fixListPrices(manager, order, listSupplierId, changed);
     return changes;
   }

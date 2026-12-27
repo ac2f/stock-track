@@ -1,17 +1,25 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
-/** Kayıtlı alım kaleminin fiyat düzeltmesi. */
+/** Kayıtlı alım kaleminin düzeltmesi: yalnız gönderilen alan değişir. */
 export class UpdatePurchaseItemDto {
   @IsUUID()
   id: string;
 
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  unitPrice: number;
+  unitPrice?: number;
+
+  /** Yeni miktar: stok aradaki fark kadar değişir. 0 kalemi alımdan çıkarır. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  quantity?: number;
 }
 
-/** Kayıtlı alımı düzeltme: yalnız gönderilen alanlar değişir; stok değişmez. */
+/** Kayıtlı alımı düzeltme: yalnız gönderilen alanlar değişir; stok yalnız miktar değişirse değişir. */
 export class UpdatePurchaseDto {
   @IsOptional()
   @IsUUID()

@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PurchaseOrder } from './entities/purchase-order.entity';
-import { PurchaseUndoService } from './purchase-undo.service';
+import { PurchaseUndoService, PurchaseLine } from './purchase-undo.service';
 
 /** Alımı geri alma: 3 tabaka (100 ₺) + 10 adet (20 ₺) = 500 ₺. */
 describe('PurchaseUndoService', () => {
   function build(o: { cut?: string[]; pieces?: number } = {}) {
-    const order = { id: 'a1', warehouseId: 'd1', currency: 'TRY', vatMode: 'none', totalAmount: 500 };
+    const order = { id: 'a1', purchaseDate: new Date('2026-01-10'), warehouseId: 'd1', currency: 'TRY', vatMode: 'none', totalAmount: 500 };
     const items = [
       { id: 'k1', plateId: 'p1', quantity: '3.00', unitPrice: '100.00', lineTotal: '300.00', plate: { name: 'Pleksi', templateId: 't1', measurementType: 'area' } },
       { id: 'k2', plateId: 'v1', quantity: '10.00', unitPrice: '20.00', lineTotal: '200.00', plate: { name: 'Vida', templateId: 't2', measurementType: 'piece' } },
@@ -22,10 +22,14 @@ describe('PurchaseUndoService', () => {
       save: jest.fn(async (_e: unknown, v: unknown) => v),
       softRemove: jest.fn(async (_e: unknown, v: { id: string }) => (removed.push(v.id), v)),
     };
-    const plates = { adjustStock: jest.fn(), removeMissingSheet: jest.fn() };
+    const plates = { adjustStock: jest.fn(), removeMissingSheet: jest.fn(), create: jest.fn() };
     const audit = { record: jest.fn() };
     const service = new PurchaseUndoService({ manager, transaction: (cb: (m: unknown) => unknown) => cb(manager) } as never, plates as never, audit as never);
-    return { service, order, items, plates, audit, removed };
+    const setQty = async (index: number, target: number) => {
+      const lines: PurchaseLine[] = await service.inspect(manager as never, order as never, true);
+      await service.changeQuantity(manager as never, order as never, lines[index], target);
+    };
+    return { service, order, items, plates, audit, removed, setQty };
   }
   const sheetsOut = (p: { removeMissingSheet: jest.Mock }) => p.removeMissingSheet.mock.calls.map((c) => c[1]);
 
@@ -47,10 +51,31 @@ describe('PurchaseUndoService', () => {
     expect(await service.undo('a1', 6)).toEqual({ removed: false });
     expect(sheetsOut(plates)).toEqual(['p1', 'p3']);
     expect(plates.adjustStock.mock.calls[0][2]).toBe(-4);
-    expect(items[0]).toMatchObject({ quantity: 1, lineTotal: 100, plateId: 'p2' });
+    expect(items[0]).toMatchObject({ quantity: 1, lineTotal: 100, plateId: 'p2', plate: { id: 'p2', name: 'Pleksi' } });
     expect(items[1]).toMatchObject({ quantity: 6, lineTotal: 120 });
     expect(order.totalAmount).toBe(220);
     expect(removed).toEqual([]);
+  });
+
+  it('tabaka adedi azalınca sondan dokunulmamış tabaka çıkar; ilk tabaka ve kullanılan yerinde kalır', async () => {
+    const a = build();
+    await a.setQty(0, 1);
+    expect(sheetsOut(a.plates)).toEqual(['p2', 'p3']);
+    expect(a.items[0]).toMatchObject({ quantity: 1, plateId: 'p1' });
+    const b = build({ cut: ['p3'] });
+    await b.setQty(0, 1);
+    expect(sheetsOut(b.plates).sort()).toEqual(['p1', 'p2']);
+    expect(b.items[0]).toMatchObject({ plateId: 'p3', plate: { id: 'p3' } });
+    await expect(build({ cut: ['p3'] }).setQty(0, 0)).rejects.toThrow(/en az 1 olabilir.*PLK-p3: kesildi/);
+    await expect(build().setQty(0, 1.5)).rejects.toThrow(/tam sayı/);
+  });
+
+  it('tabaka adedi artınca fark kadar yeni tabaka aynı alıma bağlı açılır', async () => {
+    const a = build();
+    await a.setQty(0, 5);
+    const [dto, , meta] = a.plates.create.mock.calls[0];
+    expect(dto).toMatchObject({ templateId: 't1', quantityInStock: 2, warehouseId: 'd1' });
+    expect(meta).toMatchObject({ type: 'purchase', refType: 'purchase', refId: 'a1' });
   });
 
   it('ekranda görülenden sonra stok değiştiyse hiçbir şey yapılmaz; kalan yoksa söylenir', async () => {

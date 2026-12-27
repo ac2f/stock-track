@@ -10,12 +10,21 @@ const order = {
     { id: 'b', plateId: 'p2', quantity: 1, unitPrice: 50, lineTotal: 50 },
   ],
 };
-const same = { supplierId: 's1', day: '2026-01-10', note: 'irsaliye 5', prices: { a: '18000', b: '50' } };
+const same = { supplierId: 's1', day: '2026-01-10', note: 'irsaliye 5', prices: { a: '18000', b: '50' }, quantities: { a: '10', b: '1' } };
 
 describe('purchaseChanges', () => {
   it('değişen yoksa gönderilecek bir şey yok', () => expect(purchaseChanges(order, same)).toBeNull());
   it('yalnız değişen kalemin fiyatı gider', () =>
     expect(purchaseChanges(order, { ...same, prices: { a: '1800', b: '50' } })).toEqual({ items: [{ id: 'a', unitPrice: 1800 }] }));
+  it('yalnız değişen miktar gider; 0 kalemi çıkarır, boş gönderilmez', () => {
+    expect(purchaseChanges(order, { ...same, quantities: { a: '8', b: '0' } })).toEqual({
+      items: [
+        { id: 'a', quantity: 8 },
+        { id: 'b', quantity: 0 },
+      ],
+    });
+    expect(purchaseChanges(order, { ...same, quantities: { a: '', b: '1' } })).toBeNull();
+  });
   it('silinen not boş metin, değişen gün ve tedarikçi gider', () =>
     expect(purchaseChanges(order, { ...same, supplierId: 's2', day: '2026-01-05', note: ' ' })).toEqual({
       supplierId: 's2',
