@@ -1,6 +1,6 @@
 import { SlideIn } from '../../components/motion/SlideIn';
 import { slideTabs } from '../../components/motion/slideTabs';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createMachine,
@@ -29,6 +29,7 @@ import { PendingBanner } from '../changeRequests/PendingBanner';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { useUrlField } from '../../hooks/useUrlState';
 import { ShowcaseTab } from './ShowcaseTab';
+import { useSeed } from '../../hooks/useSeed';
 
 function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   return (
@@ -141,9 +142,7 @@ function ProfileCard() {
   const { data: profile, isLoading, isError } = useQuery({ queryKey: ['business-profile'], queryFn: fetchBusinessProfile });
   const { data: options } = useQuery({ queryKey: ['registration-options'], queryFn: fetchRegistrationOptions, staleTime: 60_000 });
   const [form, setForm] = useState<Form | null>(null);
-  useEffect(() => {
-    if (profile) setForm(toForm(profile));
-  }, [profile]);
+  useSeed(profile && toForm(profile), setForm);
 
   const save = useMutation({
     mutationFn: (f: Form) =>

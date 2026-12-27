@@ -22,6 +22,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { formatDate, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { Stars } from '../showcase/Stars';
+import { useSeed } from '../../hooks/useSeed';
 
 function Check({ checked, onChange, title, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; title: string; hint?: ReactNode; disabled?: boolean }) {
   return (
@@ -84,7 +85,8 @@ function AuthImage({ id, alt }: { id: string; alt: string }) {
 function VisibilityCard({ profile }: { profile: ShowcaseProfile }) {
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(() => toDraft(profile));
-  useEffect(() => setD(toDraft(profile)), [profile]);
+  // Fotoğraf eklemek ya da öne çıkarmak profili yeniler; yazılan metin silinmesin.
+  useSeed(toDraft(profile), setD);
   const base = toDraft(profile);
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const slugErr = d.slug !== base.slug ? slugProblem(d.slug) : null;

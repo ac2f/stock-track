@@ -13,6 +13,7 @@ import { formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote } from '../../types';
+import { useSeed } from '../../hooks/useSeed';
 
 const WINDOW_KEY = ['quotes', 'price-edit'] as const;
 
@@ -131,9 +132,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<RepricePlan | null>(null);
 
-  useEffect(() => {
-    if (quote) setPrices(Object.fromEntries(quote.items.map((i) => [i.id, String(Number(i.unitPrice))])));
-  }, [quote]);
+  useSeed(quote && Object.fromEntries(quote.items.map((i) => [i.id, String(Number(i.unitPrice))])), setPrices);
 
   const lines = useMemo(
     () =>

@@ -24,6 +24,7 @@ import { PERMISSION_PRESETS, SHOP_MODULES, emptyPermissions } from '../../lib/sh
 import type { ShopModule, ShopPermissions } from '../../types';
 import { AccountPanel, MySessionsCard } from './AccountPanel';
 import { passwordProblem } from '../../lib/passwordPolicy';
+import { useSeed } from '../../hooks/useSeed';
 
 const errText = (e: unknown) =>
   ((e as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message as string) ??
@@ -667,10 +668,11 @@ function MemberCard({
     telegramUserId: member.telegramUserId ?? '',
   });
 
-  useEffect(() => {
-    setPerms(member.permissions);
-    setIsAdmin(member.isAdmin);
-  }, [member]);
+  // Telefon ya da parola kaydı, işaretlenip henüz kaydedilmemiş izinleri silmesin.
+  useSeed({ permissions: member.permissions, isAdmin: member.isAdmin }, (m) => {
+    setPerms(m.permissions);
+    setIsAdmin(m.isAdmin);
+  });
 
   const saveMut = useMutation({
     mutationFn: () => updateMember(shopId, member.id, { isAdmin, permissions: perms }),

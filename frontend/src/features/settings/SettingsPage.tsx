@@ -89,6 +89,7 @@ import {
 import { useSyncStatus, useSystemInfo } from '../../hooks/useSystemInfo';
 import { PriceEditControl } from '../quotes/PriceEditWindow';
 import { FOREIGN_CHANNEL_HINT } from '../../lib/disclaimer';
+import { useSeed } from '../../hooks/useSeed';
 
 /** Etiketli form alanı. */
 function Field({
@@ -348,18 +349,17 @@ export function SettingsPage() {
 
   const pendingInfo = useQuery({ queryKey: ['change-requests', 'pending-business'], queryFn: fetchPendingBusiness });
   const [form, setForm] = useState<UpdateBusinessInput>({});
-  useEffect(() => {
-    if (data) {
-      setForm({
-        businessName: data.name,
-        businessAddress: data.address,
-        businessPhone: data.phone,
-        businessTaxNo: data.taxNo,
-        // Portal adresi ve logo yolu sunucu/platform ayarıdır: yalnız sistem sahibine gelir ve gider.
-        ...(isOwner ? { businessLogoPath: data.logoPath, portalBaseUrl: data.portalBaseUrl } : {}),
-      });
-    }
-  }, [data, isOwner]);
+  useSeed<UpdateBusinessInput>(
+    data && {
+      businessName: data.name,
+      businessAddress: data.address,
+      businessPhone: data.phone,
+      businessTaxNo: data.taxNo,
+      // Portal adresi ve logo yolu sunucu/platform ayarıdır: yalnız sistem sahibine gelir ve gider.
+      ...(isOwner ? { businessLogoPath: data.logoPath, portalBaseUrl: data.portalBaseUrl } : {}),
+    },
+    setForm,
+  );
 
   const mut = useMutation({
     mutationFn: () => updateBusinessSettings(form),
@@ -663,12 +663,11 @@ function FinanceCard() {
   });
   const [rate, setRate] = useState('');
   const [term, setTerm] = useState('');
-  useEffect(() => {
-    if (data) {
-      setRate(String(data.vatDefaultRate));
-      setTerm(String(data.defaultPaymentTermDays));
-    }
-  }, [data]);
+  // KDV anahtarı hemen kaydedilir: yazılıp "Kaydet" beklenen vade/oran silinmesin.
+  useSeed(data && { rate: String(data.vatDefaultRate), term: String(data.defaultPaymentTermDays) }, (s) => {
+    setRate(s.rate);
+    setTerm(s.term);
+  });
   const dirty = !!data && (Number(rate) !== data.vatDefaultRate || Number(term) !== data.defaultPaymentTermDays);
 
   return (
@@ -1856,14 +1855,21 @@ function TelegramSettings() {
   const [allowedIds, setAllowedIds] = useState('');
   // Konu başına hedef: bildirim sohbeti, başka sohbet ya da kapalı.
   const [routes, setRoutes] = useState<Partial<Record<TelegramTopic, { mode: TelegramRoute['mode']; chatId: string }>>>({});
-  useEffect(() => {
-    if (data) {
-      setChatId(owner ? (data.chatIdSource === 'db' ? data.chatId : '') : data.chatId);
-      setBackupChatId(data.backupChatId ?? '');
-      setAllowedIds((data.allowedUserIds ?? []).join(', '));
-      setRoutes(Object.fromEntries((data.routes ?? []).map((r) => [r.topic, { mode: r.mode, chatId: r.chatId }])));
-    }
-  }, [data, owner]);
+  // "Yeniden başlat" ve "Jetonu sil" durumu yeniler; yazılan sohbet ve hedefler silinmesin.
+  useSeed(
+    data && {
+      chatId: owner ? (data.chatIdSource === 'db' ? data.chatId : '') : data.chatId,
+      backupChatId: data.backupChatId ?? '',
+      allowedIds: (data.allowedUserIds ?? []).join(', '),
+      routes: Object.fromEntries((data.routes ?? []).map((r) => [r.topic, { mode: r.mode, chatId: r.chatId }])),
+    },
+    (s) => {
+      setChatId(s.chatId);
+      setBackupChatId(s.backupChatId);
+      setAllowedIds(s.allowedIds);
+      setRoutes(s.routes);
+    },
+  );
   const routePayload = () =>
     Object.fromEntries(
       Object.entries(routes)
