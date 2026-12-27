@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupQueue, groupTotal } from './queueGroups';
+import { groupQueue, groupTotal, sortNodesByDay } from './queueGroups';
 import type { ProcessingJob, ProcessingQueueGroup } from '../types';
 
 let seq = 0;
@@ -85,5 +85,33 @@ describe('groupTotal', () => {
   it('tek para biriminde toplar, karışıkta null', () => {
     expect(groupTotal([job('A', null, null, 100), job('A', null, null, 50.5)])).toEqual({ total: 150.5, currency: 'TRY' });
     expect(groupTotal([job('A', null, null, 1), job('A', null, null, 1, 'USD')])).toBeNull();
+  });
+});
+
+describe('güne göre sıralama', () => {
+  const on = (j: ProcessingJob, promisedDate: string | null) => ({ ...j, promisedDate });
+  const a = on(job('Zeynep', 'Dekota', 'D'), null);
+  const b = on(job('Zeynep', 'Pleksi', 'P'), '2026-12-30');
+  const c = on(job('Ali', 'Dekota', 'D'), '2027-01-02');
+  const d = on(job('Zeynep', 'Dekota', 'D'), '2026-12-29');
+  const e = on(job('Ali', 'Dekota', 'D'), '2027-01-02');
+  const q = queue([null, 'Atanmamış', [a, b, c, d, e]]);
+  const ids = (js: ProcessingJob[]) => js.map((j) => j.id);
+
+  it('en acil iş üstte, gün yazılmamış sonda, aynı günde elle dizilen sıra', () => {
+    expect(ids(sortNodesByDay(groupQueue(q, 'machine'))[0].jobs)).toEqual(ids([d, b, c, e, a]));
+  });
+
+  it('gruplar da en acil işine göre dizilir; alt gruplar da', () => {
+    const n = sortNodesByDay(groupQueue(q, 'customer-category'));
+    expect(n.map((x) => x.title)).toEqual(['Zeynep', 'Ali']);
+    expect(n[0].children!.map((x) => x.title)).toEqual(['Dekota', 'Pleksi']);
+    expect(ids(n[0].children![0].jobs)).toEqual(ids([d, a]));
+  });
+
+  it('kaynak listeyi değiştirmez (elle dizilen sıraya dönülebilir)', () => {
+    const nodes = groupQueue(q, 'machine');
+    sortNodesByDay(nodes);
+    expect(ids(nodes[0].jobs)).toEqual(ids([a, b, c, d, e]));
   });
 });

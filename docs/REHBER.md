@@ -731,6 +731,11 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
   İşte "Bugün", "Yarın", "2 gün gecikti" ya da gün yazar. Üstte **Geciken 2 · Bugün 3** görünür; dokununca yalnız o
   işler kalır (yeniden dokununca ya da *Tüm işler* ile hepsi). Bu günü yalnız siz görürsünüz, müşteri görmez. İş
   bitince uyarı kalkar. Günü teklife yazdıysanız o tekliften çıkan işlerde hazır gelir.
+- **Güne göre sırala:** en yakın günlü iş, dolayısıyla geciken iş en üste gelir; gruplar da en acil işine göre dizilir.
+  Günü yazılmamış işler sondadır. Elle dizdiğiniz sıra kaybolmaz: **Elle dizilen sıraya dön** ile geri gelir. Güne göre
+  diziliyken elle sıralama kapalıdır. Düğme, kuyrukta gün yazılmış iş varsa görünür.
+- **Elle sıralama:** işi solundaki ⠿ tutamağından sürükleyin. Arama ya da süzgeç açıkken yalnız görünen işler kendi
+  aralarında yer değiştirir, öbür işlerin yeri değişmez.
 - **Tamamlama seçenekleri (ops.)** — **Tamamla**'dan önce açılır:
   - **Nihai fiyat:** iş bitiminde pazarlıkla değişen tutar (boş: hesaplanan ücret).
   - **✂ Kalan parçayı stoğa ekle:** artan parçanın eni ve boyu; aynı türden kesik tabaka olarak stoğa girer,

@@ -65,7 +65,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 **Parçalar:**
 - [x] 1: İşe söz verilen gün, kuyrukta "bugün / gecikti" yazısı ve süzgeci
 - [x] 2: Teklifte gün seçme ve işlere geçmesi (1. karara bağlı)
-- [ ] 3: Güne göre sıralama
+- [x] 3: Güne göre sıralama
 - [ ] 4: Sabah özetinde geciken ve bugünkü işler (3. karara bağlı)
 
 **Değişmeyecekler:** Kuyruğu elle dizme, işi bitirme, borç ve stok hesabı, takvimdeki randevular. Gün yazmadığınız işler bugünkü gibi görünür.

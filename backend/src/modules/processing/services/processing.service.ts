@@ -36,6 +36,7 @@ import { ProcessingRatesService } from "./processing-rates.service";
 import { foldedWords, sqlFold } from "../../../common/utils/search.util";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { trDay } from '../../../common/utils/tr-day.util';
+import { placeInSlots } from './queue-order.util';
 
 export interface ProcessingQueueGroup {
   machineId: string | null;
@@ -628,26 +629,39 @@ export class ProcessingService {
   }
 
   /**
+   * Kuyruk sırasını kaydeder (sürükle-bırak): verilen işler kendi yerleri arasında dizideki sırayı alır.
+   * Ekranda görünmeyen işler (süzgeç, başka grup) yerinde kalır; bilinmeyen kimlikler yok sayılır.
+   */
+  async reorderQueue(ids: string[]): Promise<{ updated: number }> {
+    const shopId = ShopContext.requireShopId();
+    return this.dataSource.transaction(async (m) => {
+      // Aynı anda iki kişi sürüklerse sırayla işlenir (satır kilidi, sıra değiştikçe birbirini kilitliyordu).
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`queue-order:${shopId}`]);
+      const queue = await m.find(ProcessingJob, {
+        select: { id: true, queueOrder: true },
+        where: { status: In([ProcessingStatus.PENDING, ProcessingStatus.IN_PROGRESS]) },
+        order: { queueOrder: { direction: "ASC", nulls: "LAST" }, processedAt: "ASC", createdAt: "ASC", id: "ASC" },
+        loadEagerRelations: false,
+      });
+      const next = placeInSlots(queue.map((j) => j.id), ids);
+      const before = new Map(queue.map((j) => [j.id, j.queueOrder]));
+      const changed = next.map((id, i) => ({ id, i })).filter(({ id, i }) => before.get(id) !== i);
+      if (changed.length) {
+        await m.query(
+          `UPDATE processing_jobs j SET queue_order = v.ord, updated_at = now()
+             FROM unnest($1::uuid[], $2::int[]) AS v(id, ord) WHERE j.id = v.id AND j.shop_id = $3`,
+          [changed.map((c) => c.id), changed.map((c) => c.i), shopId],
+        );
+      }
+      const known = new Set(next);
+      return { updated: new Set(ids.filter((id) => known.has(id))).size };
+    });
+  }
+
+  /**
    * Üretim kuyruğu: aktif (PENDING/IN_PROGRESS) işleri makineye göre gruplar.
    * `status` verilirse o duruma filtreler; `machineId` ile tek makine.
    */
-  /**
-   * Kuyruk sırasını kaydeder (sürükle-bırak): verilen işler dizideki sırayla 0,1,2… alır.
-   * Yalnızca bu dükkânın bulunan işleri güncellenir; bilinmeyen kimlikler yok sayılır.
-   */
-  async reorderQueue(ids: string[]): Promise<{ updated: number }> {
-    const unique = [...new Set(ids)];
-    const found = await this.jobsRepo.find({ where: { id: In(unique) }, select: { id: true } });
-    const known = new Set(found.map((j) => j.id));
-    const ordered = unique.filter((id) => known.has(id));
-    await this.dataSource.transaction(async (m) => {
-      for (const [i, id] of ordered.entries()) {
-        await m.getRepository(ProcessingJob).update({ id }, { queueOrder: i });
-      }
-    });
-    return { updated: ordered.length };
-  }
-
   async queue(query: QueryProcessingJobDto): Promise<ProcessingQueueGroup[]> {
     const statuses = query.status
       ? [query.status]
@@ -671,7 +685,9 @@ export class ProcessingService {
       .andWhere("j.deleted_at IS NULL")
       // Elle verilen sıra önce (sürükle-bırak); sırası olmayanlar giriş zamanına göre sonda.
       .orderBy("j.queue_order", "ASC", "NULLS LAST")
-      .addOrderBy("j.processed_at", "ASC");
+      .addOrderBy("j.processed_at", "ASC")
+      .addOrderBy("j.created_at", "ASC")
+      .addOrderBy("j.id", "ASC");
     if (query.machineId) {
       qb.andWhere("j.machine_id = :machineId", { machineId: query.machineId });
     }

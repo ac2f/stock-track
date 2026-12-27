@@ -564,9 +564,9 @@ export class SalesService {
       skip: query.skip,
       take: query.limit,
       // Liste alıcı adını ve kalemleri (plaka adı + ölçü birimi) gösterir;
-      // satıcı ve plaka → şablon → katalog zinciri yüklenmez. Fiş/PDF tam
+      // satıcı ve malzemenin marka/renk kataloğu yüklenmez (adı türünden üretilir). Fiş/PDF tam
       // kaydı findOne ile alır.
-      relations: { buyerCustomer: true, items: { plate: true } },
+      relations: { buyerCustomer: true, items: { plate: { template: { category: true, defaultSize: true } } } },
       loadEagerRelations: false,
       withDeleted: true, // tükenmiş plakaların adı satış listesinde görünsün
     });

@@ -50,6 +50,7 @@ import {
   QUEUE_GROUP_OPTIONS,
   groupQueue,
   groupTotal,
+  sortNodesByDay,
   type QueueGroupBy,
   type QueueGroupNode,
   type QueueSubGroup,
@@ -86,6 +87,7 @@ function groupJobs(jobs: ProcessingJob[]): [string, ProcessingJob[]][] {
 }
 
 const QUEUE_GROUP_KEY = 'st_queue_group';
+const QUEUE_SORT_KEY = 'st_queue_sort';
 
 /** Kayıtlı gruplama; yoksa eski "gruplu" tercihi müşteri › ürün türü olur, yoksa makine. */
 function loadGroupBy(): QueueGroupBy {
@@ -923,6 +925,23 @@ export function ProcessingQueuePage() {
       /* depolama kapalı: yalnız bu oturumda geçerli */
     }
   };
+  // Güne göre sıralama yalnız ekrandadır: elle dizilen sıra sunucuda durur, kapatınca geri gelir.
+  const [sortByDay, setSortByDayState] = useState(() => {
+    try {
+      return localStorage.getItem(QUEUE_SORT_KEY) === 'day';
+    } catch {
+      return false;
+    }
+  });
+  const setSortByDay = (on: boolean) => {
+    setSortByDayState(on);
+    try {
+      if (on) localStorage.setItem(QUEUE_SORT_KEY, 'day');
+      else localStorage.removeItem(QUEUE_SORT_KEY);
+    } catch {
+      /* depolama kapalı: yalnız bu oturumda geçerli */
+    }
+  };
   // Toplu seçim: yalnız ekranda görünen işler seçili sayılır.
   const sel = useSelection<ProcessingJob>();
   // #4 Kuyruk filtreleri: malzeme türü (kategori), sahip (müşteri), arama.
@@ -1009,7 +1028,11 @@ export function ProcessingQueuePage() {
   );
   const empty = groups.every((g) => g.jobs.length === 0);
   const allJobs = groups.flatMap((g) => g.jobs);
-  const nodes = useMemo(() => groupQueue(groups, groupBy), [groups, groupBy]);
+  const nodes = useMemo(() => {
+    const list = groupQueue(groups, groupBy);
+    return sortByDay ? sortNodesByDay(list) : list;
+  }, [groups, groupBy, sortByDay]);
+  const anyPromised = (data ?? []).some((g) => g.jobs.some((j) => j.promisedDate));
   // Süzgeç/yenileme ile listeden çıkan (ya da tamamlanan) iş seçili kalmasın:
   // gizli bir işe toplu işlem uygulanmasın.
   const visibleIds = allJobs.map((j) => j.id).join(',');
@@ -1057,8 +1080,8 @@ export function ProcessingQueuePage() {
     <SortableList
       items={jobs}
       getId={jobId}
-      // Gün süzgeci açıkken görünmeyen işlerin sırası karışmasın.
-      disabled={!canReorder || !!dayFilter}
+      // Güne göre dizilmişken sürükleme kapalıdır: elle dizilen sıra değişmesin.
+      disabled={!canReorder || sortByDay}
       onReorder={(ids) => reorder.mutate(ids)}
       className={
         miniView
@@ -1187,15 +1210,27 @@ export function ProcessingQueuePage() {
         </div>
       </Filters>
 
-      {(dayCounts.late > 0 || dayCounts.today > 0 || dayFilter) && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Söz verilen güne göre süz">
-          <DayChip label="Geciken" count={dayCounts.late} tone="red" on={dayFilter === 'late'} onClick={() => setDayFilter((v) => (v === 'late' ? '' : 'late'))} />
-          <DayChip label="Bugün" count={dayCounts.today} tone="amber" on={dayFilter === 'today'} onClick={() => setDayFilter((v) => (v === 'today' ? '' : 'today'))} />
-          {dayFilter && (
-            <button type="button" className="btn-ghost btn-sm" onClick={() => setDayFilter('')}>
-              Tüm işler
-            </button>
+      {(anyPromised || dayFilter || sortByDay) && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Söz verilen güne göre süz ve sırala">
+          {(dayCounts.late > 0 || dayCounts.today > 0 || dayFilter) && (
+            <>
+              <DayChip label="Geciken" count={dayCounts.late} tone="red" on={dayFilter === 'late'} onClick={() => setDayFilter((v) => (v === 'late' ? '' : 'late'))} />
+              <DayChip label="Bugün" count={dayCounts.today} tone="amber" on={dayFilter === 'today'} onClick={() => setDayFilter((v) => (v === 'today' ? '' : 'today'))} />
+              {dayFilter && (
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setDayFilter('')}>
+                  Tüm işler
+                </button>
+              )}
+            </>
           )}
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            title={sortByDay ? 'Güne göre dizili; elle sıralama kapalı' : 'En yakın gün üstte; elle dizdiğiniz sıra korunur'}
+            onClick={() => setSortByDay(!sortByDay)}
+          >
+            {sortByDay ? '↩ Elle dizilen sıraya dön' : '📅 Güne göre sırala'}
+          </button>
         </div>
       )}
 

@@ -29,7 +29,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
-| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; saha ve tekrar eden işler bakılmadı |
+| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; saha ve tekrar eden işler bakılmadı |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); KDV hesabı okundu, rastgele denenmedi |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 parça 1 ve 2 bitti (T5, T6). Sıradaki: fikir 2 parça 3 (güne göre sıralama), T8.
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 parça 1, 2, 3 bitti (T5, T6, T8). Sıradaki: fikir 2 parça 4 (sabah özetinde geciken ve bugünkü işler; `notifications/morning-summary.service.ts`), sonra fikir 3 parça 1. Hata arama turu: T10 civarı.
 
 ## Commit bekleyenler
 Yok.
@@ -93,6 +93,13 @@ Sağlam bulunan (canlı): oturumsuz 574 uç; izinsiz çalışan; müşteri hesab
 Çalıştırılan: sunucu 1.114 test, eslint, tsc, derleme. Ön yüz değişmedi, testleri koşulmadı; panele tarayıcıda bakılmadı (yanıtlar okundu).
 İzinsiz çalışan form listelerini görür (tedarikçi telefonu, banka IBAN'ı, kâr oranı): bilerek açık (`@AnyShopMember`), daraltmak güvenlik ayarı → Sorular 2.
 
+### T8 (27.12.2026): güne göre sıralama
+29. Kuyrukta arama ya da süzgeç açıkken (ya da gruplu görünümde) sürüklenen işler, görünmeyen işlerin önüne atlıyordu: `reorderQueue` verilen işlere 0,1,2 yazıyordu. `placeInSlots`: yalnız kendi yerleri arasında yer değişir. Aynı anda sürükleme dükkân başına danışma kilidiyle (satır kilidi denendi, 36 kilitlenme verdi).
+30. Satış ve alım listesinde malzemenin türü yüklenmiyordu: ad türsüz, markasızda "—[—] —x300.00x300.00". İki listede `template.category` yüklenir (`line-name-lists.spec.ts`).
+
+Güne göre sıralama yalnız ekranda (`sortNodesByDay`, `localStorage` `st_queue_sort`); `queue_order` değişmez, o sırada sürükleme kapalı.
+Sağlam bulunan (canlı, adında tür eksik mi): teklif, kuyruk, iş geçmişi, müşteri ekstresi ve hareketleri, stok.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -132,3 +139,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T5 · 27.12.2026 · fikir 2, parça 1 (işe söz verilen gün, kuyrukta uyarı ve süzgeç) · sunucu 1.117, ön yüz 240 test, eslint, tsc; tarayıcıda telefon, masaüstü, koyu tema. Onaylı fikir uzun sürerse üç turdan biri hata araması: T7.
 - T6 · 27.12.2026 · fikir 2, parça 2 (teklifte gün, işlere geçmesi) + hata 27: limitten muaf sistem sahibine "Yeni kayıt eklenemez" yazıyordu (`UsageLimitNotice`, testi `licensing.api.test.ts`) · sunucu 1.120, ön yüz 240 test, eslint, tsc; canlı: bağlantı, panel, siparişler, belge ve CSV'de gün yok; tarayıcıda telefon ve masaüstü.
 - T7 · 27.12.2026 · mali işler ve gün hesabı · hata 28: 00:00-03:00 arasında (Docker, UTC) stok girişi, kalan parça, gider, sayım, çek günü bir gün geri; vade bir gün eksik; yılbaşı gecesi teklif/satış/alış/transfer numarası eski yılda; dünkü teklif geriye dönük sayılmıyor. Neden: `toISOString().slice(0,10)` ve `getFullYear()`. Ortak yardımcı `trDay` (`tr-day.util.ts`); yeni kodda "bugün" için hep o. Deneme yolu: `node -r` ile saati kaydırılmış ikinci sunucu ve veritabanı kopyası; 11'de 11 yanlış → gece ve gündüz 11'de 11 doğru. Sunucu 1.123 test, eslint, tsc; ön yüz değişmedi, testleri çalıştırılmadı.
+- T8 · 27.12.2026 · fikir 2, parça 3 (güne göre sıralama) + hata 29 ve 30 · sunucu 1.128, ön yüz 243 test, eslint, tsc; tarayıcıda telefon ve masaüstü, gerçek sürükleme; 180 eşzamanlı sıralama hatasız. Sıradaki: fikir 2 parça 4.

@@ -191,8 +191,8 @@ export class PurchasesService {
       skip: query.skip,
       take: query.limit,
       // Liste tedarikçi adını ve kalemleri (plaka adı + ölçü birimi) gösterir;
-      // kullanıcı/araç/depo ve plaka → şablon → katalog zinciri yüklenmez.
-      relations: { supplier: true, items: { plate: true } },
+      // kullanıcı/araç/depo ve malzemenin marka/renk kataloğu yüklenmez (adı türünden üretilir).
+      relations: { supplier: true, items: { plate: { template: { category: true, defaultSize: true } } } },
       loadEagerRelations: false,
       withDeleted: true,
     });

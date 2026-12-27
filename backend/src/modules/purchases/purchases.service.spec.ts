@@ -27,7 +27,7 @@ describe('PurchasesService.findAll', () => {
     const args = (ordersRepo.findAndCount.mock.calls as unknown as Record<string, unknown>[][])[0][0];
     expect(args.withDeleted).toBe(true);
     expect((args.where as Record<string, unknown>).deletedAt).toEqual(IsNull());
-    expect(args.relations).toEqual({ supplier: true, items: { plate: true } });
+    expect(args.relations).toEqual({ supplier: true, items: { plate: { template: { category: true, defaultSize: true } } } });
   });
 
   it('tedarikçi süzgeci silinmiş alım koşulunu bozmaz', async () => {

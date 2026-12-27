@@ -80,3 +80,17 @@ export function groupTotal(jobs: ProcessingJob[]): { total: number; currency: st
     currency: [...currencies][0],
   };
 }
+
+/** Günü en yakın iş önce, gün yazılmamışlar sonda; aynı günde elle dizilen sıra korunur. */
+function byPromisedDay(a: ProcessingJob, b: ProcessingJob): number {
+  const x = a.promisedDate ?? '9999';
+  const y = b.promisedDate ?? '9999';
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** Kuyruğu söz verilen güne göre dizer: her grubun içi ve gruplar, en acil iş üstte. Kayıtlı sırayı değiştirmez. */
+export function sortNodesByDay(nodes: QueueGroupNode[]): QueueGroupNode[] {
+  const sort = <G extends QueueSubGroup>(gs: G[]): G[] =>
+    gs.map((g) => ({ ...g, jobs: [...g.jobs].sort(byPromisedDay) })).sort((a, b) => byPromisedDay(a.jobs[0], b.jobs[0]));
+  return sort(nodes.map((n) => (n.children ? { ...n, children: sort(n.children) } : n)));
+}
