@@ -78,7 +78,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 - 27.12.2026: 2. parça bitti. Teklif formunda "Söz verilen gün" seçilir, teklif işe dönünce bütün işlerine geçer. İşte elle değiştirdiğiniz gün, sonradan teklifin fiyatını düzeltseniz de korunur.
 
 ## 3. Fire hesabı
-**Durum:** Onaylandı · 27.12.2026
+**Durum:** Yapılıyor · 27.12.2026 (1. parça bitti)
 
 **Tek cümleyle:** Tabakadan kesilip satılamayan parçanın her ay kaç metrekare ve kaç lira tuttuğunu görürsünüz.
 
@@ -98,7 +98,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 3. Teklif hazırlarken uyarsın mı ("bu kesim 1 m² fire verir")? a) Evet, ikinci adımda. b) Hayır, yalnız rapor. Önerim: a, çünkü fiyatı vermeden önce bilmek raporu sonradan görmekten faydalı.
 
 **Parçalar:**
-- [ ] 1: Raporda dönemin firesi, metrekare ve lira
+- [x] 1: Raporda dönemin firesi, metrekare ve lira
 - [ ] 2: Malzemeye ve işe göre sıralama
 - 3: Teklifte fire bilgisi: istenmedi, yapılmayacak
 - 4: Net kârdan düşme: şimdilik istenmedi, rakamlara güvenince yeniden sorulur

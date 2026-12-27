@@ -709,7 +709,7 @@ numarasını yazabilirsiniz.
 | Satış kalemi (tabaka) | Dönüştürünce | Satılan ebat tabakadan giyotin kuralıyla düşer |
 | Satış kalemi (rulo/metre, adet) | Dönüştürünce | Metre / adet stoktan düşer |
 | Satış kalemi (stoksuz) | — | Stok hareketi yok |
-| İşleme kalemi | İş **tamamlanınca** | Ebat (ya da adet) düşer; kalan parça stoğa eklenebilir |
+| İşleme kalemi | İş **tamamlanınca** | Ebat (ya da adet) düşer; kalan parça stoğa eklenebilir (iş iptal edilince kullanılmamış parça geri çıkar) |
 | Hizmet kalemi | — | Malzeme yok |
 | Yeni malzeme | Teklif **kabul edilince** stoğa **girer** | Sonra kendi kalemine göre düşer |
 | Teklif silinirse | Hemen | Düşen her şey geri gelir |
@@ -903,6 +903,12 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 - **Alacak ve borç:** Toplam Alacak, Ödenecek (borç + sürekli gider), Bekleyen Sürekli Gider.
 - **Tahsilat:** Bugün tahsilat, dönem tahsilatı. **Stok:** Kritik stok sayısı.
 - **Ciro ve kâr:** dönem işleme cirosu, satış cirosu, satış kârı.
+- **♻️ Fire:** dönemde kendi tabakalarınızdan stoktan düşen, satılan ya da işlenen ve boşa giden metrekare; boşa
+  gidenin parası son alış fiyatınızla. Örnek: 1500×3000 tabakadan 1000×2000 kesince 3 m² düşer, 2 m² kullanılır,
+  "1 m² fire" yazar. Kârdan düşülmez, ayrı gösterilir. İş bitirirken stoğa eklediğiniz kalan parça fire sayılmaz.
+  Satıştan artan parçayı stoğa elle eklerseniz fire azalmaz; *Tabakanın tamamı kullanıldı* seçili kalemde artan
+  kısım da firedir. Müşteri malı, metre ve adetle düşen malzeme sayılmaz. Alış fiyatı girilmemişse yalnız metrekare
+  görünür.
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
   Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:

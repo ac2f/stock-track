@@ -75,6 +75,27 @@ export async function fetchMachineEarnings(range: { from?: string; to?: string }
   return data;
 }
 
+export interface WasteReport {
+  from: string;
+  to: string;
+  totals: {
+    removedM2: number;
+    usedM2: number;
+    offcutM2: number;
+    wasteM2: number;
+    wastePct: number | null;
+    wasteCost: number;
+    unknownCostM2: number;
+    cuts: number;
+  };
+}
+
+/** Fire: dönemde kendi tabakalarınızdan düşen, kullanılan ve boşa giden m². Kâr hesabına karışmaz. */
+export async function fetchWaste(range: { from?: string; to?: string }): Promise<WasteReport> {
+  const { data } = await api.get<WasteReport>('/reports/waste', { params: range });
+  return data;
+}
+
 /** Malzeme maliyeti düşülmüş kâr; müşteriye ve ürün türüne göre (`from`/`to` YYYY-MM-DD). */
 export async function fetchProfitAnalysis(range: { from?: string; to?: string }): Promise<ProfitAnalysis> {
   const { data } = await api.get<ProfitAnalysis>('/reports/profit-analysis', { params: range });

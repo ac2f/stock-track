@@ -482,6 +482,7 @@ export class ProcessingService {
               },
               { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },
             );
+            await this.platesService.withdrawOffcuts(manager, job.id);
             job.consumedWidthMm = null;
             job.consumedHeightMm = null;
           } else {
@@ -538,6 +539,9 @@ export class ProcessingService {
           ownerCustomerId: offcut.ownerCustomerId ?? undefined,
           warehouseId: offcut.warehouseId,
           processedAt: trDay(ShopContext.now()),
+        }, undefined, {
+          // Parçanın hangi işten kaldığı: fire raporu ve iş iptali bu bağı okur.
+          type: "initial", refType: "processing_job", refId: id, note: "İşten kalan parça",
         });
       } catch (err) {
         this.logger.warn(
@@ -910,6 +914,7 @@ export class ProcessingService {
         await this.platesService.restoreSheet(job.plateId!, cw, ch, manager, {
           warehouseId: job.warehouseId,
         }, { type: "return", refType: "processing_job", refId: job.id, note: "İş silindi" });
+        await this.platesService.withdrawOffcuts(manager, job.id);
       } else {
         // Adet/metre işi: fiilen düşülen miktarı işletme stoğuna geri ekle.
         const refund = Number(job.consumedQuantity) || 0;

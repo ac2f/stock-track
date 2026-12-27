@@ -10,6 +10,7 @@ import { downloadFile, openPdf } from '../../api/documents.api';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProfitAnalysisPanel } from './ProfitAnalysisPanel';
 import { MachineEarningsPanel } from './MachineEarningsPanel';
+import { WastePanel } from './WastePanel';
 import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -154,6 +155,8 @@ export function DashboardPage() {
       )}
 
       <ProfitAnalysisPanel range={range} />
+
+      <WastePanel range={range} />
 
       <MachineEarningsPanel range={range} />
 

@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Sıradaki: fikir 3 parça 1 (raporda dönemin firesi, m² ve lira), sonra parça 2. Hata arama turu: T11 ya da T12.
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 parça 1 bitti (T10). Sıradaki: fikir 3 parça 2 (malzemeye ve işe göre sıralama; `WasteReportService.analyze` içindeki `lines`). Hata arama turu: T11.
 
 ## Commit bekleyenler
 Yok.
@@ -107,6 +107,12 @@ Sağlam bulunan (canlı, adında tür eksik mi): teklif, kuyruk, iş geçmişi, 
 Geciken ve bugünkü işler `render` içinde, Türkiye gününe göre (`trDayIndex`), bölüm başına en çok 10 satır.
 Sağlam: "bugün kuyruğa düşen tekrarlayan iş" sayısı (işler 06:40, özet 08:00, ikisi de Türkiye saatiyle).
 
+### T10 (27.12.2026): fire raporu
+33. Kalan parçası stoğa eklenmiş iş iptal edilince ya da silinince tabaka tam ebadıyla dönüyor, parça da stokta kalıyordu. Parça artık işe bağlı (`stock_movements` ilk giriş satırı, `ref_type='processing_job'`); `withdrawOffcuts` kullanılmamışsa geri alır. Eski parçalarda bağ yok: elle çıkarılmalı, fireden de düşmez.
+
+Fire: `reports/services/waste.util.ts` + `waste-report.service.ts`. Yeni sütun yok: kesim anındaki öteki kenar, bugünkü ebattan kesimler sondan başa geri eklenerek bulunur; ebat elle değiştirildiyse yaklaşık.
+Sağlam: 473 rastgele kesim, bağımsız sayımla ±0,01 m². Aynı tabakanın satış + işlemede iki kez düşmesi belgelenmiş davranış (REHBER "Aynı tabaka"), hata değil; fire de iki kez sayılır.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -148,3 +154,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T7 · 27.12.2026 · mali işler ve gün hesabı · hata 28: 00:00-03:00 arasında (Docker, UTC) stok girişi, kalan parça, gider, sayım, çek günü bir gün geri; vade bir gün eksik; yılbaşı gecesi teklif/satış/alış/transfer numarası eski yılda; dünkü teklif geriye dönük sayılmıyor. Neden: `toISOString().slice(0,10)` ve `getFullYear()`. Ortak yardımcı `trDay` (`tr-day.util.ts`); yeni kodda "bugün" için hep o. Deneme yolu: `node -r` ile saati kaydırılmış ikinci sunucu ve veritabanı kopyası; 11'de 11 yanlış → gece ve gündüz 11'de 11 doğru. Sunucu 1.123 test, eslint, tsc; ön yüz değişmedi, testleri çalıştırılmadı.
 - T8 · 27.12.2026 · fikir 2, parça 3 (güne göre sıralama) + hata 29 ve 30 · sunucu 1.128, ön yüz 243 test, eslint, tsc; tarayıcıda telefon ve masaüstü, gerçek sürükleme; 180 eşzamanlı sıralama hatasız. Sıradaki: fikir 2 parça 4.
 - T9 · 27.12.2026 · fikir 2, parça 4 (sabah özetinde geciken ve bugünkü işler), fikir 2 bitti + hata 31 ve 32 · sunucu 1.133, ön yüz 243 test, eslint, tsc; özet canlı okundu, Telegram'a gönderim denenmedi (jeton yok). Sıradaki: fikir 3 parça 1.
+- T10 · 27.12.2026 · fikir 3, parça 1 (Fire bölümü) + hata 33 · sunucu ve ön yüz testleri, eslint, tsc; 473 rastgele kesim; tarayıcıda telefon ve masaüstü. Sıradaki: T11 hata arama.

@@ -28,6 +28,7 @@ import { WarehousesService } from "../../warehouses/warehouses.service";
 import { MaterialPlate } from "../entities/material-plate.entity";
 import { StockLevel } from "../entities/stock-level.entity";
 import { MovementMeta, recordMovement } from "../../stock/stock-ledger";
+import { StockMovement } from "../../stock/entities/stock-movement.entity";
 import { CreatePlateDto } from "../dto/create-plate.dto";
 import { UpdatePlateDto } from "../dto/update-plate.dto";
 import { QueryPlateDto } from "../dto/query-plate.dto";
@@ -950,6 +951,39 @@ export class PlatesService {
     return reduceWidth
       ? { widthReducedMm: reduceBy, heightReducedMm: 0 }
       : { widthReducedMm: 0, heightReducedMm: reduceBy };
+  }
+
+  /**
+   * İş bitirilirken stoğa eklenen kalan parçayı geri alır: iş iptal edilince/silinince tabaka tam ebadıyla
+   * döner, parça da kalırsa stok olduğundan fazla görünür. Parça bu arada kullanıldıysa (kesildi, satıldı,
+   * taşındı) dokunulmaz.
+   */
+  async withdrawOffcuts(manager: EntityManager, jobId: string): Promise<void> {
+    const rows: { plate_id: string }[] = await manager.query(
+      `SELECT m.plate_id FROM stock_movements m
+        WHERE m.shop_id = $1 AND m.ref_type = 'processing_job' AND m.ref_id = $2 AND m.type = 'initial'`,
+      [ShopContext.requireShopId(), jobId],
+    );
+    for (const { plate_id: plateId } of rows) {
+      const plate = await manager.findOne(MaterialPlate, {
+        where: { id: plateId },
+        lock: { mode: "for_no_key_update" },
+        loadEagerRelations: false,
+      });
+      if (!plate) continue;
+      const moves = await manager.count(StockMovement, { where: { plateId } });
+      if (moves > 1) continue;
+      await this.clearLevels(manager, plateId, {
+        type: "return",
+        refType: "processing_job",
+        refId: jobId,
+        note: "İş iptali: kalan parça geri alındı",
+      });
+      plate.quantityInStock = 0;
+      plate.isActive = false;
+      await manager.save(MaterialPlate, plate);
+      await manager.softRemove(MaterialPlate, plate);
+    }
   }
 
   /**

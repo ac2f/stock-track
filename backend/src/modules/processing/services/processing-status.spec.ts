@@ -24,7 +24,7 @@ describe('ProcessingService — durum, stok ve borç', () => {
       save: jest.fn(async (x: unknown) => x),
       delete: jest.fn(async () => undefined),
     };
-    const plates = { adjustStock: jest.fn(), restoreSheet: jest.fn(), consume: jest.fn(), create: jest.fn() };
+    const plates = { adjustStock: jest.fn(), restoreSheet: jest.fn(), consume: jest.fn(async () => ({ widthReducedMm: 0, heightReducedMm: 2000 })), create: jest.fn(), withdrawOffcuts: jest.fn() };
     const account = { applyDebit: jest.fn(), applyCredit: jest.fn(), removeBySource: jest.fn(), recomputeBalances: jest.fn(), updateBySource: jest.fn() };
     const service = Object.create(ProcessingService.prototype) as ProcessingService;
     Object.assign(service, {
@@ -48,6 +48,20 @@ describe('ProcessingService — durum, stok ve borç', () => {
     const { service, plates } = build(consumedNone);
     await service.setStatus('j1', ProcessingStatus.CANCELLED);
     expect(plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('kalan parça işe bağlanır; iş iptal edilince ya da silinince o parça da stoktan çıkar', async () => {
+    const done = build({ widthMm: 1000, heightMm: 2000 }, { sheet: true });
+    await done.service.setStatus('j1', ProcessingStatus.COMPLETED, { offcutWidthMm: 500, offcutHeightMm: 2000 });
+    expect((done.plates.create.mock.calls as unknown[][])[0][2]).toMatchObject({ type: 'initial', refType: 'processing_job', refId: 'j1' });
+
+    const cut = { status: ProcessingStatus.COMPLETED, stockConsumed: true, consumedHeightMm: 2000, isBilled: true };
+    const cancelled = build(cut, { sheet: true });
+    await cancelled.service.setStatus('j1', ProcessingStatus.CANCELLED);
+    expect(cancelled.plates.withdrawOffcuts).toHaveBeenCalledWith(cancelled.manager, 'j1');
+    const removed = build(cut, { sheet: true });
+    await removed.service.remove('j1');
+    expect(removed.plates.withdrawOffcuts).toHaveBeenCalledWith(removed.manager, 'j1');
   });
 
   it('kısmen düşen iş silinince yalnız düşen kadarı iade edilir', async () => {

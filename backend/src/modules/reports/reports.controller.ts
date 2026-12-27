@@ -13,6 +13,7 @@ import { filterTo } from '../../common/utils/tr-day.util';
 import { reportPeriod } from './report-period';
 import { todayIn } from '../processing/services/recurring-date.util';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
+import { WasteReportService } from './services/waste-report.service';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
 import { Cached } from '../../common/cache/cached.decorator';
 import { CacheGroup } from '../../common/cache/cache.groups';
@@ -30,6 +31,7 @@ export class ReportsController {
     private readonly financialReports: FinancialReportsService,
     private readonly inventoryReports: InventoryReportsService,
     private readonly profitAnalysis: ProfitAnalysisService,
+    private readonly wasteReport: WasteReportService,
     configService: ConfigService,
   ) {
     this.baseCurrency =
@@ -70,6 +72,14 @@ export class ReportsController {
     const { start } = reportPeriod(query.from);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
     return this.profitAnalysis.machineEarnings(start, end);
+  }
+
+  /** Fire: dönemde kendi tabakalarınızdan düşen, kullanılan ve boşa giden m² (varsayılan bu ay). Kâr hesabına karışmaz. */
+  @Get('waste')
+  waste(@Query() query: ReportQueryDto) {
+    const { start } = reportPeriod(query.from);
+    const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
+    return this.wasteReport.analyze(start, end);
   }
 
   @Get('profit-loss')
