@@ -1,4 +1,4 @@
-import { replayCuts, splitCut } from './waste.util';
+import { replayCuts, splitCut, rankWaste, sumWaste } from './waste.util';
 
 const cut = (id: string, day: number, widthMm: number, heightMm: number, plateId = 'p') => ({ id, plateId, at: new Date(Date.UTC(2026, 11, day)), widthMm, heightMm });
 
@@ -29,5 +29,22 @@ describe('fire hesabı', () => {
 
   it('ebadı yazılmamış işin firesi uydurulmaz', () => {
     expect(splitCut(4.5, null, 0).wasteM2).toBe(0);
+  });
+});
+
+describe('sumWaste ve rankWaste: en çok fire verenler', () => {
+  const kesim = (removedM2: number, usedM2: number, unitCost: number | null) => ({ removedM2, usedM2, offcutM2: 0, wasteM2: removedM2 - usedM2, unitCost });
+
+  it('fiyatı bilinen ve bilinmeyen fire ayrı toplanır', () => {
+    expect(sumWaste([kesim(3, 2, 400), kesim(1, 0.5, null)])).toEqual({
+      removedM2: 4, usedM2: 2.5, offcutM2: 0, wasteM2: 1.5, wastePct: 37.5, wasteCost: 400, unknownCostM2: 0.5, cuts: 2,
+    });
+  });
+
+  it('metrekareye göre sıralar, firesizi almaz, sığmayanları özetler', () => {
+    const satir = (ad: string, wasteM2: number, wasteCost = 0) => ({ ad, wasteM2, wasteCost });
+    const r = rankWaste([satir('a', 1), satir('yok', 0), satir('b', 5), satir('c', 1, 90), satir('d', 0.25)], 2);
+    expect(r.rows.map((x) => x.ad)).toEqual(['b', 'c']);
+    expect(r).toMatchObject({ moreCount: 2, moreM2: 1.25 });
   });
 });

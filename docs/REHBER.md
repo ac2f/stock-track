@@ -908,7 +908,8 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
   "1 m² fire" yazar. Kârdan düşülmez, ayrı gösterilir. İş bitirirken stoğa eklediğiniz kalan parça fire sayılmaz.
   Satıştan artan parçayı stoğa elle eklerseniz fire azalmaz; *Tabakanın tamamı kullanıldı* seçili kalemde artan
   kısım da firedir. Müşteri malı, metre ve adetle düşen malzeme sayılmaz. Alış fiyatı girilmemişse yalnız metrekare
-  görünür.
+  görünür. Altında **en çok fire veren malzemeler** (aynı malzemenin bütün ebatları tek satır) ve **en çok fire
+  veren işler** sıralanır; işin adına basınca iş föyü açılır.
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
   Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:

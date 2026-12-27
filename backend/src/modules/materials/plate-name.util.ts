@@ -119,6 +119,17 @@ export function usedPlateName(
 }
 
 /**
+ * Malzemenin ebatsız adı: aynı malzemenin farklı ebattaki tabakaları tek satırda toplanırken
+ * ("Pleksi Akpolimer[Şeffaf K-1] 3.00"). Basit katalog kipinde yalnız tür adı.
+ */
+export function plateKindName(plate: PlateNameSource, simple = false): string {
+  const type = plate.template?.category?.name?.trim();
+  if (simple && type) return type;
+  // Varsayılan ebattan farklı bir ebat kimliği: ad ebat yazmadan üretilir.
+  return derivePlateName({ ...plate, sizeId: 'ebatsız', template: { category: plate.template?.category } });
+}
+
+/**
  * Stoksuz kalemin ürün türünden adı (saklanmaz, her okunuşta türden üretilir): türün adı, varsayılan
  * ebat yerine kalemin ebadıyla ("Pleksi Akpolimer Beyaz 3 mm 1500×1200").
  */

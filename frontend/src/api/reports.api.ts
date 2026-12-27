@@ -75,19 +75,29 @@ export async function fetchMachineEarnings(range: { from?: string; to?: string }
   return data;
 }
 
+export interface WasteTotals {
+  removedM2: number;
+  usedM2: number;
+  offcutM2: number;
+  wasteM2: number;
+  wastePct: number | null;
+  wasteCost: number;
+  unknownCostM2: number;
+  cuts: number;
+}
+
+export interface WasteRanking<T> {
+  rows: T[];
+  moreCount: number;
+  moreM2: number;
+}
+
 export interface WasteReport {
   from: string;
   to: string;
-  totals: {
-    removedM2: number;
-    usedM2: number;
-    offcutM2: number;
-    wasteM2: number;
-    wastePct: number | null;
-    wasteCost: number;
-    unknownCostM2: number;
-    cuts: number;
-  };
+  totals: WasteTotals;
+  materials: WasteRanking<WasteTotals & { name: string }>;
+  jobs: WasteRanking<WasteTotals & { kind: 'sale' | 'job'; refId: string; name: string; customerName: string | null; day: string }>;
 }
 
 /** Fire: dönemde kendi tabakalarınızdan düşen, kullanılan ve boşa giden m². Kâr hesabına karışmaz. */

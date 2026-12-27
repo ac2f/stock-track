@@ -554,7 +554,7 @@ Sahibe ödeme (OUTGOING): `POST /customers/:ownerId/payments` gövdesine `"direc
 | GET | `/reports/aging` | Cari yaşlandırma (0–30/31–60/61–90/90+) |
 | GET | `/reports/profit-loss?from=&to=` | Kâr-zarar; `net` = `profit-analysis` ile aynı (satış − malzeme maliyeti + işleme − giderler). `purchaseCost` yalnız bilgi |
 | GET | `/reports/machine-earnings?from=&to=` | Makine kazancı: dönemde cariye yansıyan iş ve satışlar makineye göre (teklif sayısı, işleme, satış, maliyet, kazanç); makinesizler `unassigned` |
-| GET | `/reports/waste?from=&to=` | Fire: kendi tabakalarınızdan dönemde düşen (`removedM2`), kullanılan (`usedM2`), işten stoğa geri eklenen (`offcutM2`) ve boşa giden (`wasteM2`, `wastePct`) alan; `wasteCost` son alış fiyatıyla, fiyatı bilinmeyen kısım `unknownCostM2`. Kâra karışmaz |
+| GET | `/reports/waste?from=&to=` | Fire: kendi tabakalarınızdan dönemde düşen (`removedM2`), kullanılan (`usedM2`), işten stoğa geri eklenen (`offcutM2`) ve boşa giden (`wasteM2`, `wastePct`) alan; `wasteCost` son alış fiyatıyla, fiyatı bilinmeyen kısım `unknownCostM2`. `materials` ve `jobs`: en çok fire veren 10 malzeme (ebatsız adla) ve 10 kesim (`kind`: `sale` / `job`, `refId`), sığmayanlar `moreCount` / `moreM2`. Kâra karışmaz |
 | GET | `/reports/stock-value?warehouseId=` | Stok değeri (depo + konsinye sahip kırılımı). Tabaka değeri = alış maliyeti × kalan m² (kayıt maliyeti yoksa ürün türünün maliyeti); maliyeti bilinmeyen kalemler `unvaluedItems` ile sayılır, değere katılmaz |
 | GET | `/reports/top-debtors`, `/reports/top-creditors` | En borçlu/alacaklı |
 

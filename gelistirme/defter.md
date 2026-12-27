@@ -78,7 +78,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 - 27.12.2026: 2. parça bitti. Teklif formunda "Söz verilen gün" seçilir, teklif işe dönünce bütün işlerine geçer. İşte elle değiştirdiğiniz gün, sonradan teklifin fiyatını düzeltseniz de korunur.
 
 ## 3. Fire hesabı
-**Durum:** Yapılıyor · 27.12.2026 (1. parça bitti)
+**Durum:** Bitti · 27.12.2026
 
 **Tek cümleyle:** Tabakadan kesilip satılamayan parçanın her ay kaç metrekare ve kaç lira tuttuğunu görürsünüz.
 
@@ -99,7 +99,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Parçalar:**
 - [x] 1: Raporda dönemin firesi, metrekare ve lira
-- [ ] 2: Malzemeye ve işe göre sıralama
+- [x] 2: Malzemeye ve işe göre sıralama
 - 3: Teklifte fire bilgisi: istenmedi, yapılmayacak
 - 4: Net kârdan düşme: şimdilik istenmedi, rakamlara güvenince yeniden sorulur
 
@@ -109,3 +109,33 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Değişiklikler:**
 - 27.12.2026: Onaylandı, kararlar 1a, 2a, 3b. Fire ayrı satırda görünür, yalnız sizin malınız sayılır. Teklif hazırlarken uyarı olmaz (3. öneriyi istemediniz), 3. parça bu yüzden yapılmayacak.
+
+## 4. Bekleyen işleri birlikte kesme
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Kuyrukta aynı malzemeden bekleyen işleri tek tabakaya nasıl sığdıracağınızı program çizer, daha az tabaka gider.
+
+**Bugün nasıl:** Program her işi ayrı düşünüyor. 1500×3000 tabakadan 700×1000'lik iki iş keserseniz, ilki için tabakadan 700 mm'lik, ikincisi için bir 700 mm'lik şerit daha düşüyor. Oysa ikisi yan yana sığıyor ve tek şerit yetiyor. Yeni Fire bölümü bu kaybı artık gösteriyor ama azaltmaya yardım etmiyor.
+
+**Nasıl çalışacak:**
+1. Kuyrukta "Birlikte kes" düğmesine basarsınız. Program aynı malzemeden bekleyen işleri yan yana getirir: "Pleksi 3 mm: 6 iş".
+2. İstemediğiniz işin işaretini kaldırırsınız.
+3. Program parçaları tabakalara yerleştirip çizer ve farkı söyler: "Tek tek: 9,8 m². Birlikte: 8,9 m²."
+4. Çizimi yazdırıp makinenin başına götürürsünüz.
+5. Kesim bitince "Hepsi bitti" dersiniz; stoktan çizimdeki kadar düşer.
+
+**Örnek:** 700×1000'lik iki iş bekliyor. Bugün tabakadan 2,1 m² düşer, 0,7 m² boşa gider. Birlikte kesince 1,5 m² düşer, 0,1 m² boşa gider.
+
+**Sizden beklenen kararlar:**
+1. Parçaları tabakaya zaten başka bir programda (iyicam ya da Corel) mı yerleştiriyorsunuz? a) Evet, orada yapıyorum. b) Hayır, elle ya da göz kararı. Önerim: a ise bu fikri yapmayalım ya da yalnız 3. parçayı yapalım (stoktan doğru düşsün); aynı işi iki yerde yapmak yük olur.
+2. Parçalar arasında kesim payı ne kadar olsun? a) 5 mm. b) Ayarlardan ben yazarım. Önerim: b, başlangıçta 5 mm yazılı gelir.
+3. Parçalar çevrilebilsin mi? a) Evet. b) Hayır, fırçalı ya da desenli malzemede yön önemli. c) İş işaretlenince çevrilmesin. Önerim: c, çünkü çoğu malzemede çevirmek yer kazandırır.
+
+**Parçalar:**
+- [ ] 1: Kuyrukta birlikte kesilebilecek işler ve çizim (stoka dokunmaz)
+- [ ] 2: Çizimin yazdırılması
+- [ ] 3: "Hepsi bitti": stoktan çizimdeki kadar düşme
+
+**Değişmeyecekler:** Fiyatlar, müşterinin gördüğü belgeler, tek tek bitirilen işlerin stok düşümü, kuyruk sırası.
+**Zor yanı:** Kazanç iş sayısına bağlı. Rastgele ölçülerle denedim: 3 işte fark yok, 5 işte %6, 8-12 işte %8-10 daha az malzeme gitti. Kesim payı bu denemede yoktu; gerçek işlerinizde sonuç başka olabilir. Yalnız dikdörtgen ölçüyle çalışır, harf gibi şekilli parçaların iç içe geçmesini hesaplamaz. 3. parça stok düşümüne dokunduğu için en dikkatli yapılacak yer orası.
+**Büyüklük:** büyük

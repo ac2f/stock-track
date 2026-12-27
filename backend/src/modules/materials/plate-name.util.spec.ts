@@ -1,6 +1,6 @@
 import { MaterialPlate } from './entities/material-plate.entity';
 import { MaterialTemplate } from './entities/material-template.entity';
-import { derivePlateName, deriveTemplateName } from './plate-name.util';
+import { derivePlateName, deriveTemplateName, plateKindName } from './plate-name.util';
 import { nameWithoutCategory } from './catalog-names-migration';
 import { ShopContext } from '../../common/shop/shop-context';
 import { clearCatalogModes, rememberCatalogMode } from '../../common/shop/catalog-mode';
@@ -120,5 +120,18 @@ describe('basit katalog kipi: yalnız tür adı görünür', () => {
   it('kipi bilinmeyen işletme ve dükkân bağlamı yoksa ayrıntılı ad (bilgi gizlenmez)', () => {
     expect(plate().name).toContain('Alucobond');
     ShopContext.forShop(SHOP, () => expect(plate().name).toContain('Alucobond'));
+  });
+});
+
+describe('plateKindName: ebatsız ad', () => {
+  const pleksi = (sizeId: string | null) => ({
+    brand: 'Akpolimer', color: 'Şeffaf', colorCode: 'K-1', thicknessMm: '3.00', sizeId,
+    template: { defaultSizeId: 's1', defaultSize: { widthMm: '1220.00', heightMm: '2440.00' }, category: { name: 'Pleksi' } },
+  });
+  it('varsayılan, başka ya da boş ebatlı tabakalar aynı adı alır', () => {
+    for (const size of ['s1', 's2', null]) expect(plateKindName(pleksi(size))).toBe('Pleksi Akpolimer[Şeffaf K-1] 3.00');
+  });
+  it('basit katalogda yalnız tür', () => {
+    expect(plateKindName(pleksi('s1'), true)).toBe('Pleksi');
   });
 });

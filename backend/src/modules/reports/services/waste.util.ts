@@ -1,3 +1,5 @@
+import { roundMoney } from '../../../common/utils/area.util';
+
 /** Tabakadan yapılmış, hâlâ geçerli bir kesim (satış kalemi ya da iş). */
 export interface SheetCut {
   id: string;
@@ -59,4 +61,53 @@ export function splitCut(removedM2: number, usedM2: number | null, offcutM2: num
   const used = usedM2 == null ? removedM2 : Math.min(usedM2, removedM2);
   const back = Math.min(Math.max(0, offcutM2), removedM2 - used);
   return { removedM2, usedM2: used, offcutM2: back, wasteM2: removedM2 - used - back };
+}
+
+/** Toplanacak bir kesim: dökümü ve tabakanın m² alış fiyatı (bilinmiyorsa null). */
+export interface PricedCut extends WasteFigures {
+  unitCost: number | null;
+}
+
+export interface WasteTotals extends WasteFigures {
+  /** Düşen alanın yüzde kaçı boşa gitti. */
+  wastePct: number | null;
+  /** Firenin parası (son alış fiyatıyla, baz para). */
+  wasteCost: number;
+  /** Alış fiyatı bilinmediği için parası hesaplanamayan fire (m²). */
+  unknownCostM2: number;
+  /** Satış kalemi ve iş sayısı. */
+  cuts: number;
+}
+
+/** Kesimlerin toplamı. Fire, yuvarlanmış sayıların farkıdır: ekrandaki sayılar birbirini tutar. */
+export function sumWaste(cuts: PricedCut[]): WasteTotals {
+  const sum = (pick: (c: PricedCut) => number) => roundMoney(cuts.reduce((t, c) => t + pick(c), 0));
+  const removedM2 = sum((c) => c.removedM2);
+  const usedM2 = sum((c) => c.usedM2);
+  const offcutM2 = sum((c) => c.offcutM2);
+  const wasteM2 = Math.max(0, roundMoney(removedM2 - usedM2 - offcutM2));
+  return {
+    removedM2,
+    usedM2,
+    offcutM2,
+    wasteM2,
+    wastePct: removedM2 > 0 ? Math.round((wasteM2 / removedM2) * 1000) / 10 : null,
+    wasteCost: sum((c) => (c.unitCost == null ? 0 : c.wasteM2 * c.unitCost)),
+    unknownCostM2: sum((c) => (c.unitCost == null ? c.wasteM2 : 0)),
+    cuts: cuts.length,
+  };
+}
+
+export interface WasteRanking<T> {
+  rows: T[];
+  /** Listeye sığmayanlar. */
+  moreCount: number;
+  moreM2: number;
+}
+
+/** En çok fire verenler: önce metrekaresi, eşitse parası büyük olan. Firesi olmayan listeye girmez. */
+export function rankWaste<T extends { wasteM2: number; wasteCost: number }>(rows: T[], limit: number): WasteRanking<T> {
+  const sorted = rows.filter((r) => r.wasteM2 > 0).sort((a, b) => b.wasteM2 - a.wasteM2 || b.wasteCost - a.wasteCost);
+  const rest = sorted.slice(limit);
+  return { rows: sorted.slice(0, limit), moreCount: rest.length, moreM2: roundMoney(rest.reduce((t, r) => t + r.wasteM2, 0)) };
 }
