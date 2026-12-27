@@ -664,6 +664,15 @@ export class QuotesService {
           credit: opts.credit ? { canOverride: opts.credit.canOverride } : undefined,
         });
         saleId = s.result.sale.id;
+        // Teklif yazıldıktan sonra devredilen malın sahibini satış belirler: klasör adına da o yazılır.
+        for (const si of s.result.sale.items ?? []) {
+          if (!si.plateId) continue;
+          const own = si.stockSource === SaleStockSource.BUSINESS;
+          const customerId = own ? null : s.result.sale.ownerCustomerId ?? null;
+          for (const it of quote.items.filter((x) => x.plateId === si.plateId)) {
+            await manager.update(QuoteItem, it.id, { materialOwnerKind: own ? 'business' : 'customer', materialOwnerId: customerId });
+          }
+        }
         events.push({ name: 'sale.created', payload: s.event });
       }
 

@@ -3,6 +3,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
+import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { OwnerSettlementType, SaleStockSource } from '../../../common/enums/sale-source.enum';
 import { roundMoney } from '../../../common/utils/area.util';
@@ -64,6 +65,16 @@ export function pricedMeasure(it: Pick<QuoteItem, 'lineKind' | 'quantity' | 'bil
     heightMm: it.heightMm != null ? num(it.heightMm) : null,
     lengthMeters: it.lengthMeters != null ? num(it.lengthMeters) : undefined,
   });
+}
+
+/** Satışın cari kayıtları: alıcının borcu ve sahibin payı. Müşteri kendi malını aldıysa ikisi de aynı carididir, türü ayırır. */
+export function saleEntries(entries: CustomerLedgerEntry[], sale: { buyerCustomerId: string; ownerCustomerId?: string | null }) {
+  return {
+    buyerEntry: entries.find((e) => e.customerId === sale.buyerCustomerId && e.entryType === LedgerEntryType.DEBIT),
+    ownerEntry: sale.ownerCustomerId
+      ? entries.find((e) => e.customerId === sale.ownerCustomerId && e.entryType === LedgerEntryType.CREDIT)
+      : undefined,
+  };
 }
 
 /** İndirimi paketteki kalemlere tutarlarıyla orantılı paylaştırır (dönüşümdeki kural). */
@@ -417,8 +428,7 @@ export class QuoteRepriceService {
     const entries = await manager.find(CustomerLedgerEntry, {
       where: { sourceType: LedgerSourceType.SALE, sourceId: sale.id },
     });
-    const buyerEntry = entries.find((e) => e.customerId === sale.buyerCustomerId);
-    const ownerEntry = sale.ownerCustomerId ? entries.find((e) => e.customerId === sale.ownerCustomerId) : undefined;
+    const { buyerEntry, ownerEntry } = saleEntries(entries, sale);
     addDelta(sale.buyerCustomerId, roundMoney(baseReceivable - num(buyerEntry?.amount)));
     // Sahip payı alacaktır: pay artarsa sahibin bakiyesi (borcu) azalır.
     if (sale.ownerCustomerId) addDelta(sale.ownerCustomerId, -roundMoney(baseOwner - num(ownerEntry?.amount)));

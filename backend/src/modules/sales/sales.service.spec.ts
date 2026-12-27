@@ -197,6 +197,42 @@ describe('SalesService — konsinye satışta sahip payı', () => {
   });
 
   /** Komisyon yüzdesi verilen kalemde yalnızca komisyon işletmede kalır. */
+  describe('teklif yazıldıktan sonra sahibi değişen mal', () => {
+    const YENI = '33333333-3333-3333-3333-333333333333';
+    const isaretli = (plateId: string) => ({
+      plateId, quantity: 1, unitPrice: 1000, stockSource: SaleStockSource.CONSIGNMENT_TRACKED,
+      ownerSettlement: OwnerSettlementType.COMMISSION_PERCENT, commissionPercent: 10,
+    });
+    const sat = async (opts: Parameters<typeof buildService>[0], plates = [PLATE_A]) => {
+      const b = buildService(opts);
+      const r = await b.service.persist(b.manager, { buyerCustomerId: BUYER, ownerCustomerId: OWNER, items: plates.map(isaretli) }, 'u1');
+      return { ...b, sale: r.result.sale };
+    };
+
+    it('işletmeye devredilen malın satışı eski sahibe yazılmaz, işletme stoğundan düşer', async () => {
+      const { credits, platesService, sale } = await sat({ businessQty: { [PLATE_A]: 10 } });
+      expect(credits).toEqual([]);
+      expect(platesService.consume).toHaveBeenCalledWith(expect.objectContaining({ ownerCustomerId: null }));
+      expect(sale).toMatchObject({ ownerCustomerId: undefined, ownerAmount: 0, businessMargin: 1000 });
+    });
+
+    it('başka müşteriye devredilen malın payı yeni sahibine yazılır', async () => {
+      const { credits, platesService } = await sat({ owners: { [PLATE_A]: [YENI] } });
+      expect(credits).toEqual([{ customerId: YENI, amount: 900 }]);
+      expect(platesService.consume).toHaveBeenCalledWith(expect.objectContaining({ ownerCustomerId: YENI }));
+    });
+
+    it('sahibinde hâlâ varsa ya da mal tükendiyse sahibi değişmez', async () => {
+      for (const o of [{ owners: { [PLATE_A]: [OWNER] }, businessQty: { [PLATE_A]: 5 } }, {}]) {
+        expect((await sat(o)).credits).toEqual([{ customerId: OWNER, amount: 900 }]);
+      }
+    });
+
+    it('bir kalem eski, biri yeni sahibindeyse satış reddedilir', async () => {
+      await expect(sat({ owners: { [PLATE_A]: [OWNER], [PLATE_B]: [YENI] } }, [PLATE_A, PLATE_B])).rejects.toThrow(BadRequestException);
+    });
+  });
+
   it('komisyonlu kalemde sahibe komisyon düşülmüş tutar yansır', async () => {
     const { service, manager, credits } = buildService({
       owners: { [PLATE_A]: [OWNER], [PLATE_B]: [OWNER] },

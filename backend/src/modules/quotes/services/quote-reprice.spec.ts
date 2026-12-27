@@ -1,7 +1,7 @@
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { priceEditView } from '../../settings/settings.service';
-import { pricedMeasure, repriceJob, shareDiscount } from './quote-reprice.service';
+import { pricedMeasure, repriceJob, shareDiscount, saleEntries } from './quote-reprice.service';
 
 describe('Onaylı teklif fiyat düzeltme', () => {
   const base = { quantity: 1, widthMm: null, heightMm: null, lengthMeters: null, durationMinutes: null, billedMeasure: null };
@@ -39,5 +39,13 @@ describe('Onaylı teklif fiyat düzeltme', () => {
     const closed = priceEditView(new Date(now - 1), 'X', now);
     expect(closed.open).toBe(false);
     expect(closed.until).toBeNull();
+  });
+  it('müşteri kendi malını aldıysa borç ve pay kayıtları karışmaz', () => {
+    const debit = { customerId: 'a', entryType: 'debit', amount: 200 };
+    const credit = { customerId: 'a', entryType: 'credit', amount: 180 };
+    for (const list of [[debit, credit], [credit, debit]]) {
+      expect(saleEntries(list as never, { buyerCustomerId: 'a', ownerCustomerId: 'a' })).toEqual({ buyerEntry: debit, ownerEntry: credit });
+    }
+    expect(saleEntries([debit] as never, { buyerCustomerId: 'a', ownerCustomerId: null }).ownerEntry).toBeUndefined();
   });
 });

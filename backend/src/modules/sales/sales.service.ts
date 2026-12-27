@@ -441,6 +441,8 @@ export class SalesService {
     };
 
     const detected = new Set<string>();
+    let stays = false; // istekteki sahibin malı olarak kalan kalem var mı
+    let anyMoved = false; // devredildiği için sahibi değişen kalem var mı
     const items = dto.items.map((item) => {
       if (!item.plateId) return item;
       const owner = ownerOf(item.plateId);
@@ -448,7 +450,20 @@ export class SalesService {
         item.stockSource != null &&
         item.stockSource !== SaleStockSource.BUSINESS;
       if (marked) {
-        // Elle işaretlenmiş kalem: sahibi istekten (dto) gelir.
+        // Elle işaretlenmiş kalem: sahibi istekten (dto) gelir. Teklif yazıldıktan sonra mal işletmeye ya da başka
+        // müşteriye devredildiyse (sahibinde hiç kalmadı, yenisinde var) satış yeni sahibinindir.
+        const holders = ownersByPlate.get(item.plateId) ?? [];
+        const moved = item.stockSource === SaleStockSource.CONSIGNMENT_TRACKED && !!dto.ownerCustomerId && !holders.includes(dto.ownerCustomerId);
+        if (moved && owner) {
+          anyMoved = true;
+          detected.add(owner);
+          return item;
+        }
+        if (moved && Number(plateById.get(item.plateId)?.quantityInStock ?? 0) > 0) {
+          anyMoved = true;
+          return { ...item, stockSource: SaleStockSource.BUSINESS, ownerSettlement: undefined, ownerAmount: undefined, commissionPercent: undefined };
+        }
+        stays = true;
         return item;
       }
       if (!owner) return item;
@@ -468,17 +483,19 @@ export class SalesService {
       );
     }
     const [detectedOwner] = detected;
+    // İstekteki sahibin bütün kalemleri devredildiyse satışın sahibi artık o değildir.
+    const requestedOwner = stays || !anyMoved ? dto.ownerCustomerId : undefined;
     if (
       detectedOwner &&
-      dto.ownerCustomerId &&
-      detectedOwner !== dto.ownerCustomerId
+      requestedOwner &&
+      detectedOwner !== requestedOwner
     ) {
       throw new BadRequestException(
         'Satıştaki malzemeler farklı müşterilere ait; her sahibin malzemesini ayrı satışta kaydedin.',
       );
     }
 
-    return { items, ownerCustomerId: dto.ownerCustomerId ?? detectedOwner };
+    return { items, ownerCustomerId: requestedOwner ?? detectedOwner };
   }
 
   /**
