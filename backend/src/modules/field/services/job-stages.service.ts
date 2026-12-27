@@ -5,6 +5,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { AuditService } from '../../audit/audit.service';
+import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { JobStageHistory } from '../entities/job-stage-history.entity';
 import { JobStage } from '../entities/job-stage.entity';
@@ -104,6 +105,7 @@ export class JobStagesService {
   /** Bir işi belirtilen aşamaya alır; geçmişe yazar. Aynı aşamaya geçiş sessizce reddedilir. */
   async setStage(jobId: string, stageId: string, user: { id: string; name?: string }, note?: string) {
     const job = await this.job(jobId);
+    if (job.status === ProcessingStatus.CANCELLED) throw new ConflictException('İptal edilen işin aşaması değiştirilemez.');
     const stages = await this.list();
     const to = stages.find((s) => s.id === stageId);
     if (!to) throw new BadRequestException('Aşama bulunamadı.');

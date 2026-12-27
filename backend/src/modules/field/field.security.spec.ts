@@ -10,7 +10,7 @@ import { FieldAppointmentsController } from './controllers/field-appointments.co
 import { FieldFilesController } from './controllers/field-files.controller';
 import { FieldStagesController } from './controllers/field-stages.controller';
 import { FieldAppointment } from './entities/field-appointment.entity';
-import { customerVisibility } from './services/field-customer.service';
+import { customerVisibility, FieldCustomerService } from './services/field-customer.service';
 import { FieldAppointmentsService } from './services/field-appointments.service';
 import { FieldFilesService } from './services/field-files.service';
 import { JobStagesService } from './services/job-stages.service';
@@ -152,5 +152,45 @@ describe('prova: müşterinin yanıtı ezilmez', () => {
     const svc = new FieldFilesService({ getRepository: () => ({ createQueryBuilder: () => qb, update }) } as never, { record: jest.fn() } as never);
     await expect(svc.withdrawProof(shop(), 'p1')).rejects.toThrow('yanıt bekleyen');
     expect(update).toHaveBeenCalledWith({ id: 'p1', status: 'pending' }, { status: 'withdrawn' });
+  });
+});
+
+describe('iptal edilen iş', () => {
+  const scope = { kind: 'portal', customerId: 'c', shopId: 'S', name: 'Müşteri' } as never;
+
+  it('aşaması değiştirilemez (müşteriye bildirim gitmesin)', async () => {
+    const qb = { where: () => qb, getOne: async () => ({ id: 'j1', stageId: null, status: 'cancelled' }) };
+    const transaction = jest.fn();
+    const ds = { getRepository: () => ({ createQueryBuilder: () => qb, find: async () => [{ id: 's1', name: 'Tasarım', position: 0 }] }), transaction };
+    const svc = new JobStagesService(ds as never, { record: jest.fn() } as never);
+    await expect(svc.setStage('j1', 's1', { id: 'u1' })).rejects.toThrow('İptal edilen işin aşaması');
+    await expect(svc.advance('j1', { id: 'u1' })).rejects.toThrow('İptal edilen işin aşaması');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('bekleyen provası müşteriye sorulmaz ve sayılmaz', async () => {
+    const sqls: string[] = [];
+    const svc = new FieldCustomerService({ query: async (q: string) => (sqls.push(q), []), manager: {} } as never, {} as never, {} as never);
+    await svc.listProofs(scope);
+    await svc.pendingCount(scope);
+    for (const q of sqls) expect(q).toContain("NOT (p.status = 'pending' AND COALESCE(j.status::text = 'cancelled', false))");
+    expect(sqls).toHaveLength(2);
+  });
+
+  it('eski ekrandan gelen yanıt yazılmaz', async () => {
+    const query = jest.fn(async () => [{ id: 'p1', version: 1, status: 'pending', job_id: 'j1', job_cancelled: true }]);
+    const svc = new FieldCustomerService({ query, manager: { query: async () => [] } } as never, { record: jest.fn() } as never, { emit: jest.fn() } as never);
+    await expect(svc.respond(scope, 'p1', 'approved', null, null)).rejects.toThrow('iptal edildiği için');
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('yeni prova eklenemez', async () => {
+    let n = 0;
+    const qb = { where: () => qb, getCount: async () => ((n += 1), 1) };
+    const svc = new FieldFilesService({ getRepository: () => ({ createQueryBuilder: () => qb }) } as never, { record: jest.fn() } as never);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const file = { originalname: 'a.png', mimetype: 'image/png', size: png.length, buffer: png };
+    await expect(svc.addProof(shop(), 'u', 'jobs', 'j1', file as never, {})).rejects.toThrow('İptal edilen işe prova');
+    expect(n).toBe(2);
   });
 });

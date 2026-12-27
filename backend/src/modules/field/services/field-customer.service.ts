@@ -74,6 +74,10 @@ const PROOF_FROM = `FROM field_proofs p
   LEFT JOIN quotes q ON q.id = p.quote_id AND q.shop_id = p.shop_id
   LEFT JOIN processing_jobs j ON j.id = p.job_id AND j.shop_id = p.shop_id`;
 
+/** Yanıt bekleyen provanın işi iptal edilmiş: müşteriden onay istenmez (iş yeniden sıraya alınırsa prova geri gelir). */
+const JOB_CANCELLED = `COALESCE(j.status::text = 'cancelled', false)`;
+const ASKABLE = `NOT (p.status = 'pending' AND ${JOB_CANCELLED})`;
+
 /**
  * Müşteri tarafı prova onayı ve müşteriye açılmış iş dosyaları. Ham SQL: dükkân bağlamı yoktur, her sorgu
  * görünürlük koşuluyla (customer-access.sql.ts) bağlanır. Yanıt (onay/düzeltme) tek UPDATE ile ve yalnız
@@ -110,14 +114,14 @@ export class FieldCustomerService {
   }
 
   private static COLS = `p.id, p.version, p.title, p.note, p.status, p.file_name, p.mime_type, p.size_bytes, p.created_at,
-      p.responded_at, p.response_note, p.quote_id, p.job_id, p.shop_id, s.name AS shop_name, q.quote_no,
+      p.responded_at, p.response_note, p.quote_id, p.job_id, p.shop_id, s.name AS shop_name, q.quote_no, ${JOB_CANCELLED} AS job_cancelled,
       ${JOB_NAME_COLS}`;
 
   async listProofs(scope: CustomerScope): Promise<CustomerProofView[]> {
     const v = customerVisibility(scope);
     const raw: Record<string, unknown>[] = await this.ds.query(
       `SELECT ${FieldCustomerService.COLS} ${PROOF_FROM}
-        WHERE p.deleted_at IS NULL AND p.status <> 'withdrawn' AND ${v.proof}
+        WHERE p.deleted_at IS NULL AND p.status <> 'withdrawn' AND ${ASKABLE} AND ${v.proof}
         ORDER BY p.created_at DESC LIMIT 100`,
       v.params,
     );
@@ -136,7 +140,7 @@ export class FieldCustomerService {
     const v = customerVisibility(scope);
     const rows: { n: number }[] = await this.ds.query(
       `SELECT COUNT(*)::int AS n ${PROOF_FROM}
-        WHERE p.deleted_at IS NULL AND p.status = 'pending' AND ${v.proof}`,
+        WHERE p.deleted_at IS NULL AND p.status = 'pending' AND ${ASKABLE} AND ${v.proof}`,
       v.params,
     );
     return rows[0]?.n ?? 0;
@@ -172,6 +176,7 @@ export class FieldCustomerService {
     if (!rows.length) throw new NotFoundException('Prova bulunamadı.');
     const [cur] = await withJobNames(this.ds.manager, rows);
     if (cur.status !== 'pending') throw new ConflictException('Bu prova zaten yanıtlandı ya da yeni bir sürümle değiştirildi.');
+    if (cur.job_cancelled) throw new ConflictException('Bu iş iptal edildiği için provası yanıtlanamaz.');
     const upd: unknown[] = await this.ds.query(
       `UPDATE field_proofs SET status = $1, responded_at = now(), response_note = $2, response_ip = $3,
               responded_via = $4, responded_by = $5, updated_at = now()

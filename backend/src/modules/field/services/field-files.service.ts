@@ -4,6 +4,7 @@ import { DataSource, In } from 'typeorm';
 import { checkAttachment } from '../../../common/files/upload-check.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { AuditService } from '../../audit/audit.service';
+import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
 import type { ShopAccessInfo } from '../../shops/shop-access.service';
@@ -70,6 +71,16 @@ export class FieldFilesService {
     const repo = kind === 'quotes' ? this.ds.getRepository(Quote) : this.ds.getRepository(ProcessingJob);
     const n = await repo.createQueryBuilder('p').where('p.id = :id', { id }).getCount();
     if (!n) throw new NotFoundException(kind === 'quotes' ? 'Teklif bulunamadı.' : 'İş bulunamadı.');
+  }
+
+  /** İptal edilen işin provası müşteriye gösterilmez; onaya sunulmuş gibi kaydedilmesin. */
+  private async assertNotCancelled(jobId: string): Promise<void> {
+    const n = await this.ds
+      .getRepository(ProcessingJob)
+      .createQueryBuilder('p')
+      .where('p.id = :id AND p.status = :st', { id: jobId, st: ProcessingStatus.CANCELLED })
+      .getCount();
+    if (n) throw new ConflictException('İptal edilen işe prova eklenemez. Önce işi yeniden sıraya alın.');
   }
 
   private link(kind: ParentKind, id: string) {
@@ -221,6 +232,7 @@ export class FieldFilesService {
     await this.assertParent(kind, parentId);
     const chk = checkAttachment(file);
     if (!chk.ok) throw new BadRequestException(chk.reason);
+    if (kind === 'jobs') await this.assertNotCancelled(parentId);
     const title = meta.title?.trim().slice(0, 120) || null;
     const note = meta.note?.trim().slice(0, 500) || null;
     const total = await this.sumBytes('field_proofs', kind, parentId);

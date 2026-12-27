@@ -1256,6 +1256,7 @@ Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere a
 - **Dosyalar:** tasarım görseli, ölçü fotoğrafı ya da PDF ekleyin (JPG, PNG, WebP, PDF; dosya başına en çok 5 MB).
   İşin ekini isterseniz **Müşteriye açık** işaretleyin; varsayılan gizlidir. Teklif ekleri her zaman iç kullanımdır.
 - **Prova onayı:** tasarımı müşterinin onayına sunun. Her yükleme yeni bir sürüm olur (Prova 1, 2 …); önceki bekleyen sürüm geri çekilir.
+  İş iptal edilirse bekleyen prova müşteriden gizlenir; işi yeniden sıraya alınca geri gelir.
   Müşteri provayı panelinden ya da portal bağlantısından görür; **onaylar** ya da **düzeltme notu** yazar. Onayın zamanı ve IP adresi kaydedilir;
   yanıt işletmenin Telegram grubuna da düşer.
 - **Aşama** (işlerde): tasarım → onay → üretim → montaj → teslim. **İş panosu**ndan (menüde *Pano*) düğmeyle ilerletilir; aşama listesini
