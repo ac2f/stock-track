@@ -11,6 +11,7 @@ import {
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Tedarikçi borcu değişince yenilenecekler: hesaplar, panodaki "Ödenecek", günün özeti. */
 export const SUPPLIER_DEBT_KEYS = ['supplier-accounts', 'dashboard', 'morning-summary-preview'];
@@ -97,9 +98,8 @@ export function SupplierEntryForm({
           <span className="label">
             {opening ? 'Açılış borcu' : 'Ödenen tutar'} ({currency === 'TRY' ? '₺' : currency})
           </span>
-          <input
+          <NumberInput
             className="input text-right tabular-nums"
-            type="number"
             inputMode="decimal"
             min={0}
             step="any"

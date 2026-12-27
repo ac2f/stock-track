@@ -5,6 +5,7 @@ import { useMaterialTemplates } from '../../hooks/useReferenceData';
 import { stripNamePlaceholders } from '../../lib/plateLabel';
 import { formatDate } from '../../lib/format';
 import type { MeasurementType, NewMaterialInput } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Formda gösterilen özetli taslak: kayıt sırasında `NewMaterialInput` olarak gider. */
 export interface NewMaterialDraft extends Omit<NewMaterialInput, 'measurementType'> {
@@ -154,9 +155,8 @@ export function QuickMaterialPanel({
             <div className="space-y-1">
               <span className="label">Ebat (en × boy, mm)</span>
               <div className="grid grid-cols-2 gap-2">
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="En (mm)"
@@ -164,9 +164,8 @@ export function QuickMaterialPanel({
                   onChange={(e) => setWidthMm(num(e.target.value))}
                   aria-label="En (mm)"
                 />
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="Boy (mm)"
@@ -192,9 +191,8 @@ export function QuickMaterialPanel({
             <div className="grid grid-cols-2 gap-2">
               <label className="block min-w-0">
                 <span className="label">Yükseklik (mm)</span>
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   value={heightMm ?? ''}
@@ -203,9 +201,8 @@ export function QuickMaterialPanel({
               </label>
               <label className="block min-w-0">
                 <span className="label">Uzunluk (metre)</span>
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   value={qty ?? ''}
@@ -217,9 +214,8 @@ export function QuickMaterialPanel({
           {(mt === 'piece' || mt === 'weight') && (
             <label className="block min-w-0 max-w-[10rem]">
               <span className="label">Adet</span>
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 value={qty ?? ''}

@@ -5,6 +5,7 @@ import { fetchCustomerPricing, updateCustomerPricing } from '../../api/settings.
 import { Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { CustomerSegment } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 type TierDraft = { name: string; minTurnover: string; discountPercent: string };
 
@@ -52,9 +53,8 @@ export function CustomerPricingPanel({ active }: { active: boolean }) {
           {(Object.keys(SEGMENT_LABELS) as CustomerSegment[]).map((k) => (
             <label key={k} className="block">
               <span className="label">{SEGMENT_LABELS[k]}</span>
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 max={60}
@@ -80,11 +80,11 @@ export function CustomerPricingPanel({ active }: { active: boolean }) {
             </label>
             <label className="block">
               <span className="label">Ciro eşiği (TL)</span>
-              <input className="input" type="number" inputMode="numeric" min={0} value={t.minTurnover} onChange={(e) => setTier(i, { minTurnover: e.target.value })} />
+              <NumberInput className="input" inputMode="numeric" min={0} value={t.minTurnover} onChange={(e) => setTier(i, { minTurnover: e.target.value })} />
             </label>
             <label className="block">
               <span className="label">İndirim %</span>
-              <input className="input" type="number" inputMode="decimal" min={0} max={60} step="0.5" value={t.discountPercent} onChange={(e) => setTier(i, { discountPercent: e.target.value })} />
+              <NumberInput className="input" inputMode="decimal" min={0} max={60} step="0.5" value={t.discountPercent} onChange={(e) => setTier(i, { discountPercent: e.target.value })} />
             </label>
             <button type="button" className="btn-danger-soft btn-sm mb-1" aria-label={`${t.name || 'Kademe'} sil`} onClick={() => setTiers((x) => x.filter((_, k) => k !== i))}>
               Sil

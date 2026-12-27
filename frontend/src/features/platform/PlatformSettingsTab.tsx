@@ -5,6 +5,7 @@ import { customerNoticesApi } from '../../api/customerNotices.api';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Kayıt kuralları (açık mı, onay gerekir mi, deneme süresi) ve önbellek (Redis) durumu. */
 export function PlatformSettingsTab() {
@@ -119,7 +120,7 @@ function RegistrationCard() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="label">Deneme süresi (gün; 0 = süresiz)</span>
-          <input className="input !w-32" type="number" min={0} max={3650} value={trial} onChange={(e) => setTrial(e.target.value)} />
+          <NumberInput className="input !w-32" min={0} max={3650} value={trial} onChange={(e) => setTrial(e.target.value)} />
         </label>
         <button className="btn-primary" disabled={save.isPending || Number(trial) === data.trialDays || trial === ''} onClick={() => save.mutate({ trialDays: Number(trial) })}>
           {save.isPending && <Spinner />} Kaydet

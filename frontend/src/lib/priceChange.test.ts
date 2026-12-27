@@ -6,6 +6,7 @@ const own = (p: number, cur = 'TRY') => ({ retailPrice: p, priceSource: 'plate' 
 describe('parseAmount', () => {
   it('Türkçe ve nokta biçimlerini okur', () => {
     expect(parseAmount('1.250,50')).toBe(1250.5);
+    expect(parseAmount('1.250')).toBe(1250);
     expect(parseAmount('1250.5')).toBe(1250.5);
     expect(parseAmount('-10')).toBe(-10);
     expect(parseAmount(' 12,5 ')).toBe(12.5);

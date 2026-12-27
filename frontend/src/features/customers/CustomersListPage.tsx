@@ -57,6 +57,7 @@ import {
   PhoneNetworkNotice,
   usePhoneLookup,
 } from '../../components/network/PhoneNetwork';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const EMPTY: CreateCustomerInput = { name: '' };
 
@@ -229,9 +230,8 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
         </label>
         <label className="block">
           <span className="label">Açılış bakiyesi (varsa mevcut borç)</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="decimal"
             placeholder="Açılış Bakiyesi"
             value={form.openingBalance ?? ''}
@@ -676,9 +676,8 @@ function EditCustomerForm({
         {hasFeature('advancedFinance') && (
           <label className="block">
             <span className="label">Kredi limiti (boş = sınırsız)</span>
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               step="0.01"
@@ -705,9 +704,8 @@ function EditCustomerForm({
         </fieldset>
         <label className="block">
           <span className="label">Varsayılan vade (gün; boş = işletme varsayılanı)</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="numeric"
             min={0}
             max={720}
@@ -736,9 +734,8 @@ function EditCustomerForm({
         </label>
         <label className="block">
           <span className="label">Özel liste indirimi (%; boş = grubun indirimi)</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="decimal"
             min={0}
             max={60}
@@ -1539,9 +1536,8 @@ function CustomerStatement({
           </label>
           <label className="block min-w-0">
             <span className="label">Tutar</span>
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               placeholder="0,00"
@@ -1596,10 +1592,9 @@ function CustomerStatement({
                 Tahsil edilen (0 = para yok)
               </label>
               <div className="flex gap-2">
-                <input
+                <NumberInput
                   id={`settle-paid-${customerId}`}
                   className="input min-w-0"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="0,00"

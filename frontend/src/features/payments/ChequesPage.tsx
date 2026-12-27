@@ -22,6 +22,7 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const STATUSES: ChequeStatus[] = ['in_portfolio', 'collected', 'endorsed', 'bounced'];
 
@@ -319,9 +320,8 @@ function AddForm({ onDone }: { onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">Tutar</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="decimal"
             min={0}
             step="0.01"

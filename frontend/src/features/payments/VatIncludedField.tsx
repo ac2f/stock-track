@@ -1,5 +1,6 @@
 import { formatMoney } from '../../lib/format';
 import { priceWithoutVat } from '../../lib/vatCalc';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** "KDV'li" işaretlenince gelen oran. */
 export const DEFAULT_COLLECTION_VAT = 20;
@@ -38,9 +39,8 @@ export function VatIncludedField({
       {on && (
         <label className="flex items-center gap-1.5 text-slate-600">
           <span>KDV %</span>
-          <input
+          <NumberInput
             className="input !w-20 !py-1"
-            type="number"
             inputMode="decimal"
             min={0}
             max={100}

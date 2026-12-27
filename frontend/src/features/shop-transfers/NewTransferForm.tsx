@@ -31,6 +31,7 @@ import {
   useInvalidateAfterTransfer,
   warnBox,
 } from './shared';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 interface Line {
   plateId: string;
@@ -304,9 +305,8 @@ export function NewTransferForm({
               {plate && (
                 <div className={`grid gap-2 ${area ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
                   <Field label={area ? 'Parça adedi' : unit === 'length' ? 'Uzunluk (m)' : unit === 'weight' ? 'Ağırlık (kg)' : 'Adet'}>
-                    <input
+                    <NumberInput
                       className="input text-right tabular-nums"
-                      type="number"
                       inputMode="decimal"
                       min={0}
                       step={area || unit === 'piece' ? '1' : '0.01'}
@@ -317,9 +317,8 @@ export function NewTransferForm({
                   {area && (
                     <>
                       <Field label="En (mm)">
-                        <input
+                        <NumberInput
                           className="input text-right tabular-nums"
-                          type="number"
                           inputMode="decimal"
                           min={1}
                           value={l.widthMm ?? ''}
@@ -327,9 +326,8 @@ export function NewTransferForm({
                         />
                       </Field>
                       <Field label="Boy (mm)">
-                        <input
+                        <NumberInput
                           className="input text-right tabular-nums"
-                          type="number"
                           inputMode="decimal"
                           min={1}
                           value={l.heightMm ?? ''}
@@ -339,9 +337,8 @@ export function NewTransferForm({
                     </>
                   )}
                   <Field label={`Birim fiyat (${priceUnitLabel(unit)})`}>
-                    <input
+                    <NumberInput
                       className="input text-right tabular-nums"
-                      type="number"
                       inputMode="decimal"
                       min={0}
                       step="any"

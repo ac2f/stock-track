@@ -26,6 +26,7 @@ import { tierRange, UNIT_SHORT } from '../../lib/services';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { MeasurementType } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const UNITS: { value: MeasurementType; label: string }[] = [
   { value: 'length', label: 'Metre' },
@@ -503,11 +504,11 @@ function TypeForm({
               <>
                 <label className="block min-w-0">
                   <span className="label">Alt sınır</span>
-                  <input className="input" inputMode="decimal" value={t.min} placeholder="—" onChange={(e) => setTier(i, { min: e.target.value })} />
+                  <NumberInput className="input" step="any" value={t.min} placeholder="—" onChange={(e) => setTier(i, { min: e.target.value })} />
                 </label>
                 <label className="block min-w-0">
                   <span className="label">Üst sınır</span>
-                  <input className="input" inputMode="decimal" value={t.max} placeholder="—" onChange={(e) => setTier(i, { max: e.target.value })} />
+                  <NumberInput className="input" step="any" value={t.max} placeholder="—" onChange={(e) => setTier(i, { max: e.target.value })} />
                 </label>
               </>
             )}
@@ -528,7 +529,7 @@ function TypeForm({
             </label>
             <label className="block min-w-0">
               <span className="label">Fiyat</span>
-              <input className="input" inputMode="decimal" value={t.price} onChange={(e) => setTier(i, { price: e.target.value })} />
+              <NumberInput className="input" step="any" value={t.price} onChange={(e) => setTier(i, { price: e.target.value })} />
             </label>
             <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-6">
               <span className="text-xs text-red-600">{tierErrors[i]}</span>
@@ -622,7 +623,7 @@ function BundleForm({
         </label>
         <label className="block min-w-0">
           <span className="label">{f.discountKind === 'percent' ? 'Yüzde' : 'Tutar'}</span>
-          <input className="input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+          <NumberInput className="input" step="any" value={value} onChange={(e) => setValue(e.target.value)} />
         </label>
       </div>
       <div className="space-y-1">

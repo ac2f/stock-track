@@ -42,6 +42,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import type { Plate } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 function Field({
   label,
@@ -387,9 +388,8 @@ function NewPurchaseForm({
                 <div className="grid grid-cols-2 gap-2">
                   {(['widthMm', 'heightMm'] as const).map((k) => (
                     <Field key={k} label={k === 'widthMm' ? 'Tabaka eni (mm)' : 'Tabaka boyu (mm)'} required>
-                      <input
+                      <NumberInput
                         className="input text-right tabular-nums"
-                        type="number"
                         inputMode="decimal"
                         min={1}
                         value={it[k] ?? ''}
@@ -401,9 +401,8 @@ function NewPurchaseForm({
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Field label={isLength ? 'Uzunluk (metre)' : plate?.measurementType === 'weight' ? 'Ağırlık (kg)' : 'Adet'} required>
-                  <input
+                  <NumberInput
                     className="input text-right tabular-nums"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     step={isLength || plate?.measurementType === 'weight' ? '0.01' : '1'}
@@ -412,9 +411,8 @@ function NewPurchaseForm({
                   />
                 </Field>
                 <Field label={isLength ? 'Birim alış fiyatı (TL/m)' : 'Birim alış fiyatı'}>
-                  <input
+                  <NumberInput
                     className="input text-right tabular-nums"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     step="any"

@@ -1,3 +1,5 @@
+import { parseNumber } from './numberText';
+
 /**
  * Toplu perakende fiyat değişikliği. Üç biçim:
  *  - percent  mevcut fiyatı %p artırır (negatif: azaltır)
@@ -21,13 +23,7 @@ export type PriceAction =
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** Girilen sayı: "1.250,50" / "1250.5" / "-10" → sayı; geçersizse null. */
-export function parseAmount(raw: string): number | null {
-  const t = raw.trim().replace(/\s/g, '');
-  if (!t) return null;
-  const norm = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
-  const n = Number(norm);
-  return Number.isFinite(n) ? n : null;
-}
+export const parseAmount = parseNumber;
 
 export function planPriceChange(
   mode: PriceMode,

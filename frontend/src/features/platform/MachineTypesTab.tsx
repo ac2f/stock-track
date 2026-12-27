@@ -15,6 +15,7 @@ import { sizeLabel } from '../../components/network/MachineTypeSelect';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /**
  * Makine türleri: ağaç (üst tür › alt tür) ve her türün standart çalışma
@@ -208,9 +209,9 @@ function TypeRow({
           >
             <p className="label">Standart ebat ekle (çalışma alanı, mm)</p>
             <div className="flex flex-wrap items-center gap-2">
-              <input className="input !w-28" type="number" inputMode="numeric" min={1} placeholder="en" value={w} onChange={(e) => setW(e.target.value)} aria-label="En (mm)" />
+              <NumberInput className="input !w-28" inputMode="numeric" min={1} placeholder="en" value={w} onChange={(e) => setW(e.target.value)} aria-label="En (mm)" />
               <span>×</span>
-              <input className="input !w-28" type="number" inputMode="numeric" min={1} placeholder="boy" value={h} onChange={(e) => setH(e.target.value)} aria-label="Boy (mm)" />
+              <NumberInput className="input !w-28" inputMode="numeric" min={1} placeholder="boy" value={h} onChange={(e) => setH(e.target.value)} aria-label="Boy (mm)" />
               <button className="btn-primary btn-sm" disabled={!(Number(w) > 0 && Number(h) > 0) || addSize.isPending}>
                 Ekle
               </button>

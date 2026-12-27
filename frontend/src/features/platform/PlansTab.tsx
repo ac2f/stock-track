@@ -5,13 +5,15 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { SHOP_FEATURES } from '../../lib/shop';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
+import { parseNumber } from '../../lib/numberText';
 
 /** "" → null (sınırsız), sayı → sayı; geçersiz → undefined. */
 function parseLimit(v: string): number | null | undefined {
   const t = v.trim();
   if (t === '' || t === '∞') return null;
-  const n = Number(t);
-  return Number.isInteger(n) && n >= 0 ? n : undefined;
+  const n = parseNumber(t);
+  return n !== null && Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 const show = (n: number | null) => (n === null ? '∞' : String(n));
 
@@ -195,7 +197,7 @@ function PlanForm({ plan, onDone }: { plan?: PlanView; onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">Atanınca kiralama süresi (gün; boş = değiştirme)</span>
-          <input className="input" type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <NumberInput className="input" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
         </label>
         <label className="block sm:col-span-2">
           <span className="label">Fiyat metni (işletme görür)</span>

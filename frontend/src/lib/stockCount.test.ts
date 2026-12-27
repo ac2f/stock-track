@@ -11,6 +11,7 @@ describe('sayım yardımcıları', () => {
   it('giriş metnini sayıya çevirir', () => {
     expect(parseCountInput('12')).toBe(12);
     expect(parseCountInput(' 12,5 ')).toBe(12.5);
+    expect(parseCountInput('1.250')).toBe(1250);
     expect(parseCountInput('')).toBeNull();
     expect(parseCountInput('-1')).toBeUndefined();
     expect(parseCountInput('abc')).toBeUndefined();

@@ -148,6 +148,9 @@ gelmez, sizin veriniz de kimseye gitmez.
 - Arama kutuları yazım hatasını ve Türkçe harf farkını tolere eder: "bayaz akpolimr", "plexi" yazsanız da bulur.
 
 <a id="isletme-ayarlari"></a>
+
+**Sayı yazarken** nokta binlik, virgül ondalıktır: `1.250` bin iki yüz elli, `12,5` on iki buçuktur. `12.5` de on iki buçuk
+sayılır. Kutudan çıkınca programın anladığı sayı görünür; kaydetmeden önce bir göz atın.
 ### 3.3 İşletme bilgileri ve dükkân ayarları
 
 **Ayarlar › İşletme bilgileri:** *İşletme / Proje adı*, *Adres*, *Telefon*, *Vergi No (VKN)*. Bunlar teklif, satış

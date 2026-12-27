@@ -33,6 +33,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { toCsv } from '../../lib/csv';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 
 /** Filtrelerden sorgu dizesi üretir (boş alanlar atlanır). */
@@ -341,9 +342,8 @@ export function ExpensesPage() {
               Tutar (₺)
               <Req />
             </span>
-            <input
+            <NumberInput
               className="input text-right tabular-nums"
-              type="number"
               inputMode="decimal"
               min={0}
               step="any"
@@ -602,9 +602,8 @@ function RecurringFields({
     <div className="grid w-full grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
       <label className="block min-w-0">
         <span className="label">Aylık tutar</span>
-        <input
+        <NumberInput
           className="input text-right tabular-nums"
-          type="number"
           inputMode="decimal"
           min={0}
           step="any"
@@ -615,9 +614,8 @@ function RecurringFields({
       </label>
       <label className="block min-w-0">
         <span className="label">Ayın günü</span>
-        <input
+        <NumberInput
           className="input"
-          type="number"
           inputMode="numeric"
           min={1}
           max={31}
@@ -728,9 +726,8 @@ function Catalogs() {
           <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
             <label className="block min-w-0">
               <span className="label">Aylık tutar</span>
-              <input
+              <NumberInput
                 className="input text-right tabular-nums"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 step="any"
@@ -741,9 +738,8 @@ function Catalogs() {
             </label>
             <label className="block min-w-0">
               <span className="label">Ayın günü</span>
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="numeric"
                 min={1}
                 max={31}

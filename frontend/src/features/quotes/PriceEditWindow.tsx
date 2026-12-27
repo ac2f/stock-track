@@ -14,6 +14,7 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote } from '../../types';
 import { useSeed } from '../../hooks/useSeed';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const WINDOW_KEY = ['quotes', 'price-edit'] as const;
 
@@ -200,9 +201,8 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       </div>
                       <label className="w-36 shrink-0">
                         <span className="sr-only">Yeni birim fiyat</span>
-                        <input
+                        <NumberInput
                           className="input text-right"
-                          type="number"
                           inputMode="decimal"
                           min={0}
                           step="any"

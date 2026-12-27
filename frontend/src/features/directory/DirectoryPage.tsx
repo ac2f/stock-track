@@ -24,6 +24,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounced } from '../../hooks/useDebounced';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 type Tab = 'shops' | 'machines';
 
@@ -176,11 +177,11 @@ export function DirectoryPage() {
           </label>
           <label className="block min-w-0">
             <span className="label">En az en (mm)</span>
-            <input className="input" type="number" inputMode="numeric" min={1} placeholder="örn. 1300" value={minW} onChange={(e) => touch(setMinW)(e.target.value)} />
+            <NumberInput className="input" inputMode="numeric" min={1} placeholder="örn. 1300" value={minW} onChange={(e) => touch(setMinW)(e.target.value)} />
           </label>
           <label className="block min-w-0">
             <span className="label">En az boy (mm)</span>
-            <input className="input" type="number" inputMode="numeric" min={1} placeholder="örn. 900" value={minH} onChange={(e) => touch(setMinH)(e.target.value)} />
+            <NumberInput className="input" inputMode="numeric" min={1} placeholder="örn. 900" value={minH} onChange={(e) => touch(setMinH)(e.target.value)} />
           </label>
         </div>
         {(minW || minH) && (

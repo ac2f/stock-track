@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { MeasurementType, QuoteItemInput } from '../../types';
 import type { ServiceCatalog, ServiceType } from '../../api/services.api';
 import { pickTier, tierRange, UNIT_SHORT } from '../../lib/services';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
@@ -113,9 +114,8 @@ export function ServiceLineCard({
         {type?.measureLabel && (
           <label className="block min-w-0">
             <span className="label">{type.measureLabel}</span>
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               step="any"
@@ -148,9 +148,8 @@ export function ServiceLineCard({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label className="block min-w-0">
             <span className="label">Miktar ({UNIT_SHORT[unit]})</span>
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               step="any"
@@ -160,9 +159,8 @@ export function ServiceLineCard({
           </label>
           <label className="block min-w-0">
             <span className="label">Birim fiyat (₺/{UNIT_SHORT[unit]})</span>
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               step="any"

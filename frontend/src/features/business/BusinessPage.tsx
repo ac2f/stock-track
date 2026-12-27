@@ -32,6 +32,7 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import { useUrlField } from '../../hooks/useUrlState';
 import { ShowcaseTab } from './ShowcaseTab';
 import { useSeed } from '../../hooks/useSeed';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   return (
@@ -544,9 +545,8 @@ function MachineForm({
           </select>
         </Field>
         <Field label="Çalışma alanı eni (mm)">
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="numeric"
             min={1}
             disabled={!!f.sizeId}
@@ -555,9 +555,8 @@ function MachineForm({
           />
         </Field>
         <Field label="Çalışma alanı boyu (mm)">
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="numeric"
             min={1}
             disabled={!!f.sizeId}
@@ -572,7 +571,7 @@ function MachineForm({
           <input className="input" value={f.model ?? ''} onChange={(e) => set('model', e.target.value)} maxLength={80} />
         </Field>
         <Field label="Adet">
-          <input className="input" type="number" min={1} max={999} value={f.quantity ?? 1} onChange={(e) => set('quantity', Number(e.target.value) || 1)} />
+          <NumberInput className="input" min={1} max={999} value={f.quantity ?? 1} onChange={(e) => set('quantity', Number(e.target.value) || 1)} />
         </Field>
         <Field label="Not">
           <input className="input" value={f.notes ?? ''} onChange={(e) => set('notes', e.target.value)} maxLength={300} />

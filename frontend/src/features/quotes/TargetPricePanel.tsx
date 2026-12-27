@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { solveTargetPrice, type TargetResult } from '../../lib/targetPrice';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
@@ -82,9 +83,8 @@ export function TargetPricePanel({
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-0">
           <span className="label">Nihai fiyat (KDV hariç, TL)</span>
-          <input
+          <NumberInput
             className="input !w-44 text-lg font-semibold"
-            type="number"
             inputMode="decimal"
             min={0}
             step="any"

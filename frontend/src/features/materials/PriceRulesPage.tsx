@@ -43,6 +43,7 @@ import {
 import { formatMoney, formatNumber, relativeDay } from '../../lib/format';
 import { matchesSearch } from '../../lib/search';
 import type { MeasurementType } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 function errMessage(error: unknown, fallback: string): string {
   return (
@@ -671,9 +672,9 @@ function RuleForm({
             </label>
             <label className="block min-w-0">
               <span className="label">Kâr yüzdesi (isteğe bağlı)</span>
-              <input
+              <NumberInput
                 className="input"
-                inputMode="decimal"
+                step="any"
                 placeholder={globalMarkup != null ? `Genel oran: %${formatNumber(globalMarkup)}` : 'Genel oran'}
                 value={markup}
                 onChange={(e) => setMarkup(e.target.value)}
@@ -1074,10 +1075,9 @@ function RuleCard({
               onChange={(e) => setNewSupplier(e.target.value)}
             />
           )}
-          <input
+          <NumberInput
             ref={priceRef}
             className="input w-32"
-            type="number"
             inputMode="decimal"
             min={0}
             step="0.01"

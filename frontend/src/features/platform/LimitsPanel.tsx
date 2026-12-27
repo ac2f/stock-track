@@ -16,6 +16,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { SessionList } from './SessionList';
+import { parseNumber } from '../../lib/numberText';
 
 const KEYS: LimitKey[] = LIMIT_KEYS;
 
@@ -83,7 +84,7 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
       const patch: Record<string, number | null | 'plan'> = {};
       for (const k of KEYS) {
         const v = draft[k].trim();
-        patch[k] = v === '' ? 'plan' : v === '∞' ? null : Number(v);
+        patch[k] = v === '' ? 'plan' : v === '∞' ? null : (parseNumber(v) ?? Number(v));
       }
       return setBusinessLimits(row.shopId, patch);
     },

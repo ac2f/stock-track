@@ -38,6 +38,7 @@ import { useAuth } from '../../context/AuthContext';
 import type { BankAccount, Payment, PaymentMethod } from '../../types';
 import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from './VatIncludedField';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /**
  * Bir ödeme, kaydından sonra en fazla bu kadar gün düzenlenebilir/silinebilir.
@@ -379,9 +380,8 @@ export function PaymentsPage() {
                 <span className="label">
                   Tutar <span className="text-red-600">*</span>
                 </span>
-                <input
+                <NumberInput
                   className="input text-lg font-semibold md:text-base"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="0,00"
@@ -930,9 +930,8 @@ function PaymentRow({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block min-w-0">
               <span className="label">Tutar</span>
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 value={form.amount ?? ''}

@@ -24,6 +24,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { SHOP_FEATURES } from '../../lib/shop';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { parseNumber } from '../../lib/numberText';
 
 const STATUS: Record<IssuedLicenseStatus, { label: string; cls: string }> = {
   active: { label: 'Geçerli', cls: 'bg-emerald-100 text-emerald-800' },
@@ -36,8 +37,8 @@ function parseDraft(v: string): number | null | undefined | 'bad' {
   const t = v.trim();
   if (t === '') return undefined;
   if (t === '∞') return null;
-  const n = Number(t);
-  return Number.isInteger(n) && n >= 0 ? n : 'bad';
+  const n = parseNumber(t);
+  return n !== null && Number.isInteger(n) && n >= 0 ? n : 'bad';
 }
 
 const dateText = (d: string | null) => d ?? 'süresiz';

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { publicShowcase, type PublicPriceTier, type PublicPriceType } from '../../api/showcase.api';
 import { formatMoney } from '../../lib/format';
 import { QuoteRequestForm } from './QuoteRequestForm';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const UNIT: Record<string, string> = { area: 'm²', length: 'metre', piece: 'adet', time: 'saat', weight: 'kg' };
 
@@ -59,12 +60,12 @@ export function PriceCalculator({ slug, whatsappLink, requestTo }: { slug: strin
         {t.measureLabel && (
           <label className="block">
             <span className="label">{t.measureLabel}</span>
-            <input className="input" type="number" inputMode="decimal" min={0} value={measure} onChange={(e) => setMeasure(e.target.value)} />
+            <NumberInput className="input" inputMode="decimal" min={0} value={measure} onChange={(e) => setMeasure(e.target.value)} />
           </label>
         )}
         <label className="block">
           <span className="label">Miktar ({unit || 'adet'})</span>
-          <input className="input" type="number" inputMode="decimal" min={0} value={qty} onChange={(e) => setQty(e.target.value)} />
+          <NumberInput className="input" inputMode="decimal" min={0} value={qty} onChange={(e) => setQty(e.target.value)} />
         </label>
         <div className="flex flex-col justify-end">
           <span className="label">Tahmini tutar</span>

@@ -62,6 +62,7 @@ import { matchesPromised, promisedCounts, type PromisedFilter } from '../../lib/
 import { PromisedDay } from './PromisedDay';
 import { FieldButton } from '../field/FieldButton';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Geçmiş işini "Müşteri · Kategori" ile gruplar (kuyruk kendi gruplamasını kullanır). */
 /** İşin adı: malzemesi (işleme) ya da hizmetin adı (malzemesiz hizmet işi). */
@@ -1676,9 +1677,8 @@ function QueueJobCard({
       >
         {/* İş bitimi pazarlık fiyatı (opsiyonel) */}
         <MiniField label="Nihai fiyat (ops.)" hint="Boş = hesaplanan ücret">
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="decimal"
             min={0}
             placeholder={money.format(job.totalCost)}
@@ -1698,9 +1698,8 @@ function QueueJobCard({
             }
           >
             <span className="flex items-center gap-1.5">
-              <input
+              <NumberInput
                 className="input min-w-0"
-                type="number"
                 inputMode="numeric"
                 min={1}
                 placeholder="En (mm)"
@@ -1709,9 +1708,8 @@ function QueueJobCard({
                 onChange={(e) => setOffW(e.target.value)}
               />
               <span className="text-xs text-slate-400">×</span>
-              <input
+              <NumberInput
                 className="input min-w-0"
-                type="number"
                 inputMode="numeric"
                 min={1}
                 placeholder="Boy (mm)"

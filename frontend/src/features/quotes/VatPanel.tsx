@@ -2,6 +2,7 @@ import { CALC_HINT } from '../../lib/disclaimer';
 import { computeVatDocument, STANDARD_VAT_RATES, WITHHOLDING_TENTHS, withholdingLabel } from '../../lib/vatCalc';
 import type { VatMode } from '../../lib/vatCalc';
 import type { FinanceSettings } from '../../api/settings.api';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Formda seçilen KDV ve vade tercihi. */
 export interface VatChoice {
@@ -106,9 +107,8 @@ export function VatPanel({
         )}
         <label className="block min-w-0">
           <span className="label">Vade (gün)</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="numeric"
             min={0}
             max={720}

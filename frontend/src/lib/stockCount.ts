@@ -1,13 +1,14 @@
 import type { CountLine } from '../api/stock.api';
+import { normalizeNumber } from './numberText';
 
 /**
  * Sayım girişi metnini sayıya çevirir: "12", "12,5", "12.5" → sayı; boş → null (giriş yok);
  * geçersiz ya da negatif → undefined (kaydedilmez, alan kırmızı gösterilir).
  */
 export function parseCountInput(raw: string): number | null | undefined {
-  const s = raw.trim().replace(',', '.');
-  if (s === '') return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
+  const s = normalizeNumber(raw);
+  if (raw.trim() === '') return null;
+  if (s === null || !/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
   const n = Number(s);
   return n > 1_000_000_000 ? undefined : n;
 }

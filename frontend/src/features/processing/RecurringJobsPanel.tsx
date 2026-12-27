@@ -12,6 +12,7 @@ import {
 import { CustomerPicker } from '../../components/CustomerPicker';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const UNIT_LABEL: Record<string, string> = { piece: 'adet', area: 'm²', length: 'm', time: 'saat', weight: 'kg' };
 
@@ -165,7 +166,7 @@ function RecurringForm({ onDone }: { onDone: () => void }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="block">
           <span className="label">Miktar</span>
-          <input className="input" type="number" inputMode="decimal" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <NumberInput className="input" inputMode="decimal" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </label>
         <label className="block">
           <span className="label">Birim</span>
@@ -177,7 +178,7 @@ function RecurringForm({ onDone }: { onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">Birim fiyat</span>
-          <input className="input" type="number" inputMode="decimal" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
+          <NumberInput className="input" inputMode="decimal" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
         </label>
         <label className="block">
           <span className="label">İlk gün</span>
@@ -194,7 +195,7 @@ function RecurringForm({ onDone }: { onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">Kaç {period === 'week' ? 'haftada' : 'ayda'} bir</span>
-          <input className="input" type="number" inputMode="numeric" min={1} max={12} value={every} onChange={(e) => setEvery(e.target.value)} />
+          <NumberInput className="input" inputMode="numeric" min={1} max={12} value={every} onChange={(e) => setEvery(e.target.value)} />
         </label>
         <label className="col-span-2 block">
           <span className="label">Not (ops.)</span>

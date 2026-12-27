@@ -110,6 +110,7 @@ import type {
   QuoteItemInput,
   QuoteStatus,
 } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /**
  * Form içi kalem: backend QuoteItemInput + UI-içi sahip (konsinye) seçimi.
@@ -1458,9 +1459,8 @@ function RetailPriceEditor({
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <NumberInput
           className="input w-32"
-          type="number"
           inputMode="decimal"
           min={0}
           step="0.01"
@@ -3290,9 +3290,8 @@ function NewQuoteForm({
               {item.billingUnit === 'area' && (
                 <>
                   <Field label="En (mm)">
-                    <input
+                    <NumberInput
                       className="input"
-                      type="number"
                       inputMode="numeric"
                       placeholder="en (mm)"
                       value={item.widthMm ?? ''}
@@ -3300,9 +3299,8 @@ function NewQuoteForm({
                     />
                   </Field>
                   <Field label="Boy (mm)">
-                    <input
+                    <NumberInput
                       className="input"
-                      type="number"
                       inputMode="numeric"
                       placeholder="boy (mm)"
                       value={item.heightMm ?? ''}
@@ -3431,9 +3429,8 @@ function NewQuoteForm({
               </Field>
               {item.billingUnit === 'time' && (
                 <Field label="Süre (dk)">
-                  <input
+                  <NumberInput
                     className="input"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder="dk"
@@ -3444,9 +3441,8 @@ function NewQuoteForm({
               )}
               {item.billingUnit === 'length' && (
                 <Field label="Uzunluk (metre)">
-                  <input
+                  <NumberInput
                     className="input"
-                    type="number"
                     inputMode="decimal"
                     placeholder="metre"
                     value={item.lengthMeters ?? ''}
@@ -3457,9 +3453,8 @@ function NewQuoteForm({
               {(item.billingUnit === 'area' || item.billingUnit === 'time') && (
                 <>
                   <Field label={item.billingUnit === 'time' ? 'Kullanılan en (mm)' : 'En (mm)'}>
-                    <input
+                    <NumberInput
                       className="input"
-                      type="number"
                       inputMode="numeric"
                       placeholder="en (mm)"
                       value={item.widthMm ?? ''}
@@ -3467,9 +3462,8 @@ function NewQuoteForm({
                     />
                   </Field>
                   <Field label={item.billingUnit === 'time' ? 'Kullanılan boy (mm)' : 'Boy (mm)'}>
-                    <input
+                    <NumberInput
                       className="input"
-                      type="number"
                       inputMode="numeric"
                       placeholder="boy (mm)"
                       value={item.heightMm ?? ''}
@@ -3534,9 +3528,8 @@ function NewQuoteForm({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <Field label="En (mm)">
-                      <input
+                      <NumberInput
                         className="input"
-                        type="number"
                         inputMode="numeric"
                         placeholder="en (mm)"
                         value={item.widthMm ?? ''}
@@ -3544,9 +3537,8 @@ function NewQuoteForm({
                       />
                     </Field>
                     <Field label="Boy (mm)">
-                      <input
+                      <NumberInput
                         className="input"
-                        type="number"
                         inputMode="numeric"
                         placeholder="boy (mm)"
                         value={item.heightMm ?? ''}
@@ -3565,9 +3557,8 @@ function NewQuoteForm({
                 Diğer satış/işleme kalemlerinde adet girilir. */}
             {isLengthSale ? (
               <Field label="Uzunluk (metre)">
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   step="0.01"
@@ -3579,9 +3570,8 @@ function NewQuoteForm({
             ) : (
               !isAreaSale && (
                 <Field label="Adet">
-                  <input
+                  <NumberInput
                     className="input"
-                    type="number"
                     inputMode="decimal"
                     placeholder="Adet"
                     value={item.quantity}
@@ -3601,13 +3591,12 @@ function NewQuoteForm({
                   : 'Birim işleme ücreti'
               }
             >
-              <input
+              <NumberInput
                 className={`input ${
                   !Number(item.unitPrice)
                     ? 'border-amber-400 bg-amber-50 dark:border-amber-500 dark:bg-amber-900/20'
                     : ''
                 }`}
-                type="number"
                 inputMode="decimal"
                 value={item.unitPrice}
                 onChange={(e) => patch(i, { unitPrice: Number(e.target.value) })}
@@ -3643,9 +3632,8 @@ function NewQuoteForm({
               işletme geliri olarak kalır. */}
           {item.lineKind === 'sale' && item.ownerCustomerId && (
             <Field label="İşletme komisyonu % (sahibe görünmez, gelir)" className="sm:max-w-xs">
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 max={100}
@@ -3884,9 +3872,8 @@ function NewQuoteForm({
               </select>
             </Field>
             <Field label="Ortak birim fiyat/ücret">
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 placeholder="örn. 1000"

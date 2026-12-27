@@ -9,6 +9,7 @@ import { stockQtyUnit } from '../../lib/plateLabel';
 import { purchaseChanges } from '../../lib/purchaseChanges';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { PaymentChoice } from './PaymentChoice';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Geri almada ve adet düzeltmede stok da değişir. */
 const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 'purchase-undo'];
@@ -103,9 +104,8 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
           </span>
           <label className="block min-w-0">
             <span className="label">Miktar ({stockQtyUnit(it.plate?.measurementType)})</span>
-            <input
+            <NumberInput
               className="input text-right tabular-nums"
-              type="number"
               inputMode="decimal"
               min={0}
               step={it.plate?.measurementType === 'area' ? 1 : 'any'}
@@ -115,9 +115,8 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
           </label>
           <label className="block min-w-0">
             <span className="label">Birim alış fiyatı</span>
-            <input
+            <NumberInput
               className="input text-right tabular-nums"
-              type="number"
               inputMode="decimal"
               min={0}
               step="any"

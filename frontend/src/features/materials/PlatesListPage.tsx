@@ -76,6 +76,7 @@ import {
   GroupToggle,
 } from '../../context/DensityContext';
 import type { MaterialTemplate, Plate } from '../../types';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 function areaM2(widthMm?: number, heightMm?: number): number | null {
   if (!widthMm || !heightMm) return null;
@@ -620,9 +621,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             >
               <div className="space-y-1">
                 <div className="grid grid-cols-2 gap-2">
-                  <input
+                  <NumberInput
                     className="input"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder="En (mm)"
@@ -634,9 +634,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
                       })
                     }
                   />
-                  <input
+                  <NumberInput
                     className="input"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder="Boy (mm)"
@@ -668,9 +667,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
               hint="Yükseklik mm cinsinden; uzunluk metre cinsinden stok miktarı olarak tutulur."
             >
               <div className="grid grid-cols-2 gap-2">
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="Yükseklik (mm)"
@@ -682,9 +680,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
                     })
                   }
                 />
-                <input
+                <NumberInput
                   className="input"
-                  type="number"
                   inputMode="decimal"
                   min={0}
                   placeholder="Uzunluk (metre)"
@@ -704,9 +701,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
 
           {isPiece && (
             <Field label="Adet" hint="Stoktaki miktar. Hepsi tek kalemde durur, sattıkça buradan düşer.">
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 value={form.quantityInStock ?? ''}
@@ -789,9 +785,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
           label={isArea ? 'Kaç ayrı plaka oluşturulsun?' : 'Kaç ayrı kayıt oluşturulsun?'}
           hint="Her biri ayrı kayıt (kendi kalan ebadıyla) olarak oluşturulur; listede toplu/grupla görüntülenir."
         >
-          <input
+          <NumberInput
             className="input w-28"
-            type="number"
             inputMode="numeric"
             min={1}
             value={copies}
@@ -807,9 +802,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             hint="Satış fiyatı bunun üzerine kâr yüzdesi eklenerek önerilir. Birim: m² / metre / adet."
           >
             <div className="flex gap-2">
-              <input
+              <NumberInput
                 className="input min-w-0 flex-1"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 step="0.01"
@@ -840,9 +834,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             label="Bu malzemeye özel kâr yüzdesi (opsiyonel)"
             hint="Boş bırakılırsa Ayarlar'daki genel kâr yüzdesi geçerlidir."
           >
-            <input
+            <NumberInput
               className="input"
-              type="number"
               inputMode="decimal"
               min={0}
               step="0.1"
@@ -1118,9 +1111,8 @@ function RetailPriceSection({ plate }: { plate: Plate }) {
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-xs">
           <span className="label">Perakende fiyat</span>
-          <input
+          <NumberInput
             className="input w-28"
-            type="number"
             inputMode="decimal"
             min={0}
             step="0.01"
@@ -1144,9 +1136,8 @@ function RetailPriceSection({ plate }: { plate: Plate }) {
         </label>
         <label className="block text-xs">
           <span className="label">Kâr % (boş = genel)</span>
-          <input
+          <NumberInput
             className="input w-24"
-            type="number"
             inputMode="decimal"
             min={0}
             step="0.1"
@@ -1291,9 +1282,8 @@ function PlatePricesSection({ plate }: { plate: Plate }) {
             </option>
           ))}
         </select>
-        <input
+        <NumberInput
           className="input w-28"
-          type="number"
           inputMode="decimal"
           min={0}
           placeholder="Fiyat"
@@ -1428,9 +1418,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
         >
           <div className="space-y-1">
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 placeholder="En (mm)"
@@ -1442,9 +1431,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
                   })
                 }
               />
-              <input
+              <NumberInput
                 className="input"
-                type="number"
                 inputMode="decimal"
                 min={0}
                 placeholder="Boy (mm)"
@@ -1473,9 +1461,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
           label="Yükseklik (mm)"
           hint={`Mevcut uzunluk: ${Number(plate.quantityInStock)} m (stok hareketleriyle değişir).`}
         >
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="decimal"
             min={0}
             placeholder="Yükseklik (mm)"

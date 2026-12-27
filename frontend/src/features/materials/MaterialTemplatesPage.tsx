@@ -51,6 +51,7 @@ import type {
   MeasurementType,
 } from '../../types';
 import { useMaterialCategories, useMaterialTemplates } from '../../hooks/useReferenceData';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 const MEASUREMENT_LABELS: Record<MaterialMeasurementType, string> = {
   area: 'Alan (m²)',
@@ -860,18 +861,16 @@ export function MaterialTemplatesPage({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <input
+                  <NumberInput
                     className="input min-w-0 flex-1 basis-24"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder={editingSizeId ? 'En (mm) düzenle' : '+ En (mm)'}
                     value={newSizeWidth}
                     onChange={(e) => setNewSizeWidth(e.target.value)}
                   />
-                  <input
+                  <NumberInput
                     className="input min-w-0 flex-1 basis-24"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder="Boy (mm)"
@@ -963,9 +962,8 @@ export function MaterialTemplatesPage({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <input
+                  <NumberInput
                     className="input min-w-0 flex-1 basis-40"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     placeholder={

@@ -21,6 +21,7 @@ import {
   priceUnitLabel,
   useInvalidateAfterTransfer,
 } from './shared';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 interface CartLine {
   listing: MarketListing;
@@ -139,9 +140,8 @@ function RequestCart({
               </div>
               <div className={`grid gap-2 ${area ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
                 <Field label={area ? 'Parça adedi' : listing.measurementType === 'length' ? 'Uzunluk (m)' : listing.measurementType === 'weight' ? 'Ağırlık (kg)' : 'Adet'}>
-                  <input
+                  <NumberInput
                     className="input text-right tabular-nums"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     step={area || listing.measurementType === 'piece' ? '1' : '0.01'}
@@ -152,9 +152,8 @@ function RequestCart({
                 {area && (
                   <>
                     <Field label="En (mm)">
-                      <input
+                      <NumberInput
                         className="input text-right tabular-nums"
-                        type="number"
                         inputMode="decimal"
                         min={1}
                         value={l.widthMm ?? ''}
@@ -162,9 +161,8 @@ function RequestCart({
                       />
                     </Field>
                     <Field label="Boy (mm)">
-                      <input
+                      <NumberInput
                         className="input text-right tabular-nums"
-                        type="number"
                         inputMode="decimal"
                         min={1}
                         value={l.heightMm ?? ''}
@@ -174,9 +172,8 @@ function RequestCart({
                   </>
                 )}
                 <Field label={`Birim fiyat (${priceUnitLabel(listing.measurementType).replace('TL', currency)})`}>
-                  <input
+                  <NumberInput
                     className="input text-right tabular-nums"
-                    type="number"
                     inputMode="decimal"
                     min={0}
                     step="any"

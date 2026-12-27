@@ -1,6 +1,7 @@
 import { CALC_HINT } from '../lib/disclaimer';
 import { Chevron } from './motion/SlideIn';
 import { useState } from 'react';
+import { parseNumber } from '../lib/numberText';
 
 /**
  * Küçük birim çevirici: mm ⇄ cm ⇄ m. Ölçü girilen formlarda (stok ekleme/düzenleme)
@@ -12,8 +13,9 @@ export function UnitConverter() {
   const [value, setValue] = useState('');
   const [unit, setUnit] = useState<'mm' | 'cm' | 'm'>('cm');
 
-  const n = Number(value.replace(',', '.'));
-  const valid = value.trim() !== '' && Number.isFinite(n);
+  const parsed = parseNumber(value);
+  const valid = parsed !== null;
+  const n = parsed ?? 0;
   const mm = unit === 'mm' ? n : unit === 'cm' ? n * 10 : n * 1000;
 
   const fmt = (v: number) =>

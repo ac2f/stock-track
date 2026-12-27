@@ -1,3 +1,5 @@
+import { NumberInput } from '../../components/ui/NumberInput';
+
 /** Alımda ödeme: borç yaz (vadesiyle) ya da peşin. Alım ve düzeltme formunda aynı. */
 export function PaymentChoice({
   onCredit,
@@ -22,9 +24,8 @@ export function PaymentChoice({
       {onCredit && (
         <label className="block min-w-0">
           <span className="label">Vade (gün, ops.)</span>
-          <input
+          <NumberInput
             className="input text-right tabular-nums"
-            type="number"
             inputMode="numeric"
             min={0}
             max={720}

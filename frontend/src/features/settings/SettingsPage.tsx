@@ -91,6 +91,7 @@ import { PriceEditControl } from '../quotes/PriceEditWindow';
 import { FOREIGN_CHANNEL_HINT } from '../../lib/disclaimer';
 import { changedFields } from '../../lib/changedFields';
 import { useSeed } from '../../hooks/useSeed';
+import { NumberInput } from '../../components/ui/NumberInput';
 
 /** Etiketli form alanı. */
 function Field({
@@ -771,9 +772,8 @@ function NumField({
     <label className="block min-w-0">
       <span className="label">{label}</span>
       <div className="flex items-center gap-2">
-        <input
+        <NumberInput
           className="input min-w-0 flex-1"
-          type="number"
           inputMode="decimal"
           min={0}
           step={step ?? 'any'}
@@ -1745,9 +1745,8 @@ function MaintenanceSection() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-xs text-slate-500">
             Korunacak dosya:
-            <input
+            <NumberInput
               className="input w-24"
-              type="number"
               inputMode="numeric"
               min={0}
               value={keep}
@@ -2291,9 +2290,8 @@ function ScreenLockSettings() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block min-w-0">
           <span className="label">Kilitlenme süresi (dakika)</span>
-          <input
+          <NumberInput
             className="input"
-            type="number"
             inputMode="numeric"
             min={1}
             value={minutes}
