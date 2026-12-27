@@ -10,6 +10,8 @@ export interface QueueRule {
   label: string;
   /** Yeni kayıt açar: geçici bir kimlik verilir, eşzamanlamada gerçeğiyle değişir. */
   creates?: boolean;
+  /** Tarih verilmediyse sunucunun "şimdi" yazdığı alan (bkz. stampMoment). */
+  moment?: string;
 }
 
 const ID = '[0-9a-f-]{36}';
@@ -17,16 +19,18 @@ const ID = '[0-9a-f-]{36}';
 const RULES: QueueRule[] = [
   { method: 'post', pattern: /^\/customers$/, label: 'Yeni müşteri', creates: true },
   { method: 'patch', pattern: new RegExp(`^/customers/${ID}$`), label: 'Müşteri düzenleme' },
-  { method: 'post', pattern: new RegExp(`^/customers/${ID}/payments$`), label: 'Tahsilat / ödeme', creates: true },
-  { method: 'post', pattern: new RegExp(`^/customers/${ID}/(discount|settle)$`), label: 'İndirim / borç kapatma' },
+  { method: 'post', pattern: new RegExp(`^/customers/${ID}/payments$`), label: 'Tahsilat / ödeme', creates: true, moment: 'paymentDate' },
+  { method: 'post', pattern: new RegExp(`^/customers/${ID}/settle$`), label: 'İndirim / borç kapatma', moment: 'paymentDate' },
+  { method: 'post', pattern: new RegExp(`^/customers/${ID}/discount$`), label: 'İndirim / borç kapatma', moment: 'occurredAt' },
   { method: 'post', pattern: /^\/quotes$/, label: 'Yeni teklif', creates: true },
   { method: 'patch', pattern: new RegExp(`^/quotes/${ID}$`), label: 'Teklif düzenleme' },
   { method: 'patch', pattern: new RegExp(`^/quotes/${ID}/status$`), label: 'Teklif durumu' },
-  { method: 'post', pattern: /^\/sales$/, label: 'Satış', creates: true },
-  { method: 'post', pattern: /^\/processing$/, label: 'Yeni iş', creates: true },
-  { method: 'patch', pattern: new RegExp(`^/processing/${ID}(/status)?$`), label: 'İş güncelleme' },
+  { method: 'post', pattern: /^\/sales$/, label: 'Satış', creates: true, moment: 'saleDate' },
+  { method: 'post', pattern: /^\/processing$/, label: 'Yeni iş', creates: true, moment: 'processedAt' },
+  { method: 'patch', pattern: new RegExp(`^/processing/${ID}$`), label: 'İş güncelleme' },
+  { method: 'patch', pattern: new RegExp(`^/processing/${ID}/status$`), label: 'İş güncelleme', moment: 'completedAt' },
   { method: 'post', pattern: /^\/expenses$/, label: 'Gider', creates: true },
-  { method: 'post', pattern: /^\/purchases$/, label: 'Satın alma', creates: true },
+  { method: 'post', pattern: /^\/purchases$/, label: 'Satın alma', creates: true, moment: 'purchaseDate' },
   { method: 'post', pattern: /^\/plates$/, label: 'Stok girişi', creates: true },
 ];
 
@@ -42,6 +46,18 @@ export function queueRule(method: string | undefined, url: string | undefined): 
   const m = (method ?? 'get').toLowerCase();
   const path = pathOf(url);
   return RULES.find((r) => r.method === m && r.pattern.test(path)) ?? null;
+}
+
+/**
+ * Sıraya alınan işlem YAPILDIĞI anı taşır: tarih alanı boşsa doldurulur. Yoksa sunucu gönderildiği anı yazıyor, cuma
+ * internet yokken bitirilen iş pazartesi bitmiş ve borcu pazartesi yazılmış görünüyordu.
+ */
+export function stampMoment(rule: QueueRule, body: unknown, now = new Date()): unknown {
+  if (!rule.moment || !body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const b = body as Record<string, unknown>;
+  if (b[rule.moment]) return body;
+  if (rule.moment === 'completedAt' && b.status !== 'completed') return body;
+  return { ...b, [rule.moment]: now.toISOString() };
 }
 
 /**

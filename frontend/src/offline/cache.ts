@@ -166,6 +166,8 @@ export async function cacheSearch(
       if (!byId.has(id)) byId.set(id, item);
     }
   }
+  // Hiç liste görülmemiş ama sırada yeni kayıt var (çevrimdışı açılan müşteri): sayfalı istenen listede o gösterilir.
+  if (!shape && extra.length && params?.limit != null) shape = 'paged';
   if (!shape) return undefined;
 
   const term = String(params?.search ?? params?.q ?? '').trim();

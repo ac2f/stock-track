@@ -16,6 +16,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Karar bekliyor |
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Karar bekliyor |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Karar bekliyor |
+| 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -301,4 +302,33 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Değişmeyecekler:** Müşteri malının girilmesi, işlenmesi, satılması ve fiyatlar. Dökümde tutar yazmaz.
 **Zor yanı:** Adet ve metre malı bugüne kadar işlenince müşterinin stoğundan düşmüyordu (bu tur düzelttim). Eski kayıtlarda kalan fazla görünür; bir kez sayım yapıp düzeltmek gerekir.
+**Büyüklük:** orta
+
+## 10. Yanlış girilen alımı düzeltme
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Satın almada yanlış yazdığınız fiyatı, adedi ya da tedarikçiyi sonradan düzeltir, hiç olmaması gereken alımı geri alırsınız.
+
+**Bugün nasıl:** Kaydedilen alım değiştirilemiyor ve silinemiyor; ekranda yalnız yeni alım girme ve listeye bakma var. Oysa malzemenin maliyeti son alıştan okunuyor: 1.800 yerine 18.000 yazarsanız stok değeri şişer, o malzemeden yaptığınız işler zararda görünür. Bugün tek çare doğru fiyatla bir alım daha girmek; bu da stoğu ve alış toplamını iki kez artırır, fazlasını elle düşmeniz gerekir.
+
+**Nasıl çalışacak:**
+1. Satın alma listesinde alıma dokunup "Düzelt" dersiniz.
+2. Fiyatı, tedarikçiyi, tarihi, belge bilgisini değiştirirsiniz. Stok değeri ve kâr raporları yeni fiyata göre hesaplanır.
+3. Adedi değiştirirseniz stok da aradaki fark kadar artar ya da azalır.
+4. "Alımı geri al" derseniz gelen mal stoktan çıkar, alım listeden kalkar.
+5. Mal o arada satıldıysa ya da kesildiyse program hangi parçanın kullanıldığını yazar ve yalnız kalanı geri alabileceğinizi söyler.
+
+**Örnek:** 10 tabaka pleksiyi tabakası 18.000 ₺ diye girdiniz, doğrusu 1.800 ₺. "Düzelt" deyip fiyatı yazarsınız; stok değeri 180.000 ₺'den 18.000 ₺'ye iner, 10 tabaka yerinde durur.
+
+**Sizden beklenen kararlar:**
+1. Kim düzeltebilsin? a) Satın alma yetkisi olanlar. b) Yalnız yönetici. Önerim: b, çünkü geçmiş kâr raporlarını değiştirir.
+2. Eski alımlar için süre sınırı olsun mu? a) Olmasın, ama kimin neyi değiştirdiği görünsün. b) Tahsilattaki gibi 3 gün. Önerim: a, yanlış fiyat çoğunlukla ay sonunda raporda fark edilir.
+
+**Parçalar:**
+- [ ] 1: Fiyat, tedarikçi, tarih ve belge bilgisini düzeltme (stok değişmez)
+- [ ] 2: Alımı geri alma
+- [ ] 3: Adet düzeltme
+
+**Değişmeyecekler:** Yeni alım girme, stok ve satışlar. Geri alma mal kullanıldıysa satışa dokunmaz.
+**Zor yanı:** Tabaka alımında her tabaka ayrı kayıttır; bir kısmı kesildiyse geri alma yalnız dokunulmamış tabakalar için yapılabilir. Fikir 8 de yapılırsa düzeltme tedarikçi borcunu da değiştirmelidir.
 **Büyüklük:** orta

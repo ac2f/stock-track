@@ -1032,7 +1032,7 @@ il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresin
 **Tarayıcıda (her kurulumda):** sunucuya ulaşılamazken üstte sarı **"Çevrimdışı — son kaydedilen veriler
 gösteriliyor"** şeridi çıkar. Ekranlar son verilerle açılır; müşteri, tahsilat, teklif, satış, iş, gider, satın
 alma ve stok girişi **bu cihazda sıraya alınır**. Bağlantı gelince sırasıyla ve her biri **yalnız bir kez**
-gönderilir. Şeride dokununca sıradaki işlemler görünür: *Sırada*, *Bekletiliyor*, *Reddedildi*. Reddedileni
+gönderilir; tahsilat, satış ya da biten iş gönderildiği değil **yapıldığı güne** yazılır. Şeride dokununca sıradaki işlemler görünür: *Sırada*, *Bekletiliyor*, *Reddedildi*. Reddedileni
 düzeltip yeniden deneyebilir ya da silebilirsiniz.
 
 > Çevrimdışıyken o tarayıcıyı ve cihazı kapatmayın / verilerini silmeyin: sıradaki işlemler o cihazda durur.

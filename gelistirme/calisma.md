@@ -32,7 +32,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata; T33: katalog ve onay → 4 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata; T36: stok düşümü, arama, geçmiş düzenleme → 3 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
-| Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
+| Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; T20: stok değeri → 5 hata |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; T19: süre ve sınırlar → 4 hata; T32: ekip hesapları ve açılış → 5 hata |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
@@ -40,10 +40,10 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Fiyat, hizmet kataloğu, sadakat | Fiyat çatısı, malzemeci fiyatı, kombinasyon indirimi | `materials/services/pric*`, `service-catalog`, `customer-pricing` | iyi | yüksek | T30: ilk kez, okuma + canlı → 7 hata |
 | Belgeler, dışa aktarma | Fiş, teklif, ekstre, CSV, Excel | `documents` | iyi | orta | T29: canlı çıktı, satır toplamları, gece saati → 7 hata |
 | Makine bağlantısı | Corel listeleri, klasör açan runner, kesim raporu | `corel`, `stock-track-runner` deposu | iyi | orta | T31: ilk kez, okuma + canlı → 4 hata |
-| Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
+| Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; T21: kurulum betikleri → 4 hata; T37: tarayıcıda çevrimdışı kuyruk → 3 hata |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 ve 9 karar bekliyor. Sıradaki: hata arama (19; teklif satırında müşteri malı ile karışık sahiplik; saklanan hareket açıklamasında alan yuvarlaması).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8, 9 ve 10 karar bekliyor. Sıradaki: hata arama (19; teklif satırında müşteri malı ile karışık sahiplik; saklanan hareket açıklamasında alan yuvarlaması).
 
 ## Commit bekleyenler
 Yok.
@@ -65,10 +65,8 @@ Sağlam: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma topla
 25-26. Panel, portal ve takvimde malzeme adı "İş"/"Kalem" görünüyordu (`line-name.loader.ts`); teklif son gününde "süresi dolmuş" sayılıyordu (`validityPassed`).
 Sağlam (canlı): oturumsuz 574 uç; müşteri hesabı işletme uçlarında 403; komşu işletme yöneticisi 4.765 deneme, veri dönmedi. İzinsiz çalışanın form listelerini görmesi bilerek açık → Sorular 2.
 
-### T8 (27.12.2026): güne göre sıralama (kısaltıldı)
+### T8-T9 (27.12.2026): güne göre sıralama, sabah özeti (kısaltıldı)
 29-30. Süzgeç açıkken sürüklenen iş görünmeyenlerin önüne atlıyordu (`placeInSlots`); satış ve alım listesinde malzemenin türü eksikti.
-
-### T9 (27.12.2026): sabah özeti (kısaltıldı)
 31-32. Tükenen tabakanın işi "Hizmet" görünüyordu; uzun plaka listesi öbür bölümleri mesajdan düşürüyordu (`ROW_STEPS`).
 
 ### T10 (27.12.2026): fire raporu (kısaltıldı)
@@ -145,15 +143,15 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 150-153. Stokta malı olan ürün türü silinebiliyordu (`assertRemovable`; eskiler → soru 12); tür birleştirilince/silinince açık teklif onaylanamıyordu (`moveJsonRefs`); silinmiş kaydın adı "zaten var" diyordu (`releaseDeletedKey`); işletme bilgisi onayında gereksiz çakışma. Marka/tür adını var olan ada çevirmek bilerek açık (birleştirme yolu).
 ### T34 (27.12.2026): silinen/tükenen kayda bağlı teklif, satış, alış (kısaltıldı)
 154-156. Tabakası tükenen kabul edilmiş teklif satışa dönüşmüyordu (`persist` silinmişleri de okur); tükenmiş tabakadan yapılan iş geri alınınca "2000×0" hayalet tabaka açılıyordu (`restoreSheet`); alış ayrıntısında silinen malzemeci boştu. Sağlam: silinen makine, gider türü, iş, hizmet indirimi.
-### T35 (27.12.2026): teklif, fiyat düzeltme ve düzenleme
-157. **Onaylı teklifte fiyat düzeltmesi yanlış işe yazılıyordu**: aynı tabakadan, aynı m² (ya da saat) fiyatına iki parça varken ilk iş başlatılmış, iptal edilmiş ya da silinmişse yeni fiyat öteki işe gidiyordu (0,25 m² yerine 1 m² işin ücreti ikiye katlandı). Eşleme artık ebat ve tutara da bakar, iptal edilen iş kendi kalemini tutar (`matchQuoteRecords`, `loose` kapalı; makine bağlama da aynı eşlemeyi kullanır). Eskiden yanlış yazılmış tutarlar kendiliğinden düzelmez.
-158. Tabakası başka işte tükenen taslak/gönderilmiş teklif düzenlenemiyordu (404). Teklifte zaten duran kalem kaydedilir; yeni kalemde tükenen tabaka seçilemez.
-Sağlam: satış kalemlerinde art arda beş fiyat düzeltmesi; paylaşım, hatırlatma, şablon (okuma).
-### T36 (27.12.2026): işlemede rulo, arama, gece tarihi
-159. **Rulo/şerit işi stoktan metre yerine adet düşüyordu**: 1 × 12 m iş rulodan 1 m eksiltiyordu (satış doğruydu). `usedQuantity` uzunluk × adet düşer; uzunluğu bilinmeyen (süreyle) işte adet. İptal ve silme düşen kadarını (`consumed_quantity`) geri verir, eski işlerde de doğru. Eski fark kendiliğinden düzelmez → soru 13.
-160. Kuyruk ve geçmiş aramasında hizmet işleri (malzemesiz) adıyla çıkmıyordu (`j.title`).
-161. Gece 00:00-03:00 arasındaki iş ve tahsilat düzenleme alanında bir gün önce görünüyordu; yalnız not değişince de tarih geri yazılıyor, ekstre günü kayıyordu. `isoDay`, `changedDay` (`lib/format.ts`): değişmeyen gün gönderilmez, saat korunur. Tahsilat listesi, eski borç kapatma, ekstre başlangıcı, teklif tarihi de aynı işlevi kullanır.
-Bakıldı: iptal edilip yeniden bitirilen iş eski bitiş gününü alıyor (yalnız API; ekranda iptal edilen iş yeniden açılamıyor).
+### T35 (27.12.2026): teklif, fiyat düzeltme ve düzenleme (kısaltıldı)
+157-158. Onaylı teklifte fiyat düzeltmesi aynı tabakadan başka ebattaki işe yazılıyordu (`matchQuoteRecords`, `loose` kapalı; eskiler düzelmez); tabakası tükenen taslak teklif düzenlenemiyordu.
+### T36 (27.12.2026): işlemede rulo, arama, gece tarihi (kısaltıldı)
+159-161. Rulo işi stoktan metre yerine adet düşüyordu (`usedQuantity`; eski fark → soru 13); hizmet işleri aramada çıkmıyordu (`j.title`); gece girilen iş ve tahsilatın günü düzenlemede bir gün geri kayıyordu (`isoDay`, `changedDay`). Bakıldı: iptal edilip yeniden bitirilen iş eski bitiş gününü alıyor (yalnız API).
+### T37 (27.12.2026): internet kesikken çalışma (tarayıcı kuyruğu)
+162. **Bağlantı gelince açık ekrandan girilen kayıt kayboluyordu**: çevrimdışı açılan müşteri seçiliyken bağlantı geldi, ikinci tahsilat geçici kimlikle gitti ve reddedildi (409). `offline/tempIds.ts` geçici → gerçek kimliği cihazda tutar, her istek gönderilmeden çevrilir.
+163. Sıradaki işlem gönderildiği güne yazılıyordu: cuma biten iş pazartesi bitmiş, borcu pazartesi görünürdü. `stampMoment` boş tarih alanını yapıldığı anla doldurur (iş bitirme, satış, iş, alış, tahsilat, indirim).
+164. Hiç müşteri listesi görmemiş cihazda çevrimdışı açılan müşteri aranınca çıkmıyordu, seçici boş kutu gösteriyordu. Ayrıca önlem: bağlı işlemler kalıcı çevrilmeden ana işlem kuyruktan silinmez (sekme kapanırsa).
+Sağlam: müşteri + tahsilat zinciri, tekrar gönderim. Okundu, hata yok: alış maliyeti, kâr, stok değeri birimleri; stok etiketi. Bakılmadı: alım önerisi (`plate-suggest`), yerel sunucu Eşitleme ekranı.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -208,6 +206,7 @@ Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
 - Fikir 8: `purchase_orders.due_date` ve `payment_term_days` var, ödenmiş/ödenmemiş bilgisi yok; `dashboard.totalPayable` = cari alacaklılar + sürekli gider. Yeni tablo gerekir (tedarikçi defteri).
 - Fikir 9: `stock_movements.owner_customer_id` sahibi tutuyor (tabaka kesimi `info` satırı, miktar 0, not "Kesim: boy … düştü"); ebat için iş `consumed_*` sütunları. `inventory-reports` yalnız sahip başına toplam. Yeni sütun: bağda (link) "malzemesini görsün".
+- Fikir 10: `purchases.controller.ts`te yalnız ekleme, liste, ayrıntı var. Tabaka alımı her tabakaya ayrı plaka açar (`purchased`), hareketler `linkMovements(…, 'purchase', id)` ile bağlı; geri alma bunlardan yürür. Maliyet `PlateCostService` son alıştan. Kimin değiştirdiği denetim kaydından.
 
 ## Tur geçmişi
 - Şifreli yedek sıkıştırılmıyor, base64: 50 MB'ı geçince Telegram kabul etmez (yalnız başarısızlık bildirimi düşer).
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T34 · 27.12.2026 · tükenen/silinen kayda bağlı teklif ve satış, hata 154-156 · sunucu 1.300 test, tsc, eslint, derleme; ön yüz değişmedi; canlı ayrı veritabanında önce/sonra. Yeni fikir yazılmadı.
 - T35 · 27.12.2026 · teklifte fiyat düzeltme ve düzenleme, hata 157-158 · sunucu 1.303 test, tsc, eslint, derleme; canlı önce/sonra; düzenleme tarayıcıda; ön yüz değişmedi. Yeni fikir yazılmadı.
 - T36 · 27.12.2026 · işleme, hata 159-161 · sunucu 1.305, ön yüz 256 test, tsc, eslint, derleme; canlı önce/sonra, geçmiş iş düzenleme tarayıcıda (tahsilat düzenleme yalnız testle). Yeni fikir yazılmadı.
+- T37 · 27.12.2026 · internet kesikken çalışma, hata 162-164 · sunucu 1.305 (değişmedi), ön yüz 261 test, tsc, eslint, derleme; tarayıcıda bağlantı kesilerek önce/sonra. Fikir 10 yazıldı.

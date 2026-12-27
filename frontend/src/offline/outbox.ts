@@ -1,4 +1,5 @@
 import { idbAll, idbDelete, idbPut } from './idb';
+import { rememberTempId } from './tempIds';
 
 /**
  * Sunucuya ulaşılamadığında yapılan işlemlerin kuyruğu. Her işlem, yapıldığı
@@ -109,10 +110,10 @@ export async function flush(
       if (op.tempId) failedTemp.push(op.tempId);
       continue;
     }
-    await removeOp(op.id);
     sent += 1;
     const realId = op.tempId ? createdId(result.data) : undefined;
     if (op.tempId && realId) {
+      rememberTempId(op.tempId, realId);
       // Sonraki işlemlerde geçici kimlik → gerçek kimlik (kalıcı olarak).
       for (let j = i + 1; j < ops.length; j++) {
         if (dependsOn(ops[j], op.tempId)) {
@@ -121,6 +122,8 @@ export async function flush(
         }
       }
     }
+    // En son silinir: arada sekme kapanırsa bağlı işlemler geçici kimlikle kalmaz (yeniden gönderim aynı yanıtı alır).
+    await removeOp(op.id);
   }
   ops = await listOps(userId);
   return { sent, failed: ops.filter((o) => o.status !== 'pending').length, stoppedOffline };

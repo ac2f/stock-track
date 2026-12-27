@@ -30,7 +30,7 @@ export function CustomerPicker({
   // Yazma bitince (~300 ms) aranır; yeni sonuç gelene kadar öncekiler kalır
   // (liste her harfte boşalıp dolmasın).
   const search = useDebounced(term.trim());
-  const { data, isFetching, isPlaceholderData } = useQuery({
+  const { data, isFetching, isPlaceholderData, isError } = useQuery({
     queryKey: ['customer-search', search],
     queryFn: () => fetchCustomers({ search, page: 1, limit: 20, sort: 'name' }),
     enabled: !picked && search.length >= 1,
@@ -169,6 +169,11 @@ export function CustomerPicker({
           })}
           {!isFetching && data && results.length === 0 && (
             <li className="px-3 py-2 text-sm text-slate-400">Sonuç yok.</li>
+          )}
+          {isError && !isFetching && (
+            <li className="px-3 py-2 text-sm text-slate-500">
+              Müşteri listesi alınamadı. İnternet yoksa yalnız bu cihazda daha önce görülen müşteriler aranır.
+            </li>
           )}
           {isFetching && !results.length && (
             <li className="px-3 py-2 text-sm text-slate-400">Aranıyor…</li>

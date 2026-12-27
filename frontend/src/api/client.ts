@@ -15,8 +15,9 @@ import {
 } from '../offline/cache';
 import { getNetState, patchNetState } from '../offline/network';
 import { enqueue, listOps, type OutboxOp } from '../offline/outbox';
-import { cachePolicy, pathOf, queueRule } from '../offline/policy';
+import { cachePolicy, pathOf, queueRule, stampMoment } from '../offline/policy';
 import { getSessionUser } from '../offline/session';
+import { resolveBody, resolveTempIds } from '../offline/tempIds';
 import { announceFailure, announceSuccess } from './feedback';
 
 /**
@@ -70,6 +71,9 @@ const SAFE_METHODS = new Set(['get', 'head', 'options']);
 // isteklerinde tekrar anahtarı. Anahtar yapılandırmada kalır: aynı istek
 // yeniden denenirse sunucu onu ikinci kez işlemez.
 api.interceptors.request.use((config: StConfig) => {
+  // Çevrimdışı açılmış kaydın ekranda kalan geçici kimliği gerçeğine çevrilir.
+  if (config.url) config.url = resolveTempIds(config.url);
+  config.data = resolveBody(config.data);
   const token = tokenStore.access;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -208,7 +212,7 @@ async function offlineFallback(config: StConfig): Promise<AxiosResponse | null> 
     method,
     url: path,
     params: config.params,
-    body,
+    body: stampMoment(rule, body),
     label: rule.label,
     tempId,
     createdAt: Date.now(),
