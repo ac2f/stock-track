@@ -69,6 +69,33 @@ describe('CustomerAccountService — ekstrede yürüyen bakiye', () => {
 
     expect(ledger.map((e) => Number(e.balanceAfter))).toEqual([1000, 600, 850]);
   });
+
+  it('aynı gün içinde sıra kayıt anına göredir (yalnız günü yazılan tahsilat, saatli işin önüne geçmez)', async () => {
+    // Yalnız gün verilen kayıt 03:00'e düşer; veritabanı sırası onu 14:00'teki işin önüne koyuyordu.
+    const at = (hour: string) => new Date(`2026-12-27T${hour}:00+03:00`);
+    const { service } = buildService([
+      { id: 'eski', occurredAt: new Date('2026-12-20T09:00:00Z'), createdAt: at('08:00'), amount: 500 },
+      {
+        id: 'kapatma',
+        occurredAt: at('03:00'),
+        createdAt: at('15:00'),
+        amount: 1500,
+        entryType: LedgerEntryType.CREDIT,
+        sourceType: LedgerSourceType.PAYMENT,
+      },
+      { id: 'yeni', occurredAt: at('03:00'), createdAt: at('16:00'), amount: 200 },
+      { id: 'is', occurredAt: at('14:00'), createdAt: at('14:00'), amount: 1000 },
+    ]);
+
+    const ledger = await service.listLedger(CUSTOMER);
+
+    expect(ledger.map((e) => [e.id, Number(e.balanceAfter)])).toEqual([
+      ['eski', 500],
+      ['is', 1500],
+      ['kapatma', 0],
+      ['yeni', 200],
+    ]);
+  });
 });
 
 /**

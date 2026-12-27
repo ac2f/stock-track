@@ -4,6 +4,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
+import { trDayIndex } from '../../../common/utils/tr-day.util';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -15,6 +16,19 @@ export interface LedgerMovement {
   sourceId?: string;
   description?: string;
   occurredAt?: Date;
+}
+
+/**
+ * Defter sırası: önce Türkiye günü, aynı günde kayıt anı. Elle girilen kayıtlar yalnız GÜN taşır
+ * (03:00'e düşer), işler ise saat; yalnız saate bakmak, aynı gün işten sonra alınan tahsilatı işin
+ * önüne koyar, borcun sıfırlandığı anı ve "son kapatmadan sonrası" ekstresini kaçırırdı.
+ */
+function sortLedger(entries: CustomerLedgerEntry[]): CustomerLedgerEntry[] {
+  const time = (at?: Date | string) => (at ? new Date(at).getTime() : 0);
+  return [...entries].sort(
+    (a, b) =>
+      trDayIndex(a.occurredAt) - trDayIndex(b.occurredAt) || time(a.createdAt) - time(b.createdAt) || 0,
+  );
 }
 
 /**
@@ -44,6 +58,16 @@ export class CustomerAccountService {
   /** Borç azalışı (örn. müşteri ödemesi). Yeni bakiyeyi döner. */
   applyCredit(manager: EntityManager, m: LedgerMovement): Promise<number> {
     return this.applyMovement(manager, LedgerEntryType.CREDIT, m);
+  }
+
+  /** Müşteri satırını kilitler ve güncel bakiyeyi döner: karar (ör. "borç var mı") kilit altında verilsin. */
+  async lockBalance(manager: EntityManager, customerId: string): Promise<number> {
+    const customer = await manager.findOne(Customer, {
+      where: { id: customerId },
+      lock: { mode: 'for_no_key_update' },
+    });
+    if (!customer) throw new NotFoundException('Müşteri bulunamadı.');
+    return roundMoney(Number(customer.currentBalance));
   }
 
   private async applyMovement(
@@ -177,10 +201,10 @@ export class CustomerAccountService {
     }
 
     const repo = manager.getRepository(CustomerLedgerEntry);
-    const entries = await repo.find({
+    const entries = sortLedger(await repo.find({
       where: { customerId },
       order: { occurredAt: 'ASC', createdAt: 'ASC' },
-    });
+    }));
 
     let running = 0;
     const changedIds: string[] = [];
@@ -230,11 +254,10 @@ export class CustomerAccountService {
    * (kalıcı düzeltme {@link recomputeBalances} işidir).
    */
   async listLedger(customerId: string): Promise<CustomerLedgerEntry[]> {
-    const entries = await this.ledgerRepo.find({
+    const entries = sortLedger(await this.ledgerRepo.find({
       where: { customerId },
-      // Aynı güne düşen hareketlerde sıra kayıt anına göre sabitlenir.
       order: { occurredAt: 'ASC', createdAt: 'ASC' },
-    });
+    }));
 
     let running = 0;
     for (const entry of entries) {

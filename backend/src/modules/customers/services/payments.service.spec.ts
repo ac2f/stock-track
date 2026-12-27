@@ -2,6 +2,11 @@ import { ForbiddenException } from '@nestjs/common';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import {
+  BankTransaction,
+  BankTxMatchType,
+  BankTxStatus,
+} from '../../bank-reconciliation/entities/bank-transaction.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentsService } from './payments.service';
 
@@ -28,6 +33,10 @@ describe('PaymentsService — ödeme geri alma', () => {
       creditBalances?: number[];
       discounts?: { amount: number }[];
       overpays?: { amount: number }[];
+      /** Kilit altında okunan güncel bakiye. */
+      lockedBalance?: number;
+      /** Defterde duran tahsilat tutarı (ödeme kaydı okunduktan sonra değişmiş olabilir). */
+      ledgerPayment?: number;
     } = {},
   ) {
     const credits: Movement[] = [];
@@ -61,9 +70,13 @@ describe('PaymentsService — ödeme geri alma', () => {
     const ledgerRepo = {
       find: jest.fn(({ where }: { where: { sourceType: LedgerSourceType } }) =>
         Promise.resolve(
-          [...discounts, ...overpays].filter(
-            (d) => !d.removed && d.sourceType === where.sourceType,
-          ),
+          where.sourceType === LedgerSourceType.PAYMENT
+            ? opts.ledgerPayment != null
+              ? [{ id: 'l1', amount: opts.ledgerPayment }]
+              : []
+            : [...discounts, ...overpays].filter(
+                (d) => !d.removed && d.sourceType === where.sourceType,
+              ),
         ),
       ),
       save: jest.fn((e: unknown) => Promise.resolve(e)),
@@ -74,6 +87,7 @@ describe('PaymentsService — ödeme geri alma', () => {
     };
 
     const accountService = {
+      lockBalance: jest.fn(() => Promise.resolve(opts.lockedBalance ?? 100)),
       applyCredit: jest.fn((_m: unknown, mv: Movement) => {
         credits.push(mv);
         return Promise.resolve(balances.shift() ?? 0);
@@ -104,6 +118,7 @@ describe('PaymentsService — ödeme geri alma', () => {
         return Promise.resolve({ affected: 1 });
       },
       getRepository: () => ledgerRepo,
+      update: jest.fn(() => Promise.resolve({ affected: 1 })),
     };
 
     const paymentsRepo = {
@@ -139,6 +154,7 @@ describe('PaymentsService — ödeme geri alma', () => {
       discounts,
       overpays,
       debits,
+      manager,
     };
   }
 
@@ -272,6 +288,49 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(overpays[0].removed).toBeUndefined();
   });
 
+  it('borç kapatmada yalnız tarih düzeltilince bağlı indirim de yeni güne taşınır', async () => {
+    const { service, paymentsRepo, discounts } = buildService({ discounts: [{ amount: 40 }] });
+    paymentsRepo.findOne.mockResolvedValue(payment(0, 60));
+
+    await service.update(CUSTOMER, PAYMENT_ID, { paymentDate: '2026-12-10' });
+
+    expect(discounts[0].amount).toBe(40);
+    expect(discounts[0].occurredAt.toISOString().slice(0, 10)).toBe('2026-12-10');
+  });
+
+  it('aynı anda iki düzeltme: indirim, kaydın eski haline göre değil defterdeki tutara göre dengelenir', async () => {
+    // 60 + 40 = 100 borç. Diğer düzeltme bu arada 80 + 20 yaptı; bizimki 90 yazarsa indirim 10 olmalı.
+    const { service, paymentsRepo, discounts } = buildService({ discounts: [{ amount: 20 }], ledgerPayment: 80 });
+    paymentsRepo.findOne.mockResolvedValue(payment(0, 60));
+
+    await service.update(CUSTOMER, PAYMENT_ID, { amount: 90 });
+
+    expect(discounts[0].amount).toBe(10);
+  });
+
+  it('ikinci borç kapatma, borç bu arada kapandıysa tahsilat yazmaz', async () => {
+    const { service, credits } = buildService({ lockedBalance: 0 });
+    await expect(
+      service.create(CUSTOMER, { amount: 60, method: PaymentMethod.CARD, closeDebt: true } as never, {
+        requireDebt: true,
+      }),
+    ).rejects.toThrow('kapatılacak borcu yok');
+    expect(credits).toHaveLength(0);
+  });
+
+  it('silinen tahsilata bağlı banka hareketi yeniden bekleyenlere döner', async () => {
+    const { service, paymentsRepo, manager } = buildService();
+    paymentsRepo.findOne.mockResolvedValue(payment(0));
+
+    await service.remove(CUSTOMER, PAYMENT_ID);
+
+    expect(manager.update).toHaveBeenCalledWith(
+      BankTransaction,
+      { matchType: BankTxMatchType.PAYMENT, matchId: PAYMENT_ID, status: BankTxStatus.MATCHED },
+      expect.objectContaining({ status: BankTxStatus.UNMATCHED, matchId: null }),
+    );
+  });
+
   describe("KDV'li tahsilat", () => {
     it('para tam kaydedilir, cariden yalnız KDV hariç kısım düşer (1200 → 1000)', async () => {
       const { service, credits } = buildService({ creditBalances: [1000] });
@@ -350,5 +409,28 @@ describe('PaymentsService — ödeme geri alma', () => {
     await expect(
       service.remove(CUSTOMER, PAYMENT_ID, UserRole.OWNER),
     ).resolves.toEqual({ currentBalance: 250 });
+  });
+});
+
+/** Gün süzgeci Türkiye gününe göredir ve bitiş gününün tamamını kapsar (sunucu Docker'da UTC'dir). */
+describe('PaymentsService — tarih süzgeci', () => {
+  it("çapraz sorguda bitiş günü dahildir", async () => {
+    const params: Record<string, unknown> = {};
+    const qb: Record<string, unknown> = { getMany: jest.fn(() => Promise.resolve([])) };
+    for (const m of ['leftJoinAndSelect', 'orderBy', 'take']) qb[m] = jest.fn(() => qb);
+    qb.andWhere = jest.fn((_sql: string, p?: Record<string, unknown>) => {
+      Object.assign(params, p);
+      return qb;
+    });
+    const service = new PaymentsService(
+      { createQueryBuilder: () => qb } as never,
+      ...([{}, {}, {}, {}, {}, {}, {}] as never[] as [never, never, never, never, never, never, never]),
+      { get: () => 'TRY' } as never,
+    );
+
+    await service.query({ from: '2026-12-27', to: '2026-12-27' });
+
+    expect((params.from as Date).toISOString()).toBe('2026-12-26T21:00:00.000Z');
+    expect((params.to as Date).toISOString()).toBe('2026-12-27T20:59:59.999Z');
   });
 });

@@ -7,6 +7,8 @@
  * hiçbir eşleştirme kendiliğinden onaylanmaz.
  */
 
+import { foldTr } from '../../../common/utils/search.util';
+
 /** Tutar bu orandan fazla saparsa aday sayılmaz (%1). */
 const AMOUNT_TOLERANCE = 0.01;
 /** Tarih bu kadar günden uzaksa aday sayılmaz. */
@@ -32,17 +34,18 @@ export function daysBetween(a: string | Date, b: string | Date): number {
 /**
  * Bir ismin metin içinde geçip geçmediği — kelime bazlı.
  * "AHMET YILMAZ" ile "FAST ODEME AHMET YILMAZ ISTANBUL" eşleşir; tek harfli
- * ya da çok kısa parçalar yanlış eşleşme yapmasın diye sayılmaz.
+ * ya da çok kısa parçalar yanlış eşleşme yapmasın diye sayılmaz. Bankalar adı
+ * çoğunlukla Türkçe harfsiz yazar ("SAHIN TABELA" = "Şahin Tabela") → iki taraf da katlanır.
  */
 export function nameOverlap(
   candidateName: string | null | undefined,
   haystack: string,
 ): number {
-  const words = normalize(candidateName)
+  const words = foldTr(normalize(candidateName))
     .split(' ')
     .filter((w) => w.length >= 3);
   if (!words.length) return 0;
-  const text = normalize(haystack);
+  const text = foldTr(normalize(haystack));
   const hits = words.filter((w) => text.includes(w)).length;
   return hits / words.length;
 }

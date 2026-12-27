@@ -21,6 +21,8 @@ import {
   UpdateExpenseDto,
   UpdateProjectDto,
 } from './dto/expense.dto';
+import { BankTxMatchType } from '../bank-reconciliation/entities/bank-transaction.entity';
+import { releaseBankMatch } from '../bank-reconciliation/release-match';
 import { ShopContext } from '../../common/shop/shop-context';
 
 export interface ExpenseSummary {
@@ -117,7 +119,10 @@ export class ExpensesService {
   async removeExpense(id: string): Promise<void> {
     const expense = await this.expensesRepo.findOne({ where: { id } });
     if (!expense) throw new NotFoundException('Gider bulunamadı.');
-    await this.expensesRepo.softRemove(expense);
+    await this.expensesRepo.manager.transaction(async (manager) => {
+      await releaseBankMatch(manager, BankTxMatchType.EXPENSE, id);
+      await manager.softRemove(expense);
+    });
   }
 
   async findExpenses(

@@ -89,6 +89,13 @@ describe('yardımcılar', () => {
     expect(nameOverlap('Ahmet Yılmaz', 'gelen havale ahmet bey')).toBe(0.5);
   });
 
+  it('nameOverlap bankanın Türkçe harfsiz yazdığı adı tanır', () => {
+    expect(nameOverlap('Şahin Tabela', 'FAST GELEN SAHIN TABELA SAN TIC')).toBe(1);
+    expect(nameOverlap('Işık Reklam', 'HAVALE ISIK REKLAM FATURA')).toBe(1);
+    expect(nameOverlap('Özgür Ofset', 'ÖZGÜR OFSET')).toBe(1);
+    expect(nameOverlap('Şahin Tabela', 'MEHMET OZTURK FAST')).toBe(0);
+  });
+
   it('daysBetween saat farkından etkilenmez', () => {
     expect(daysBetween('2026-03-10T23:30:00Z', '2026-03-10T01:00:00Z')).toBe(0);
   });

@@ -13,6 +13,7 @@ import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum'
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { roundMoney } from '../../../common/utils/area.util';
+import { trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
 import {
   buildPaginatedResult,
   PaginatedResult,
@@ -42,6 +43,7 @@ import {
   EDIT_WINDOW_DAYS,
   isUnrestrictedActor,
   PaymentsService,
+  NO_DEBT_MSG,
 } from './payments.service';
 import { ShopContext } from '../../../common/shop/shop-context';
 
@@ -59,13 +61,6 @@ const REVERSIBLE_SOURCES: readonly LedgerSourceType[] = [
 /** Anonimleştirilmiş müşterinin görünen adı (kimlikten türetilir; kişiyi ele vermez). */
 export function anonymizedName(id: string): string {
   return `Silinmiş müşteri #${id.slice(0, 8)}`;
-}
-
-/** Verilen tarihin gün sonu (23:59:59.999) — bitiş filtresi o günü kapsasın. */
-function endOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
 }
 
 @Injectable()
@@ -277,9 +272,9 @@ export class CustomersService {
     const lastSettledAt =
       settledIndex >= 0 ? new Date(all[settledIndex].occurredAt) : null;
 
-    const fromDate = query.from ? new Date(query.from) : null;
-    // Bitiş tarihi gün SONUNU kapsasın (o güne ait hareketler dışarıda kalmasın).
-    const toDate = query.to ? endOfDay(new Date(query.to)) : null;
+    // Gün sınırları Türkiye saatine göre; bitiş günü tamamıyla dahildir.
+    const fromDate = query.from ? trDayStartOf(query.from) : null;
+    const toDate = query.to ? trDayEndOf(query.to) : null;
 
     let startIndex = 0;
     let scope: StatementScope;
@@ -415,6 +410,11 @@ export class CustomersService {
     // Serbest hareket (indirim / manuel / eski borç kapatma) → yalnızca bu satır.
     const currentBalance = await this.dataSource.transaction(async (manager) => {
       await manager.delete(CustomerLedgerEntry, { id: entry.id });
+      // Kapatma farkı elle geri alındı → ödeme artık borç kapatma değildir; tutarı sonradan
+      // düzeltilince fark yeniden "indirim/fazla ödeme" ile yutulmaz, cariye yansır.
+      if (entry.sourceId) {
+        await manager.update(Payment, { id: entry.sourceId, customerId }, { isDebtClose: false });
+      }
       return this.accountService.recomputeBalances(manager, customerId);
     });
     return { currentBalance };
@@ -453,7 +453,7 @@ export class CustomersService {
     const customer = await this.findOne(id);
     const balance = Number(customer.currentBalance);
     if (balance <= 0) {
-      throw new BadRequestException('Bu carinin kapatılacak borcu yok.');
+      throw new BadRequestException(NO_DEBT_MSG);
     }
     // Fazla tutar da tam kaydedilir; fark ödeme akışında 0 TL’ye sıfırlanır.
     const paid = Math.max(0, dto.paidAmount);
@@ -475,15 +475,18 @@ export class CustomersService {
         paymentDate: dto.paymentDate,
         note: dto.note,
         closeDebt: true,
-      });
+      }, { requireDebt: true });
       return this.findOne(id);
     }
 
     // Hiç para almadan borç kapatma: güncel borcun tamamı indirim.
     return this.dataSource.transaction(async (manager) => {
+      // Tutar kilit altında okunur: aynı anda gelen ikinci kapatma borcu iki kez silip alacak doğurmasın.
+      const debt = await this.accountService.lockBalance(manager, id);
+      if (debt <= 0) throw new BadRequestException(NO_DEBT_MSG);
       await this.accountService.applyCredit(manager, {
         customerId: id,
-        amount: balance,
+        amount: debt,
         sourceType: LedgerSourceType.DISCOUNT,
         description: dto.note?.trim() || 'İndirim (borç kapatma — para alınmadan)',
         occurredAt: dto.paymentDate ? new Date(dto.paymentDate) : ShopContext.now(),

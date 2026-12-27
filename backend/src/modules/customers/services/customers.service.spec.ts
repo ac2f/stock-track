@@ -3,6 +3,7 @@ import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
+import { Payment } from '../entities/payment.entity';
 import { CustomersService } from './customers.service';
 
 /**
@@ -20,6 +21,7 @@ describe('CustomersService — cari hareketi geri alma', () => {
         deleted.push({ entity, criteria });
         return Promise.resolve({ affected: 1 });
       },
+      update: jest.fn(() => Promise.resolve({ affected: 1 })),
     };
 
     const accountService = {
@@ -53,7 +55,7 @@ describe('CustomersService — cari hareketi geri alma', () => {
       } as never,
     );
 
-    return { service, paymentsService, accountService, deleted };
+    return { service, paymentsService, accountService, deleted, manager };
   }
 
   it('indirim hareketini siler ve bakiyeyi yeniden hesaplar', async () => {
@@ -68,6 +70,15 @@ describe('CustomersService — cari hareketi geri alma', () => {
     ]);
     expect(accountService.recomputeBalances).toHaveBeenCalled();
     expect(result.currentBalance).toBe(120);
+  });
+
+  it('borç kapatma indirimi geri alınınca ödeme artık borç kapatma sayılmaz', async () => {
+    // Yoksa tahsilat sonradan düzeltilince fark "fazla ödeme" ile yutulur, borç düşmezdi.
+    const { service, manager } = buildService({ sourceType: LedgerSourceType.DISCOUNT, sourceId: 'p1' });
+
+    await service.removeLedgerEntry(CUSTOMER, 'e1', UserRole.OWNER);
+
+    expect(manager.update).toHaveBeenCalledWith(Payment, { id: 'p1', customerId: CUSTOMER }, { isDebtClose: false });
   });
 
   it('ödemeye bağlı hareket için ödemenin kendisini siler', async () => {
@@ -218,6 +229,15 @@ describe('CustomersService — ekstre dönemi', () => {
 
     expect(s.entries).toHaveLength(3);
     expect(s.closingBalance).toBe(300);
+  });
+
+  it('gün sınırları Türkiye saatine göredir: gece yarısından sonraki iş ertesi günün ekstresine girer', async () => {
+    const service = buildService([
+      ['2026-03-20T00:30:00+03:00', 'debit', 100],
+      ['2026-03-21T00:30:00+03:00', 'debit', 50],
+    ]);
+    const s = await service.getStatement('c1', { from: '2026-03-20', to: '2026-03-20' });
+    expect(s.entries.map((e) => Number(e.amount))).toEqual([100]);
   });
 
   it('borç hiç kapanmamışsa tüm geçmişi gösterir', async () => {

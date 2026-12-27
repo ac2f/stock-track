@@ -27,11 +27,14 @@ import { PaymentDirection } from '../../../common/enums/payment-direction.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
+import { trDayEndOf, trDayStartOf } from '../../../common/utils/tr-day.util';
 import { priceWithoutVat } from '../../../common/money/vat-calc';
 import { BankAccountsService } from '../../bank-accounts/bank-accounts.service';
 import { UsersService } from '../../users/users.service';
 import { ShopAccessService } from '../../shops/shop-access.service';
 import { CurrencyService } from '../../currency/currency.service';
+import { BankTxMatchType } from '../../bank-reconciliation/entities/bank-transaction.entity';
+import { releaseBankMatch } from '../../bank-reconciliation/release-match';
 import { Payment } from '../entities/payment.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -56,6 +59,9 @@ export function vatNote(baseAmount: number, vatRate?: number | null): string {
   const vat = roundMoney(baseAmount - ledgerAmountOf(baseAmount, vatRate));
   return ` — KDV dahil ${tr(baseAmount)} (KDV %${vatRate.toLocaleString('tr-TR')}: ${tr(vat)})`;
 }
+
+/** Borcu olmayan caride borç kapatma denemesi. */
+export const NO_DEBT_MSG = 'Bu carinin kapatılacak borcu yok.';
 
 export interface PaymentResult {
   payment: Payment;
@@ -113,10 +119,14 @@ export class PaymentsService {
    *  2) yabancı para ise baz tutara çevirir,
    *  3) cariye CREDIT (tahsilat) / DEBIT (sahibe ödeme) uygular,
    *  4) ödemeyi balance_after ile kaydeder.
+   *
+   * `requireDebt`: borç kapatmada borcun hâlâ durduğu kilit altında doğrulanır; iki kez
+   * basılan (ya da iki kişinin aynı anda yaptığı) kapatma ikinci bir tahsilat yazmaz.
    */
   async create(
     customerId: string,
     dto: CreatePaymentDto,
+    opts: { requireDebt?: boolean } = {},
   ): Promise<PaymentResult> {
     await this.validateMethod(dto);
     const direction = dto.direction ?? PaymentDirection.INCOMING;
@@ -136,6 +146,9 @@ export class PaymentsService {
     const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
 
     const result = await this.dataSource.transaction(async (manager) => {
+      if (opts.requireDebt && (await this.accountService.lockBalance(manager, customerId)) <= 0) {
+        throw new BadRequestException(NO_DEBT_MSG);
+      }
       const payment = manager.create(Payment, {
         customerId,
         direction,
@@ -227,7 +240,7 @@ export class PaymentsService {
   /**
    * Müşterinin ödemeleri (yeni→eski). Yöntem ve tarih süzgeci sunucuda
    * uygulanır; `page`/`limit` verilirse sayfalı döner, verilmezse tüm liste.
-   * Tarih sınırları YEREL gün başı/sonudur (`to` günün tamamını kapsar).
+   * Tarih sınırları Türkiye gününe göredir (`to` günün tamamını kapsar).
    */
   async list(
     customerId: string,
@@ -235,8 +248,8 @@ export class PaymentsService {
   ): Promise<Payment[] | PaginatedResult<Payment>> {
     const where: FindOptionsWhere<Payment> = { customerId };
     if (query.method) where.method = query.method;
-    const from = query.from ? new Date(`${query.from.slice(0, 10)}T00:00:00`) : null;
-    const to = query.to ? new Date(`${query.to.slice(0, 10)}T23:59:59.999`) : null;
+    const from = query.from ? trDayStartOf(query.from) : null;
+    const to = query.to ? trDayEndOf(query.to) : null;
     if (from && to) where.paymentDate = Between(from, to);
     else if (from) where.paymentDate = MoreThanOrEqual(from);
     else if (to) where.paymentDate = LessThanOrEqual(to);
@@ -330,8 +343,8 @@ export class PaymentsService {
       qb.andWhere('p.received_by_id = :rid', { rid: filters.receivedById });
     }
     if (filters.method) qb.andWhere('p.method = :m', { m: filters.method });
-    if (filters.from) qb.andWhere('p.payment_date >= :from', { from: filters.from });
-    if (filters.to) qb.andWhere('p.payment_date <= :to', { to: filters.to });
+    if (filters.from) qb.andWhere('p.payment_date >= :from', { from: trDayStartOf(filters.from) });
+    if (filters.to) qb.andWhere('p.payment_date <= :to', { to: trDayEndOf(filters.to) });
     if (filters.settled === true) qb.andWhere('p.settled_at IS NOT NULL');
     if (filters.settled === false) qb.andWhere('p.settled_at IS NULL');
     return qb.getMany();
@@ -483,9 +496,15 @@ export class PaymentsService {
           ? Number(payment.vatRate)
           : null;
     const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
-    const previousLedgerAmount = Number(payment.ledgerAmount ?? payment.baseAmount);
 
     const currentBalance = await this.dataSource.transaction(async (manager) => {
+      // Önceki tutar, müşteri kilitliyken DEFTERDEN okunur: ödeme yukarıda kilitsiz okundu, bu arada
+      // başka bir düzeltme yazılmış olabilir; eski tutara göre dengelemek bakiyeyi kaydırırdı.
+      await this.accountService.lockBalance(manager, customerId);
+      const [entry] = await manager.getRepository(CustomerLedgerEntry).find({
+        where: { sourceType: LedgerSourceType.PAYMENT, sourceId: payment.id },
+      });
+      const previousLedgerAmount = Number(entry?.amount ?? payment.ledgerAmount ?? payment.baseAmount);
       payment.method = method;
       payment.amount = amount;
       payment.currency = currency;
@@ -581,6 +600,7 @@ export class PaymentsService {
         LedgerSourceType.MANUAL_ADJUSTMENT,
         payment.id,
       );
+      await releaseBankMatch(manager, BankTxMatchType.PAYMENT, payment.id);
       await manager.delete(Payment, { id: payment.id });
       return this.accountService.recomputeBalances(manager, customerId);
     });
@@ -593,6 +613,7 @@ export class PaymentsService {
    * Kapatma farkı iki yönlüdür: eksik ödemede İNDİRİM (alacak), fazla ödemede
    * FAZLA ÖDEME düzeltmesi (borç). Tahsilat {@link delta} kadar değişince net
    * fark ters yönde güncellenir; sıfırlanırsa bağlı hareketler kaldırılır.
+   * Tutar değişmese de çağrılır: bağlı fark, tahsilatın yeni gününe taşınır.
    */
   private async rebalanceDebtCloseDiscount(
     manager: EntityManager,
@@ -600,7 +621,6 @@ export class PaymentsService {
     delta: number,
     ctx: { occurredAt: Date; paidBaseAmount: number; customerId: string },
   ): Promise<void> {
-    if (delta === 0) return;
     const repo = manager.getRepository(CustomerLedgerEntry);
     const discounts = await repo.find({
       where: { sourceType: LedgerSourceType.DISCOUNT, sourceId: paymentId },
