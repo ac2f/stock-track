@@ -1,4 +1,4 @@
-import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUrlState } from '../../hooks/useUrlState';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -10,6 +10,7 @@ import {
   deleteProject,
   fetchExpenseCategories,
   fetchExpenseSummary,
+  fetchAllExpenses,
   fetchExpenses,
   fetchPendingExpenses,
   fetchProjects,
@@ -20,6 +21,10 @@ import {
 } from '../../api/expenses.api';
 import { openPdf } from '../../api/documents.api';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { Pagination } from '../../components/Pagination';
+import { usePageSize } from '../../hooks/usePageSize';
+import { apiErrorMessage, toast } from '../../lib/toast';
+import type { Expense } from '../../types';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
@@ -48,10 +53,20 @@ const Req = () => (
   </span>
 );
 
+/**
+ * Gider eklenince/silinince değişen her şey. Bekleyen sürekli giderler de: formdan girilen kira "bekliyor" görünmeye
+ * devam edip "Ödendi" ile ikinci kez yazılıyordu.
+ */
+const refreshExpenses = (qc: QueryClient) =>
+  Promise.all(
+    ['expenses', 'expense-summary', 'pending-expenses', 'dashboard'].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+  );
+
 /** Gider yönetimi: giderler + özet + gider türleri ve iş/proje katalogları. */
 export function ExpensesPage() {
   const qc = useQueryClient();
-  const [filters, setFilters] = useUrlState<ExpenseFilters>({ page: 1, limit: 50 }, {
+  const [pageSize, setPageSize] = usePageSize('expenses', 50);
+  const [filters, setFilters] = useUrlState<ExpenseFilters>({ page: 1, limit: pageSize }, {
     keys: ['categoryId', 'projectId', 'from', 'to', 'page'],
   });
   const [form, setForm] = useState<ExpenseInput>({
@@ -78,10 +93,7 @@ export function ExpensesPage() {
     queryFn: () => fetchExpenseSummary(filters),
   });
 
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: ['expenses'] });
-    qc.invalidateQueries({ queryKey: ['expense-summary'] });
-  };
+  const invalidate = () => refreshExpenses(qc);
   const createMut = useMutation({
     mutationFn: createExpense,
     onSuccess: () => {
@@ -97,7 +109,7 @@ export function ExpensesPage() {
   // Etkin filtre sayısı (tarih aralığı tek filtre sayılır).
   const activeCount =
     (filters.from || filters.to ? 1 : 0) + (filters.categoryId ? 1 : 0) + (filters.projectId ? 1 : 0);
-  const clearFilters = () => setFilters({ page: 1, limit: 50 });
+  const clearFilters = () => setFilters({ page: 1, limit: pageSize });
 
   // "Yeni gider" formuna kaydır ve ilk alana odaklan. Üstteki kartlar (özet,
   // bekleyen giderler) veri gelince uzayıp formu aşağı ittiğinden kaydırma,
@@ -129,10 +141,16 @@ export function ExpensesPage() {
   // Hızlı aramadan /expenses?new=1 ile gelinirse formu aç.
   useUrlParam('new', focusNewForm);
 
-  const csvHref = (() => {
+  // Yalnız ekrandaki sayfa değil, süzgece uyan bütün giderler dosyaya girer.
+  const csvMut = useMutation({
+    mutationFn: () => fetchAllExpenses(filters),
+    onSuccess: (all) => saveCsv(all),
+    onError: (e) => toast.error('Dosya hazırlanamadı', apiErrorMessage(e)),
+  });
+  const saveCsv = (all: Expense[]) => {
     const rows = [
       ['Tarih', 'Tur', 'Is/Proje', 'Tutar', 'ParaBirimi', 'Aciklama'],
-      ...(expenses?.items ?? []).map((e) => [
+      ...all.map((e) => [
         e.expenseDate,
         e.category?.name ?? '',
         e.project?.name ?? '',
@@ -144,8 +162,12 @@ export function ExpensesPage() {
     const csv =
       '﻿' +
       rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    return URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  })();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'giderler.csv';
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
 
   const items = expenses?.items ?? [];
   const totalCount = expenses?.meta?.total ?? items.length;
@@ -225,9 +247,9 @@ export function ExpensesPage() {
               <p className="text-2xl font-bold tabular-nums">{formatMoney(summary.total)}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <a className="btn-secondary btn-sm" href={csvHref} download="giderler.csv">
-                ⬇ CSV (tablo)
-              </a>
+              <button className="btn-secondary btn-sm" disabled={csvMut.isPending} onClick={() => csvMut.mutate()}>
+                ⬇ {csvMut.isPending ? 'Hazırlanıyor…' : 'CSV (tablo)'}
+              </button>
               <button
                 className="btn-secondary btn-sm"
                 onClick={() =>
@@ -369,9 +391,6 @@ export function ExpensesPage() {
         {items.length > 0 && (
           <div className="flex items-baseline justify-between px-1">
             <h2 className="text-sm font-semibold text-slate-600">Gider listesi</h2>
-            <span className="text-xs text-slate-500">
-              {totalCount > items.length ? `ilk ${items.length} / ${totalCount} kayıt` : `${items.length} kayıt`}
-            </span>
           </div>
         )}
         {expensesLoading ? (
@@ -438,6 +457,19 @@ export function ExpensesPage() {
             </div>
           ))
         )}
+        {expenses?.meta && totalCount > 0 && (
+          <Pagination
+            page={expenses.meta.page}
+            pageCount={expenses.meta.pageCount}
+            total={totalCount}
+            pageSize={pageSize}
+            onPage={(page) => setFilters((f) => ({ ...f, page }))}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setFilters((f) => ({ ...f, page: 1 }));
+            }}
+          />
+        )}
       </div>
     </div>
   );
@@ -503,12 +535,9 @@ function PendingRecurring() {
         expenseDate: todayISO(),
         description: 'Sürekli gider (ödendi)',
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['pending-expenses'] });
-      qc.invalidateQueries({ queryKey: ['expenses'] });
-      qc.invalidateQueries({ queryKey: ['expense-summary'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    // Liste yenilenene dek düğme kapalı kalır: ikinci dokunuş aynı gideri bir daha yazmasın.
+    onSuccess: () => refreshExpenses(qc),
+    onError: (e) => toast.error('Gider yazılamadı', apiErrorMessage(e)),
   });
 
   if (!pending?.length) return null;
@@ -568,14 +597,14 @@ function Catalogs() {
   });
   const { data: projects } = useQuery({ queryKey: ['projects'], queryFn: fetchProjects });
 
-  const invCat = () => qc.invalidateQueries({ queryKey: ['expense-categories'] });
+  // Türün adı ve sürekliliği liste, özet ve bekleyenlerde de görünür.
+  const invCat = () => void Promise.all([qc.invalidateQueries({ queryKey: ['expense-categories'] }), refreshExpenses(qc)]);
   const invProj = () => qc.invalidateQueries({ queryKey: ['projects'] });
 
   const addCat = useMutation({
     mutationFn: (input: ExpenseCategoryInput) => createExpenseCategory(input),
     onSuccess: () => {
       invCat();
-      qc.invalidateQueries({ queryKey: ['pending-expenses'] });
       setCatName('');
       setCatRecurring(false);
       setCatAmount('');

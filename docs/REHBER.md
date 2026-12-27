@@ -865,7 +865,8 @@ salt okunurdur; müşteri bir şey değiştiremez.
   bir işe yapılan masrafları ayrı izlemek için. Tür ve iş listeleri aynı formdan genişletilir.
 - **Sürekli gider:** gider türü *Sürekli* işaretlenip **Aylık tutar** ve **Ayın günü** girilir. O ay ödenmemişse
   **⏰ Bekleyen sürekli giderler** listesinde çıkar; **Ödendi** ile tek dokunuşla gider kaydı oluşur.
-- Özet *Türe göre* ve *İş/projeye göre*; tarih ve tür süzgeçleri; gider raporu yazdırılır.
+- Özet *Türe göre* ve *İş/projeye göre*; tarih ve tür süzgeçleri; gider raporu yazdırılır. **CSV** süzgece uyan bütün
+  giderleri içerir, yalnız ekrandaki sayfayı değil.
 
 <a id="satin-alma"></a>
 ### 7.2 Satın alma ve tedarikçiler
@@ -880,7 +881,10 @@ salt okunurdur; müşteri bir şey değiştiremez.
 4. **Alımı kaydet (stok girer).** Tabaka alımında her tabaka ayrı stok kaydı olarak açılır.
 
 Alış kaydı teklifteki **kâr hesabının** kaynağıdır. Alımı yapan kişi oturumdan kaydedilir. Tedarikçiye borç/ödeme
-takibi bu ekranda tutulmaz; tedarikçiye yaptığınız ödemeyi **Gider** olarak girebilirsiniz.
+takibi bu ekranda tutulmaz.
+
+> **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın: malzeme satılınca alış
+> maliyeti kârdan zaten düşer, gider de yazarsanız aynı para iki kez düşer ve kârınız olduğundan az görünür.
 
 <a id="banka-mutabakati"></a>
 ### 7.3 Banka mutabakatı

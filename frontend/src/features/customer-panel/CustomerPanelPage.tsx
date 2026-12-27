@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -218,12 +218,14 @@ function NewRequest({ onDone }: { onDone: () => void }) {
   const [shop, setShop] = useState<DirectoryShop | null>(null);
   const [f, setF] = useState({ title: '', description: '', width: '', height: '', quantity: '1', material: '', shareBilling: false });
   const [files, setFiles] = useState<File[]>([]);
+  // Profildeki yer yalnız bir kez önerilir; "Tüm iller" seçilince geri dönmez.
+  const placed = useRef(false);
   useEffect(() => {
-    if (profile && !province) {
-      setProvince(profile.province);
-      setDistrict(profile.district);
-    }
-  }, [profile, province]);
+    if (!profile || placed.current) return;
+    placed.current = true;
+    setProvince(profile.province);
+    setDistrict(profile.district);
+  }, [profile]);
   const dir = useQuery({
     queryKey: ['cp', 'directory', search, province, district],
     queryFn: () => customerPanel.directory({ search: search || undefined, province: province || undefined, district: district || undefined }),
@@ -267,7 +269,7 @@ function NewRequest({ onDone }: { onDone: () => void }) {
         <div className="card space-y-3">
           <p className="text-sm font-medium">1. İşletme seçin</p>
           <input className="input" placeholder="İşletme ara…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <LocationPicker province={province} district={district} allowAll idPrefix="rq" onChange={(p, d) => (setProvince(p), setDistrict(d))} />
+          <LocationPicker province={province} district={district} allowAll idPrefix="rq" onChange={(p, d) => ((placed.current = true), setProvince(p), setDistrict(d))} />
           {dir.isLoading && <LoadingBlock rows={2} />}
           {dir.data?.items.length === 0 && <p className="text-sm text-slate-500">Bu bölgede talep alan işletme bulunamadı.</p>}
           <ul className="space-y-2">

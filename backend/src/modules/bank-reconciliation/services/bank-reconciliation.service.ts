@@ -151,8 +151,9 @@ export class BankReconciliationService {
   }): Promise<BankTransaction[]> {
     const qb = this.txRepo
       .createQueryBuilder('t')
-      .orderBy('t.transaction_date', 'DESC')
-      .addOrderBy('t.created_at', 'DESC')
+      .leftJoinAndSelect('t.bankAccount', 'bankAccount')
+      .orderBy('t.transactionDate', 'DESC')
+      .addOrderBy('t.createdAt', 'DESC')
       .take(300);
     if (filters.bankAccountId) {
       qb.andWhere('t.bank_account_id = :id', { id: filters.bankAccountId });

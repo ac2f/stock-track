@@ -96,6 +96,15 @@ export async function fetchExpenses(
   });
   return data;
 }
+/** Süzgece uyan bütün giderler (dosyaya aktarma); sunucu bir istekte en çok 100 kayıt verir. */
+export async function fetchAllExpenses(filters: ExpenseFilters): Promise<Expense[]> {
+  const out: Expense[] = [];
+  for (let page = 1; ; page++) {
+    const { items, meta } = await fetchExpenses({ ...filters, page, limit: 100 });
+    out.push(...items);
+    if (!items.length || page >= meta.pageCount) return out;
+  }
+}
 export async function fetchExpenseSummary(
   filters: ExpenseFilters,
 ): Promise<ExpenseSummary> {

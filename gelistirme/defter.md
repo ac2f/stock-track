@@ -14,6 +14,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Karar bekliyor |
+| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -243,3 +244,32 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişmeyecekler:** Alış kayıtları, stok miktarı, borçlar, satış fiyatlarınız. Alış kaydı olan malzemenin maliyeti yine alıştan gelir.
 **Zor yanı:** Önerilen satış fiyatı kâr yüzdesiyle alıştan hesaplanan malzemelerde, yazdığınız maliyet öneriyi de değiştirir. Eski fiyatı hatırlamıyorsanız yaklaşık yazarsınız, sonuç da o kadar doğru olur.
 **Büyüklük:** orta
+
+## 8. Tedarikçi hesabı
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Aldığınız malın borcu tedarikçinin hesabına yazılır, ödedikçe düşer; kime ne kadar borcunuz olduğunu ve vadesini görürsünüz.
+
+**Bugün nasıl:** Alımın tutarı yazılıyor, ama ödenip ödenmediği hiçbir yerde tutulmuyor, vadesi de sorulmuyor. İşletme özetindeki "Ödenecek" tutarı yalnız müşterilere olan borcunuzu ve kira gibi sürekli giderleri sayıyor, tedarikçileri saymıyor. Rehber bugüne kadar ödemeyi "Gider" olarak girmenizi söylüyordu; bu da aynı malın parasını kârdan iki kez düşürüyordu (bu tur rehberi düzelttim).
+
+**Nasıl çalışacak:**
+1. Alım girerken "peşin ödedim" ya da "borç yaz" seçersiniz; borçta kaç gün vade olduğunu da yazabilirsiniz. Tutar tedarikçinin hesabına eklenir.
+2. Tedarikçiyi açınca borcu, alımları ve ödemeleri tarih sırasıyla görürsünüz.
+3. "Ödeme yap" ile tutarı yazarsınız, borç düşer. Bu ödeme gider sayılmaz, kârı değiştirmez.
+4. Vadesi yaklaşan ödemeler sabah özetinde ve işletme özetindeki "Ödenecek" içinde görünür.
+
+**Örnek:** 10 Ocak'ta 30.000 ₺'lik pleksi alıp 30 gün vade yazdınız. Tedarikçi listesinde "30.000 ₺, 9 Şubat" yazar. 20 Ocak'ta 12.000 ₺ öderseniz 18.000 ₺ kalır.
+
+**Sizden beklenen kararlar:**
+1. Eski alımlar borç sayılsın mı? a) Hayır, tedarikçiye bir açılış borcu yazarsınız. b) Evet, hepsi borç olarak gelir. Önerim: a, çünkü eskilerin çoğu ödenmiştir ve program bunu bilmiyor.
+2. Yeni alımda hazır seçili gelen hangisi olsun? a) Borç yaz. b) Peşin ödedim. Önerim: işinizde hangisi daha sıksa o; bilmediğim için size soruyorum.
+3. Tedarikçi borcunu kim görsün? a) Satın alma yetkisi olanlar. b) Yalnız yönetici. Önerim: a, alış fiyatlarını zaten onlar giriyor.
+
+**Parçalar:**
+- [ ] 1: Alımda peşin/borç seçimi, tedarikçide borç ve ödeme yazma
+- [ ] 2: Tedarikçi ekstresi ve açılış borcu
+- [ ] 3: Vadesi gelenlerin sabah özetinde ve "Ödenecek" tutarında görünmesi
+
+**Değişmeyecekler:** Müşteri carileri, stok, alış maliyeti ve kâr hesabı. Ödeme takibi istemeyen işletme "peşin" seçip bugünkü gibi çalışır.
+**Zor yanı:** Dövizli alımda borç o para biriminde tutulmalı, yoksa kur değişince kalan tutar yanlış görünür. Bugüne kadar ödemeleri gider yazdıysanız eski kayıtlar kendiliğinden ayıklanmaz.
+**Büyüklük:** büyük

@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../../common/utils/create-or-revive';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -50,7 +51,7 @@ export class SupplierPricesService {
     await this.suppliersService.findOne(dto.supplierId);
 
     const unit = dto.unit ?? PriceUnit.PER_PLATE;
-    let price = await this.pricesRepo.findOne({
+    const price = await this.pricesRepo.findOne({
       where: { plateId, supplierId: dto.supplierId, unit },
     });
 
@@ -60,15 +61,19 @@ export class SupplierPricesService {
       price.note = dto.note ?? price.note;
       price.priceUpdatedAt = ShopContext.now();
     } else {
-      price = this.pricesRepo.create({
-        plateId,
-        supplierId: dto.supplierId,
-        price: dto.price,
-        currency: dto.currency ?? 'TRY',
-        unit,
-        note: dto.note,
-        priceUpdatedAt: ShopContext.now(),
-      });
+      return createOrRevive(
+        this.pricesRepo,
+        {
+          plateId,
+          supplierId: dto.supplierId,
+          price: dto.price,
+          currency: dto.currency ?? 'TRY',
+          unit,
+          note: dto.note,
+          priceUpdatedAt: ShopContext.now(),
+        },
+        ['plateId', 'supplierId', 'unit'],
+      );
     }
     return this.pricesRepo.save(price);
   }

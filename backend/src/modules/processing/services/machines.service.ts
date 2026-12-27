@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../../common/utils/create-or-revive';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -16,7 +17,7 @@ export class MachinesService {
 
   async create(dto: CreateMachineDto): Promise<Machine> {
     const clean = await this.normalize(dto);
-    return this.machinesRepo.save(this.machinesRepo.create(clean));
+    return createOrRevive(this.machinesRepo, clean, ['code']);
   }
 
   findAll(): Promise<Machine[]> {

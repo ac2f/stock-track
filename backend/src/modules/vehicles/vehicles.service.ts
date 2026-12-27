@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../common/utils/create-or-revive';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,7 +14,7 @@ export class VehiclesService {
   ) {}
 
   create(dto: CreateVehicleDto): Promise<Vehicle> {
-    return this.vehiclesRepo.save(this.vehiclesRepo.create(dto));
+    return createOrRevive(this.vehiclesRepo, dto, ['plateNumber']);
   }
 
   findAll(): Promise<Vehicle[]> {

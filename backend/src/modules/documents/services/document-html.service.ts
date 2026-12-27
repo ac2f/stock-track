@@ -252,7 +252,8 @@ export class DocumentHtmlService {
     const list = await this.expensesService.findExpenses({
       ...query,
       page: 1,
-      limit: 1000,
+      skip: 0,
+      limit: 20000, // toplam bütün kayıtlardan hesaplanır; tablo da hepsini göstermeli
     } as QueryExpenseDto);
     const summary = await this.expensesService.summary(query);
 

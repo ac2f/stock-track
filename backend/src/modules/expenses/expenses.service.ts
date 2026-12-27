@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../common/utils/create-or-revive';
 import { definedFields } from '../../common/utils/defined-fields.util';
 import {
   BadRequestException,
@@ -50,7 +51,7 @@ export class ExpensesService {
     return this.categoriesRepo.find({ order: { name: 'ASC' } });
   }
   createCategory(dto: CreateExpenseCategoryDto): Promise<ExpenseCategory> {
-    return this.categoriesRepo.save(this.categoriesRepo.create(dto));
+    return createOrRevive(this.categoriesRepo, dto, ['name']);
   }
   async updateCategory(
     id: string,
@@ -130,9 +131,10 @@ export class ExpensesService {
   async findExpenses(
     query: QueryExpenseDto,
   ): Promise<PaginatedResult<Expense>> {
-    const qb = this.applyFilters(query);
-    qb.orderBy('e.expense_date', 'DESC')
-      .addOrderBy('e.created_at', 'DESC')
+    // Sorgu kurucusu eager ilişkileri getirmez: tür ve iş adı listede, dosyada ve yazdırmada hep boştu.
+    const qb = this.applyFilters(query).leftJoinAndSelect('e.category', 'c').leftJoinAndSelect('e.project', 'p');
+    qb.orderBy('e.expenseDate', 'DESC')
+      .addOrderBy('e.createdAt', 'DESC')
       .addOrderBy('e.id', 'DESC')
       .skip(query.skip)
       .take(query.limit);
@@ -201,7 +203,8 @@ export class ExpensesService {
         .andWhere('e.expense_date < :n', { n: nextMonthStart })
         .getCount();
       if (paid > 0) continue;
-      const day = Math.min(c.recurringDayOfMonth ?? 1, 28);
+      // 29–31: ayda o gün yoksa ayın son günü.
+      const day = Math.min(c.recurringDayOfMonth ?? 1, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
       const dueDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       pending.push({
         categoryId: c.id,
@@ -221,7 +224,8 @@ export class ExpensesService {
   }
 
   private applyFilters(query: QueryExpenseDto) {
-    const qb = this.expensesRepo.createQueryBuilder('e');
+    // Silinen türün/işin adı eski giderlerde görünmeye devam eder; silinen giderin kendisi gelmez.
+    const qb = this.expensesRepo.createQueryBuilder('e').withDeleted().where('e.deleted_at IS NULL');
     if (query.categoryId) {
       qb.andWhere('e.category_id = :categoryId', { categoryId: query.categoryId });
     }

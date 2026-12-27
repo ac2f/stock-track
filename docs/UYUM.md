@@ -26,7 +26,7 @@ Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinler
 
 ## 2. Müşteri silme
 
-`DELETE /customers/:id`: satış, tahsilat, cari hareket, teklif, iş, emanet malzeme, çek ya da taksit kaydı (alıcı ya da sahip olarak) varsa müşteri **anonimleştirilir**, aksi halde silinir. Mali kayıtlar ve bakiye aynen kalır (vergi/ticari defter saklama yükümlülüğü); hesap pasif ve "Silinmiş müşteri #xxxxxxxx" adıyla listede durur. Telefon, e-posta, adres, vergi no, Telegram ve portal bağlantısı temizlenir. Not: ödeme/hareket açıklamalarına elle yazılmış kişisel metinler otomatik temizlenmez.
+`DELETE /customers/:id`: satış, tahsilat, cari hareket, teklif, iş, emanet malzeme, çek ya da taksit kaydı (alıcı ya da sahip olarak) varsa müşteri **anonimleştirilir**, aksi halde silinir. Mali kayıtlar ve bakiye aynen kalır (vergi/ticari defter saklama yükümlülüğü); hesap pasif ve "Silinmiş müşteri #xxxxxxxx" adıyla listede durur. Telefon, e-posta, adres, vergi no, Telegram ve portal bağlantısı temizlenir. Bu cariye bağlı teklif taleplerindeki ad, telefon, e-posta ve vergi no kopyaları da temizlenir. Not: ödeme/hareket açıklamalarına elle yazılmış kişisel metinler otomatik temizlenmez.
 
 ## 3. Yasal metinler
 

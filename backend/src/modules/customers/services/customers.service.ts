@@ -263,6 +263,13 @@ export class CustomersService {
   }
 
   private async anonymizeIn(manager: EntityManager, id: string): Promise<void> {
+    // Teklif taleplerinde müşterinin ad, telefon, e-posta ve vergi no kopyası durur; onlar da temizlenir.
+    await manager.query(
+      `UPDATE quote_requests SET contact_name = $2, contact_phone = '', contact_email = '', company_name = NULL,
+              tax_id = NULL, tax_office = NULL, updated_at = now()
+        WHERE customer_id = $1`,
+      [id, anonymizedName(id)],
+    );
     await manager.update(Customer, { id }, {
       name: anonymizedName(id),
       companyName: null as never,

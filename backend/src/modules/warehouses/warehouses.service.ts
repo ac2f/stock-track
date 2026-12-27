@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../common/utils/create-or-revive';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -13,7 +14,7 @@ export class WarehousesService {
   ) {}
 
   create(dto: CreateWarehouseDto): Promise<Warehouse> {
-    return this.warehousesRepo.save(this.warehousesRepo.create(dto));
+    return createOrRevive(this.warehousesRepo, dto, ['code']);
   }
 
   findAll(): Promise<Warehouse[]> {
@@ -42,9 +43,7 @@ export class WarehousesService {
       : this.warehousesRepo;
     let warehouse = await repo.findOne({ where: { code } });
     if (!warehouse) {
-      warehouse = await repo.save(
-        repo.create({ name: 'Merkez Depo', code, isActive: true }),
-      );
+      warehouse = await createOrRevive(repo, { name: 'Merkez Depo', code, isActive: true }, ['code']);
     }
     return warehouse;
   }

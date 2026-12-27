@@ -1,3 +1,4 @@
+import { createOrRevive } from '../../common/utils/create-or-revive';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,7 +14,7 @@ export class BankAccountsService {
   ) {}
 
   create(dto: CreateBankAccountDto): Promise<BankAccount> {
-    return this.bankAccountsRepo.save(this.bankAccountsRepo.create(dto));
+    return createOrRevive(this.bankAccountsRepo, dto, ['iban']);
   }
 
   findAll(): Promise<BankAccount[]> {

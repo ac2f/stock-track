@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { cleanName, normalizeName } from '../catalog-key.util';
 import { MaterialCategoryEntity } from '../entities/material-category.entity';
@@ -75,7 +75,9 @@ export class MaterialCategoriesService {
         .toLocaleLowerCase('tr')
         .replace(/[^a-z0-9]+/gi, '-')
         .replace(/^-+|-+$/g, '') || 'tur';
-    const taken = new Set(existing.map((c) => c.code));
+    // Silinen türlerin kodu da doludur (tekil dizin): yoksa silinen tür aynı adla bir daha açılamıyordu.
+    const gone = await this.categoriesRepo.find({ where: { deletedAt: Not(IsNull()) }, withDeleted: true, select: { id: true, code: true } });
+    const taken = new Set([...existing, ...gone].map((c) => c.code));
     if (!taken.has(slug)) return slug;
     for (let i = 2; i < 1000; i++) {
       if (!taken.has(`${slug}-${i}`)) return `${slug}-${i}`;

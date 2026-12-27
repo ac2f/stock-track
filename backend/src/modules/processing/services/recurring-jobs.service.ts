@@ -121,7 +121,7 @@ export class RecurringJobsService {
 
   /** Bugün kuyruğa düşecek (düşmüş) tekrarlayan iş sayısı — sabah özeti için. */
   countDue(today = todayIn(TIME_ZONE)): Promise<number> {
-    return this.repo.count({ where: { active: true, nextRunOn: LessThanOrEqual(today) } });
+    return this.repo.count({ where: { active: true, nextRunOn: LessThanOrEqual(today), customer: { anonymizedAt: IsNull() } } });
   }
 
   @Cron('40 6 * * *', { timeZone: TIME_ZONE })

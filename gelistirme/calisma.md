@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (şüphe 17 ve 19, sonra gider/proje ve araç ekranları).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 karar bekliyor. Sıradaki: hata arama (şüphe 19: depo silme ve depolar arası stok, sonra 17).
 
 ## Commit bekleyenler
 Yok.
@@ -93,24 +93,11 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T16 (27.12.2026): vitrin ve yorumlar (kısaltıldı)
 56-60. Yanıtla yorum "düzenlendi" görünüyordu; gizlenen yorum yeniden yazılınca yayına dönüyordu (`hiddenBefore`); hesaplayıcı sınır ölçüde alt kademeyi alıyordu; "İşletme" etiketi; süresi dolmuş öne çıkarma.
 
-### T17 (27.12.2026): Telegram botu ve borç hatırlatma
-61. **Ciddi:** oturumu düşmüş (15 dk ya da yeniden başlatma) "Evet, kapat" düğmesi başka müşterinin borcunu siliyordu: `customerId` boş, TypeORM `where: { id: undefined }` koşulunu yok sayıp ilk müşteriyi döndürüyor. Bot oturumsuz düğmeyi reddeder, onay tek kullanımlık anahtar taşır (`newConfirm`/`takeConfirm`); `CustomersService.findOne`, `lockBalance`, `applyMovement` boş kimliği reddeder.
-62. Vazgeçilen "borcu kapat" seçimi sonraki tahsilata taşınıyor, kalan borcu indirimle siliyordu; vazgeçilen tutar beklentisi de kalıyordu. `cst`, `pay`, `set`, `led` oturumu sıfırlar.
-63. Grupta iki kişinin işlemi karışıyordu (birinin yazdığı tutar ötekinin müşterisine). Oturum artık kişi başına (`actAs`); dükkân seçimi sohbet başına kaldı.
-64. "2 adet 1500" → 21.500, "1.500 TL 50 kuruş" → 1,50 yazılıyordu. Tek anlamlı tutar değilse sorar.
-65. Reddedilen ya da hata veren işlemde bot susuyordu; nedenini yazar.
-66. Kiralaması dolmuş işletmede bot kayıt yazabiliyordu (web yazdırmıyor); askıdaki işletme de listeden çıktı.
-67. Adında tek `_` ya da `*` olan ürün ve müşteri bildirimleri Telegram'da reddediliyordu (Markdown). HTML'e geçti; tutarlar "1.234,50 ₺".
-68. Borç hatırlatma 09:00 yerine 12:00'de gidiyor (UTC), pasif ve anonim cariler de sayılıyordu.
+### T17 (27.12.2026): Telegram botu ve borç hatırlatma (kısaltıldı)
+61-68. Oturumu düşmüş "Evet, kapat" düğmesi başka müşterinin borcunu siliyordu (TypeORM `where: { id: undefined }` tuzağı; onay artık tek kullanımlık anahtarlı); vazgeçilen seçim sonraki tahsilata taşınıyordu; grupta kişiler karışıyordu (`actAs`); belirsiz tutar; susan bot; kiralaması dolmuş işletme; Markdown; hatırlatma saati.
 
-### T18 (27.12.2026): tekrarlayan işler, saha, boşaltılan alanlar
-69. Tekrarlayan işte aynı anda basınca her basış ayrı ücretli iş açıyordu (3 basış, 3 iş). Gün önce koşullu ileri alınır, sonra iş açılır.
-70. Ayın 1'indeki tekrarlayan iş 27'sinde erken çalıştırılınca hep 27'sine kayıyordu; planlı günden ilerler.
-71. Bilgileri silinmiş (anonim) müşteriye her ay borç yazacak iş açılmaya devam ediyordu.
-72. Müşteri provayı onayladığı anda işletme geri çekerse onay kayboluyordu (7 denemede 6). Güncelleme `status = pending` koşullu; yeni sürüm yüklemede de aynı koşul.
-73. İş aşamasında aynı anda basış geçmişe üç satır yazıyor, müşteriye her satır için bildirim olayı çıkıyordu.
-74. Ayrılmış çalışana atanmış randevu düzenlenemiyordu; formda "Ayrılmış çalışan" olarak görünür, çıkarılabilir.
-75. Düzenlemede boşaltılan alan gönderilmiyor, eski değer kalıyordu: teklif notu, tedarikçi yetkili/telefon/not, randevu adres/not, stokta varyant ve tarihler.
+### T18 (27.12.2026): tekrarlayan işler, saha, boşaltılan alanlar (kısaltıldı)
+69-75. Aynı anda basışta çift iş, gün kayması, anonim müşteriye iş, prova onayının ezilmesi, aşama geçmişinde çift satır, ayrılmış çalışanın randevusu, boşaltılan alanın gönderilmemesi.
 
 ### T19 (27.12.2026): lisans ve paket sınırları
 76. Ana işletmenin süresi (Platform ya da lisans) uzatılınca şubeleri eski bitişte kilitli kalıyordu; paket ve özellik de geçmiyordu. `licensing/branch-sync.ts` aynı işlemde şubelere yazar.
@@ -169,6 +156,17 @@ Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 108. **Son tabaka da kullanılınca kalem satın alma önerisinden, panodan ve sabah özetinden düşüyordu.** Son 30 günde tükenen tabaka 0 adetle sayılır; yeni alınan tabakaya uyarı seviyesi geçer.
 "İşletme gördü" yazımı iptal edilen talebi yeniden açamaz (koşullu; yarış canlıda üretilemedi).
 
+### T26 (27.12.2026): giderler, silinip yeniden eklenen kayıtlar
+109. **Gider listesinde, CSV'de ve gider raporunda tür ve iş adı hep boştu** ("—"): sorgu kurucusu eager ilişkileri getirmez. Banka hareketi listesinde banka adı da aynı. Silinen türün adı eski giderlerde artık görünür.
+110. **Formdan girilen sürekli gider "bekliyor" kalıyor, "Ödendi" ile ikinci kez yazılabiliyordu** (`refreshExpenses`; "Ödendi" liste yenilenene dek kapalı).
+111. Gider listesi 50 kayıttan sonrasını göstermiyordu, CSV yalnız 50 satırdı. Sayfalama ve `fetchAllExpenses`. Rapor tablosu 1.000 satırda kesiliyordu (koddan).
+112. **Silinen kayıt aynı ad/kodla yeniden eklenemiyordu** ("zaten var"): gider türü, araç, depo, makine, malzeme türü, banka hesabı, tedarikçi fiyatı (son ikisi: fiyat yeni sürümde canlı, banka koddan). Merkez depo silinince bütün stok girişi duruyordu. `createOrRevive` eskiyi geri açar; malzeme türünde yeni kod.
+113. Ayın 29-31'i sürekli giderde vade 28 yazılıyordu. Geçersiz para birimi 400.
+114. Anonimleştirilen carinin teklif taleplerinde ad, telefon, e-posta, vergi no kalıyordu. Sabah özetindeki tekrarlayan iş sayısı anonimleri de sayıyordu.
+115. Müşteri panelinde "Tüm iller" seçilince profildeki ile geri dönüyordu; başka ildeki işletmeye talep gönderilemiyordu.
+Rehber tedarikçi ödemesini gider yazdırıyordu (kârdan iki kez düşer); düzeltildi, fikir 8 bundan çıktı.
+Sağlam: başka işletmenin gider türüne bağlama 403.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -190,9 +188,9 @@ Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
-17. Anonimleştirilen carinin talep kayıtlarında (`quote_requests.contact_*`) ad ve telefon kalıyor, tekrarlayan işleri sürüyor olabilir (koddan; canlı denenmedi).
+17. Anonimleştirilen carinin bildirim kaydı metninde (`customer_notice_log.body`) ve randevu adresinde kişisel bilgi kalabilir (koddan).
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
-19. Yeni talep ekranında dükkân seçiminde "tüm iller" seçilince profildeki ile geri dönüyor olabilir (koddan, denenmedi).
+19. İçinde mal olan depo sorulmadan silinebiliyor; stok satırları depo adı olmadan kalabilir (koddan, denenmedi). Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -217,6 +215,7 @@ Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 Elenen adaylar (T3): yaşlandırmadan toplu borç hatırlatma (hatırlatma zaten var), rapor ay karşılaştırması (küçük).
 Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar eden işlerde otomatik malzeme siparişi (dayanağı zayıf).
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
+- Fikir 8: `purchase_orders.due_date` ve `payment_term_days` var, ödenmiş/ödenmemiş bilgisi yok; `dashboard.totalPayable` = cari alacaklılar + sürekli gider. Yeni tablo gerekir (tedarikçi defteri).
 
 ## Tur geçmişi
 - Şifreli yedek sıkıştırılmıyor, base64: 50 MB'ı geçince Telegram kabul etmez (yalnız başarısızlık bildirimi düşer).
@@ -246,3 +245,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T23 · 27.12.2026 · cari, hata 93-97 · sunucu testleri; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: satın alma ve tedarikçi.
 - T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
 - T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.
+- T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.

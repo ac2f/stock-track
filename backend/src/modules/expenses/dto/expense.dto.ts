@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Max,
   Min,
   MinLength,
@@ -70,6 +71,7 @@ export class CreateExpenseDto {
 
   @IsOptional()
   @IsString()
+  @Length(3, 3)
   currency?: string;
 
   // Verilmezse bugün.
