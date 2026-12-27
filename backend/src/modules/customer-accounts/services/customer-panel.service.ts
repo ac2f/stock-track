@@ -131,6 +131,7 @@ export class CustomerPanelService {
       `(${sqlFold('s.district')} = ${add(foldTr(acc.district))} AND ${sqlFold('s.province')} = ${add(foldTr(acc.province))}) DESC`,
       `(${sqlFold('s.province')} = ${add(foldTr(acc.province))}) DESC`,
       sqlFold('s.name'),
+      's.id',
     ];
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT s.id, s.name, s.description, s.province, s.district, s.phone, s.email, s.website,

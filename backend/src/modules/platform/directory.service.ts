@@ -112,7 +112,7 @@ export class DirectoryService {
       `SELECT s.id, s.name, s.legal_name, s.description, s.province, s.district, s.address_line,
               s.contact_person, s.phone, s.email, s.website, s.created_at
          FROM shops s WHERE ${cond}
-        ORDER BY ${[...rank, `${sqlFold('s.name')}`].join(', ')}
+        ORDER BY ${[...rank, sqlFold('s.name'), 's.id'].join(', ')}
         LIMIT ${add(q.limit)} OFFSET ${add(q.skip)}`,
       params,
     );
@@ -170,7 +170,7 @@ export class DirectoryService {
               m.brand, m.model, m.quantity,
               s.id AS shop_id, s.name AS shop_name, s.province, s.district, s.phone, s.email
          FROM ${from} WHERE ${cond}
-        ORDER BY ${[...rank, 's.name', 'm.work_width_mm DESC NULLS LAST'].join(', ')}
+        ORDER BY ${[...rank, 's.name', 'm.work_width_mm DESC NULLS LAST', 'm.id'].join(', ')}
         LIMIT ${add(q.limit)} OFFSET ${add(q.skip)}`,
       params,
     );

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -301,9 +302,13 @@ export class PaymentsService {
   /**
    * Bir çalışanın tahsil edilmemiş nakit tahsilatlarını "işletmeye teslim edildi"
    * (settledAt=now) olarak işaretler — böylece bir daha "bekleyen" listede çıkmaz.
+   *
+   * `seen` ekranda görülen tutardır: ekran açıkken çalışan yeni nakit aldıysa o para
+   * teslim edilmiş sayılmaz; hiçbir şey kapatılmaz, güncel tutar bildirilir.
    */
   async settleEmployeeCash(
     receivedById: string,
+    seen?: { count: number; total: number },
   ): Promise<{ settledCount: number; settledTotal: number }> {
     await this.assertShopStaff(receivedById);
     const pending = await this.paymentsRepo.find({
@@ -314,7 +319,12 @@ export class PaymentsService {
         settledAt: IsNull(),
       },
     });
-    const settledTotal = pending.reduce((s, p) => s + Number(p.amount), 0);
+    const settledTotal = roundMoney(pending.reduce((s, p) => s + Number(p.amount), 0));
+    if (seen && (seen.count !== pending.length || roundMoney(seen.total) !== settledTotal)) {
+      throw new ConflictException(
+        `Bu çalışanın üzerindeki nakit değişti: şimdi ${pending.length} tahsilat, ${settledTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺. Parayı yeniden sayıp tekrar deneyin.`,
+      );
+    }
     const now = new Date();
     for (const p of pending) p.settledAt = now;
     if (pending.length) await this.paymentsRepo.save(pending);

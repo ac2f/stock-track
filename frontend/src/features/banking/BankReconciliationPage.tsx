@@ -240,6 +240,11 @@ export function BankReconciliationPage() {
           {transactions.map((tx) => (
             <TransactionRow key={tx.id} tx={tx} />
           ))}
+          {(counts[status] ?? 0) > transactions.length && (
+            <p className="text-center text-xs text-slate-500">
+              En yeni {transactions.length} hareket gösteriliyor; toplam {counts[status]}. İşledikçe eskiler listeye gelir.
+            </p>
+          )}
         </div>
       )}
     </div>

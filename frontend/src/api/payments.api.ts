@@ -133,12 +133,14 @@ export async function fetchCashCollections(): Promise<CashCollection[]> {
   return data;
 }
 
+/** `seen`: ekranda görülen tahsilat sayısı ve toplamı; arada değiştiyse sunucu kapatmaz (409). */
 export async function settleEmployeeCash(
   receivedById: string,
+  seen: { count: number; total: number },
 ): Promise<{ settledCount: number; settledTotal: number }> {
   const { data } = await api.post<{ settledCount: number; settledTotal: number }>(
     '/payments/settle',
-    { receivedById },
+    { receivedById, expectedCount: seen.count, expectedTotal: seen.total },
   );
   return data;
 }

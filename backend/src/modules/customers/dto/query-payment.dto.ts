@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsUUID,
   Max,
@@ -39,6 +40,16 @@ export class QueryPaymentDto {
 export class SettleCashDto {
   @IsUUID()
   receivedById: string;
+
+  /** Ekranda görülen tahsilat sayısı ve toplamı: arada yeni nakit girdiyse kapatılmaz (409). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedCount?: number;
+
+  @IsOptional()
+  @IsNumber()
+  expectedTotal?: number;
 }
 
 /**

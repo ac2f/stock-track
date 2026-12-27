@@ -172,16 +172,23 @@ export class BankReconciliationService {
     unmatchedIncoming: number;
     unmatchedOutgoing: number;
   }> {
-    const all = await this.list({ bankAccountId });
-    const unmatchedRows = all.filter((t) => t.status === BankTxStatus.UNMATCHED);
-    const sum = (rows: BankTransaction[]) =>
-      Math.round(rows.reduce((n, t) => n + Number(t.amount), 0) * 100) / 100;
+    // Liste en yeni 300 hareketle sınırlıdır; özet bütün hareketleri sayar.
+    const qb = this.txRepo
+      .createQueryBuilder('t')
+      .select('t.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .addSelect('COALESCE(SUM(t.amount) FILTER (WHERE t.amount > 0), 0)', 'incoming')
+      .addSelect('COALESCE(SUM(t.amount) FILTER (WHERE t.amount < 0), 0)', 'outgoing')
+      .groupBy('t.status');
+    if (bankAccountId) qb.andWhere('t.bank_account_id = :id', { id: bankAccountId });
+    const rows = await qb.getRawMany<{ status: BankTxStatus; count: string; incoming: string; outgoing: string }>();
+    const of = (s: BankTxStatus) => rows.find((r) => r.status === s);
     return {
-      unmatched: unmatchedRows.length,
-      matched: all.filter((t) => t.status === BankTxStatus.MATCHED).length,
-      ignored: all.filter((t) => t.status === BankTxStatus.IGNORED).length,
-      unmatchedIncoming: sum(unmatchedRows.filter((t) => Number(t.amount) > 0)),
-      unmatchedOutgoing: sum(unmatchedRows.filter((t) => Number(t.amount) < 0)),
+      unmatched: Number(of(BankTxStatus.UNMATCHED)?.count ?? 0),
+      matched: Number(of(BankTxStatus.MATCHED)?.count ?? 0),
+      ignored: Number(of(BankTxStatus.IGNORED)?.count ?? 0),
+      unmatchedIncoming: Number(of(BankTxStatus.UNMATCHED)?.incoming ?? 0),
+      unmatchedOutgoing: Number(of(BankTxStatus.UNMATCHED)?.outgoing ?? 0),
     };
   }
 
@@ -203,7 +210,6 @@ export class BankReconciliationService {
     const payments = await this.paymentsRepo.find({
       where: { paymentDate: Between(window.from, window.to) },
       relations: { customer: true },
-      take: 300,
     });
     const usedPaymentIds = await this.alreadyMatchedIds(BankTxMatchType.PAYMENT);
     for (const p of payments) {
@@ -239,7 +245,6 @@ export class BankReconciliationService {
       const expenses = await this.expensesRepo.find({
         where: { expenseDate: Between(window.from, window.to) as never },
         relations: { category: true, project: true },
-        take: 300,
       });
       const usedExpenseIds = await this.alreadyMatchedIds(BankTxMatchType.EXPENSE);
       for (const e of expenses) {

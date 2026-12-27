@@ -14,7 +14,7 @@ import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { changedDay, formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
-import { toast } from '../../lib/toast';
+import { apiErrorMessage, toast } from '../../lib/toast';
 import { type StaffMember } from '../../api/shops.api';
 import { createBankAccount, deleteBankAccount } from '../../api/bank-accounts.api';
 import { useBankAccounts, useStaff } from '../../hooks/useReferenceData';
@@ -670,11 +670,14 @@ function CashCollectionsPanel() {
   });
 
   const settleMut = useMutation({
-    mutationFn: settleEmployeeCash,
-    onSuccess: () => {
+    mutationFn: (c: { employeeId: string; count: number; total: number }) =>
+      settleEmployeeCash(c.employeeId, { count: c.count, total: c.total }),
+    onSuccess: () => setDetailFor(null),
+    onError: (e) => toast.error('Nakit kapatılmadı', apiErrorMessage(e)),
+    // Tutar arada değiştiyse de güncel hâli görünsün.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['cash-collections'] });
       qc.invalidateQueries({ queryKey: ['payments-detail'] });
-      setDetailFor(null);
     },
   });
 
@@ -717,7 +720,7 @@ function CashCollectionsPanel() {
                       danger: false,
                     })
                   ) {
-                    settleMut.mutate(c.employeeId);
+                    settleMut.mutate({ employeeId: c.employeeId, count: c.count, total: c.total });
                   }
                 }}
               >
@@ -736,6 +739,11 @@ function CashCollectionsPanel() {
                 </div>
               ))}
               {!detail?.length && <p className="text-slate-400">—</p>}
+              {!!detail?.length && detail.length < c.count && (
+                <p className="text-slate-400">
+                  En yeni {detail.length} tahsilat gösteriliyor; toplam {c.count}.
+                </p>
+              )}
             </div>
           )}
         </div>

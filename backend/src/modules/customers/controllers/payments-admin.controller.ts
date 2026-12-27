@@ -40,7 +40,12 @@ export class PaymentsAdminController {
   // #5 Bir çalışanın tahsil edilmemiş nakdini toplu tahsil et (bir daha çıkmaz).
   @Post('settle')
   settle(@Body() dto: SettleCashDto) {
-    return this.paymentsService.settleEmployeeCash(dto.receivedById);
+    return this.paymentsService.settleEmployeeCash(
+      dto.receivedById,
+      dto.expectedCount != null && dto.expectedTotal != null
+        ? { count: dto.expectedCount, total: dto.expectedTotal }
+        : undefined,
+    );
   }
 
   // Uyumluluk: eski "borç kapatma" hareketleri (gerçek ödeme kaydı yok).
