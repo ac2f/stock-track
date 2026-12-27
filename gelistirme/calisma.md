@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 6 karar bekliyor, 5 iptal. Sıradaki: hata arama (stok değeri raporu, kurulum betiği).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (kurulum betiği, KDV açık işletme).
 
 ## Commit bekleyenler
 Yok.
@@ -65,17 +65,9 @@ Sağlam bulunan: sıralı işlemlerde bakiye = defter toplamı = ekstre; KDV'li 
 10-17. Düşmeyen işin silinmesi stoğu artırıyordu; bitmiş iş yeniden bitirilince tutar değişiyordu; iptal edilip yeniden bitirilen işe borç yazılmıyordu; başka depodaki malzemeyle iş bitmiyordu; eksi metrajda iş silinemiyordu; aynı tabaka iki satırda satılıp silinince iki katına çıkıyordu; sayım açıkken satılan mal iki kez düşüyordu; yedi listede gün sınırı kayıyordu.
 Düzeltmeden önce bozulan kayıtlar kendiliğinden düzelmez; stoğu sayımla düzeltilir.
 
-### T3 (27.12.2026): raporlar
-18. Kâr analizinde dönemin son gününün gideri sayılmıyor, bir önceki dönemin son günü sayılıyordu (yalnız UTC sunucuda; `Date` → `::date`).
-19. Aynı ay ekranda net 50 kâr, Excel/PDF/Telegram'da −400 zarar: onlar malzeme maliyetini ve giderleri saymıyor, alışların tamamını düşüyordu. `profitLoss` artık `ProfitAnalysisService.analyze` kullanır; alışlar bilgi satırı.
-20. Kâr-zarar Excel'i ekranda seçili dönemi değil bütün zamanları indiriyordu; dönem seçilmeyince PDF de öyleydi (ekran: bu ay).
-21. Geçmiş dönemin mali raporundaki yaşlandırma sonraki ayların borçlarını "0-30" gösteriyordu. `aging(asOf)` o günden sonrasını saymaz.
-22. Kuyruktaki son 30 gün satış özeti dövizli satışı TL gibi topluyordu (100 USD → 100 TL); "kâr" yazan sayı malzeme maliyetini düşmüyordu → "İşletme payı".
-23. Bekleyen sürekli gider ve Telegram kâr-zararı ay sınırını sunucu saatinden alıyordu.
-24. Kuyruk, pano ve müşteri panelinde "8.0000 adet" → "8 adet".
-
-Çalıştırılan: sunucu ve ön yüz testlerinin tamamı, eslint, tsc, rastgele iş/teklif/silme dizileri (tohum 3 ve 1, tek süreç, UTC): işleme cirosu, satış cirosu ve alacak dört raporda ve caride aynı. Rapor ve kuyruk ekranına masaüstü ve telefonda bakıldı.
-Sağlam bulunan: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma toplamı = toplam alacak; sabah özeti dünkü ciro = pano. Dövizli satışta kalem kalem yuvarlamadan 1 kuruş fark olabilir.
+### T3 (27.12.2026): raporlar (kısaltıldı)
+18-24. Dönemin son gün gideri sayılmıyordu; aynı ay ekranda kâr, dosyalarda zarardı (`profitLoss` artık `ProfitAnalysisService.analyze`); kâr-zarar dosyası seçili dönemi değil hepsini indiriyordu; geçmiş dönem yaşlandırması sonraki borçları gösteriyordu; kuyruk özeti dövizi TL gibi topluyordu; ay sınırı sunucu saatindendi; "8.0000 adet".
+Sağlam: pano = kâr analizi = makine kazancı = kâr-zarar; yaşlandırma toplamı = toplam alacak.
 
 ### T4 (27.12.2026): yetki ve müşteri paneli
 25. Müşteri paneli, portal (prova, dosya), saha panosu ve takvimde stoktaki malzeme "İş"/"Kalem" görünüyordu: ham SQL boş kalan `material_plates.name` sütununu okuyordu. Adlar `line-name.loader.ts` ile üretilir; `mp.name` okuyan sorguyu test yakalar.
@@ -186,6 +178,14 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 Okundu, sorun görülmedi (canlı denenmedi): çalışan/şube/cihaz kilidi, lisans sürümleme, vitrin hakkı, özel değer > paket > varsayılan.
 Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bitiş yeniden kaydedilince) eşitlenir; gerçek veriye dokunulmadı.
 
+### T20 (27.12.2026): stok değeri ve malzeme maliyeti
+80. Türün standart ebadı boşsa kesilen tabakanın m² maliyeti yükseliyordu (488 → 1.951): fiyat KALAN ebada bölünüyordu. Aynı maliyet önerilen fiyata, kâra ve fireye de girer. `plate-cost.service.ts` alındığı ebada böler.
+81. Standarttan farklı ebatta alınan tabaka standart ebada bölünüyordu (3 kat).
+82. Toplu alışta satır yalnız ilk tabakaya bağlı: ötekiler türün SON alışını alıyordu (3 mm'ye 10 mm fiyatı, 4 kat). Artık giriş hareketinden kendi alışı bulunur; alışı olmayan parça aynı kalınlık/marka/varyant/renkten alır.
+83. İşten kalan parça kalınlık, marka, renk, varyant ve ebadını kaybediyordu. Özellik katalogdan silinmişse türün varsayılanıyla yine girer. Eskiden eklenmiş parçalar düzelmez.
+84. Alış listesi süzgeci bitiş gününü dışarıda bırakıyor, yalnız başlangıç verilince süzmüyordu (ekranda süzgeç yok, yalnız API).
+Çalıştırılan: sunucu 1.224 test, tsc, eslint; hepsi canlı ayrı veritabanında (80-82 önce ve sonra, 83-84 yalnız sonra). Ön yüz değişmedi, testleri çalıştırılmadı. Rapor değerleri canlı hesaplandığı için geçmiş dönem kârı da değişir.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -205,6 +205,7 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 
 14. TypeORM boş kimlik tuzağı (hata 61): nesne alanından kimlik alan çağrılar T18'de okundu, sorunlu bulunmadı; `where: { id }` biçimindeki 160 çağrı tek tek izlenmedi.
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
+16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -215,6 +216,7 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 6. Kullanılmayan cari için "pasife al" seçeneği yapılsın mı? Limit sayımı bunu zaten biliyor, ekranı ve sunucu alanı yok; bugün tek yol silmek.
 
 ## Fikirlerin teknik notları
+**7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
 **2. Teslim günü:** `processing_jobs` içinde termin sütunu yok (`processed_at`, `completed_at`, `queue_order` var). `quote_items.item_date` işin `processed_at`'ine gidiyor, termin değil. `field_appointments` türü `delivery` ayrı kalır. Yeni sütun: işte ve teklifte `promised_date date null`. Özet: `morning-summary.service.ts`.
    Yapılan: `processing_jobs.promised_date`; `lib/promised.ts` (yazı, sayı, süzgeç), `PromisedDay.tsx`, adres çubuğunda `gun`. Müşteri yanıtları alan listesiyle yazıldığı için günü sızdırmaz (canlı bakıldı).
@@ -248,3 +250,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.
 - T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.
 - T19 · 27.12.2026 · lisans ve paket sınırları, hata 76-79 · sunucu 1.216, ön yüz 247 test, tsc, eslint; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: stok değeri raporu.
+- T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.

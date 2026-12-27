@@ -13,6 +13,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Karar bekliyor |
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
+| 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -213,4 +214,32 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Değişmeyecekler:** WhatsApp düğmesi, müşteri hesabından gelen talepler, fiyatlarınız. Kendiliğinden teklif gönderilmez.
 **Zor yanı:** Üye olmayan kişi sahte ya da alay için istek yollayabilir. Aynı yerden ve aynı numaradan gelen istek sayısı sınırlanır, ama yanlış yazılmış bir numarayı program anlayamaz. Kişinin adı ve telefonu saklanacağı için forma aydınlatma metni konur.
+**Büyüklük:** orta
+
+## 7. Maliyeti bilinmeyen stok
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Alış fiyatı bilinmeyen malzemeler tek listede görünür, fiyatını yazarsınız; kâr, fire ve stok değeri tamamlanır.
+
+**Bugün nasıl:** Kâr, fire ve makine kazancı ekranları "şu kadarının alış maliyeti bilinmiyor, hesaba katılmadı" diyor; stok değeri dosyası da yalnız kaç kalem olduğunu yazıyor. Hangi malzemeler olduğunu göstermiyorlar. Maliyet yazmanın tek yolu satın alma kaydı açmak, o da malı ikinci kez stoğa ekliyor. Programa başlarken elinizde olan mallar bu yüzden hep maliyetsiz kalıyor. Deneme verisinde 990 stok kaydının 123'ü böyle.
+
+**Nasıl çalışacak:**
+1. Kâr raporundaki "maliyeti bilinmiyor" yazısına basarsınız, liste açılır: malzeme, kalınlık, elinizde kaç tane var, son dönemde ne kadar satıldı. En çok satılan en üsttedir.
+2. Satıra alış fiyatını yazarsınız: tabakada tabaka fiyatı, ötekilerde metre ya da adet fiyatı.
+3. Fiyat aynı malzemenin alış kaydı olmayan hepsine uygulanır. Stok miktarı, tedarikçi borcu ve kasa değişmez.
+4. Raporlar o andan sonra bu fiyatla hesaplar. Sonra gerçek bir alış girerseniz o geçerli olur.
+
+**Örnek:** Programa başlarken rafta 14 tabaka 10 mm pleksi vardı. Listede "Pleksi 10 mm, 14 tabaka" yazar, 4.000 ₺ girersiniz. Bu ay sattığınız iki tabakanın kârı görünür, stok değeriniz 56.000 ₺ artar.
+
+**Sizden beklenen kararlar:**
+1. Yazdığınız fiyat geçmiş satışların kârını da doldursun mu? a) Evet. b) Hayır, yalnız bundan sonrakiler. Önerim: a, çünkü o mal satıldığında da bu fiyata alınmıştı; geçmiş ay raporlarındaki kâr değişir.
+2. Fiyatı kim yazabilsin? a) Satın alma yetkisi olanlar. b) Yalnız yönetici. Önerim: a, alış fiyatını zaten onlar giriyor.
+
+**Parçalar:**
+- [ ] 1: Maliyeti bilinmeyen malzemelerin listesi ve raporlardan oraya giden bağlantı
+- [ ] 2: Listede fiyat yazma ve raporların bu fiyatı kullanması
+- [ ] 3: Stok açarken isteğe bağlı "alış fiyatı" kutusu
+
+**Değişmeyecekler:** Alış kayıtları, stok miktarı, borçlar, satış fiyatlarınız. Alış kaydı olan malzemenin maliyeti yine alıştan gelir.
+**Zor yanı:** Önerilen satış fiyatı kâr yüzdesiyle alıştan hesaplanan malzemelerde, yazdığınız maliyet öneriyi de değiştirir. Eski fiyatı hatırlamıyorsanız yaklaşık yazarsınız, sonuç da o kadar doğru olur.
 **Büyüklük:** orta
