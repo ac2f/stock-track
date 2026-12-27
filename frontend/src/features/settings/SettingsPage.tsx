@@ -982,7 +982,7 @@ function PricingCard() {
 }
 
 /**
- * ☀️ Sabah özeti: her sabah Telegram'a geciken ve bugünkü işler, bekleyen işler, gereken plakalar ve
+ * ☀️ Sabah özeti: her sabah Telegram'a geciken ve bugünkü işler, vadesi gelen tedarikçi ödemeleri, bekleyen işler, gereken plakalar ve
  * stok durumu, azalan stok, işe dönüşmemiş onaylı teklifler.
  */
 function MorningSummaryCard() {

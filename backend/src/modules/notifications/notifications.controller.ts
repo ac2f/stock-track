@@ -6,6 +6,9 @@ import { MorningSummaryService } from './morning-summary.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
+import { can } from '../../common/shop/shop-permissions';
+import { CurrentShop } from '../../common/decorators/current-shop.decorator';
+import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { PrimaryOnly, SyncSkip } from '../sync/sync.decorators';
 import { isTopic } from './enums/notification-topic';
 
@@ -66,8 +69,10 @@ export class NotificationsController {
 
   /** Sabah özetinin bugünkü hâli (göndermeden). */
   @Get('morning-summary')
-  async previewMorningSummary() {
-    return { text: await this.morningSummary.build() };
+  async previewMorningSummary(@CurrentShop() shop: ShopAccessInfo) {
+    // Tedarikçi borcunu yalnız satın alma yetkisi olan görür.
+    const supplierDues = shop.isOwner || shop.isAdmin || can(shop.permissions, 'purchases', 'read');
+    return { text: await this.morningSummary.build({ supplierDues }) };
   }
 
   /** Sabah özetini şimdi Telegram'a gönderir. */

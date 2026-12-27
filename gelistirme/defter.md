@@ -14,7 +14,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Bitti |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
-| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Yapılıyor |
+| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Bitti |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
@@ -249,7 +249,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 8. Tedarikçi hesabı
-**Durum:** Yapılıyor, 1. ve 2. parça bitti · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Bitti · 28.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Aldığınız malın borcu tedarikçinin hesabına yazılır, ödedikçe düşer; kime ne kadar borcunuz olduğunu ve vadesini görürsünüz.
 
@@ -271,7 +271,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Parçalar:**
 - [x] 1: Alımda peşin/borç seçimi, tedarikçide borç ve ödeme yazma
 - [x] 2: Tedarikçi ekstresi ve açılış borcu
-- [ ] 3: Vadesi gelenlerin sabah özetinde ve "Ödenecek" tutarında görünmesi
+- [x] 3: Vadesi gelenlerin sabah özetinde ve "Ödenecek" tutarında görünmesi
 
 **Değişmeyecekler:** Müşteri carileri, stok, alış maliyeti ve kâr hesabı. Ödeme takibi istemeyen işletme "peşin" seçip bugünkü gibi çalışır.
 **Zor yanı:** Dövizli alımda borç o para biriminde tutulmalı, yoksa kur değişince kalan tutar yanlış görünür. Bugüne kadar ödemeleri gider yazdıysanız eski kayıtlar kendiliğinden ayıklanmaz.

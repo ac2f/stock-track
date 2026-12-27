@@ -5,6 +5,7 @@ import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { Quote } from '../quotes/entities/quote.entity';
+import { SuppliersModule } from '../suppliers/suppliers.module';
 import { SettingsModule } from '../settings/settings.module';
 import { IdentityModule } from '../identity/identity.module';
 import { Notification } from './entities/notification.entity';
@@ -48,6 +49,8 @@ import { CustomerNoticeService } from './customer/customer-notice.service';
       ShopWhatsappConfig,
     ]),
     SettingsModule,
+    // Sabah özeti: vadesi gelen tedarikçi ödemeleri.
+    SuppliersModule,
     // E-posta (abonelik hatırlatması).
     IdentityModule,
   ],

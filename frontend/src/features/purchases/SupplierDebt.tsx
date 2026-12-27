@@ -12,6 +12,9 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage } from '../../lib/toast';
 
+/** Tedarikçi borcu değişince yenilenecekler: hesaplar, panodaki "Ödenecek", günün özeti. */
+export const SUPPLIER_DEBT_KEYS = ['supplier-accounts', 'dashboard', 'morning-summary-preview'];
+
 /** Tedarikçi → para birimi başına borç (yalnız hesabı olanlar). */
 export function useSupplierAccounts(): Map<string, SupplierBalance[]> {
   const { data } = useQuery({ queryKey: ['supplier-accounts'], queryFn: fetchSupplierAccounts });
@@ -81,7 +84,7 @@ export function SupplierEntryForm({
   const save = useMutation({
     mutationFn: () => addSupplierEntry(supplierId, kind, { amount: Number(amount), currency, paidOn: paidOn || undefined, note: note.trim() || undefined }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['supplier-accounts'] });
+      for (const k of SUPPLIER_DEBT_KEYS) void qc.invalidateQueries({ queryKey: [k] });
       onDone();
     },
   });
@@ -180,7 +183,9 @@ export function SupplierStatement({ supplierId, canWrite, canDelete }: { supplie
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteSupplierPayment(supplierId, id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['supplier-accounts'] }),
+    onSuccess: () => {
+      for (const k of SUPPLIER_DEBT_KEYS) void qc.invalidateQueries({ queryKey: [k] });
+    },
   });
   if (isError) return <p role="alert" className="w-full text-sm text-red-600">Hesap yüklenemedi.</p>;
   if (!rows) return <p className="w-full text-sm text-slate-500">Yükleniyor…</p>;

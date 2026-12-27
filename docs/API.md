@@ -555,7 +555,7 @@ Sahibe ödeme (OUTGOING): `POST /customers/:ownerId/payments` gövdesine `"direc
 ### Reports (Mali Raporlar — 👔 OWNER)
 | Metot | Yol | Açıklama |
 |-------|-----|----------|
-| GET | `/reports/dashboard` | KPI özeti (alacak/borç, tahsilat, ciro, kritik stok) |
+| GET | `/reports/dashboard` | KPI özeti (alacak/borç, tahsilat, ciro, kritik stok); `totalPayable` tedarikçi borcunu (`supplierPayable`) içerir, dövizli olan `supplierPayableOther` |
 | GET | `/reports/aging` | Cari yaşlandırma (0–30/31–60/61–90/90+) |
 | GET | `/reports/profit-loss?from=&to=` | Kâr-zarar; `net` = `profit-analysis` ile aynı (satış − malzeme maliyeti + işleme − giderler). `purchaseCost` yalnız bilgi |
 | GET | `/reports/machine-earnings?from=&to=` | Makine kazancı: dönemde cariye yansıyan iş ve satışlar makineye göre (teklif sayısı, işleme, satış, maliyet, kazanç); makinesizler `unassigned` |

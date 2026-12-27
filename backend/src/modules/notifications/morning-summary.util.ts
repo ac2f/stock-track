@@ -1,4 +1,4 @@
-import { trDayIndex } from '../../common/utils/tr-day.util';
+import { trDateText, trDayIndex } from '../../common/utils/tr-day.util';
 
 /**
  * Sabah özeti metni (saf fonksiyon): geciken ve bugün yetişecek işler, bekleyen işler, gereken plakalar ve
@@ -43,6 +43,14 @@ export interface SummaryQuote {
   currency: string;
 }
 
+export interface SummaryDue {
+  supplier: string;
+  /** Vade (YYYY-MM-DD). */
+  date: string;
+  amount: number;
+  currency: string;
+}
+
 export interface MorningSummaryData {
   business: string;
   date: Date;
@@ -53,6 +61,8 @@ export interface MorningSummaryData {
   quotes: SummaryQuote[];
   /** Dünün tahsilatı ve cirosu (satış + tamamlanan iş), baz para. */
   yesterday?: { collected: number; turnover: number; currency: string };
+  /** Vadesi geçen, bugün olan ve yaklaşan tedarikçi ödemeleri (eskiden yeniye). */
+  dues?: SummaryDue[];
   /** Müşteri yanıtı bekleyen (gönderilmiş) teklif sayısı. */
   waitingQuotes?: number;
   /** Bugün kuyruğa düşen tekrarlayan iş sayısı. */
@@ -151,6 +161,16 @@ function render(d: MorningSummaryData, max: number): string {
   }
   if (dueToday.length > 0) {
     out.push(`📅 Bugün yetişecek işler (${dueToday.length})`, ...rows(dueToday, urgentMax, jobLine, 'iş'), '');
+  }
+
+  // ── Vadesi gelen tedarikçi ödemeleri ──
+  if (d.dues?.length) {
+    const line = (p: SummaryDue) => {
+      const days = trDayIndex(p.date) - today;
+      const when = days < 0 ? `${-days} gün gecikti` : days === 0 ? 'bugün' : days === 1 ? 'yarın' : `${days} gün kaldı`;
+      return `• ${p.supplier} — ${money(p.amount, p.currency)} · ${trDateText(p.date)}, ${when}`;
+    };
+    out.push(`🏭 Tedarikçi ödemeleri (${d.dues.length})`, ...rows(d.dues, urgentMax, line, 'ödeme'), '');
   }
 
   // ── Bekleyen işler, makineye göre ──

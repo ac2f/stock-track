@@ -34,7 +34,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { EditPurchaseForm, PurchaseHistory, UndoPurchasePanel } from './EditPurchase';
 import { PaymentChoice } from './PaymentChoice';
 import { ReorderPanel } from './ReorderPanel';
-import { SupplierDebtLine, SupplierEntryForm, SupplierStatement, totalDebtText, useSupplierAccounts } from './SupplierDebt';
+import { SUPPLIER_DEBT_KEYS, SupplierDebtLine, SupplierEntryForm, SupplierStatement, totalDebtText, useSupplierAccounts } from './SupplierDebt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
@@ -279,7 +279,7 @@ function NewPurchaseForm({
     // Alış maliyeti, fiyat önerisi ve tedarikçi fiyat listeleri de değişir.
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['purchases'] });
-      qc.invalidateQueries({ queryKey: ['supplier-accounts'] });
+      for (const k of SUPPLIER_DEBT_KEYS) qc.invalidateQueries({ queryKey: [k] });
       qc.invalidateQueries({ queryKey: ['plates'] });
       qc.invalidateQueries({ queryKey: ['plate-costs'] });
       qc.invalidateQueries({ queryKey: ['plate-pricing'] });

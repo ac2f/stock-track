@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
+import { roundMoney } from '../../common/utils/area.util';
 import { trDay } from '../../common/utils/tr-day.util';
 import type { CreateSupplierPaymentDto } from './dto/supplier-payment.dto';
 import { SupplierPayment } from './entities/supplier-payment.entity';
 import { Supplier } from './entities/supplier.entity';
-import { StatementRow, SupplierBalance, SupplierDebt, supplierBalances, withRunningBalance } from './supplier-balance';
+import { openDues, StatementRow, SupplierBalance, SupplierDebt, supplierBalances, withRunningBalance } from './supplier-balance';
 
 /**
  * Tedarikçi borcu: açılış borcu artı "borç yaz" ile girilen alımlar eksi ödemeler. Borç ayrıca saklanmaz, alımdan okunur; alım
@@ -18,6 +19,36 @@ export class SupplierAccountsService {
 
   /** Borcu ya da ödemesi olan tedarikçiler. */
   async accounts(supplierId?: string): Promise<{ supplierId: string; balances: SupplierBalance[] }[]> {
+    return [...(await this.load(supplierId))].map(([id, x]) => ({ supplierId: id, balances: supplierBalances(x.debts, x.payments) }));
+  }
+
+  /** Bütün tedarikçilere toplam borç, para birimi başına. Fazla ödenen tedarikçi başkasının borcunu azaltmaz. */
+  async totals(): Promise<{ currency: string; amount: number }[]> {
+    const sum = new Map<string, number>();
+    for (const { balances } of await this.accounts())
+      for (const b of balances) if (b.balance > 0) sum.set(b.currency, roundMoney((sum.get(b.currency) ?? 0) + b.balance));
+    return [...sum].map(([currency, amount]) => ({ currency, amount }));
+  }
+
+  /** `until` gününe kadar (dahil) vadesi gelen ve geçmiş ödenmemiş borçlar, eskiden yeniye. */
+  async dues(until: string): Promise<{ supplier: string; currency: string; date: string; amount: number }[]> {
+    const loaded = await this.load();
+    if (!loaded.size) return [];
+    const names = new Map((await this.ds.getRepository(Supplier).find({ where: { id: In([...loaded.keys()]) } })).map((s) => [s.id, s.name]));
+    return [...loaded]
+      .flatMap(([id, x]) =>
+        [...new Set(x.debts.map((d) => d.currency))].flatMap((currency) =>
+          openDues(
+            x.debts.filter((d) => d.currency === currency),
+            x.payments.filter((p) => p.currency === currency).reduce((s, p) => s + p.amount, 0),
+          ).map((d) => ({ supplier: names.get(id) ?? '—', currency, ...d })),
+        ),
+      )
+      .filter((d) => d.date <= until)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.supplier.localeCompare(b.supplier, 'tr'));
+  }
+
+  private async load(supplierId?: string): Promise<Map<string, { debts: SupplierDebt[]; payments: { currency: string; amount: number }[] }>> {
     const args = [ShopContext.requireShopId(), supplierId ?? null];
     const debts: { sid: string; currency: string; amount: string; due: string | null }[] = await this.ds.query(
       `SELECT supplier_id AS sid, currency, (total_amount - withholding_total) AS amount, due_date::text AS due
@@ -38,7 +69,7 @@ export class SupplierAccountsService {
       if (m.kind === 'opening') of(m.sid).debts.push({ currency: m.currency, amount: Number(m.amount), dueDate: null, opening: true });
       else of(m.sid).payments.push({ currency: m.currency, amount: Number(m.amount) });
     }
-    return [...by].map(([id, x]) => ({ supplierId: id, balances: supplierBalances(x.debts, x.payments) }));
+    return by;
   }
 
   /** Borç ya da alacak dururken tedarikçi silinirse hesap ekrandan kaybolurdu. */

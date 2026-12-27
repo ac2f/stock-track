@@ -14,7 +14,7 @@ import { WastePanel } from './WastePanel';
 import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatDate, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import type { CustomerAging, DashboardSummary } from '../../types';
 
 const fmt = (currency: string) =>
@@ -173,6 +173,15 @@ export function DashboardPage() {
   );
 }
 
+/** Ödenecek tutarın tedarikçi payı; dövizli borç toplama katılmadığı için ayrıca yazılır. */
+function supplierNote(kpi: DashboardSummary): string | undefined {
+  const parts: string[] = [];
+  if (kpi.supplierPayable) parts.push(`Tedarikçilere ${formatMoney(kpi.supplierPayable, kpi.baseCurrency)}`);
+  const other = kpi.supplierPayableOther ?? [];
+  if (other.length) parts.push(`tedarikçilere ayrıca ${other.map((o) => formatMoney(o.amount, o.currency)).join(', ')} (toplama katılmadı)`);
+  return parts.join(' · ') || undefined;
+}
+
 /** KPI'ları anlamlarına göre gruplar; etiketler ve renk kuralları korunur. */
 function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
   const money = fmt(kpi.baseCurrency);
@@ -184,7 +193,13 @@ function buildGroups(kpi: DashboardSummary, periodPrefix: string): KpiGroup[] {
       iconBg: 'bg-rose-50 dark:bg-rose-900/30',
       cards: [
         { icon: '📥', label: 'Toplam Alacak', ...m(kpi.totalReceivable), tone: 'text-red-600' },
-        { icon: '📤', label: 'Ödenecek (borç + sürekli gider)', ...m(kpi.totalPayable), tone: 'text-amber-600' },
+        {
+          icon: '📤',
+          label: 'Ödenecek (borç + tedarikçi + sürekli gider)',
+          ...m(kpi.totalPayable),
+          tone: 'text-amber-600',
+          note: supplierNote(kpi),
+        },
         { icon: '⏰', label: 'Bekleyen Sürekli Gider', ...m(kpi.pendingExpenses), tone: kpi.pendingExpenses > 0 ? 'text-amber-600' : 'text-slate-900' },
       ],
     },

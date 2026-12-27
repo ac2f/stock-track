@@ -18,6 +18,17 @@ describe('Sabah özeti', () => {
     expect(t).not.toContain('Gereken plakalar');
   });
 
+  it('vadesi gelen tedarikçi ödemelerini gününe göre yazar; yoksa bölüm çıkmaz', () => {
+    const due = (supplier: string, date: string, currency = 'TRY') => ({ supplier, date, amount: 18000, currency });
+    const t = buildMorningSummary({
+      ...base,
+      dues: [due('Akpolimer', '2026-10-22'), due('Doğru', '2026-10-25'), due('Yeni', '2026-10-26', 'USD'), due('Son', '2026-10-30')],
+    });
+    expect(t).toContain('🏭 Tedarikçi ödemeleri (4)\n• Akpolimer — 18.000,00 TRY · 22.10.2026, 3 gün gecikti\n• Doğru — 18.000,00 TRY · 25.10.2026, bugün');
+    expect(t).toContain('• Yeni — 18.000,00 USD · 26.10.2026, yarın\n• Son — 18.000,00 TRY · 30.10.2026, 5 gün kaldı\n');
+    expect(buildMorningSummary({ ...base, dues: [] })).not.toContain('Tedarikçi');
+  });
+
   it('işleri makineye göre gruplar, eksik stoğu işaretler', () => {
     const t = buildMorningSummary({
       ...base,

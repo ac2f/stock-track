@@ -9,6 +9,7 @@ import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
 import { Sale } from '../sales/entities/sale.entity';
 import { ExpensesModule } from '../expenses/expenses.module';
+import { SuppliersModule } from '../suppliers/suppliers.module';
 import { MaterialsModule } from '../materials/materials.module';
 import { ReportsController } from './reports.controller';
 import { DashboardService } from './services/dashboard.service';
@@ -34,6 +35,7 @@ import { WasteReportService } from './services/waste-report.service';
       Sale,
     ]),
     ExpensesModule, // mali borca bekleyen sürekli giderleri katmak için
+    SuppliersModule, // mali borca tedarikçi borcunu katmak için
     MaterialsModule, // stok değeri: alış maliyeti (PlateCostService)
   ],
   controllers: [ReportsController],

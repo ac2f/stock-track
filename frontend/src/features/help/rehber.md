@@ -913,7 +913,9 @@ ile tutarı yazınca borç düşer, ödeme en eski vadeden başlayarak sayılır
 düzeltir ya da geri alırsanız borç da değişir. Dövizli alımın borcu kendi para biriminde kalır. **Hesap** düğmesi
 tedarikçinin alımlarını ve ödemelerini tarih sırasıyla (en yeni üstte), her satırda kalan borçla gösterir. Eski alımlardan
 kalan borcunuzu buradaki **Açılış borcu yaz** ile bir kez girersiniz (para birimi başına bir tane); ödeme önce ondan düşer.
-Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez. Borcu satın alma yetkisi olanlar görür. Bu
+Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez. Vadesi
+geçen ve 7 gün içinde gelen ödemeler sabah özetinde, toplam borç **Rapor** ekranındaki *Ödenecek* tutarında yer alır.
+Tedarikçi başına borcu satın alma yetkisi olanlar görür; toplamı rapor yetkisi olanlar da görür. Bu
 özellikten önce girilen alımlar ve işletmeler arası alışlar borç sayılmaz.
 
 > **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın, **Ödeme yap** ile girin: malzeme satılınca alış
@@ -939,7 +941,8 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 **Rapor** (Mali Dashboard) ekranı, seçilen döneme göre (boşsa içinde bulunulan ay; yalnız bitiş seçilirse baştan o
 güne kadar):
 
-- **Alacak ve borç:** Toplam Alacak, Ödenecek (borç + sürekli gider), Bekleyen Sürekli Gider.
+- **Alacak ve borç:** Toplam Alacak, Ödenecek (borç + tedarikçi + sürekli gider), Bekleyen Sürekli Gider.
+  Tedarikçi payı tutarın altında yazar; dövizli tedarikçi borcu toplama katılmaz, ayrıca gösterilir.
 - **Tahsilat:** Bugün tahsilat, dönem tahsilatı. **Stok:** Kritik stok sayısı.
 - **Ciro ve kâr:** dönem işleme cirosu, satış cirosu, satış kârı.
 - **♻️ Fire:** dönemde kendi tabakalarınızdan stoktan düşen, satılan ya da işlenen ve boşa giden metrekare; boşa
@@ -1111,7 +1114,8 @@ için ad, hizmet ettiği dükkânlar, son görülme ve gecikme.
 bildirim grubuna, *Başka grup*a gidebilir ya da *Kapalı* olabilir; her satırda deneme düğmesi vardır.
 
 **☀️ Sabah özeti** (*Ayarlar › Sabah özeti*): her sabah Telegram'a söz verdiğiniz günü geçen işler (kaç gün
-geciktiğiyle), bugün yetişecek işler, bekleyen işler, gereken plakalar ve stok durumu, azalan stok, işe dönüşmemiş
+geciktiğiyle), bugün yetişecek işler, vadesi geçen ve 7 gün içinde gelen
+tedarikçi ödemeleri, bekleyen işler, gereken plakalar ve stok durumu, azalan stok, işe dönüşmemiş
 onaylı teklifler. Uzun listeler kısaltılır ve kalanı sayıyla yazılır.
 
 **Çalışanın botu kullanması:** *Ekip* ekranında çalışanın **Telegram kullanıcı kimliği** yazılırsa bot ona yalnız

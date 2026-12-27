@@ -11,12 +11,17 @@ import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { ExpensesService } from '../../expenses/expenses.service';
 import { reportPeriod, todayPeriod } from '../report-period';
+import { roundMoney } from '../../../common/utils/area.util';
+import { SupplierAccountsService } from '../../suppliers/supplier-accounts.service';
 import { ProfitAnalysisService } from './profit-analysis.service';
 
 export interface DashboardSummary {
   baseCurrency: string;
   totalReceivable: number; // müşterilerden toplam alacak
-  totalPayable: number; // sahiplere borç + bekleyen sürekli giderler
+  totalPayable: number; // sahiplere borç + tedarikçi borcu + bekleyen sürekli giderler
+  supplierPayable: number; // tedarikçilere borç (baz para)
+  /** Dövizli tedarikçi borcu: kura çevrilmez, toplama katılmaz, ayrıca yazılır. */
+  supplierPayableOther: { currency: string; amount: number }[];
   pendingExpenses: number; // bu ay ödenmemiş sürekli giderler (kira vb.)
   todayCollected: number;
   monthCollected: number;
@@ -44,6 +49,7 @@ export class DashboardService {
     private readonly platesRepo: Repository<MaterialPlate>,
     private readonly expensesService: ExpensesService,
     private readonly profitAnalysis: ProfitAnalysisService,
+    private readonly suppliers: SupplierAccountsService,
   ) {}
 
   /**
@@ -82,6 +88,7 @@ export class DashboardService {
       sales,
       criticalStockCount,
       pendingExpenses,
+      supplierDebts,
     ] = await Promise.all([
       this.sum(this.customersRepo, 'c', 'c.current_balance', 'c.current_balance > 0'),
       this.sum(this.customersRepo, 'c', '-c.current_balance', 'c.current_balance < 0'),
@@ -91,16 +98,21 @@ export class DashboardService {
       salesQb.getRawOne<{ turnover: string }>(),
       this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]).then((rows: LowStockRow[]) => rows.length),
       this.expensesService.pendingRecurringTotal(),
+      this.suppliers.totals(),
     ]);
     // Satış kârı Kâr analiziyle aynı kaynaktan (bitiş yoksa yarına kadar: ileri tarihli satış da dahil olsun).
     const pa = await this.profitAnalysis.analyze(periodStart, periodEnd ?? new Date(today.end.getTime() + 3650 * 86_400_000));
     const salesProfit = pa.totals.salesRevenue - pa.totals.unknownCostRevenue - pa.totals.materialCost;
 
+    const supplierPayable = supplierDebts.find((d) => d.currency === baseCurrency)?.amount ?? 0;
+
     return {
       baseCurrency,
       totalReceivable: Number(receivable),
-      // Sahiplere borç + bu ay ödenmemiş sürekli giderler.
-      totalPayable: Number(payable) + Number(pendingExpenses),
+      // Sahiplere borç + tedarikçi borcu + bu ay ödenmemiş sürekli giderler.
+      totalPayable: roundMoney(Number(payable) + supplierPayable + Number(pendingExpenses)),
+      supplierPayable,
+      supplierPayableOther: supplierDebts.filter((d) => d.currency !== baseCurrency),
       pendingExpenses: Number(pendingExpenses),
       todayCollected: Number(todayCollected),
       monthCollected: Number(monthCollected),

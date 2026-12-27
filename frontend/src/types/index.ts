@@ -361,6 +361,9 @@ export interface DashboardSummary {
   baseCurrency: string;
   totalReceivable: number;
   totalPayable: number;
+  /** Tedarikçilere borç; `Other` dövizli olanlar (toplama katılmaz). */
+  supplierPayable?: number;
+  supplierPayableOther?: { currency: string; amount: number }[];
   pendingExpenses: number;
   todayCollected: number;
   monthCollected: number;

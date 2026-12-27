@@ -17,6 +17,7 @@ const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 
 const AFTER_EDIT_KEYS = [
   'purchases',
   'supplier-accounts',
+  'morning-summary-preview',
   'plate-costs',
   'plate-pricing',
   'plate-prices',

@@ -1,4 +1,4 @@
-import { StatementRow, supplierBalances, withRunningBalance } from './supplier-balance';
+import { openDues, StatementRow, supplierBalances, withRunningBalance } from './supplier-balance';
 
 const d = (amount: number, dueDate: string | null = null, currency = 'TRY') => ({ amount, dueDate, currency });
 
@@ -30,6 +30,12 @@ describe('tedarikçi borcu', () => {
     expect(supplierBalances(debts, [{ currency: 'TRY', amount: 1100 }])).toEqual([
       { currency: 'TRY', balance: 200, nextDue: { date: '2026-02-01', amount: 200 } },
     ]);
+  });
+
+  it('açık vadeler: aynı gün toplanır, ödenen kısım en eskiden düşer, vadesiz borç listelenmez', () => {
+    const debts = [d(50, '2026-03-01'), d(500), d(200, '2026-02-01'), d(100, '2026-03-01')];
+    expect(openDues(debts, 120)).toEqual([{ date: '2026-02-01', amount: 80 }, { date: '2026-03-01', amount: 150 }]);
+    expect(openDues(debts, 1000)).toEqual([]);
   });
 
   it('ekstre: kalan borç satır satır, en yeni üstte; borç yazılmayan alım kalanı değiştirmez', () => {

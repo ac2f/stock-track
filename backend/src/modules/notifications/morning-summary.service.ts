@@ -14,6 +14,8 @@ import { Quote } from '../quotes/entities/quote.entity';
 import { stockUseOf } from '../processing/processing-calc.util';
 import { jobQuantityUnit, saleQuantityUnit } from '../quotes/quote-measure';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
+import { SupplierAccountsService } from '../suppliers/supplier-accounts.service';
+import { trDay } from '../../common/utils/tr-day.util';
 import { SettingsService } from '../settings/settings.service';
 import {
   NotificationChannel,
@@ -29,12 +31,15 @@ import {
   SummaryNeed,
 } from './morning-summary.util';
 
+/** Tedarikçi ödemesi vadesinden bu kadar gün önce özete girer. */
+const DUE_DAYS = 7;
+
 const TIME_ZONE = process.env.MORNING_SUMMARY_TZ || 'Europe/Istanbul';
 
 /**
  * Sabah özeti: her sabah (MORNING_SUMMARY_CRON, varsayılan 08:00, Türkiye
  * saati) Telegram'a günün bekleyen işleri, gereken plakalar ve stok
- * durumu, azalan stok ve onaylanıp işe dönüşmemiş teklifler. Ayarlar'dan
+ * durumu, vadesi gelen tedarikçi ödemeleri, azalan stok ve onaylanıp işe dönüşmemiş teklifler. Ayarlar'dan
  * açılır; SCHEDULER_ENABLED=false ise zamanlı gönderim çalışmaz.
  */
 @Injectable()
@@ -56,6 +61,7 @@ export class MorningSummaryService {
     private readonly shops: ShopAccessService,
     configService: ConfigService,
     private readonly dataSource: DataSource,
+    private readonly suppliers: SupplierAccountsService,
   ) {
     this.schedulerEnabled =
       configService.get<boolean>('scheduler.enabled') ?? true;
@@ -86,8 +92,8 @@ export class MorningSummaryService {
     return text;
   }
 
-  /** Özet metni (göndermeden). */
-  async build(): Promise<string> {
+  /** Özet metni (göndermeden). `supplierDues: false`: satın alma yetkisi olmayan bakıyor, tedarikçi borcu yazılmaz. */
+  async build({ supplierDues = true } = {}): Promise<string> {
     const business = await this.settings.getBusiness();
 
     const jobs = await this.jobsRepo.find({
@@ -116,11 +122,14 @@ export class MorningSummaryService {
     });
 
     const extras = await this.extras();
+    const now = ShopContext.now();
+    const dues = supplierDues ? await this.suppliers.dues(trDay(new Date(now.getTime() + DUE_DAYS * 86_400_000))) : [];
 
     return buildMorningSummary({
       ...extras,
       business: business.name,
-      date: ShopContext.now(),
+      date: now,
+      dues,
       timeZone: TIME_ZONE,
       jobs: jobs.map((j) => ({
         machine: j.machine?.name ?? null,
