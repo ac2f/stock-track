@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { AuditService } from '../../audit/audit.service';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
@@ -110,7 +110,11 @@ export class JobStagesService {
     const from = stages.find((s) => s.id === job.stageId);
     let historyId = '';
     await this.ds.transaction(async (m) => {
-      await m.getRepository(ProcessingJob).update({ id: jobId }, { stageId: to.id, stageChangedAt: ShopContext.now() });
+      // Okunan aşama değişmişse (çift basış, başka çalışan) ikinci kez yazılmaz; müşteriye iki bildirim gitmez.
+      const done = await m
+        .getRepository(ProcessingJob)
+        .update({ id: jobId, stageId: job.stageId ?? IsNull() }, { stageId: to.id, stageChangedAt: ShopContext.now() });
+      if (!done.affected) throw new ConflictException('İşin aşaması az önce değişti; listeyi yenileyin.');
       const h = m.getRepository(JobStageHistory);
       const row = await h.save(
         h.create({

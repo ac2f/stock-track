@@ -3,6 +3,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { METHOD_METADATA } from '@nestjs/common/constants';
 import { RATE_LIMIT_KEY } from '../../common/cache/rate-limit';
 import { ANY_SHOP_MEMBER_KEY, SHOP_ACCESS_KEY, SHOP_SCOPE_KEY } from '../../common/shop/shop-access.decorator';
+import { ShopContext } from '../../common/shop/shop-context';
 import { PRIMARY_ONLY_KEY } from '../sync/sync.decorators';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { FieldAppointmentsController } from './controllers/field-appointments.controller';
@@ -80,7 +81,8 @@ describe('müşteri görünürlüğü SQL', () => {
 describe('randevu düzenleme sınırı', () => {
   const appt = { id: 'a1', title: 'Montaj', assigneeIds: ['u1'], startsAt: new Date(), durationMinutes: 60, status: 'planned' } as FieldAppointment;
   const mk = (found: FieldAppointment | null) => {
-    const repo = { findOne: jest.fn().mockResolvedValue(found), update: jest.fn(), softDelete: jest.fn() };
+    const qb = { where: () => qb, andWhere: () => qb, getMany: async () => [] };
+    const repo = { findOne: jest.fn().mockResolvedValue(found), update: jest.fn(), softDelete: jest.fn(), createQueryBuilder: () => qb };
     const ds = { getRepository: () => repo, query: jest.fn().mockResolvedValue([]) };
     return { svc: new FieldAppointmentsService(ds as never, { record: jest.fn() } as never), repo };
   };
@@ -96,6 +98,13 @@ describe('randevu düzenleme sınırı', () => {
     await expect(svc.remove(shop(), 'a1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(svc.remove(shop({ isAdmin: true }), 'a1')).resolves.toBeUndefined();
   });
+  it('işten ayrılmış çalışan atanmışken randevu ertelenebilir; işletmede olmayan yeni kişi atanamaz', async () => {
+    const { svc, repo } = mk(appt);
+    const inShop = <T,>(fn: () => Promise<T>) => ShopContext.forShop('00000000-0000-4000-8000-000000000001', fn);
+    await inShop(() => svc.update(shop({ isAdmin: true }), 'y', 'a1', { note: 'ertelendi', assigneeIds: ['u1'] }));
+    expect(repo.update).toHaveBeenCalledWith({ id: 'a1' }, expect.objectContaining({ note: 'ertelendi', assigneeIds: ['u1'] }));
+    await expect(inShop(() => svc.update(shop({ isAdmin: true }), 'y', 'a1', { assigneeIds: ['u1', 'u9'] }))).rejects.toThrow('çalışanı değil');
+  });
   it('olmayan randevu 404', async () => {
     const { svc } = mk(null);
     await expect(svc.update(shop({ isAdmin: true }), 'u1', 'x', {})).rejects.toBeInstanceOf(NotFoundException);
@@ -106,6 +115,7 @@ describe('aşama geçmişi', () => {
   it('aşama değişimi geçmişe nereden/nereye/kim ile yazılır; aynı aşamaya geçiş reddedilir', async () => {
     const saved: Record<string, unknown>[] = [];
     const updates: Record<string, unknown>[] = [];
+    let taken = false;
     const job = { id: 'j1', stageId: 's1' };
     const stages = [
       { id: 's1', name: 'Tasarım', position: 0 },
@@ -114,7 +124,7 @@ describe('aşama geçmişi', () => {
     const manager = {
       getRepository: (e: { name: string }) =>
         e.name === 'ProcessingJob'
-          ? { update: async (_w: unknown, v: Record<string, unknown>) => void updates.push(v) }
+          ? { update: async (_w: unknown, v: Record<string, unknown>) => (updates.push(v), { affected: taken ? 0 : 1 }) }
           : { create: (x: Record<string, unknown>) => x, save: async (x: Record<string, unknown>) => (saved.push(x), { ...x, id: 'h1' }) },
     };
     const qb = { where: () => qb, getOne: async () => job };
@@ -126,7 +136,21 @@ describe('aşama geçmişi', () => {
     await svc.setStage('j1', 's2', { id: 'u1', name: 'Ahmet' }, ' notum ');
     expect(updates[0]).toMatchObject({ stageId: 's2' });
     expect(saved[0]).toMatchObject({ jobId: 'j1', fromStageName: 'Tasarım', toStageName: 'Onay', changedByName: 'Ahmet', note: 'notum' });
+    // Aynı anda ikinci basış: aşama okunduktan sonra değişmişse geçmişe ikinci kez yazılmaz.
+    taken = true;
+    await expect(svc.setStage('j1', 's2', { id: 'u1' })).rejects.toThrow('az önce');
+    expect(saved).toHaveLength(1);
     job.stageId = 's2';
     await expect(svc.setStage('j1', 's2', { id: 'u1' })).rejects.toThrow('zaten');
+  });
+});
+
+describe('prova: müşterinin yanıtı ezilmez', () => {
+  it('okunduktan sonra onaylanan prova geri çekilmez', async () => {
+    const update = jest.fn().mockResolvedValue({ affected: 0 });
+    const qb = { where: () => qb, getOne: async () => ({ id: 'p1', jobId: 'j1', version: 1, status: 'pending' }) };
+    const svc = new FieldFilesService({ getRepository: () => ({ createQueryBuilder: () => qb, update }) } as never, { record: jest.fn() } as never);
+    await expect(svc.withdrawProof(shop(), 'p1')).rejects.toThrow('yanıt bekleyen');
+    expect(update).toHaveBeenCalledWith({ id: 'p1', status: 'pending' }, { status: 'withdrawn' });
   });
 });

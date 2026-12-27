@@ -320,14 +320,11 @@ export type UpdatePlateInput = Partial<
     CreatePlateInput,
     | 'name'
     | 'sku'
-    | 'variant'
     | 'widthMm'
     | 'heightMm'
-    | 'addedAt'
-    | 'processedAt'
     | 'reorderLevel'
   >
->;
+> & { variant?: string | null; addedAt?: string | null; processedAt?: string | null };
 
 /** Toplu işlemde kalem başına "Güncellendi / hata" bildirimi çıkmasın: özet tek bildirimdir. */
 export interface QuietOption {

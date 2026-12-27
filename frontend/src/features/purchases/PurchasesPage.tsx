@@ -559,7 +559,11 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
               disabled={!form.name.trim() || busy}
               onClick={() =>
                 editingId
-                  ? updateMut.mutate({ id: editingId, input: form })
+                  ? updateMut.mutate({
+                      id: editingId,
+                      // Boşaltılan alan boş metin gider; gönderilmezse eski değer kalırdı.
+                      input: { ...form, contactName: form.contactName ?? '', phone: form.phone ?? '', notes: form.notes ?? '' },
+                    })
                   : createMut.mutate(form)
               }
             >

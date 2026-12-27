@@ -29,17 +29,17 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
-| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; saha ve tekrar eden işler bakılmadı |
+| Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
-| Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; borç hatırlatması ve bot bakılmadı |
+| Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 5 karar bekliyor. Sıradaki: hata arama ( hatırlatma ve bot, saha, lisans sınırları).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 ve 6 karar bekliyor, 5 iptal. Sıradaki: hata arama (lisans sınırları, stok değeri raporu, kurulum betiği).
 
 ## Commit bekleyenler
 Yok.
@@ -176,6 +176,15 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 67. Adında tek `_` ya da `*` olan ürün ve müşteri bildirimleri Telegram'da reddediliyordu (Markdown). HTML'e geçti; tutarlar "1.234,50 ₺".
 68. Borç hatırlatma 09:00 yerine 12:00'de gidiyor (UTC), pasif ve anonim cariler de sayılıyordu.
 
+### T18 (27.12.2026): tekrarlayan işler, saha, boşaltılan alanlar
+69. Tekrarlayan işte aynı anda basınca her basış ayrı ücretli iş açıyordu (3 basış, 3 iş). Gün önce koşullu ileri alınır, sonra iş açılır.
+70. Ayın 1'indeki tekrarlayan iş 27'sinde erken çalıştırılınca hep 27'sine kayıyordu; planlı günden ilerler.
+71. Bilgileri silinmiş (anonim) müşteriye her ay borç yazacak iş açılmaya devam ediyordu.
+72. Müşteri provayı onayladığı anda işletme geri çekerse onay kayboluyordu (7 denemede 6). Güncelleme `status = pending` koşullu; yeni sürüm yüklemede de aynı koşul.
+73. İş aşamasında aynı anda basış geçmişe üç satır yazıyor, müşteriye her satır için bildirim olayı çıkıyordu.
+74. Ayrılmış çalışana atanmış randevu düzenlenemiyordu; formda "Ayrılmış çalışan" olarak görünür, çıkarılabilir.
+75. Düzenlemede boşaltılan alan gönderilmiyor, eski değer kalıyordu: teklif notu, tedarikçi yetkili/telefon/not, randevu adres/not, stokta varyant ve tarihler.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -193,7 +202,7 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 12. Kur ve yedek zamanı dilimsiz (borç hatırlatma T17'de düzeldi): Docker'da Türkiye saatinden 3 saat geç çalışır (cron ifadesinden; canlı beklenmedi).
 13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
 
-14. TypeORM boş kimlik tuzağı (hata 61) başka iç çağrılarda da olabilir; web adreslerinden boş kimlik gelmiyor, iç çağrılar taranmadı.
+14. TypeORM boş kimlik tuzağı (hata 61): nesne alanından kimlik alan çağrılar T18'de okundu, sorunlu bulunmadı; `where: { id }` biçimindeki 160 çağrı tek tek izlenmedi.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -234,3 +243,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T16 · 27.12.2026 · vitrin ve yorumlar, hata 56-60 · sunucu 1185, ön yüz 247 test, tsc, eslint, derleme; yorum akışı canlı ayrı veritabanında, etiket tarayıcıda. Fikir 6 yazıldı. `quote_requests.account_id` boş olamaz: fikir 6 bu sütunu ve bir köken alanını ister; dönüştürme `shop-customer-requests.service.ts`. Sıradaki: borç hatırlatma ve Telegram botu.
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
 - T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.
+- T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.

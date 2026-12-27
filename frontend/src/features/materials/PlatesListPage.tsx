@@ -1541,7 +1541,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
           disabled={overSheet || updateMut.isPending}
           onClick={() =>
             // Ad gönderilmez: kalemin alanlarından üretilir.
-            updateMut.mutate(form)
+            // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı (stok kodu boşaltılamaz).
+            updateMut.mutate({ ...form, variant: form.variant ?? null, addedAt: form.addedAt ?? null, processedAt: form.processedAt ?? null })
           }
         >
           {updateMut.isPending ? 'Kaydediliyor…' : 'Kaydet'}

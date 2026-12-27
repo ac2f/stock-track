@@ -1,7 +1,7 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, Repository } from 'typeorm';
+import { DataSource, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { isReplicaRole } from '../../sync/sync-role';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -78,7 +78,13 @@ export class RecurringJobsService {
   }
 
   private async run(r: RecurringJob, today: string): Promise<{ jobId: string; nextRunOn: string }> {
+    if (r.customer?.anonymizedAt) throw new ConflictException('Müşterinin bilgileri silinmiş; bu tekrarlayan iş çalıştırılamaz.');
+    // Erken çalıştırmada da planlı günden ilerler: ayın 1'indeki iş 27'sine kaymaz.
+    const nextRunOn = nextAfter(r.nextRunOn, today, r.period, r.every);
     return this.dataSource.transaction(async (manager) => {
+      // Önce gün ileri alınır: aynı anda ikinci basış (ya da sabah görevi) aynı dönem için ikinci iş açamaz.
+      const claimed = await manager.update(RecurringJob, { id: r.id, nextRunOn: r.nextRunOn }, { lastRunOn: today, nextRunOn });
+      if (!claimed.affected) throw new ConflictException('Bu iş az önce kuyruğa eklendi.');
       const job = await this.processing.persist(
         manager,
         {
@@ -94,17 +100,13 @@ export class RecurringJobsService {
         },
         r.createdById,
       );
-      const base = r.nextRunOn <= today ? r.nextRunOn : today;
-      r.lastRunOn = today;
-      r.nextRunOn = nextAfter(base, today, r.period, r.every);
-      await manager.save(RecurringJob, r);
-      return { jobId: job.id, nextRunOn: r.nextRunOn };
+      return { jobId: job.id, nextRunOn };
     });
   }
 
   /** Bu dükkânda günü gelmiş etkin tekrarlayan işleri kuyruğa düşürür. */
   async runDue(today = todayIn(TIME_ZONE)): Promise<number> {
-    const due = await this.repo.find({ where: { active: true, nextRunOn: LessThanOrEqual(today) } });
+    const due = await this.repo.find({ where: { active: true, nextRunOn: LessThanOrEqual(today), customer: { anonymizedAt: IsNull() } } });
     let n = 0;
     for (const r of due) {
       try {

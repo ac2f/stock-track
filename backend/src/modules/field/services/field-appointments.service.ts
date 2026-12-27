@@ -192,7 +192,8 @@ export class FieldAppointmentsService {
     if (dto.status !== undefined) patch.status = dto.status;
     if (dto.assigneeIds !== undefined) {
       patch.assigneeIds = [...new Set(dto.assigneeIds)];
-      await this.assertAssignees(patch.assigneeIds);
+      // Zaten atanmış, sonradan ayrılmış çalışan kaydı kilitlemesin: yalnız yeni eklenenler denetlenir.
+      await this.assertAssignees(patch.assigneeIds.filter((u) => !cur.assigneeIds.includes(u)));
     }
     if (dto.jobId !== undefined || dto.quoteId !== undefined) {
       if (!manager) throw new ForbiddenException('Randevunun bağlı kaydını yalnız işletme yöneticisi değiştirebilir.');

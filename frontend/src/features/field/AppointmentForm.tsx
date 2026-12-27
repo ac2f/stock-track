@@ -45,8 +45,9 @@ export function AppointmentForm({
         title: title.trim() || KIND_LABEL[kind],
         startsAt: iso,
         durationMinutes: Number(duration) || 60,
-        address: address.trim() || undefined,
-        note: note.trim() || undefined,
+        // Düzenlemede boş metin de gönderilir; gönderilmezse silinen adres/not eski haliyle kalırdı.
+        address: address.trim() || (initial ? '' : undefined),
+        note: note.trim() || (initial ? '' : undefined),
         status,
         ...(managerOnly ? {} : { assigneeIds: assignees }),
       };
@@ -84,7 +85,11 @@ export function AppointmentForm({
       <fieldset className="space-y-1" disabled={managerOnly}>
         <legend className="text-xs font-medium text-slate-600">Atanan çalışanlar</legend>
         <div className="flex flex-wrap gap-2">
-          {members?.map((m) => (
+          {[
+            ...(members ?? []),
+            // Ayrılmış çalışan listede olmadığı için atamadan çıkarılamıyordu.
+            ...(members ? (initial?.assignees ?? []).filter((a) => !members.some((m) => m.id === a.id)).map((a) => ({ id: a.id, name: 'Ayrılmış çalışan' })) : []),
+          ].map((m) => (
             <label key={m.id} className="flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs dark:bg-slate-700">
               <input type="checkbox" checked={assignees.includes(m.id)} onChange={(e) => setAssignees(e.target.checked ? [...assignees, m.id] : assignees.filter((x) => x !== m.id))} />
               {m.name}

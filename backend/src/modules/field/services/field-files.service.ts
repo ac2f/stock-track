@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { checkAttachment } from '../../../common/files/upload-check.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { AuditService } from '../../audit/audit.service';
@@ -236,7 +236,7 @@ export class FieldFilesService {
       }
       const version = existing.reduce((mx, p) => Math.max(mx, p.version), 0) + 1;
       const pendingIds = existing.filter((p) => p.status === 'pending').map((p) => p.id);
-      if (pendingIds.length) await repo.update(pendingIds, { status: 'withdrawn' });
+      if (pendingIds.length) await repo.update({ id: In(pendingIds), status: 'pending' }, { status: 'withdrawn' });
       return repo.save(
         repo.create({
           ...this.link(kind, parentId),
@@ -281,7 +281,9 @@ export class FieldFilesService {
     const p = await this.proofRow(id);
     requireAccess(shop, PARENT_MODULE[kindOf(p)], 'write');
     if (p.status !== 'pending') throw new ConflictException('Yalnız yanıt bekleyen prova geri çekilebilir.');
-    await this.ds.getRepository(FieldProof).update({ id }, { status: 'withdrawn' });
+    // Koşul güncellemede de aranır: müşteri tam bu anda onayladıysa yanıtı ezilmez.
+    const done = await this.ds.getRepository(FieldProof).update({ id, status: 'pending' }, { status: 'withdrawn' });
+    if (!done.affected) throw new ConflictException('Yalnız yanıt bekleyen prova geri çekilebilir.');
     p.status = 'withdrawn';
     await this.audit.record({
       action: 'update',

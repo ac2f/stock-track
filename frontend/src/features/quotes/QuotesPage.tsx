@@ -2478,7 +2478,8 @@ function NewQuoteForm({
       ownerCustomerId: ownerCustomerId || undefined,
       machineId: machineId || undefined,
       currency: 'TRY',
-      note: quoteNote.trim() || undefined,
+      // Düzenlemede silinen not boş metin gider; gönderilmezse eski not kalırdı.
+      note: quoteNote.trim() || (editQuote ? '' : undefined),
       // Teklif tarihi yalnız geçmişe girildiyse gönderilir (bugünse kayıt anı
       // geçerli); geriye dönük kayıtta klasör ve ilerletme seçimi de gider.
       quoteDate: quoteDate || undefined,
