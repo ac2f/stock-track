@@ -52,6 +52,18 @@ export class AuditService {
               AND (changes IS NOT NULL OR summary IS NOT NULL)`,
           [entity, entityId, shopId],
         );
+        if (entity === 'customers') {
+          // Carinin randevularının denetim izinde adres durur.
+          await m.query(
+            `UPDATE audit_logs SET changes = changes - 'address'
+              WHERE entity = 'field_appointments' AND shop_id IS NOT DISTINCT FROM $2::uuid
+                AND jsonb_typeof(changes) = 'object' AND changes ? 'address'
+                AND entity_id IN (SELECT a.id::text FROM field_appointments a
+                                   WHERE a.job_id IN (SELECT id FROM processing_jobs WHERE customer_id = $1::uuid)
+                                      OR a.quote_id IN (SELECT id FROM quotes WHERE buyer_customer_id = $1::uuid))`,
+            [entityId, shopId],
+          );
+        }
       });
     } catch (err) {
       this.logger.error(`Denetim izi karartılamadı (${entity}/${entityId}): ${(err as Error).message}`);

@@ -26,7 +26,7 @@ Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinler
 
 ## 2. Müşteri silme
 
-`DELETE /customers/:id`: satış, tahsilat, cari hareket, teklif, iş, emanet malzeme, çek ya da taksit kaydı (alıcı ya da sahip olarak) varsa müşteri **anonimleştirilir**, aksi halde silinir. Mali kayıtlar ve bakiye aynen kalır (vergi/ticari defter saklama yükümlülüğü); hesap pasif ve "Silinmiş müşteri #xxxxxxxx" adıyla listede durur. Telefon, e-posta, adres, vergi no, Telegram ve portal bağlantısı temizlenir. Bu cariye bağlı teklif taleplerindeki ad, telefon, e-posta ve vergi no kopyaları da temizlenir. Not: ödeme/hareket açıklamalarına elle yazılmış kişisel metinler otomatik temizlenmez.
+`DELETE /customers/:id`: satış, tahsilat, cari hareket, teklif, iş, emanet malzeme, çek ya da taksit kaydı (alıcı ya da sahip olarak) varsa müşteri **anonimleştirilir**, aksi halde silinir. Mali kayıtlar ve bakiye aynen kalır (vergi/ticari defter saklama yükümlülüğü); hesap pasif ve "Silinmiş müşteri #xxxxxxxx" adıyla listede durur. Telefon, e-posta, adres, vergi no, Telegram ve portal bağlantısı temizlenir. Bu cariye bağlı teklif taleplerindeki ad, telefon, e-posta ve vergi no kopyaları, müşteriye giden bildirimlerin metni, iş ve teklif randevularının adresi, prova onayındaki ad ve IP, uygulama içi bildirimlerdeki ad da temizlenir; bekleyen bildirim gönderilmez. Not: ödeme/hareket açıklamalarına elle yazılmış kişisel metinler otomatik temizlenmez.
 
 ## 3. Yasal metinler
 
@@ -39,7 +39,7 @@ Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinler
 
 ## 4. KVKK
 
-- **Müşteri (veri ilgilisi):** `GET /customers/:id/kvkk-export` (JSON: kişi, defter, ödemeler, satışlar, teklifler, işler) ve `POST /customers/:id/anonymize` (hareketi olsa da kişisel bilgiler silinir). Yalnız işletme yöneticisi; ikisi de denetim kaydına yazılır.
+- **Müşteri (veri ilgilisi):** `GET /customers/:id/kvkk-export` (JSON: kişi, defter, ödemeler, satışlar, teklifler, işler, çekler, taksitler, teklif talepleri, randevular, provalar, bildirimler) ve `POST /customers/:id/anonymize` (hareketi olsa da kişisel bilgiler silinir). Yalnız işletme yöneticisi; ikisi de denetim kaydına yazılır.
 - **Kullanıcı:** `GET /legal/me/export` (hesap, üyelikler, kabuller, işlem geçmişi; parola özeti yok).
 
 ## 5. İşletme verisinin dışa aktarımı

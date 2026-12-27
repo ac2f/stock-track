@@ -163,6 +163,10 @@ Sağlam: başka işletmenin gider türüne bağlama 403.
 123. Stok hareketi CSV'sinde "Kaynak" İngilizceydi (`SOURCE_LABELS`).
 Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karşılayan depodan düşer, öteki kalem "Yetersiz stok" der (satışın tek deposu var).
 
+### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı
+124. **Cari silinince/anonimleşince kişisel bilgisinin kopyaları kalıyordu**: giden bildirim metni ve değişkenleri, randevu adresi, prova onayındaki ad ve IP, uygulama içi bildirimdeki ad, randevu denetim izindeki adres. `customer-traces.ts`, `redactEntity`. Bekleyen bildirim gönderilmez. Kanıt yolu: benzersiz adlı cariyle her türden kayıt, sonra bütün metin sütunlarında arama (`tur28.cjs` düzeni). Eskiden silinmiş carilerin izleri kalır (soru 10).
+125. Cari verisi dışa aktarımı "tüm veri" deyip çek, taksit, teklif talebi, randevu, prova ve bildirimleri vermiyordu.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -184,7 +188,7 @@ Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karş�
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
-17. Anonimleştirilen carinin bildirim kaydı metninde (`customer_notice_log.body`) ve randevu adresinde kişisel bilgi kalabilir (koddan).
+17. (kanıtlandı ve düzeltildi, T28, hata 124)
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
 19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
 

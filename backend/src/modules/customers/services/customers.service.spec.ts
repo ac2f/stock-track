@@ -268,11 +268,11 @@ describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
       count: (entity: { name: string }) =>
         Promise.resolve(entity.name === 'CustomerLedgerEntry' ? (counts.ledger ?? 0) : entity.name === 'Sale' ? (counts.sales ?? 0) : entity.name === 'StockLevel' ? (counts.stock ?? 0) : entity.name === 'Cheque' ? (counts.cheques ?? 0) : 0),
       update: (entity: { name: string }, _w: unknown, set: unknown) => (calls.push({ op: 'update', entity: entity.name, arg: set }), Promise.resolve()),
-      query: (sql: string) => (/customer_account_links/.test(sql) && calls.push({ op: 'revoke', entity: 'link', arg: null }), Promise.resolve()),
+      query: (sql: string) => (calls.push({ op: 'sql', entity: /UPDATE (\w+)/.exec(sql)?.[1] ?? '', arg: sql }), Promise.resolve()),
       delete: (entity: { name: string }, w: unknown) => (calls.push({ op: 'delete', entity: entity.name, arg: w }), Promise.resolve()),
     };
     const service = new CustomersService(
-      { findOne: jest.fn(() => Promise.resolve({ id: 'abcdef12-0000' })) } as never,
+      { findOne: jest.fn(() => Promise.resolve({ id: 'abcdef12-0000', name: 'Ali' })) } as never,
       {} as never, {} as never, {} as never,
       { transaction: (cb: (m: unknown) => Promise<unknown>) => cb(manager) } as never,
     );
@@ -287,7 +287,7 @@ describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
     const set = calls.find((c) => c.op === 'update' && c.entity === 'Customer')!.arg as Record<string, unknown>;
     expect(set).toMatchObject({ name: 'Silinmiş müşteri #abcdef12', phone: null, email: null, address: null, taxNumber: null, isActive: false });
     expect(set.anonymizedAt).toBeInstanceOf(Date);
-    expect(calls.filter((c) => c.op !== 'revoke').map((c) => c.entity)).toEqual(['Customer']); // satış/tahsilat/defter hiç silinmedi
+    expect(calls.filter((c) => c.op !== 'sql').map((c) => c.entity)).toEqual(['Customer']); // satış/tahsilat/defter hiç silinmedi
   });
 
   it.each([{ stock: 1 }, { cheques: 1 }])('emanet malzemesi ya da çeki olan müşteri silinmez: %j', async (counts) => {
@@ -297,12 +297,16 @@ describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
   it.each([{}, { sales: 1 }])('silinen ya da anonimleşen carinin müşteri hesabı bağı kapanır: %j', async (counts) => {
     const { service, calls } = build(counts);
     await service.remove('abcdef12-0000');
-    expect(calls.some((c) => c.op === 'revoke')).toBe(true);
+    expect(calls.some((c) => c.entity === 'customer_account_links')).toBe(true);
+    // Kişisel bilginin öteki tablolardaki kopyaları (bildirim metni, randevu adresi, prova onayı).
+    for (const t of ['customer_notice_log', 'field_appointments', 'field_proofs', 'notifications']) {
+      expect(calls.some((c) => c.entity === t)).toBe(true);
+    }
   });
 
   it('hareketsiz müşteri gerçekten silinir', async () => {
     const { service, calls } = build({});
     expect((await service.remove('abcdef12-0000')).mode).toBe('deleted');
-    expect(calls.filter((c) => c.op !== 'revoke')).toEqual([{ op: 'delete', entity: 'Customer', arg: { id: 'abcdef12-0000' } }]);
+    expect(calls.filter((c) => c.op !== 'sql')).toEqual([{ op: 'delete', entity: 'Customer', arg: { id: 'abcdef12-0000' } }]);
   });
 });

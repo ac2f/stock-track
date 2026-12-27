@@ -51,6 +51,7 @@ import {
   PaymentsService,
   NO_DEBT_MSG,
 } from './payments.service';
+import { eraseCustomerTraces } from './customer-traces';
 import { ShopContext } from '../../../common/shop/shop-context';
 
 /**
@@ -214,9 +215,10 @@ export class CustomersService {
    * yükümlülüğü). Hiç hareketi olmayan müşteri gerçekten silinir.
    */
   async remove(id: string): Promise<{ mode: 'deleted' | 'anonymized' }> {
-    await this.findOne(id); // yoksa 404
+    const customer = await this.findOne(id); // yoksa 404
     return this.dataSource.transaction(async (manager) => {
       await this.revokeAccountLinks(manager, id);
+      await eraseCustomerTraces(manager, id, customer, anonymizedName(id));
       if (await this.hasFinancialRecords(manager, id)) {
         await this.anonymizeIn(manager, id);
         return { mode: 'anonymized' as const };
@@ -228,9 +230,10 @@ export class CustomersService {
 
   /** KVKK silme/unutulma talebi: hareketi olsun olmasın kişisel bilgileri siler, kaydı arşivler. */
   async anonymize(id: string): Promise<Customer> {
-    await this.findOne(id);
+    const customer = await this.findOne(id);
     return this.dataSource.transaction(async (manager) => {
       await this.revokeAccountLinks(manager, id);
+      await eraseCustomerTraces(manager, id, customer, anonymizedName(id));
       await this.anonymizeIn(manager, id);
       return manager.findOneOrFail(Customer, { where: { id } });
     });
