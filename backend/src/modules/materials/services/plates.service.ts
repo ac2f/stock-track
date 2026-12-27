@@ -13,7 +13,7 @@ import {
   DataSource,
   EntityManager,
   In,
-  IsNull,
+  IsNull, LessThan,
   Repository,
 } from "typeorm";
 import {
@@ -1050,7 +1050,21 @@ export class PlatesService {
       await levels.restore({ plateId });
       const restored = await levels.find({ where: { plateId } });
       if (restored.length) {
-        for (const l of restored) {
+        // Tabaka tektir: yalnız tükenirken üzerinde durduğu seviyeye döner. Sahipliği devredilmiş tabakada boşalmış
+        // işletme seviyesi de duruyor; hepsine 1 yazılınca tabaka hem müşteride hem işletmede görünüyordu.
+        let back = restored[0];
+        if (restored.length > 1) {
+          const last = await manager.findOne(StockMovement, {
+            where: { plateId, quantity: LessThan(0) },
+            order: { createdAt: "DESC" },
+          });
+          const owner = last ? last.ownerCustomerId : fallback?.ownerCustomerId;
+          back =
+            restored.find((l) => l.warehouseId === last?.warehouseId && (l.ownerCustomerId ?? null) === (owner ?? null)) ??
+            restored.find((l) => (l.ownerCustomerId ?? null) === (owner ?? null)) ??
+            back;
+        }
+        for (const l of [back]) {
           l.quantity = 1;
           await levels.save(l);
           await recordMovement(manager, {

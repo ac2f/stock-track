@@ -182,6 +182,7 @@ export class ProcessingService {
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
+            plate && plate.measurementType !== MeasurementType.AREA ? [{ plateId: plate.id, quantity }] : [],
           )
       : null;
 
@@ -429,13 +430,24 @@ export class ProcessingService {
             // İşletme stoğundan mevcut kadarını düş — yetersizse tamamlamayı
             // engelleme (örn. konsinye plakada işletme stoğu 0 olabilir).
             // Mevcut, İŞİN deposundaki miktardır (kalemin bütün depolardaki toplamı değil).
-            const level = plate
-              ? await manager.findOne(StockLevel, {
-                  where: { plateId: job.plateId!, warehouseId: job.warehouseId, ownerCustomerId: IsNull() },
-                  lock: { mode: "for_no_key_update" },
-                  loadEagerRelations: false,
-                })
-              : null;
+            const levelIn = (warehouseId: string) =>
+              manager.findOne(StockLevel, {
+                where: { plateId: job.plateId!, warehouseId, ownerCustomerId: IsNull() },
+                lock: { mode: "for_no_key_update" },
+                loadEagerRelations: false,
+              });
+            let level = plate ? await levelIn(job.warehouseId) : null;
+            if (plate && !(Number(level?.quantity ?? 0) > 0)) {
+              // İş açıldığında seçilen depoda mal yok ama başka depoda olabilir (iş sessizce stoktan düşmeden bitmesin).
+              const holder = await this.warehousesService.resolveDefault(this.defaultWarehouseCode, manager, [
+                { plateId: plate.id, quantity: Number(job.quantity) },
+              ]);
+              const other = holder.id === job.warehouseId ? null : await levelIn(holder.id);
+              if (Number(other?.quantity ?? 0) > 0) {
+                level = other;
+                job.warehouseId = holder.id; // iptalde aynı depoya döner
+              }
+            }
             const available = Math.max(0, Number(level?.quantity ?? 0));
             const consume = Math.min(Number(job.quantity), available);
             if (consume > 0) {

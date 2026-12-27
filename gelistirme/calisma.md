@@ -29,7 +29,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Cari, tahsilat, ekstre | Borç, tahsilat, borç kapatma, ekstre | `customers`, `payments` | iyi | yüksek | T1: taze değişiklik, rastgele, aynı anda → 7 hata |
 | Banka mutabakatı, gider | Ekstre yükleme, eşleştirme, gider | `bank-reconciliation`, `expenses` | orta (servis testsiz) | yüksek | T1: verilen sözler → 2 hata |
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
-| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
+| Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata; T27: sayım, içe aktarma, ikinci depo → 8 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 karar bekliyor. Sıradaki: hata arama (şüphe 19: depo silme ve depolar arası stok, sonra 17).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 karar bekliyor. Sıradaki: hata arama (17: anonimleştirmede kalan metinler; 19).
 
 ## Commit bekleyenler
 Yok.
@@ -158,6 +158,10 @@ Sağlam: başka işletmenin gider türüne bağlama 403.
 118. Tükenmiş/silinmiş kalemin stok kodu yeniden kullanılınca içe aktarma satır göstermeden toptan "zaten var" diyordu; şimdi satırı ve nedeni yazar.
 119. İçe aktarmada telefonsuz satır, telefonu kayıtlı aynı adlı cariyi ikinci kez açıyordu.
 120. İçinde mal olan depo silinebiliyordu (yalnız API); şimdi 409.
+121. **İkinci depodaki adet/metre malı satılamıyordu** ("Mevcut: 0"); işi bitince de stoktan sessizce düşmüyordu: ekran depo sormuyor, hep `MERKEZ` seçiliyordu. `resolveDefault(…, needs)` malın durduğu depoyu seçer. Eskiden düşmeyen işler düzelmez, sayımla düzeltilir.
+122. **Müşteriye devredilen tabakanın işi/satışı iptal edilince tabaka işletme stoğunda da beliriyordu** (`restoreSheet`; son tüketim hareketinin seviyesine döner).
+123. Stok hareketi CSV'sinde "Kaynak" İngilizceydi (`SOURCE_LABELS`).
+Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karşılayan depodan düşer, öteki kalem "Yetersiz stok" der (satışın tek deposu var).
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -238,4 +242,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
 - T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.
-- T27 · 27.12.2026 · sayım, içe aktarma, depo silme, hata 116-120 · sunucu 1.256, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.
+- T27 · 27.12.2026 · sayım, içe aktarma, depo silme, ikinci depo, hata 116-123 · sunucu 1.262, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.

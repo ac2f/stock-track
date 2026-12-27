@@ -227,6 +227,18 @@ export class SalesService {
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
+            saleItems
+              .filter(
+                (i) =>
+                  i.plateId &&
+                  i.stockSource !== SaleStockSource.THIRD_PARTY_UNTRACKED &&
+                  plateById.get(i.plateId)?.measurementType !== MeasurementType.AREA,
+              )
+              .map((i) => ({
+                plateId: i.plateId!,
+                quantity: i.quantity,
+                ownerCustomerId: i.stockSource === SaleStockSource.CONSIGNMENT_TRACKED ? ownerCustomerId : null,
+              })),
           )
       : null;
 

@@ -8,7 +8,7 @@ import { ProcessingService } from './processing.service';
 
 /** İş durumu değişince stok ve cari: ne kadar düştüyse o kadar iade, bitmiş iş bir daha bitmez. */
 describe('ProcessingService — durum, stok ve borç', () => {
-  function build(job: Partial<ProcessingJob>, opts: { level?: number; plateTotal?: number; sheet?: boolean; plate?: object } = {}) {
+  function build(job: Partial<ProcessingJob>, opts: { level?: number; holder?: string; plateTotal?: number; sheet?: boolean; plate?: object } = {}) {
     const row = {
       id: 'j1', plateId: 'p1', warehouseId: 'w1', customerId: 'c1', quantity: 5, billingUnit: MeasurementType.PIECE,
       quantityValue: 5, baseTotalCost: 50, totalCost: 50, extraCost: 0, currency: 'TRY', status: ProcessingStatus.PENDING,
@@ -16,9 +16,10 @@ describe('ProcessingService — durum, stok ve borç', () => {
       ...job,
     } as ProcessingJob;
     const manager = {
-      findOne: jest.fn(async (e: unknown) => {
+      findOne: jest.fn(async (e: unknown, q?: { where?: { warehouseId?: string } }) => {
         if (e === ProcessingJob) return row;
         if (e === MaterialPlate) return { id: 'p1', name: 'LED', templateId: 't1', measurementType: opts.sheet ? MeasurementType.AREA : MeasurementType.PIECE, quantityInStock: opts.plateTotal ?? 0, ...opts.plate };
+        if (e === StockLevel && q?.where?.warehouseId === 'other') return { quantity: 5 };
         if (e === StockLevel) return opts.level == null ? null : { quantity: opts.level };
         if (e === MaterialSize) return (opts.plate as { size?: object } | undefined)?.size ?? null;
         return null;
@@ -34,6 +35,7 @@ describe('ProcessingService — durum, stok ve borç', () => {
       platesService: plates,
       accountService: account,
       currencyService: { baseCurrency: 'TRY', convert: async (amount: number) => ({ amount, rate: 1 }) },
+      warehousesService: { resolveDefault: async () => ({ id: opts.holder ?? row.warehouseId }) },
       logger: { warn: jest.fn() },
     });
     return { service, plates, account, row, manager };
@@ -99,7 +101,14 @@ describe('ProcessingService — durum, stok ve borç', () => {
     expect(plates.adjustStock.mock.calls[0][2]).toBe(2);
   });
 
-  it('malzeme başka depodaysa iş yine tamamlanır, işin deposundan olmayan düşülmez', async () => {
+  it('malzeme başka depodaysa iş tamamlanınca oradan düşer ve iptalde oraya döner', async () => {
+    const { service, plates, row } = build({ quantity: 2 }, { level: 0, plateTotal: 5, holder: 'other' });
+    await service.setStatus('j1', ProcessingStatus.COMPLETED);
+    expect((plates.adjustStock.mock.calls as unknown[][])[0].slice(0, 3)).toEqual(['p1', 'other', -2]);
+    expect(row).toMatchObject({ status: ProcessingStatus.COMPLETED, warehouseId: 'other', consumedQuantity: 2 });
+  });
+
+  it('malzeme hiçbir depoda yoksa iş yine tamamlanır, olmayan düşülmez', async () => {
     const { service, plates, row } = build({}, { level: 0, plateTotal: 5 });
     await service.setStatus('j1', ProcessingStatus.COMPLETED);
     expect(plates.adjustStock).not.toHaveBeenCalled();

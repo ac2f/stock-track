@@ -1,10 +1,18 @@
 import { createOrRevive } from '../../common/utils/create-or-revive';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
+import { StockLevel } from '../materials/entities/stock-level.entity';
 import { Warehouse } from './entities/warehouse.entity';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto';
+
+/** Düşülecek adet/metre/kg kalemi (tabaka ebattan düşer, depoya bakmaz). */
+export interface StockNeed {
+  plateId: string;
+  quantity: number;
+  ownerCustomerId?: string | null;
+}
 
 @Injectable()
 export class WarehousesService {
@@ -33,10 +41,13 @@ export class WarehousesService {
    * Varsayılan depoyu döndürür; yoksa verilen kodla oluşturur (idempotent).
    * Satın alma/işleme/satışta depo belirtilmediğinde kullanılır.
    * Opsiyonel EntityManager ile transaction içinden çağrılabilir.
+   * `needs` verilirse ve varsayılan depodaki mal yetmiyorsa malın durduğu depo seçilir: ekranda depo
+   * sorulmadığından ikinci depodaki mal "Mevcut: 0" denip satılamıyor, iş bitince stoktan düşmüyordu.
    */
   async resolveDefault(
     code: string,
     manager?: EntityManager,
+    needs: StockNeed[] = [],
   ): Promise<Warehouse> {
     const repo = manager
       ? manager.getRepository(Warehouse)
@@ -45,7 +56,43 @@ export class WarehousesService {
     if (!warehouse) {
       warehouse = await createOrRevive(repo, { name: 'Merkez Depo', code, isActive: true }, ['code']);
     }
-    return warehouse;
+    return manager && needs.length ? this.holderOf(needs, warehouse, manager) : warehouse;
+  }
+
+  /** Kalemlerin en çoğunu karşılayan depo; eşitlikte varsayılan. */
+  private async holderOf(needs: StockNeed[], fallback: Warehouse, manager: EntityManager): Promise<Warehouse> {
+    const key = (plateId: string, owner?: string | null) => `${plateId}|${owner ?? ''}`;
+    const wanted = new Map<string, number>();
+    for (const n of needs) {
+      const k = key(n.plateId, n.ownerCustomerId);
+      wanted.set(k, (wanted.get(k) ?? 0) + Number(n.quantity));
+    }
+    const levels = await manager.find(StockLevel, {
+      where: { plateId: In([...new Set(needs.map((n) => n.plateId))]) },
+      loadEagerRelations: false,
+    });
+    const score = (id: string): [number, number] => {
+      let covered = 0;
+      let held = 0;
+      for (const [k, qty] of wanted) {
+        const level = levels.find((l) => l.warehouseId === id && key(l.plateId, l.ownerCustomerId) === k);
+        const have = Math.max(0, Number(level?.quantity ?? 0));
+        if (have >= qty) covered++;
+        held += Math.min(have, qty) / qty;
+      }
+      return [covered, held];
+    };
+    let best = fallback;
+    let top = score(fallback.id);
+    if (top[0] === wanted.size) return fallback;
+    for (const w of await manager.find(Warehouse, { where: { isActive: true }, order: { name: 'ASC' } })) {
+      const s = score(w.id);
+      if (s[0] > top[0] || (s[0] === top[0] && s[1] > top[1])) {
+        best = w;
+        top = s;
+      }
+    }
+    return best;
   }
 
   async update(id: string, dto: UpdateWarehouseDto): Promise<Warehouse> {

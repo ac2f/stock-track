@@ -104,6 +104,19 @@ describe('PlatesService sheet lifecycle', () => {
       expect(manager.update).toHaveBeenCalledWith(MaterialPlate, 'p1', { quantityInStock: 1 });
     });
 
+    it('sahipliği devredilmiş tabaka yalnız müşteriye döner, işletmede de belirmez', async () => {
+      const service = build();
+      const p = plate({ widthMm: 0, heightMm: 0, deletedAt: new Date() });
+      const ours = { plateId: 'p1', warehouseId: 'w', ownerCustomerId: null, quantity: 0 };
+      const theirs = { plateId: 'p1', warehouseId: 'w', ownerCustomerId: 'c1', quantity: 0 };
+      const { manager } = managerFor(p, [ours, theirs]);
+      (manager.findOne as jest.Mock).mockImplementation(async (e: { name: string }) =>
+        e.name === 'StockMovement' ? { warehouseId: 'w', ownerCustomerId: 'c1', quantity: -1 } : p,
+      );
+      await service.restoreSheet('p1', 1000, 2000, manager as never);
+      expect([ours.quantity, theirs.quantity]).toEqual([0, 1]);
+    });
+
     it('seviye kaydı yoksa yedek depo/sahiple yeni seviye açar', async () => {
       const service = build();
       const p = plate({ widthMm: 0, heightMm: 0, deletedAt: new Date() });

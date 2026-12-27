@@ -22,6 +22,16 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   depletion: 'Tükenme',
 };
 
+/** Hareketi doğuran belgenin Türkçe adı (CSV "Kaynak" sütunu). */
+export const SOURCE_LABELS: Record<string, string> = {
+  sale: 'Satış',
+  processing_job: 'Üretim işi',
+  purchase: 'Alış',
+  shop_transfer: 'İşletmeler arası işlem',
+  stock_count: 'Sayım',
+  import: 'İçe aktarma',
+};
+
 const CSV_MAX_ROWS = 50_000;
 
 /** Stok hareket defterini okur: kalem geçmişi, filtreli rapor, CSV. Yazma `recordMovement` ile (adjustStock). */
@@ -72,7 +82,7 @@ export class StockLedgerService {
       Number(r.quantity),
       r.unit ?? '',
       Number(r.balanceAfter),
-      r.refType ?? '',
+      r.refType ? SOURCE_LABELS[r.refType] ?? r.refType : '',
       r.note ?? '',
     ]);
     return toCsv([head, ...body]);
