@@ -18,6 +18,7 @@ import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
+import { forOwnerEyes, OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { FieldCustomerService } from '../../field/services/field-customer.service';
 import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } from '../../quotes/quote-measure';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
@@ -95,6 +96,7 @@ export class CustomerPanelService {
     private readonly ledger: LedgerService,
     private readonly events: EventEmitter2,
     private readonly field: FieldCustomerService,
+    private readonly ownerMaterials: OwnerMaterialsService,
   ) {}
 
   // ── İşletme rehberi (müşteri görünümü) ─────────────────────────────
@@ -455,7 +457,7 @@ export class CustomerPanelService {
 
   async listLinks(acc: CustomerAccount) {
     const rows: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note,
+      `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note, l.show_materials,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district,
               CASE WHEN l.status = 'active' THEN c.current_balance END AS balance
@@ -474,6 +476,7 @@ export class CustomerPanelService {
       createdAt: r.created_at as Date,
       decidedAt: (r.decided_at as Date) ?? null,
       note: (r.request_note as string) ?? null,
+      showMaterials: r.status === 'active' && r.show_materials === true,
       shop: this.shopView(r, 'shop_'),
       // Bakiye yalnız etkin bağda (pozitif: müşteri borçlu).
       balance: r.balance == null ? null : Number(r.balance),
@@ -605,6 +608,23 @@ export class CustomerPanelService {
         description: e.description ?? null,
       })),
     };
+  }
+
+  /** Müşterinin o işletmedeki malzemesi: yalnız işletme bu bağda açtıysa. Tutar ve başka müşterinin adı gitmez. */
+  async materials(acc: CustomerAccount, linkId: string) {
+    const [r]: Record<string, unknown>[] = await this.dataSource.query(
+      `SELECT l.customer_id, s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
+              s.province AS shop_province, s.district AS shop_district
+         FROM customer_account_links l
+         JOIN shops s ON s.id = l.shop_id
+         JOIN customers c ON c.id = l.customer_id AND c.shop_id = l.shop_id AND c.deleted_at IS NULL
+        WHERE l.id = $1 AND l.account_id = $2 AND l.status = 'active' AND l.show_materials AND l.deleted_at IS NULL
+          AND ${shopOpenSql('s')}`,
+      [linkId, acc.id],
+    );
+    if (!r) throw new NotFoundException('Bu işletme malzemenizi panelinizde göstermiyor.');
+    const view = await ShopContext.forShop(String(r.shop_id), () => this.ownerMaterials.forCustomer(String(r.customer_id)));
+    return { shop: this.shopView(r, 'shop_'), ...forOwnerEyes(view) };
   }
 
   // ── Siparişler (iş/üretim ve satış durumu) ─────────────────────────

@@ -29,7 +29,7 @@ describe('malzeme dökümü belgesi', () => {
   });
 
   it('malı alan ya da işi yaptıran başka müşteri belgede görünmez', () => {
-    const d = doc({ remaining: [], entries: [entry({ type: 'sale', label: 'Satıldı', jobName: null, forCustomer: 'Gizli Alıcı', quoteNo: 'TK-9', quantity: -1, leftQuantity: 0 })] });
+    const d = doc({ remaining: [], entries: [entry({ type: 'sale', label: 'Satıldı', jobName: 'Gizli Alıcı tabelası', forCustomer: 'Gizli Alıcı', quoteNo: 'TK-9', quantity: -1, leftQuantity: 0 })] });
     expect(JSON.stringify(d)).not.toMatch(/Gizli Alıcı|TK-9/);
     expect(d.sections[1].rows[0]).toEqual(['28.12.2026', 'Satıldı · Pleksi', 'boydan 1525 mm', 'bitti']);
   });

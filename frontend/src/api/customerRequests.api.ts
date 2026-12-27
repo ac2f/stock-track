@@ -28,6 +28,8 @@ export interface AccountLink {
   status: 'requested' | 'active' | 'invited';
   note: string | null;
   inviteExpiresAt: string | null;
+  /** Müşteri kendi panelinde malzemesini görüyor mu? */
+  showMaterials: boolean;
   customer: { id: string; name: string; phone: string | null } | null;
   account: { fullName: string; companyName: string | null; phone: string | null; phoneVerified: boolean; province: string | null; district: string | null } | null;
   suggestions: { id: string; name: string; companyName: string | null }[];
@@ -57,5 +59,6 @@ export const customerRequests = {
     (await api.post<{ code: string; expiresAt: string; customer: { name: string } }>(`${P}/links/invite`, { customerId })).data,
   approve: async (linkId: string, customerId: string) => (await api.post(`${P}/links/${linkId}/approve`, { customerId })).data,
   declineLink: async (linkId: string) => (await api.post(`${P}/links/${linkId}/decline`)).data,
+  showMaterials: async (linkId: string, show: boolean) => (await api.post(`${P}/links/${linkId}/materials`, { show }, { silent: true })).data,
   revoke: async (linkId: string) => (await api.post(`${P}/links/${linkId}/revoke`)).data,
 };

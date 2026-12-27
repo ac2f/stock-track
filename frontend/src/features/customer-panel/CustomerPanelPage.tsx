@@ -23,6 +23,7 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, requestLabel, requestQuoteText, validPhone } from './customerLabels';
 import { SecurityPanel } from '../security/SecurityPanel';
 import { EmailVerifyBanner } from '../security/EmailVerifyBanner';
+import { OwnerMaterialsList } from '../customers/OwnerMaterialsList';
 import { StatementView } from '../customers/StatementView';
 
 type Tab = 'requests' | 'quotes' | 'orders' | 'accounts' | 'profile';
@@ -593,6 +594,7 @@ function AccountsTab() {
   const { data, isLoading } = useQuery({ queryKey: ['cp', 'links'], queryFn: customerPanel.links });
   const [code, setCode] = useState('');
   const [stmtId, setStmtId] = useState<string | null>(null);
+  const [matId, setMatId] = useState<string | null>(null);
   const redeem = useMutation({
     mutationFn: () => customerPanel.redeem(code),
     onSuccess: () => {
@@ -607,6 +609,7 @@ function AccountsTab() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['cp', 'links'] }),
     onError: (e) => toast.error('Kaldırılamadı', apiErrorMessage(e)),
   });
+  if (matId) return <Materials id={matId} onBack={() => setMatId(null)} />;
   if (stmtId) return <Statement id={stmtId} onBack={() => setStmtId(null)} />;
   return (
     <section className="space-y-3">
@@ -646,6 +649,11 @@ function AccountsTab() {
               {l.status === 'active' && (
                 <button className="btn-secondary btn-sm" onClick={() => setStmtId(l.id)}>
                   Ekstre
+                </button>
+              )}
+              {l.showMaterials && (
+                <button className="btn-secondary btn-sm" onClick={() => setMatId(l.id)}>
+                  📦 Malzemem
                 </button>
               )}
               <button
@@ -721,6 +729,27 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
         />
         {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
         <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
+      </div>
+    </section>
+  );
+}
+
+/** Müşterinin o işletmedeki malzemesi (işletme açtıysa). */
+function Materials({ id, onBack }: { id: string; onBack: () => void }) {
+  const { data, error } = useQuery({ queryKey: ['cp', 'materials', id], queryFn: () => customerPanel.materials(id), refetchOnMount: 'always' });
+  if (!data) return error ? <DetailError error={error} onBack={onBack} /> : <LoadingBlock rows={4} />;
+  return (
+    <section className="space-y-3">
+      <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
+        ← Hesaplarım
+      </button>
+      <div className="card space-y-4">
+        <h2 className="text-base font-semibold">{data.shop.name} — malzemem</h2>
+        {data.remaining.length || data.entries.length ? (
+          <OwnerMaterialsList data={data} title="Kalan malzemem" />
+        ) : (
+          <p className="text-sm text-slate-500">Bu işletmede kayıtlı malzemeniz yok.</p>
+        )}
       </div>
     </section>
   );

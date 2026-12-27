@@ -6,6 +6,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { GeoModule } from '../geo/geo.module';
 import { PlatformModule } from '../platform/platform.module';
 import { QuotesModule } from '../quotes/quotes.module';
+import { StockModule } from '../stock/stock.module';
 import { UsersModule } from '../users/users.module';
 import { CustomerAccountsAdminController } from './controllers/customer-accounts-admin.controller';
 import { CustomerPanelController } from './controllers/customer-panel.controller';
@@ -17,7 +18,7 @@ import { ShopCustomerRequestsService } from './services/shop-customer-requests.s
 
 /** Sektör dışı müşteri hesapları (docs/MUSTERI-HESABI.md). Varlıklar TypeORM'a autoLoadEntities/glob ile girer. */
 @Module({
-  imports: [AuthModule, CustomersModule, FieldModule, GeoModule, LegalModule, PlatformModule, QuotesModule, UsersModule],
+  imports: [AuthModule, CustomersModule, FieldModule, GeoModule, LegalModule, PlatformModule, QuotesModule, StockModule, UsersModule],
   controllers: [
     CustomerRegistrationController,
     CustomerPanelController,

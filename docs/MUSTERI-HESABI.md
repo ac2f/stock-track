@@ -31,6 +31,7 @@ Müşteri hesabı bir işletme DEĞİLDİR: dükkân açılmaz, işletme ekranla
 - İki yol: (1) işletme cari kaydı için **davet kodu** üretir (8 hane, 7 gün, tek kullanımlık, yalnız özeti saklanır); müşteri `links/redeem` ile girer; (2) müşteri işletmeye **bağlanma isteği** gönderir, işletme telefon eşleşme önerilerinden bir kayıt seçip onaylar. İşletme hesabın var olup olmadığını öğrenemez.
 - Kod denemesi: hesap başına 15 dakikada 10, IP başına 40. İşletme bağı istediği an kaldırır (`revoke`); müşteri de kaldırabilir.
 - `GET /customer-panel/links/:id/statement` ekstre (son 100 hareket + bakiye); `GET /customer-panel/orders` iş/satış durumu.
+- `GET /customer-panel/links/:id/materials` müşterinin o işletmedeki malzemesi: yalnız işletme bağda açtıysa (`show_materials`, varsayılan kapalı; `POST /customer-requests/links/:id/materials`). Tutar, başka müşterinin adı, işi ve teklif numarası gitmez (`forOwnerEyes`).
 
 ## Gizlilik
 - Müşteriye giden alanlar sorgularda tek tek yazılır (`customer-access.sql.ts`, `customer-panel.service.ts`); varlık nesnesi olduğu gibi dönmez. **Maliyet, alış fiyatı, tedarikçi, kâr, iç not, personel, konsinye payı ASLA gitmez.** İşin toplamı yalnız müşteriye yazılan tutardır.

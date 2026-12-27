@@ -350,6 +350,8 @@ Müşterinin getirdiği ya da sizde emanet duran malzeme **Sahiplik: Müşteriye
   - **📄 Dökümü ver:** listeyi kâğıda basılacak PDF olarak açar; indirin, yazdırın ya da telefonda **📤 Paylaş** ile
     WhatsApp'tan dosya olarak gönderin. Malı başka müşteriye sattıysanız belgede yalnız "Satıldı" yazar, alıcının adı çıkmaz.
   - **WhatsApp:** kalan malı mesaj olarak yazar, siz gönderirsiniz. Müşteride telefon yazılıysa görünür.
+  - **Müşteri kendi panelinde malzemesini görsün:** müşteri hesabına bağlı carilerde listenin altında çıkar, kapalı
+    gelir. Açarsanız müşteri aynı listeyi kendi panelinde görür ([Müşteri hesabı](#yeni-musteri-kaydi)).
 
 <a id="kalan-parca"></a>
 ### 4.3 Kalan parça (fire) ve tabaka kesimi
@@ -1174,7 +1176,8 @@ Müşteri hesabı bir işletme değildir: dükkân açılmaz, işletme ekranlar�
 
 **Müşteri tarafı (Müşteri paneli):** *Taleplerim* (**+ Teklif iste**: ne istediği, ölçü, adet, malzeme tercihi, en çok
 5 fotoğraf/PDF), *Tekliflerim* (kendisine **gönderilmiş** teklifler; **✓ Onayla**, **✕ Reddet**, **Revizyon iste**),
-*Siparişlerim*, *Hesaplarım* (davet koduyla cari hesaba bağlanma, bakiye ve ekstre), *Profilim*.
+*Siparişlerim*, *Hesaplarım* (davet koduyla cari hesaba bağlanma, bakiye ve ekstre; işletme açtıysa **📦 Malzemem**),
+*Profilim*.
 
 **Sizin tarafınız:**
 1. Menüdeki **Gelen talepler** ekranı (rozet yeni talep sayısını gösterir). *Talepler* sekmesinde talebi açın;
@@ -1184,6 +1187,9 @@ Müşteri hesabı bir işletme değildir: dükkân açılmaz, işletme ekranlar�
    yanıtlar *Teklif yanıtları* sekmesinde görünür. Revizyonda teklifi düzenleyip yeniden gönderirsiniz.
 3. Müşterinin cari/ekstresini görmesi için *Hesap bağlama* sekmesinden cari kaydı için **Davet kodu üret** (8 hane, 7 gün,
    tek kullanımlık) ya da müşterinin bağlanma isteğini onaylayın. Bağı istediğiniz an kaldırabilirsiniz.
+4. Müşterinin sizde duran malzemesini de görmesini isterseniz *Hesap bağlama*'daki bağın altından ya da
+   *Cari › 📦 Malzemesi*'nden **Müşteri kendi panelinde malzemesini görsün** kutusunu işaretleyin. Tutar ve başka
+   müşterilerin adı görünmez; bağ kaldırılınca bu da kapanır.
 
 Müşteri **maliyet, alış fiyatı, tedarikçi, kâr ve iç notları asla görmez**; yalnız kendisine yazdığınız tutarları görür.
 Bu ekran işletmenizde *müşteri talepleri* özelliği açıksa görünür; göremiyorsanız sistem sahibine sorun.

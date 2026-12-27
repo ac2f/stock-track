@@ -284,6 +284,13 @@ export class InviteLinkDto {
   customerId: string;
 }
 
+export class LinkMaterialsDto {
+  // Örtük dönüşüm her metni ("false" bile) true yapar: ham değere bakılır, metin reddedilir.
+  @Transform(({ obj }) => (obj as { show?: unknown }).show)
+  @IsBoolean()
+  show: boolean;
+}
+
 export class ApproveLinkDto {
   @IsUUID()
   customerId: string;

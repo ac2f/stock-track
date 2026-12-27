@@ -237,7 +237,7 @@ export class ShopCustomerRequestsService {
   async links() {
     const shopId = ShopContext.requireShopId();
     const rows: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note, l.invite_expires_at,
+      `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note, l.invite_expires_at, l.show_materials,
               l.customer_id, c.name AS customer_name, c.phone AS customer_phone,
               a.full_name, a.company_name, a.phone AS account_phone, a.phone_verified_at, a.province, a.district
          FROM customer_account_links l
@@ -258,6 +258,7 @@ export class ShopCustomerRequestsService {
         decidedAt: (r.decided_at as Date) ?? null,
         note: (r.request_note as string) ?? null,
         inviteExpiresAt: (r.invite_expires_at as Date) ?? null,
+        showMaterials: r.show_materials === true,
         customer: r.customer_id ? { id: String(r.customer_id), name: String(r.customer_name ?? ''), phone: (r.customer_phone as string) ?? null } : null,
         // Hesap bilgisi yalnız bağlanmak isteyen ya da bağlı hesapta (müşteri kendisi başlattı/kabul etti).
         account:
@@ -361,6 +362,17 @@ export class ShopCustomerRequestsService {
     );
     if (!affectedRows(res)) throw new NotFoundException('Bekleyen bağlanma isteği bulunamadı.');
     return { id: linkId, status: 'declined' as const };
+  }
+
+  /** Bağlı müşterinin panelinde malzemesinin görünmesini açar ya da kapatır (yeni bağda kapalı başlar). */
+  async showMaterials(linkId: string, show: boolean) {
+    const res = await this.dataSource.query(
+      `UPDATE customer_account_links SET show_materials = $3, updated_at = now()
+        WHERE id = $1 AND shop_id = $2 AND status = 'active' AND deleted_at IS NULL RETURNING id`,
+      [linkId, ShopContext.requireShopId(), show],
+    );
+    if (!affectedRows(res)) throw new NotFoundException('Bağ bulunamadı.');
+    return { id: linkId, showMaterials: show };
   }
 
   /** Etkin bağı ya da açık daveti kaldırır: müşteri o andan sonra cariyi/siparişleri göremez. */

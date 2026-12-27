@@ -236,6 +236,11 @@ export class CustomerPanelController {
     return this.panel.statement(await this.accounts.requireActive(u.id), id);
   }
 
+  @Get('links/:id/materials')
+  async materials(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.panel.materials(await this.accounts.requireActive(u.id), id);
+  }
+
   @Get('orders')
   async orders(@CurrentUser() u: AuthenticatedUser) {
     return this.panel.orders(await this.accounts.requireActive(u.id));

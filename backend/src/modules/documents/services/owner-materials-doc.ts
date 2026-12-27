@@ -1,6 +1,6 @@
 import { trDateText } from '../../../common/utils/tr-day.util';
 import { ResolvedBusiness } from '../../settings/settings.service';
-import type { OwnerMaterialsView } from '../../stock/owner-materials.service';
+import { forOwnerEyes, type OwnerMaterialsView } from '../../stock/owner-materials.service';
 import type { DocModel } from './document-model';
 
 type Entry = OwnerMaterialsView['entries'][number];
@@ -50,9 +50,9 @@ export function ownerMaterialsDoc(
         headers: ['Tarih', 'Hareket', 'Gelen / düşen', 'Sonra kalan'],
         aligns: ['left', 'left', 'right', 'right'],
         // Ekranda yeni üstte; kâğıtta ekstre gibi eskiden yeniye okunur.
-        rows: [...view.entries].reverse().map((e) => [
+        rows: forOwnerEyes(view).entries.reverse().map((e) => [
           trDateText(e.day ? new Date(`${e.day}T12:00:00Z`) : e.at),
-          [e.label, e.jobName ?? e.name, e.forCustomer ? null : e.quoteNo].filter(Boolean).join(' · '),
+          [e.label, e.jobName ?? e.name, e.quoteNo].filter(Boolean).join(' · '),
           amount(e),
           left(e),
         ]),

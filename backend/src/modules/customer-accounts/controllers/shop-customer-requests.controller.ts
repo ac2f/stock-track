@@ -6,7 +6,7 @@ import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/curre
 import { ShopAccess, ShopFeatureRequired, ShopScope } from '../../../common/shop/shop-access.decorator';
 import { PrimaryOnly } from '../../sync/sync.decorators';
 import { contentDisposition } from '../../../common/files/upload-check.util';
-import { ApproveLinkDto, ConvertRequestDto, DeclineRequestDto, InviteLinkDto, QueryShopRequestsDto } from '../dto/customer-account.dto';
+import { ApproveLinkDto, ConvertRequestDto, DeclineRequestDto, InviteLinkDto, LinkMaterialsDto, QueryShopRequestsDto } from '../dto/customer-account.dto';
 import { ShopCustomerRequestsService } from '../services/shop-customer-requests.service';
 
 /**
@@ -107,6 +107,14 @@ export class ShopCustomerRequestsController {
   @HttpCode(200)
   declineLink(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthenticatedUser) {
     return this.svc.declineLink(id, u.id);
+  }
+
+  /** Müşteri kendi panelinde sizdeki malzemesini görsün mü? */
+  @ShopAccess('customers', 'write')
+  @Post('links/:id/materials')
+  @HttpCode(200)
+  showMaterials(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LinkMaterialsDto) {
+    return this.svc.showMaterials(id, dto.show);
   }
 
   @ShopAccess('customers', 'write')

@@ -1,3 +1,4 @@
+import type { OwnerMaterials } from './stock.api';
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import type { StatementDay, StatementEntryDetail } from './customers.api';
 import { api } from './client';
@@ -86,6 +87,8 @@ export interface PanelLink {
   id: string;
   status: 'active' | 'requested' | 'declined';
   shop: PanelShop;
+  /** İşletme malzemenizi burada göstermeyi açtı mı? */
+  showMaterials?: boolean;
   balance: number | null;
 }
 
@@ -156,6 +159,7 @@ export const customerPanel = {
   requestLink: async (shopId: string, note?: string) => (await api.post(`${P}/links`, { shopId, note: note || undefined })).data,
   removeLink: async (id: string) => (await api.delete(`${P}/links/${id}`)).data,
   statement: async (linkId: string) => (await api.get<PanelStatement>(`${P}/links/${linkId}/statement`)).data,
+  materials: async (linkId: string) => (await api.get<OwnerMaterials & { shop: PanelShop }>(`${P}/links/${linkId}/materials`)).data,
   orders: async () => (await api.get<PanelOrders>(`${P}/orders`)).data,
   proofs: async () => (await api.get<CustomerProof[]>(`${P}/proofs`)).data,
   respondProof: async (id: string, decision: 'approve' | 'revision', note?: string) =>

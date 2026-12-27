@@ -58,6 +58,10 @@ export class CustomerAccountLink extends BaseEntity {
   @Column({ name: 'decided_by_id', type: 'uuid', nullable: true })
   decidedById?: string | null;
 
+  /** İşletme bu müşteriye panelinde kendi malzemesini de gösteriyor mu? Kapalı gelir; işletme müşteri başına açar. */
+  @Column({ name: 'show_materials', type: 'boolean', default: false })
+  showMaterials: boolean;
+
   @Column({ name: 'revoked_by', type: 'varchar', length: 10, nullable: true })
   revokedBy?: 'shop' | 'customer' | null;
 }

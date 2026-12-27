@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { customerRequests, type AccountLink, type IncomingRequest } from '../../api/customerRequests.api';
 import { openRequestAttachment } from '../../api/customerPanel.api';
+import { MaterialsShareToggle } from '../customers/MaterialsShareToggle';
 import { Can, NoAccess } from '../../components/Can';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { CustomerPicker } from '../../components/CustomerPicker';
@@ -302,6 +303,7 @@ function Links() {
                 </button>
               </div>
             )}
+            {l.status === 'active' && l.customer && <MaterialsShareToggle customerId={l.customer.id} />}
             {l.status === 'invited' && (
               <div className="flex items-center justify-between gap-2">
                 <span>

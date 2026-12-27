@@ -18,6 +18,14 @@ describe('müşteri hesabı kaydı onayları', () => {
   };
   const errorsOf = async (o: object) => (await validate(plainToInstance(Dto, o))).flatMap((e) => e.property);
 
+  it('malzemeyi gösterme izni yalnız gerçek evet/hayır alır: metin ("false") açık sayılmaz', async () => {
+    const errs = async (o: object) => (await validate(plainToInstance(dtos.LinkMaterialsDto, o, { enableImplicitConversion: true }))).length;
+    expect(await errs({ show: 'false' })).toBe(1);
+    expect(await errs({})).toBe(1);
+    expect(await errs({ show: false })).toBe(0);
+    expect(await errs({ show: true })).toBe(0);
+  });
+
   it('açık rıza (acceptConsent) gönderilmeden kayıt geçer', async () => {
     const errs = await errorsOf(base);
     expect(errs).not.toContain('acceptConsent');

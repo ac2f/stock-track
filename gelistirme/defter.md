@@ -15,7 +15,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Onaylandı |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Onaylandı |
-| 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Onaylandı |
+| 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 
@@ -279,7 +279,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişiklikler:** 28.12.2026 · Karar 2: yeni alımda "Borç yaz" hazır seçili gelir.
 
 ## 9. Müşteri malı dökümü
-**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Bitti · 28.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Fason iş yaptığınız müşterinin getirdiği malzemenin ne kadarının geldiği, hangi işte ne kadarının harcandığı ve ne kaldığı tek sayfada görünür.
 
@@ -300,7 +300,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Parçalar:**
 - [x] 1: Müşteri sayfasında malzemesi ve hareketleri (28.12.2026)
 - [x] 2: Yazdırılan ve gönderilen döküm (28.12.2026)
-- [ ] 3: Müşteri panelinde görünme
+- [x] 3: Müşteri panelinde görünme (28.12.2026)
 
 **Değişmeyecekler:** Müşteri malının girilmesi, işlenmesi, satılması ve fiyatlar. Dökümde tutar yazmaz.
 **Zor yanı:** Adet ve metre malı bugüne kadar işlenince müşterinin stoğundan düşmüyordu (bu tur düzelttim). Eski kayıtlarda kalan fazla görünür; bir kez sayım yapıp düzeltmek gerekir.

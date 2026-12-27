@@ -129,6 +129,22 @@ export class OwnerMaterialsService {
   }
 }
 
+/**
+ * Malın sahibine gösterilecek hâli (belge ve müşteri paneli): malı başka müşterinin işinde kullanıldıysa ya da ona
+ * satıldıysa o kişinin adı, işinin adı ve teklif numarası gitmez.
+ */
+export function forOwnerEyes(view: OwnerMaterialsView): OwnerMaterialsView {
+  return {
+    remaining: view.remaining,
+    entries: view.entries.map((e) => ({
+      ...e,
+      refId: null,
+      forCustomer: null,
+      ...(e.forCustomer !== null && { jobName: null, quoteNo: null }),
+    })),
+  };
+}
+
 /** Müşterinin gözünden hareketin adı. */
 function entryLabel(e: OwnerEntry): string {
   if (e.type === 'initial') return e.refType === 'processing_job' ? 'İşten kalan parça' : 'Geldi';
