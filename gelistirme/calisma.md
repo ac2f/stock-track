@@ -30,7 +30,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Teklif | Hazırlama, onay, dönüştürme, makine, nihai fiyat | `quotes` | iyi | yüksek | T1: yalnız çift dönüştürme denendi, sağlam |
 | Stok ve malzeme | Plaka, parça, sayım, transfer | `materials`, `stock`, `warehouses` | iyi | yüksek | T2: okuma, uçlar, rastgele (269 dizi) → 5 hata |
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; saha ve tekrar eden işler bakılmadı |
-| Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); KDV hesabı okundu, rastgele denenmedi |
+| Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
 | Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; lisans sınırları bakılmadı |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
@@ -39,7 +39,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 karar bekliyor. Sıradaki: hata arama (KDV ve kur, işletmeler arası ve vitrin, hatırlatma ve bot, saha, lisans sınırları).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 karar bekliyor. Sıradaki: hata arama (işletmeler arası ve vitrin, hatırlatma ve bot, saha, lisans sınırları).
 
 ## Commit bekleyenler
 Yok.
@@ -144,6 +144,12 @@ Yeni kod kuralı: okunan satırlardan sırayla kayıt açılıyorsa `keepOrder`,
 Sağlam: tek ve çift taraflı rastgele iş (tohum 2, 5, 6, 11), eşitleme sonunda farklı satır 0, tekrar gönderim hepsi yinelenen; `sync-contract-test.mjs` tamamı geçti (Corel özelliğini kendisi açar). Zararsız farklar: bildirim kimliği, silinme saati, sayım adındaki gün.
 Eski satış ve alışlarda (aynı ana yazılmış kalemler) sıra bilgisi yok, gelen sıra kalır. Eşitleme ajanı bu depolarda değil: 23505 kuralı (`SYNC.md` § tur) ajana da eklenmeli, ajan denenmedi.
 
+### T14 (27.12.2026): KDV ve kur
+50. **Onaylı teklifte bir kalemin fiyatı düzeltilince, başka işte pazarlıkla belirlenmiş nihai tutar hesaplanana dönüyordu** ve cariye fark yazılıyordu (404 → 2.665). `repriceJob`: fiyatı değişmeyen, tutarı elle belirlenmiş iş korunur. Kendi fiyatı değişen iş yeni fiyattan hesaplanır (bilinçli).
+51. Yalnız günle girilen dövizli kayıt o gün girilen kuru görmüyordu (eski kur, ilk kursa "kur bulunamadı"): gün UTC gece yarısı sayılıyordu. `rateMoment` günün sonuna bakar. Kur 0 artık reddedilir.
+
+Sağlam: 60 rastgele teklif (KDV'li ve KDV'siz, tevkifatlı, TRY ve USD): önizleme = sonuç = bakiye farkı, defter toplamı = bakiye, pazarlıksız işlerde fiyat geri alınınca bakiye aynı. Düzeltmeden önceki yanlış iş tutarları kendiliğinden düzelmez.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -194,3 +200,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T11 · 27.12.2026 · hata arama: yedek ve geri yükleme, hata 34-41 · sunucu ve ön yüz testleri, eslint, tsc; ayrı veritabanında canlı; tarayıcıda telefon ve masaüstü. Kullanıcıya soru 4: 20 MB yükleme sınırı (`frontend/nginx.conf`). Sıradaki: fikir 3 parça 2.
 - T12 · 27.12.2026 · fikir 3, parça 2 (bitti); fikir 4 deftere yazıldı · sunucu ve ön yüz testleri, eslint, tsc; canlı karşılaştırma; tarayıcıda telefon ve masaüstü.
 - T13 · 27.12.2026 · hata arama: merkez-yerel eşitleme, hata 42-49 · sunucu 1.173, ön yüz 247 test, eslint, tsc, derleme; ayrı veritabanlarında bir merkez, iki yerel sunucu. Yeni soru 5. Tarayıcıda bakılmadı (görünen değişiklik yalnız kalem sırası ve bağlantı adresi).
+- T14 · 27.12.2026 · KDV ve kur, hata 50 ve 51 · sunucu testleri, eslint, tsc; canlı 60 rastgele teklif; ön yüz değişmedi, testleri çalıştırılmadı.

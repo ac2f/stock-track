@@ -80,6 +80,27 @@ export function shareDiscount(lines: { id: string; amount: number }[], discount:
 }
 
 /**
+ * İşin yeni ücreti. Fiyatı değişmeyen işte tamamlanırken pazarlıkla belirlenmiş tutar (hesaplanandan farklı) korunur;
+ * fiyatı değişen iş yeni fiyattan hesaplanır.
+ */
+export function repriceJob(
+  job: Pick<ProcessingJob, 'quantityValue' | 'ratePerUnit' | 'extraCost' | 'discountAmount' | 'laborCost' | 'totalCost'>,
+  rate: number,
+  discount: number,
+): { labor: number; disc: number; total: number } {
+  const extra = num(job.extraCost);
+  const labor = roundMoney(num(job.quantityValue) * rate);
+  if (rate === num(job.ratePerUnit)) {
+    const computed = roundMoney(labor + extra - num(job.discountAmount));
+    if (Math.abs(computed - num(job.totalCost)) > 0.005) {
+      return { labor: num(job.laborCost), disc: num(job.discountAmount), total: num(job.totalCost) };
+    }
+  }
+  const disc = roundMoney(Math.min(discount, labor + extra));
+  return { labor, disc, total: roundMoney(labor + extra - disc) };
+}
+
+/**
  * Onaylı (kabul edilmiş / dönüştürülmüş) teklifte birim fiyat düzeltme. Yalnız ayarlardan
  * açılan 10 dakikalık pencere içinde ve son {@link PRICE_EDIT_SCOPE_DAYS} günde onaylanan
  * tekliflerde. Teklif, satış (alıcı borcu + konsinye sahip payı) ve kuyruk işleri (faturalanmışsa
@@ -250,13 +271,11 @@ export class QuoteRepriceService {
       if (!job) continue;
       used.add(job.id);
       const rate = prices.get(it.id) ?? num(job.ratePerUnit);
-      const labor = roundMoney(num(job.quantityValue) * rate);
-      const extra = num(job.extraCost);
-      const disc =
-        it.lineKind === QuoteLineKind.SERVICE
-          ? roundMoney(Math.min(shares.get(it.id) ?? 0, labor + extra))
-          : num(job.discountAmount);
-      const newTotal = roundMoney(labor + extra - disc);
+      const { labor, disc, total: newTotal } = repriceJob(
+        job,
+        rate,
+        it.lineKind === QuoteLineKind.SERVICE ? shares.get(it.id) ?? 0 : num(job.discountAmount),
+      );
       const oldTotal = num(job.totalCost);
       const newBase = roundMoney(newTotal * (num(job.exchangeRate) || 1));
       const oldBase = num(job.baseTotalCost);

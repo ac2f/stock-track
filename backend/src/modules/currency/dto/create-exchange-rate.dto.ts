@@ -2,9 +2,9 @@ import {
   IsDateString,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   Length,
-  Min,
 } from 'class-validator';
 
 export class CreateExchangeRateDto {
@@ -13,7 +13,7 @@ export class CreateExchangeRateDto {
   quoteCurrency: string; // ör. USD, EUR
 
   @IsNumber()
-  @Min(0)
+  @IsPositive({ message: 'Kur sıfırdan büyük olmalı.' })
   rate: number; // 1 quote = rate × base
 
   @IsOptional()

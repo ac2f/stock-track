@@ -49,6 +49,16 @@ describe('CurrencyService.convert', () => {
     expect(r.amount).toBeCloseTo(91.43, 2);
   });
 
+  it('yalnız gün verilmiş tarihte o gün girilen kur geçerlidir, saat verilmişse o an', async () => {
+    const find = ratesRepo.findOne as jest.Mock;
+    const until = () => (find.mock.calls.at(-1)![0].where.asOf as { value: Date }).value.toISOString();
+    // Ekranlar bugünü "2026-12-27" diye gönderir (UTC gece yarısı); kur sabah çekilir.
+    await service.convert(1, 'USD', 'TRY', new Date('2026-12-27'));
+    expect(until()).toBe('2026-12-27T20:59:59.999Z');
+    await service.convert(1, 'USD', 'TRY', new Date('2026-12-27T08:15:00Z'));
+    expect(until()).toBe('2026-12-27T08:15:00.000Z');
+  });
+
   it('toBase yardımcı fonksiyonu baz tutarı verir', async () => {
     expect(await service.toBase(2, 'USD')).toBe(64);
   });

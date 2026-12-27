@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { roundMoney } from '../../common/utils/area.util';
+import { trDayEndOf } from '../../common/utils/tr-day.util';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import { CreateExchangeRateDto } from './dto/create-exchange-rate.dto';
 
@@ -17,6 +18,14 @@ export interface ConversionResult {
 const RATE_TTL_MS = 30_000;
 /** Önbellek bu kadar kaydı aşınca süresi geçenler temizlenir. */
 const RATE_CACHE_MAX = 500;
+
+/**
+ * Kurun arandığı an. Ekranlar tarihi yalnız gün olarak gönderir (UTC gece yarısı); o günün sabahı girilen kur da
+ * geçerli olsun diye günün sonuna bakılır. Saat verilmişse o an.
+ */
+function rateMoment(at: Date): Date {
+  return at.getTime() % 86_400_000 === 0 ? trDayEndOf(at.toISOString().slice(0, 10)) : at;
+}
 
 @Injectable()
 export class CurrencyService {
@@ -114,7 +123,7 @@ export class CurrencyService {
 
   /** `currency` için geçerli kur (önbellekten; yoksa veritabanından). */
   private cachedRate(currency: string, atDate?: Date): Promise<number | null> {
-    const at = atDate ? new Date(atDate) : undefined;
+    const at = atDate ? rateMoment(new Date(atDate)) : undefined;
     const key = `${currency}|${at ? at.getTime() : 'latest'}`;
     const now = Date.now();
     const hit = this.rateCache.get(key);
@@ -224,6 +233,8 @@ export class CurrencyService {
       for (const [quote, perBase] of Object.entries(rates)) {
         if (!perBase || perBase <= 0) continue;
         if (quote.toUpperCase() === this.baseCurrency.toUpperCase()) continue;
+        // Altı haneye sığmayacak kadar küçük kur 0 olur; tutarları sıfırlamasın.
+        if (1 / perBase < 5e-7) continue;
         await this.upsert(
           {
             quoteCurrency: quote.toUpperCase(),
