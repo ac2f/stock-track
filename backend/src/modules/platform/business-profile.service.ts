@@ -124,6 +124,11 @@ export class BusinessProfileService {
     for (const f of APPROVAL_PROFILE_FIELDS) {
       if (profile[f] !== undefined) (dto as Record<string, unknown>)[f] = profile[f];
     }
+    // İki ilde aynı adlı ilçe olur ("Merkez"): il değişip ilçenin adı aynı kalınca ilçe talepte yer almaz, yerinde kalmalı.
+    if (dto.province && dto.district === undefined) {
+      const shop = await this.shops.findOne({ where: { id: shopId } });
+      if (shop?.district && this.geo.canonicalDistrict(dto.province, shop.district)) dto.district = shop.district;
+    }
     if (Object.keys(dto).length) await this.update(shopId, dto, true);
   }
 

@@ -59,6 +59,15 @@ describe('BusinessProfileService.updateWithApproval', () => {
     expect(update).toHaveBeenCalledWith(SHOP, { name: 'Yeni' }, true);
   });
 
+  it('yalnız il değişen onaylı talepte adı aynı kalan ilçe silinmez; yeni ilde olmayan ilçe taşınmaz', async () => {
+    const { svc, update } = build();
+    await svc.applyApproved(SHOP, { province: 'Düzce' });
+    expect(update).toHaveBeenLastCalledWith(SHOP, { province: 'Düzce', district: 'Çankaya' }, true);
+    (svc as unknown as { geo: { canonicalDistrict: () => null } }).geo.canonicalDistrict = () => null;
+    await svc.applyApproved(SHOP, { province: 'Düzce' });
+    expect(update).toHaveBeenLastCalledWith(SHOP, { province: 'Düzce' }, true);
+  });
+
   it('il/ilçe talep anında çözülür', async () => {
     const { svc, submit } = build();
     await svc.updateWithApproval(SHOP, { province: 'İzmir', district: 'Bornova' }, actor, { canManage: true, isOwner: false });

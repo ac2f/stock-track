@@ -89,6 +89,7 @@ import {
 import { useSyncStatus, useSystemInfo } from '../../hooks/useSystemInfo';
 import { PriceEditControl } from '../quotes/PriceEditWindow';
 import { FOREIGN_CHANNEL_HINT } from '../../lib/disclaimer';
+import { changedFields } from '../../lib/changedFields';
 import { useSeed } from '../../hooks/useSeed';
 
 /** Etiketli form alanı. */
@@ -349,25 +350,29 @@ export function SettingsPage() {
 
   const pendingInfo = useQuery({ queryKey: ['change-requests', 'pending-business'], queryFn: fetchPendingBusiness });
   const [form, setForm] = useState<UpdateBusinessInput>({});
-  useSeed<UpdateBusinessInput>(
-    data && {
-      businessName: data.name,
-      businessAddress: data.address,
-      businessPhone: data.phone,
-      businessTaxNo: data.taxNo,
-      // Portal adresi ve logo yolu sunucu/platform ayarıdır: yalnız sistem sahibine gelir ve gider.
-      ...(isOwner ? { businessLogoPath: data.logoPath, portalBaseUrl: data.portalBaseUrl } : {}),
-    },
-    setForm,
-  );
+  // Onay beklerken son kaydedilen hâl: yalnız değişen alanlar gönderilir. Talep yoksa kayıttaki bilgiye bakılır.
+  const [saved, setSaved] = useState<UpdateBusinessInput>({});
+  const loaded: UpdateBusinessInput | undefined = data && {
+    businessName: data.name,
+    businessAddress: data.address,
+    businessPhone: data.phone,
+    businessTaxNo: data.taxNo,
+    // Portal adresi ve logo yolu sunucu/platform ayarıdır: yalnız sistem sahibine gelir ve gider.
+    ...(isOwner ? { businessLogoPath: data.logoPath, portalBaseUrl: data.portalBaseUrl } : {}),
+  };
+  useSeed<UpdateBusinessInput>(loaded, (f) => {
+    setForm(f);
+    setSaved(f);
+  });
 
   const mut = useMutation({
-    mutationFn: () => updateBusinessSettings(form),
-    onSuccess: () => {
+    mutationFn: (f: UpdateBusinessInput) => updateBusinessSettings(changedFields(pendingInfo.data?.info ? saved : (loaded ?? {}), f)),
+    onSuccess: (_, f) => {
+      setSaved(f);
       qc.invalidateQueries({ queryKey: ['settings', 'business'] });
       qc.invalidateQueries({ queryKey: ['change-requests'] });
       // Onaya giden ad henüz geçerli değil: site başlığı onaylanınca güncellenir.
-      if (isOwner && form.businessName) document.title = `${form.businessName} ERP`;
+      if (isOwner && f.businessName) document.title = `${f.businessName} ERP`;
     },
   });
 
@@ -505,7 +510,7 @@ export function SettingsPage() {
             className="btn-primary"
             disabled={mut.isPending || !canWrite}
             title={canWrite ? undefined : 'Yazma izniniz yok'}
-            onClick={() => mut.mutate()}
+            onClick={() => mut.mutate(form)}
           >
             {mut.isPending && <Spinner />}
             Kaydet

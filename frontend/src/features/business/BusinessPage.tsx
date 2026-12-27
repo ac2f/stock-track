@@ -8,6 +8,7 @@ import {
   fetchBusinessProfile,
   fetchMachines,
   updateBusinessProfile,
+  type BusinessProfilePatch,
   updateMachine,
   type BusinessProfile,
   type MachineInput,
@@ -26,6 +27,7 @@ import { useAuth } from '../../context/AuthContext';
 import { LogoCard } from '../changeRequests/LogoCard';
 import { MyRequestsCard } from '../changeRequests/MyRequestsCard';
 import { PendingBanner } from '../changeRequests/PendingBanner';
+import { changedFields } from '../../lib/changedFields';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { useUrlField } from '../../hooks/useUrlState';
 import { ShowcaseTab } from './ShowcaseTab';
@@ -142,24 +144,27 @@ function ProfileCard() {
   const { data: profile, isLoading, isError } = useQuery({ queryKey: ['business-profile'], queryFn: fetchBusinessProfile });
   const { data: options } = useQuery({ queryKey: ['registration-options'], queryFn: fetchRegistrationOptions, staleTime: 60_000 });
   const [form, setForm] = useState<Form | null>(null);
-  useSeed(profile && toForm(profile), setForm);
+  // Onay beklerken son kaydedilen hâl: yalnız değişen alanlar gönderilir. Talep yoksa (geri çekildi, reddedildi) kayıttaki bilgiye bakılır.
+  const [saved, setSaved] = useState<Form | null>(null);
+  useSeed(profile && toForm(profile), (f) => {
+    setForm(f);
+    setSaved(f);
+  });
+
+  const base = profile?.pendingChange ? saved : profile && toForm(profile);
 
   const save = useMutation({
-    mutationFn: (f: Form) =>
-      updateBusinessProfile({
-        ...f,
-        // Boş alanlar sunucuda "yok" demektir.
-        legalName: f.legalName?.trim() || null,
-        contactPerson: f.contactPerson?.trim() || null,
-        phone: f.phone?.trim() || null,
-        email: f.email?.trim() || null,
-        website: f.website?.trim() || null,
-        province: f.province || null,
-        district: f.district || null,
-        addressLine: f.addressLine?.trim() || null,
-        description: f.description?.trim() || null,
-      }),
-    onSuccess: (p) => {
+    mutationFn: (f: Form) => {
+      const patch: BusinessProfilePatch = base ? changedFields(base, f) : f;
+      // İl ve ilçe birlikte anlamlıdır.
+      if ('province' in patch || 'district' in patch) Object.assign(patch, { province: f.province, district: f.district });
+      // Boş alanlar sunucuda "yok" demektir.
+      return updateBusinessProfile(
+        Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v])) as BusinessProfilePatch,
+      );
+    },
+    onSuccess: (p, f) => {
+      setSaved(f);
       qc.setQueryData(['business-profile'], p);
       qc.invalidateQueries({ queryKey: ['settings'] });
       void refreshMe();
@@ -172,7 +177,7 @@ function ProfileCard() {
   if (isError || !profile) return <p className="card text-sm text-red-700">Profil yüklenemedi.</p>;
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
-  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(profile));
+  const dirty = !base || Object.keys(changedFields(base, form)).length > 0;
   const missing: string[] = [];
   if (!form.province) missing.push('il');
   if (!form.district) missing.push('ilçe');
