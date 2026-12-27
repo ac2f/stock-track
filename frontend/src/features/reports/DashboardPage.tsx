@@ -81,9 +81,11 @@ export function DashboardPage() {
     ? `${range.from ? formatDate(range.from) : '…'} – ${range.to ? formatDate(range.to) : 'bugün'}`
     : 'içinde bulunulan ay';
 
-  // Dışa aktarılan rapor ekrandaki dönemi kapsar; dönem seçilmediyse ekranda da olduğu gibi bu ay.
+  // Dışa aktarılan rapor ekrandaki dönemi kapsar; dönem seçilmediyse ekranda da olduğu gibi bu ay,
+  // yalnız bitiş seçildiyse baştan o güne kadar.
+  const from = range.from || (range.to ? '' : `${todayIso().slice(0, 8)}01`);
   const periodQuery = new URLSearchParams({
-    from: range.from || `${todayIso().slice(0, 8)}01`,
+    ...(from ? { from } : {}),
     to: range.to || todayIso(),
   }).toString();
 

@@ -910,7 +910,8 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 <a id="raporlar"></a>
 ### 7.4 Raporlar
 
-**Rapor** (Mali Dashboard) ekranı, seçilen döneme göre (boşsa içinde bulunulan ay):
+**Rapor** (Mali Dashboard) ekranı, seçilen döneme göre (boşsa içinde bulunulan ay; yalnız bitiş seçilirse baştan o
+güne kadar):
 
 - **Alacak ve borç:** Toplam Alacak, Ödenecek (borç + sürekli gider), Bekleyen Sürekli Gider.
 - **Tahsilat:** Bugün tahsilat, dönem tahsilatı. **Stok:** Kritik stok sayısı.

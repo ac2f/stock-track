@@ -7,6 +7,8 @@ import {
   DataSource,
   EntityManager,
   FindOptionsWhere,
+  LessThanOrEqual,
+  MoreThanOrEqual,
   Repository,
 } from 'typeorm';
 import { LedgerSourceType } from '../../common/enums/ledger-source-type.enum';
@@ -568,11 +570,14 @@ export class SalesService {
     const where: FindOptionsWhere<Sale> = {};
     if (query.buyerCustomerId) where.buyerCustomerId = query.buyerCustomerId;
     if (query.ownerCustomerId) where.ownerCustomerId = query.ownerCustomerId;
-    if (query.from && query.to) {
-      // `to` gün sonunu kapsasın — aksi halde BUGÜN yapılan satışlar (saat >
-      // 00:00) aralık dışında kalıp geçmiş listesinde görünmüyordu.
-      where.saleDate = Between(filterFrom(query.from), filterTo(query.to));
-    }
+    // `to` gün sonunu kapsasın — aksi halde BUGÜN yapılan satışlar (saat >
+    // 00:00) aralık dışında kalıp geçmiş listesinde görünmüyordu.
+    // Yalnız biri verildiyse o yandan süzülür (alım ve tahsilat listesi gibi).
+    const from = query.from ? filterFrom(query.from) : null;
+    const to = query.to ? filterTo(query.to) : null;
+    if (from && to) where.saleDate = Between(from, to);
+    else if (from) where.saleDate = MoreThanOrEqual(from);
+    else if (to) where.saleDate = LessThanOrEqual(to);
     const [items, total] = await this.salesRepo.findAndCount({
       where,
       // Aynı tarihli satışlar sayfalar arasında kaymasın.
@@ -664,12 +669,8 @@ export class SalesService {
     if (query.buyerCustomerId) {
       qb.andWhere('s.buyer_customer_id = :buyer', { buyer: query.buyerCustomerId });
     }
-    if (query.from && query.to) {
-      qb.andWhere('s.sale_date BETWEEN :from AND :to', {
-        from: filterFrom(query.from),
-        to: filterTo(query.to),
-      });
-    }
+    if (query.from) qb.andWhere('s.sale_date >= :from', { from: filterFrom(query.from) });
+    if (query.to) qb.andWhere('s.sale_date <= :to', { to: filterTo(query.to) });
     const row = await qb.getRawOne<{
       count: string;
       saleTotal: string;

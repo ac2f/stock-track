@@ -166,6 +166,8 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 194. **Onay beklerken borç başka yerden kapanınca ikinci tahsilat yazılıyordu.** `paymentSave` artık `requireDebt` ile kilit altında bakar (web gibi).
 195. Yöntem değiştirilince önceki çalışan/hesap taşınıp kayıt reddediliyordu. 196. Stok menüsü 12'den sonraki türleri gizliyordu. 197. Ekipte silinen personel telefonu geri geliyordu.
 Bot canlı denemesi: `createApplicationContext` + `installShopScope` + `handle()` (api taklit; süzgeç `main.ts`'te kurulur, elle eklenmezse dükkânlar karışık görünür). Sağlam: teklif düzenlemede müşteri/makine, tekrarlayan iş müşterisi.
+### T49 (27.12.2026): tarih süzgeçleri
+198. **Raporda yalnız "Bitiş" seçilince başlangıç bu ayın başı sayılıyor, geçmiş bitişte her şey 0 çıkıyordu** (Kâr-Zarar ise baştan hesaplıyordu). `reportPeriod`: yalnız `to` varsa başlangıç sınırsız. Satışın sunucu süzgeci de tek ucu yok sayıyordu (ekran hep iki uç gönderir). Sağlam: teklif, iş, stok, cari, tahsilat, alım, gider.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -241,10 +243,8 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T37 · 27.12.2026 · internet kesikken çalışma, hata 162-164 · sunucu 1.305 (değişmedi), ön yüz 261 test, tsc, eslint, derleme; tarayıcıda bağlantı kesilerek önce/sonra. Fikir 10 yazıldı.
 - T38 · 27.12.2026 · azalan stok ve sipariş metni, hata 165-166 · sunucu 1.306, ön yüz 262 test, tsc, eslint, derleme; canlı önce/sonra, panel tarayıcıda. Yeni fikir yazılmadı.
 - T39 · 27.12.2026 · uyarı seviyesi, hata 167-168, soru 14 · sunucu 1.307, ön yüz 263 test, tsc, eslint, derleme; canlı önce/sonra (rozet yalnız testle). Yeni fikir yazılmadı.
-- T40 · 27.12.2026 · hızlı arama ve stok hareketleri, hata 169-172 · sunucu 1.308, ön yüz 264 test, tsc, eslint, derleme; tarayıcıda önce/sonra (sayım ekranı ve ikinci kullanıcı açılmadı). Yeni fikir yazılmadı.
-- T41 · 27.12.2026 · müşterinin gördüğü miktarlar, hata 173-174 · sunucu 1.315, ön yüz 266 test, tsc, eslint, derleme; bağlantı, panel, saha panosu tarayıcıda (toplu giriş taslağı açılmadı). Yeni fikir yazılmadı.
-- T42 · 27.12.2026 · sabah özeti ve stok uyarısı, hata 175-176 · sunucu testlerinin hepsi (613 + 705), tsc, eslint, derleme; canlı önce/sonra (Telegram'a gerçek gönderim denenmedi). Yeni fikir yazılmadı.
-- T43 · 27.12.2026 · kuyruk ve iş föyü, hata 177-179 · sunucu ve ön yüz testlerinin hepsi, tsc, eslint, derleme; föy, kuyruk, toplu tamamlama tarayıcıda (60'tan çok seçim yalnız testle). Yeni fikir yazılmadı.
+- T40-T41 · 27.12.2026 · hızlı arama, stok hareketleri, müşterinin gördüğü miktarlar, hata 169-174 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
+- T42-T43 · 27.12.2026 · sabah özeti, stok uyarısı, kuyruk ve iş föyü, hata 175-179 · bütün testler, tsc, eslint, derleme; canlı önce/sonra.
 - T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
-- T46-T47 · 27.12.2026 · yeni stok formu, sürekli gider, tahsilat ve cari düzeltme, hata 185-192 · bütün testler, tsc, eslint, derleme; tarayıcıda.
-- T48 · 27.12.2026 · Telegram'da borç kapatma, hata 193-197 · sunucu testlerinin hepsi (618 + 714), tsc, eslint, derleme; bot gerçek veri kopyasında önce/sonra (Telegram'a gönderilmeden). Yeni fikir yazılmadı.
+- T46-T48 · 27.12.2026 · yeni stok formu, tahsilat ve cari düzeltme, Telegram'da borç kapatma, hata 185-197 · bütün testler, tsc, eslint, derleme; tarayıcıda ve bot canlı kopyada.
+- T49 · 27.12.2026 · tarih süzgeçleri, hata 198 · sunucu 621 + 714, ön yüz 271 test, tsc, eslint, derleme; beş rapor canlı önce/sonra, tarayıcıda. Yeni fikir yazılmadı.

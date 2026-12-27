@@ -16,12 +16,13 @@ export interface ReportPeriod {
 
 /**
  * Rapor dönemi: `from`/`to` YYYY-MM-DD (ikisi de dahil) Türkiye saatiyle gün sınırlarına çevrilir.
- * `from` yoksa içinde bulunulan ayın ilk günü. Sunucu saat dilimine (Docker'da UTC) bağlı değildir;
+ * İkisi de yoksa içinde bulunulan ay; yalnız `to` varsa başlangıç sınırsızdır (ay başı alınırsa geçmiş bir
+ * bitişte dönem ters döner, rapor boş çıkardı). Sunucu saat dilimine (Docker'da UTC) bağlı değildir;
  * `to` gününün tamamı dahildir (önceden `to` 00:00 UTC'de kesiliyor, son gün düşüyordu).
  */
 export function reportPeriod(from?: string, to?: string, now = new Date()): ReportPeriod {
   const today = todayIn('Europe/Istanbul', now);
-  const start = trDayStart(from || `${today.slice(0, 8)}01`);
+  const start = !from && to ? new Date(0) : trDayStart(from || `${today.slice(0, 8)}01`);
   const end = to ? new Date(trDayStart(to).getTime() + DAY_MS) : undefined;
   return { start, end };
 }

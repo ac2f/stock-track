@@ -61,7 +61,7 @@ export class ReportsController {
   @Get('profit-analysis')
   profitAnalysisReport(@Query() query: ReportQueryDto) {
     // Gün sınırları Türkiye saatine göre (gün başı 00:00 +03:00); `to` günü dahil.
-    const { start } = reportPeriod(query.from);
+    const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
     return this.profitAnalysis.analyze(start, end);
   }
@@ -69,7 +69,7 @@ export class ReportsController {
   /** Makine kazancı: dönemde cariye yansıyan iş ve satışlar bağlı oldukları makineye göre (varsayılan bu ay). */
   @Get('machine-earnings')
   machineEarnings(@Query() query: ReportQueryDto) {
-    const { start } = reportPeriod(query.from);
+    const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
     return this.profitAnalysis.machineEarnings(start, end);
   }
@@ -77,7 +77,7 @@ export class ReportsController {
   /** Fire: dönemde kendi tabakalarınızdan düşen, kullanılan ve boşa giden m² (varsayılan bu ay). Kâr hesabına karışmaz. */
   @Get('waste')
   waste(@Query() query: ReportQueryDto) {
-    const { start } = reportPeriod(query.from);
+    const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
     return this.wasteReport.analyze(start, end);
   }
