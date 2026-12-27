@@ -95,6 +95,16 @@ export class ProcessingService {
     return (await top(customerId)) > 0 ? customerId : null;
   }
 
+  /**
+   * Stoktan düşecek miktar, malzemenin stok biriminde. Rulo/şeridin stoğu metredir: uzunluk × adet düşer (yalnız adet
+   * düşülürken 12 metrelik iş rulodan 1 metre eksiltiyordu). Uzunluk bilinmiyorsa (süreyle iş) adet geçerlidir.
+   */
+  private usedQuantity(plate: MaterialPlate, quantity: number, lengthM?: number | string | null): number {
+    const metres = Number(lengthM) || 0;
+    if (plate.measurementType !== MeasurementType.LENGTH || metres <= 0) return quantity;
+    return Math.round(metres * quantity * 100) / 100;
+  }
+
   /** İşin malzemesi kimin stoğundan düşmüştü (iptal ve silmede oraya döner)? */
   private async consumedOwnerOf(manager: EntityManager, jobId: string): Promise<string | null> {
     const last = await manager.findOne(StockMovement, {
@@ -214,10 +224,13 @@ export class ProcessingService {
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
-            plate && plate.measurementType !== MeasurementType.AREA ? [{ plateId: plate.id, quantity, ownerCustomerId: stockOwner }] : [],
+            plate && plate.measurementType !== MeasurementType.AREA
+              ? [{ plateId: plate.id, quantity: this.usedQuantity(plate, quantity, lengthM), ownerCustomerId: stockOwner }]
+              : [],
           )
       : null;
 
+    const used = plate ? this.usedQuantity(plate, quantity, lengthM) : quantity;
     // Anında etkiler yalnızca erteleme YOKSA uygulanır.
     const consumeNow = !deferred && consumeIntent && !!warehouse;
     const billNow = !deferred && willBillIntent && baseTotalCost > 0;
@@ -253,7 +266,7 @@ export class ProcessingService {
       isBilled: billNow,
       billOnCompletion: deferred,
       stockConsumed: consumeNow,
-      consumedQuantity: consumeNow ? quantity : 0,
+      consumedQuantity: consumeNow ? used : 0,
       quoteId: dto.quoteId ?? null,
       promisedDate: dto.promisedDate ?? null,
       note: dto.note,
@@ -268,7 +281,7 @@ export class ProcessingService {
       const cut = await this.platesService.consume({
         plateId: plate!.id,
         warehouseId: warehouse!.id,
-        quantity,
+        quantity: used,
         whole: !!dto.consumeWhole,
         consumedWidthMm: byDims ? widthMm : null,
         consumedHeightMm: byDims ? heightMm : null,
@@ -464,6 +477,7 @@ export class ProcessingService {
             // engelleme (örn. konsinye plakada işletme stoğu 0 olabilir).
             // Mevcut, İŞİN deposundaki miktardır (kalemin bütün depolardaki toplamı değil).
             const owner = plate ? await this.stockOwnerFor(manager, plate, job.customerId) : null;
+            const needed = plate ? this.usedQuantity(plate, Number(job.quantity), job.lengthM) : Number(job.quantity);
             const levelIn = (warehouseId: string) =>
               manager.findOne(StockLevel, {
                 where: { plateId: job.plateId!, warehouseId, ownerCustomerId: owner ?? IsNull() },
@@ -474,7 +488,7 @@ export class ProcessingService {
             if (plate && !(Number(level?.quantity ?? 0) > 0)) {
               // İş açıldığında seçilen depoda mal yok ama başka depoda olabilir (iş sessizce stoktan düşmeden bitmesin).
               const holder = await this.warehousesService.resolveDefault(this.defaultWarehouseCode, manager, [
-                { plateId: plate.id, quantity: Number(job.quantity), ownerCustomerId: owner },
+                { plateId: plate.id, quantity: needed, ownerCustomerId: owner },
               ]);
               const other = holder.id === job.warehouseId ? null : await levelIn(holder.id);
               if (Number(other?.quantity ?? 0) > 0) {
@@ -483,7 +497,7 @@ export class ProcessingService {
               }
             }
             const available = Math.max(0, Number(level?.quantity ?? 0));
-            const consume = Math.min(Number(job.quantity), available);
+            const consume = Math.min(needed, available);
             if (consume > 0) {
               await this.platesService.adjustStock(
                 job.plateId!,
@@ -676,7 +690,7 @@ export class ProcessingService {
     if (query.search) {
       foldedWords(query.search).forEach((word, i) => {
         qb.andWhere(
-          `(${sqlFold("plate.name")} LIKE :ps${i} OR ${sqlFold("template.name")} LIKE :ps${i} OR ${sqlFold("plate.brand")} LIKE :ps${i}
+          `(${sqlFold("plate.name")} LIKE :ps${i} OR ${sqlFold("j.title")} LIKE :ps${i} OR ${sqlFold("template.name")} LIKE :ps${i} OR ${sqlFold("plate.brand")} LIKE :ps${i}
             OR ${sqlFold("plate.color")} LIKE :ps${i} OR ${sqlFold("customer.name")} LIKE :ps${i}
             OR ${sqlFold("customer.company_name")} LIKE :ps${i})`,
           { [`ps${i}`]: `%${word}%` },
@@ -781,7 +795,7 @@ export class ProcessingService {
     if (query.search) {
       foldedWords(query.search).forEach((word, i) => {
         qb.andWhere(
-          `(${sqlFold("plate.name")} LIKE :ps${i} OR ${sqlFold("template.name")} LIKE :ps${i} OR ${sqlFold("plate.brand")} LIKE :ps${i}
+          `(${sqlFold("plate.name")} LIKE :ps${i} OR ${sqlFold("j.title")} LIKE :ps${i} OR ${sqlFold("template.name")} LIKE :ps${i} OR ${sqlFold("plate.brand")} LIKE :ps${i}
             OR ${sqlFold("plate.color")} LIKE :ps${i} OR ${sqlFold("customer.name")} LIKE :ps${i}
             OR ${sqlFold("customer.company_name")} LIKE :ps${i})`,
           { [`ps${i}`]: `%${word}%` },

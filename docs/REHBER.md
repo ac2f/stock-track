@@ -712,7 +712,7 @@ numarasını yazabilirsiniz.
 | Satış kalemi (tabaka) | Dönüştürünce | Satılan ebat tabakadan giyotin kuralıyla düşer |
 | Satış kalemi (rulo/metre, adet) | Dönüştürünce | Metre / adet stoktan düşer |
 | Satış kalemi (stoksuz) | — | Stok hareketi yok |
-| İşleme kalemi | İş **tamamlanınca** | Ebat (ya da adet) düşer; kalan parça stoğa eklenebilir (iş iptal edilince kullanılmamış parça geri çıkar) |
+| İşleme kalemi | İş **tamamlanınca** | Ebat, rulo/şeritte uzunluk × adet (metre), adetli malzemede adet düşer; kalan parça stoğa eklenebilir (iş iptal edilince kullanılmamış parça geri çıkar) |
 | Hizmet kalemi | — | Malzeme yok |
 | Yeni malzeme | Teklif **kabul edilince** stoğa **girer** | Sonra kendi kalemine göre düşer |
 | Teklif silinirse | Hemen | Düşen her şey geri gelir |
@@ -728,7 +728,7 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
 
 - **Grupla:** makineye göre · müşteriye göre · ürün türüne göre · malzemeye göre · müşteri › ürün türü. Her grup
   başlığında iş sayısı ve toplam tutar.
-- **Süzgeçler:** arama (plaka adı / müşteri), *Durum*, *Malzeme türü*, *Sahip (müşteri)*.
+- **Süzgeçler:** arama (malzeme, hizmet ya da müşteri adı), *Durum*, *Malzeme türü*, *Sahip (müşteri)*.
 - Her işte: **Başlat** (bekliyor → işleniyor), **Tamamla**, **İptal**, iş fişi (yazdır), kaynak teklifi açma.
 - **Söz verilen gün:** işin tarihinin yanındaki **📅** simgesine dokunup müşteriye söylediğiniz günü seçin, **Kaydet**.
   İşte "Bugün", "Yarın", "2 gün gecikti" ya da gün yazar. Üstte **Geciken 2 · Bugün 3** görünür; dokununca yalnız o

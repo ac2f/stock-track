@@ -98,6 +98,24 @@ describe('ProcessingService — durum, stok ve borç', () => {
     });
   });
 
+  describe('rulo/şerit işi stoktan metreyle düşer', () => {
+    const roll = { plate: { measurementType: MeasurementType.LENGTH }, plateTotal: 50, level: 50 };
+    const finish = async (job: object, opts: object = {}) => {
+      const b = build({ billingUnit: MeasurementType.LENGTH, ...job }, { ...roll, ...opts });
+      await b.service.setStatus('j1', ProcessingStatus.COMPLETED);
+      return [(b.plates.adjustStock.mock.calls as unknown[][])[0][2], b.row.consumedQuantity];
+    };
+    it('uzunluk × adet; rulodakinden çoksa kalan kadar', async () => {
+      expect(await finish({ quantity: 1, lengthM: '12.0000' })).toEqual([-12, 12]);
+      expect(await finish({ quantity: 3, lengthM: 2.5 })).toEqual([-7.5, 7.5]);
+      expect(await finish({ quantity: 1, lengthM: 12 }, { level: 8 })).toEqual([-8, 8]);
+    });
+    it('uzunluğu bilinmeyen işte ve adetli malzemede adet düşer', async () => {
+      expect(await finish({ quantity: 4, lengthM: null })).toEqual([-4, 4]);
+      expect(await finish({ quantity: 2, lengthM: 3 }, { plate: { measurementType: MeasurementType.PIECE } })).toEqual([-2, 2]);
+    });
+  });
+
   it('kısmen düşen iş silinince yalnız düşen kadarı iade edilir', async () => {
     const { service, plates } = build({ ...consumedNone, consumedQuantity: 2 });
     await service.remove('j1');
