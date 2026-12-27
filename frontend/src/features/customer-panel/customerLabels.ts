@@ -1,3 +1,6 @@
+import { formatMoney } from '../../lib/format';
+import type { PanelRequest } from '../../api/customerPanel.api';
+
 /** Müşteri panelinde durum adları ve renkleri (yalnız arayüz; sunucu ham durum döner). */
 
 export const REQUEST_STATUS: Record<string, { label: string; tone: string }> = {
@@ -32,4 +35,17 @@ export const ACTION_LABEL: Record<string, string> = {
 /** Telefon alanı: yalnız rakam ve +, boşluk gibi biçim karakterleri serbest. */
 export function validPhone(v: string): boolean {
   return v.replace(/\D/g, '').length >= 10;
+}
+
+/** Talebin durum yazısı: teklif açılmış ama henüz gönderilmemişse "hazır" denmez. */
+export function requestLabel(r: Pick<PanelRequest, 'status' | 'quote'>): string {
+  if (r.status === 'quoted' && r.quote?.status === 'preparing') return 'Teklif hazırlanıyor';
+  return REQUEST_STATUS[r.status]?.label ?? r.status;
+}
+
+/** Talep ayrıntısındaki teklif satırı. Sunucu gönderilmemiş teklifte yalnız 'preparing' döner (numara ve tutar yok). */
+export function requestQuoteText(q: NonNullable<PanelRequest['quote']>): string {
+  if (q.quoteNo == null || q.total == null) return 'İşletme teklifinizi hazırlıyor.';
+  const line = `Teklif ${q.quoteNo}: ${formatMoney(q.total, q.currency ?? undefined)}`;
+  return q.status === 'sent' ? `${line} — "Tekliflerim" sekmesinden yanıtlayın.` : `${line} (${QUOTE_STATUS[q.status]?.label ?? q.status})`;
 }

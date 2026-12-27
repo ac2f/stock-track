@@ -1,3 +1,4 @@
+import { definedFields } from '../../common/utils/defined-fields.util';
 import {
   BadRequestException,
   Injectable,
@@ -111,11 +112,10 @@ export class ExpensesService {
   async updateExpense(id: string, dto: UpdateExpenseDto): Promise<Expense> {
     const expense = await this.expensesRepo.findOne({ where: { id } });
     if (!expense) throw new NotFoundException('Gider bulunamadı.');
-    Object.assign(expense, {
-      ...dto,
-      projectId: dto.projectId === undefined ? expense.projectId : dto.projectId,
-    });
-    return this.expensesRepo.save(expense);
+    // Sütunlar doğrudan yazılır: eager yüklenen eski tür/proje nesnesi kayıtta yeni kimliği eziyordu.
+    const patch = definedFields(dto);
+    if (Object.keys(patch).length) await this.expensesRepo.update(id, patch);
+    return this.expensesRepo.findOneOrFail({ where: { id } });
   }
 
   async removeExpense(id: string): Promise<void> {

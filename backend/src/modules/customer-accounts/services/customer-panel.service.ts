@@ -12,7 +12,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../../common/dto/paginated-result';
 import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -158,26 +158,28 @@ export class CustomerPanelService {
 
   async createRequest(acc: CustomerAccount, email: string, dto: CreateQuoteRequestDto) {
     await this.assertCanRequest(acc, dto.shopId);
-    const [{ shop, total }] = await this.dataSource.query(
-      `SELECT COUNT(*) FILTER (WHERE shop_id = $2)::int AS shop, COUNT(*)::int AS total
-         FROM quote_requests WHERE account_id = $1 AND deleted_at IS NULL AND status = ANY($3)`,
-      [acc.id, dto.shopId, OPEN_REQUEST_STATUSES],
-    );
-    if (shop >= MAX_OPEN_REQUESTS_PER_SHOP) {
-      throw new ConflictException(
-        `Bu işletmede yanıt bekleyen ${MAX_OPEN_REQUESTS_PER_SHOP} talebiniz var. Yanıtlanmasını bekleyin ya da birini iptal edin.`,
-      );
-    }
-    if (total >= MAX_OPEN_REQUESTS_TOTAL) {
-      throw new ConflictException('Yanıt bekleyen talep sayınız sınıra ulaştı. Eski taleplerinizi iptal edin.');
-    }
     // Fatura bilgisi yalnız müşteri bu talepte paylaşmayı seçtiyse kopyalanır.
     const billing = dto.shareBilling
       ? await this.dataSource.query(`SELECT tax_id, tax_office FROM customer_accounts WHERE id = $1`, [acc.id])
       : [];
-    const saved = await ShopContext.forShop(dto.shopId, () =>
-      this.dataSource.getRepository(QuoteRequest).save(
-        this.dataSource.getRepository(QuoteRequest).create({
+    // Sayım ve kayıt tek işlemde, hesap kilidiyle: aynı anda gönderilen talepler sınırı aşamaz.
+    const saved = await ShopContext.forShop(dto.shopId, () => this.dataSource.transaction(async (m) => {
+      await this.lockAccount(m, acc.id);
+      const [{ shop, total }] = await m.query(
+        `SELECT COUNT(*) FILTER (WHERE shop_id = $2)::int AS shop, COUNT(*)::int AS total
+           FROM quote_requests WHERE account_id = $1 AND deleted_at IS NULL AND status = ANY($3)`,
+        [acc.id, dto.shopId, OPEN_REQUEST_STATUSES],
+      );
+      if (shop >= MAX_OPEN_REQUESTS_PER_SHOP) {
+        throw new ConflictException(
+          `Bu işletmede yanıt bekleyen ${MAX_OPEN_REQUESTS_PER_SHOP} talebiniz var. Yanıtlanmasını bekleyin ya da birini iptal edin.`,
+        );
+      }
+      if (total >= MAX_OPEN_REQUESTS_TOTAL) {
+        throw new ConflictException('Yanıt bekleyen talep sayınız sınıra ulaştı. Eski taleplerinizi iptal edin.');
+      }
+      return m.save(
+        m.create(QuoteRequest, {
           accountId: acc.id,
           title: dto.title,
           description: dto.description,
@@ -197,8 +199,8 @@ export class CustomerPanelService {
           taxOffice: dto.shareBilling ? billing[0]?.tax_office ?? null : null,
           status: 'new',
         }),
-      ),
-    );
+      );
+    }));
     this.notify({
       shopId: dto.shopId,
       subject: 'Yeni müşteri talebi',
@@ -218,6 +220,7 @@ export class CustomerPanelService {
          FROM quote_requests r
          JOIN shops s ON s.id = r.shop_id
          LEFT JOIN quotes q ON q.id = r.quote_id AND q.shop_id = r.shop_id AND q.deleted_at IS NULL
+              AND r.customer_id IS NOT DISTINCT FROM q.buyer_customer_id
         WHERE r.account_id = $1 AND r.deleted_at IS NULL AND ${shopOpenSql('s')}
         ORDER BY r.created_at DESC LIMIT 200`,
       [acc.id],
@@ -235,6 +238,7 @@ export class CustomerPanelService {
          FROM quote_requests r
          JOIN shops s ON s.id = r.shop_id
          LEFT JOIN quotes q ON q.id = r.quote_id AND q.shop_id = r.shop_id AND q.deleted_at IS NULL
+              AND r.customer_id IS NOT DISTINCT FROM q.buyer_customer_id
         WHERE r.id = $1 AND r.account_id = $2 AND r.deleted_at IS NULL AND ${shopOpenSql('s')}`,
       [id, acc.id],
     );
@@ -467,24 +471,28 @@ export class CustomerPanelService {
   /** Müşteri işletmeye "beni müşteri kaydınıza bağlayın" der; işletme bir kayıt seçip onaylar. */
   async requestLink(acc: CustomerAccount, dto: RequestLinkDto) {
     await this.assertCanRequest(acc, dto.shopId);
-    const repo = this.dataSource.getRepository(CustomerAccountLink);
-    const existing = await repo.findOne({
-      where: [
-        { accountId: acc.id, shopId: dto.shopId, status: 'active' },
-        { accountId: acc.id, shopId: dto.shopId, status: 'requested' },
-      ],
+    // Hesap kilidi: çift tıklamada iki istek açılmasın.
+    const link = await this.dataSource.transaction(async (m) => {
+      await this.lockAccount(m, acc.id);
+      const repo = m.getRepository(CustomerAccountLink);
+      const existing = await repo.findOne({
+        where: [
+          { accountId: acc.id, shopId: dto.shopId, status: 'active' },
+          { accountId: acc.id, shopId: dto.shopId, status: 'requested' },
+        ],
+      });
+      if (existing?.status === 'active') throw new ConflictException('Bu işletmeye zaten bağlısınız.');
+      if (existing) throw new ConflictException('Bu işletmeye bağlanma isteğiniz zaten gönderildi; yanıt bekleniyor.');
+      return repo.save(
+        repo.create({
+          accountId: acc.id,
+          shopId: dto.shopId,
+          status: 'requested',
+          initiatedBy: 'customer',
+          requestNote: dto.note ?? null,
+        }),
+      );
     });
-    if (existing?.status === 'active') throw new ConflictException('Bu işletmeye zaten bağlısınız.');
-    if (existing) throw new ConflictException('Bu işletmeye bağlanma isteğiniz zaten gönderildi; yanıt bekleniyor.');
-    const link = await repo.save(
-      repo.create({
-        accountId: acc.id,
-        shopId: dto.shopId,
-        status: 'requested',
-        initiatedBy: 'customer',
-        requestNote: dto.note ?? null,
-      }),
-    );
     this.notify({
       shopId: dto.shopId,
       subject: 'Hesap bağlama isteği',
@@ -506,12 +514,18 @@ export class CustomerPanelService {
     const already = await repo.findOne({ where: { accountId: acc.id, shopId: link.shopId, status: 'active' } });
     if (already) throw new ConflictException('Bu işletmeye zaten bağlısınız.');
     // Kod tek kullanımlıktır: koşullu güncelleme (iki hesap aynı anda kullanamaz).
-    const updated = await this.dataSource.query(
-      `UPDATE customer_account_links SET status = 'active', account_id = $2, invite_code_hash = NULL,
-              decided_at = now(), updated_at = now()
-        WHERE id = $1 AND status = 'invited' AND deleted_at IS NULL RETURNING id`,
-      [link.id, acc.id],
-    );
+    const updated = await this.dataSource
+      .query(
+        `UPDATE customer_account_links SET status = 'active', account_id = $2, invite_code_hash = NULL,
+                decided_at = now(), updated_at = now()
+          WHERE id = $1 AND status = 'invited' AND deleted_at IS NULL RETURNING id`,
+        [link.id, acc.id],
+      )
+      .catch((err: { code?: string }) => {
+        // Cari bu arada başka bir hesaba bağlanmış: kod artık geçersizdir.
+        if (err.code === '23505') throw invalid();
+        throw err;
+      });
     if (!affectedRows(updated)) throw invalid();
     // Bekleyen kendi isteği varsa gereksizdir.
     await this.dataSource.query(
@@ -695,6 +709,11 @@ export class CustomerPanelService {
     if (!rows.length || !(rows[0].visible || rows[0].related)) {
       throw new ForbiddenException('Bu işletme şu an müşteri talebi almıyor.');
     }
+  }
+
+  /** Aynı hesabın talep/bağ istekleri sıraya girer (işlem sonuna kadar). */
+  private async lockAccount(m: EntityManager, accountId: string): Promise<void> {
+    await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`customer_account:${accountId}`]);
   }
 
   private notify(e: CustomerPortalActivityEvent): void {

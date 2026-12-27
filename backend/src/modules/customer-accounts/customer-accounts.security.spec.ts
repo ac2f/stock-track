@@ -8,7 +8,7 @@ import { CustomerAccountsAdminController } from './controllers/customer-accounts
 import { CustomerPanelController } from './controllers/customer-panel.controller';
 import { CustomerRegistrationController } from './controllers/customer-registration.controller';
 import { ShopCustomerRequestsController } from './controllers/shop-customer-requests.controller';
-import { linkedRecordSql, quoteBelongsSql, shopOpenSql, visibleQuoteSql } from './services/customer-access.sql';
+import { linkedRecordSql, quoteBelongsSql, requestQuoteSql, shopOpenSql, visibleQuoteSql } from './services/customer-access.sql';
 import { hashInviteCode } from './services/customer-panel.service';
 import { newInviteCode } from './services/shop-customer-requests.service';
 
@@ -64,6 +64,10 @@ describe('müşteri hesabı güvenliği', () => {
     expect(v).toContain("'sent'");
     expect(linkedRecordSql('$1', 'x.customer_id', 'x.shop_id')).toContain("l.status = 'active'");
     expect(linkedRecordSql('$1', 'x.customer_id', 'x.shop_id')).toContain('l.shop_id = x.shop_id');
+  });
+
+  it('teklif başka müşteriye çevrildiyse işi ve satışı talep sahibine görünmez', () => {
+    expect(requestQuoteSql('$1', 'j.quote_id', 'j.shop_id')).toMatch(/r\.customer_id IS NOT DISTINCT FROM rq\.buyer_customer_id/);
   });
 
   it('davet kodu karışmayan harflerden, 8 hane; özeti büyük/küçük harften bağımsız', () => {

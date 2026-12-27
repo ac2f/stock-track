@@ -88,6 +88,8 @@ export class PurchasesService {
             quantityInStock: it.quantity,
             warehouseId: warehouse.id,
             addedAt: dto.purchaseDate?.slice(0, 10),
+            // Uyarı seviyesi yeni tabakalara geçer; yoksa eskisi bitince uyarı bir daha hiç çıkmazdı.
+            reorderLevel: plate.reorderLevel ?? undefined,
           },
           manager,
           { type: 'purchase', refType: 'purchase', collectIds: movementIds },

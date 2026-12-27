@@ -134,7 +134,7 @@ export class MorningSummaryService {
 
     const lowRows: LowStockRow[] = await this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]);
     const lowPlates = lowRows.length
-      ? new Map((await this.platesRepo.find({ where: { id: In(lowRows.map((r) => r.id)) } })).map((p) => [p.id, p]))
+      ? new Map((await this.platesRepo.find({ where: { id: In(lowRows.map((r) => r.id)) }, withDeleted: true })).map((p) => [p.id, p]))
       : new Map<string, MaterialPlate>();
     const low: SummaryLow[] = lowRows
       .filter((r) => lowPlates.has(r.id))

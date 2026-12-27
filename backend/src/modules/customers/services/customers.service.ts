@@ -216,6 +216,7 @@ export class CustomersService {
   async remove(id: string): Promise<{ mode: 'deleted' | 'anonymized' }> {
     await this.findOne(id); // yoksa 404
     return this.dataSource.transaction(async (manager) => {
+      await this.revokeAccountLinks(manager, id);
       if (await this.hasFinancialRecords(manager, id)) {
         await this.anonymizeIn(manager, id);
         return { mode: 'anonymized' as const };
@@ -229,6 +230,7 @@ export class CustomersService {
   async anonymize(id: string): Promise<Customer> {
     await this.findOne(id);
     return this.dataSource.transaction(async (manager) => {
+      await this.revokeAccountLinks(manager, id);
       await this.anonymizeIn(manager, id);
       return manager.findOneOrFail(Customer, { where: { id } });
     });
@@ -249,6 +251,15 @@ export class CustomersService {
       manager.count(InstallmentPlan, { where: { customerId: id }, withDeleted: true }),
     ]);
     return counts.some((n) => n > 0);
+  }
+
+  /** Silinen/anonimleşen carinin müşteri hesabı bağı ve açık daveti kapanır: panelde ölü bir "Bağlı" kaydı kalıyordu. */
+  private async revokeAccountLinks(manager: EntityManager, id: string): Promise<void> {
+    await manager.query(
+      `UPDATE customer_account_links SET status = 'revoked', revoked_by = 'shop', invite_code_hash = NULL, updated_at = now()
+        WHERE customer_id = $1 AND status IN ('active', 'invited') AND deleted_at IS NULL`,
+      [id],
+    );
   }
 
   private async anonymizeIn(manager: EntityManager, id: string): Promise<void> {

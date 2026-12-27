@@ -47,9 +47,13 @@ export function linkedRecordSql(acc: string, customerCol: string, shopCol: strin
                      AND l.shop_id = ${shopCol} AND l.customer_id = ${customerCol})`;
 }
 
-/** Teklif kimliği hesabın kendi talebinden açılmış bir teklif mi? */
+/**
+ * Teklif kimliği hesabın kendi talebinden açılmış bir teklif mi? İşletme teklifi başka bir müşteriye çevirdiyse
+ * artık değildir (`quoteBelongsSql` ile aynı kural): o müşterinin işi ve satışı talep sahibine görünmesin.
+ */
 export function requestQuoteSql(acc: string, quoteCol: string, shopCol: string): string {
   return `EXISTS (SELECT 1 FROM quote_requests r
+                   JOIN quotes rq ON rq.id = r.quote_id AND r.customer_id IS NOT DISTINCT FROM rq.buyer_customer_id
                    WHERE r.account_id = ${acc} AND r.deleted_at IS NULL
                      AND r.quote_id = ${quoteCol} AND r.shop_id = ${shopCol})`;
 }

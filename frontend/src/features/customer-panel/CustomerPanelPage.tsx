@@ -19,7 +19,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { useUrlField } from '../../hooks/useUrlState';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
-import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, validPhone } from './customerLabels';
+import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, requestLabel, requestQuoteText, validPhone } from './customerLabels';
 import { SecurityPanel } from '../security/SecurityPanel';
 import { EmailVerifyBanner } from '../security/EmailVerifyBanner';
 import { StatementView } from '../customers/StatementView';
@@ -35,6 +35,16 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 
 const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => (
   <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{children}</span>
+);
+
+/** Ayrıntı açılamadı (ör. işletme teklifi geri aldı, bağ kaldırıldı): sonsuz yükleme yerine neden ve geri dönüş. */
+const DetailError = ({ error, onBack }: { error: unknown; onBack: () => void }) => (
+  <section className="card space-y-2">
+    <p className="text-sm">{apiErrorMessage(error)}</p>
+    <button className="btn-secondary btn-sm" onClick={onBack}>
+      ← Geri
+    </button>
+  </section>
 );
 
 const shopLine = (s: PanelShop) => [s.name, [s.district, s.province].filter(Boolean).join('/')].filter(Boolean).join(' · ');
@@ -123,7 +133,7 @@ function RequestsTab() {
             <button className="card w-full text-left" onClick={() => setOpenId(r.id)}>
               <div className="flex items-start justify-between gap-2">
                 <span className="font-medium">{r.title}</span>
-                <Badge tone={REQUEST_STATUS[r.status]?.tone ?? ''}>{REQUEST_STATUS[r.status]?.label ?? r.status}</Badge>
+                <Badge tone={REQUEST_STATUS[r.status]?.tone ?? ''}>{requestLabel(r)}</Badge>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {shopLine(r.shop)} · {formatDate(r.createdAt)}
@@ -138,7 +148,7 @@ function RequestsTab() {
 
 function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['cp', 'request', id], queryFn: () => customerPanel.request(id) });
+  const { data, error } = useQuery({ queryKey: ['cp', 'request', id], queryFn: () => customerPanel.request(id) });
   const cancel = useMutation({
     mutationFn: () => customerPanel.cancelRequest(id),
     onSuccess: () => {
@@ -147,7 +157,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
     },
     onError: (e) => toast.error('İptal edilemedi', apiErrorMessage(e)),
   });
-  if (!data) return <LoadingBlock rows={3} />;
+  if (!data) return error ? <DetailError error={error} onBack={onBack} /> : <LoadingBlock rows={3} />;
   const open = data.status === 'new' || data.status === 'seen';
   return (
     <section className="space-y-3">
@@ -157,7 +167,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="card space-y-2">
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-base font-semibold">{data.title}</h2>
-          <Badge tone={REQUEST_STATUS[data.status]?.tone ?? ''}>{REQUEST_STATUS[data.status]?.label ?? data.status}</Badge>
+          <Badge tone={REQUEST_STATUS[data.status]?.tone ?? ''}>{requestLabel(data)}</Badge>
         </div>
         <p className="text-sm text-slate-500">{shopLine(data.shop)}</p>
         <p className="whitespace-pre-wrap text-sm">{data.description}</p>
@@ -169,7 +179,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
         {data.declineReason && <p className="rounded-lg bg-slate-100 p-2 text-sm dark:bg-slate-800">İşletme notu: {data.declineReason}</p>}
         {data.quote && (
           <p className="rounded-lg bg-emerald-50 p-2 text-sm dark:bg-emerald-950/30">
-            {data.quote.status === 'draft' ? 'İşletme teklifinizi hazırlıyor.' : `Teklif ${data.quote.quoteNo}: ${formatMoney(data.quote.total, data.quote.currency)} — "Tekliflerim" sekmesinden yanıtlayın.`}
+            {requestQuoteText(data.quote)}
           </p>
         )}
         {!!data.attachments?.length && (
@@ -366,7 +376,7 @@ function QuotesTab() {
 
 function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['cp', 'quote', id], queryFn: () => customerPanel.quote(id) });
+  const { data, error } = useQuery({ queryKey: ['cp', 'quote', id], queryFn: () => customerPanel.quote(id) });
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<'revision' | null>(null);
   const act = useMutation({
@@ -383,7 +393,7 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
       toast.error('Yanıt gönderilemedi', apiErrorMessage(e));
     },
   });
-  if (!data) return <LoadingBlock rows={4} />;
+  if (!data) return error ? <DetailError error={error} onBack={onBack} /> : <LoadingBlock rows={4} />;
   return (
     <section className="space-y-3">
       <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
@@ -669,8 +679,8 @@ const PANEL_SOURCE_BADGES: Record<string, string> = {
 };
 
 function Statement({ id, onBack }: { id: string; onBack: () => void }) {
-  const { data } = useQuery({ queryKey: ['cp', 'statement', id], queryFn: () => customerPanel.statement(id) });
-  if (!data) return <LoadingBlock rows={4} />;
+  const { data, error } = useQuery({ queryKey: ['cp', 'statement', id], queryFn: () => customerPanel.statement(id) });
+  if (!data) return error ? <DetailError error={error} onBack={onBack} /> : <LoadingBlock rows={4} />;
   return (
     <section className="space-y-3">
       <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>

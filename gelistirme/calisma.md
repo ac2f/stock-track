@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (müşteri paneli, siparişler).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Sıradaki: hata arama (şüphe 17 ve 19, sonra gider/proje ve araç ekranları).
 
 ## Commit bekleyenler
 Yok.
@@ -83,27 +83,15 @@ Fikir 3 bitti. `sumWaste` + `rankWaste` (`waste.util.ts`), malzeme ebatsız adla
 42-49. Boş yerel sunucu başlayamıyordu; yerel sayım merkezde başka ürüne yazılıyordu (`stableId`); stok kodu ve teklif bağlantısı değişiyordu; 80'den çok kayıtlı işlem ve 100 KB'ı geçen paket duruyordu; süreler merkeze varış saatiyle ölçülüyordu; belge kalemleri karışık sıradaydı (`line-order.ts`).
 Kural: okunan satırlardan sırayla kayıt açılıyorsa `ShopContext.keepOrder`, "şimdi" için `ShopContext.now()`. Eşitleme ajanı bu depolarda değil: 23505 kuralı (`SYNC.md` § tur) ajana da eklenmeli, denenmedi.
 
-### T14 (27.12.2026): KDV ve kur
-50. **Onaylı teklifte bir kalemin fiyatı düzeltilince, başka işte pazarlıkla belirlenmiş nihai tutar hesaplanana dönüyordu** ve cariye fark yazılıyordu (404 → 2.665). `repriceJob`: fiyatı değişmeyen, tutarı elle belirlenmiş iş korunur. Kendi fiyatı değişen iş yeni fiyattan hesaplanır (bilinçli).
-51. Yalnız günle girilen dövizli kayıt o gün girilen kuru görmüyordu (eski kur, ilk kursa "kur bulunamadı"): gün UTC gece yarısı sayılıyordu. `rateMoment` günün sonuna bakar. Kur 0 artık reddedilir.
+### T14 (27.12.2026): KDV ve kur (kısaltıldı)
+50-51. Onaylı teklifte fiyat düzeltmesi, pazarlıkla belirlenmiş başka işin tutarını bozuyordu (`repriceJob`; eski yanlış tutarlar kendiliğinden düzelmez); günle girilen dövizli kayıt o günün kurunu görmüyordu (`rateMoment`). Sağlam: 60 rastgele teklifte önizleme = sonuç = bakiye farkı.
 
-Sağlam: 60 rastgele teklif (KDV'li ve KDV'siz, tevkifatlı, TRY ve USD): önizleme = sonuç = bakiye farkı, defter toplamı = bakiye, pazarlıksız işlerde fiyat geri alınınca bakiye aynı. Düzeltmeden önceki yanlış iş tutarları kendiliğinden düzelmez.
-
-### T15 (27.12.2026): işletmeler arası işlem
-52. KDV'si açık satıcının teklifi alıcıya 1.000 diye onaylatılıp cariye 1.200 yazılıyordu, alıcının alışı 1.000 kalıyordu. Satış artık onaylanan tutarla (`vatMode: 'none'`).
-53. Yeni bir işletmeyle ilk işlemler aynı anda onaylanınca aynı işletmeye birden çok cari ve tedarikçi açılıyor, borç bölünüyordu (4 cari). `lockLinked`. Eskiden açılmış çift cariler birleştirilmez.
-54. Aynı anda aynı yeni türde ürün girilince istekler 409 alıyor ya da ürün türü 3 kez açılıyordu (normal stok girişi dahil). `inOrder` (`common/utils/in-order.ts`), yalnız tek süreçte korur; sunucu tek süreç çalışır.
-55. Aynı kalem iki satırda stoktan çok istenince teklif gidiyor, hata ancak onayda çıkıyordu. Toplam baştan karşılaştırılır.
-
-Sağlam: beklerken kesilen tabaka onayda reddedilir, veri değişmez; üç aynı anda onaydan biri geçer; geri alma stok ve cariyi eski hâline getirir; 25 rastgele belgede teklif = satış = alış = kalem toplamı.
+### T15 (27.12.2026): işletmeler arası işlem (kısaltıldı)
+52-55. KDV'li satıcıda onaylanan tutar ile cari farklıydı; aynı anda onayda çift cari (`lockLinked`, eskiler birleştirilmez) ve çift ürün türü (`inOrder`, yalnız tek süreçte korur); iki satırda aynı kalem stoğu aşıyordu.
 Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden teklifi kendiliğinden onaylanır).
 
-### T16 (27.12.2026): vitrin ve yorumlar
-56. İşletme yanıt yazınca müşterinin yorumu "düzenlendi" görünüyordu. Yanıt ve gizleme artık `updated_at`e dokunmaz; eski kayıtta yanıt anı sayılmaz (yanıtı silinmiş ya da gizlenip açılmış eski yorumlar ayırt edilemez).
-57. Sistem sahibinin gizlediği yorum silinip yeniden yazılınca yayına dönüyordu. Yenisi de gizli başlar (`hiddenBefore`).
-58. Vitrin hesaplayıcısı sınırdaki ölçüde (ör. tam 10 cm) alt kademenin fiyatını gösteriyor, teklif üst kademeyi alıyordu.
-59. İşletmenin yazdığı yorumda "İşletme" etiketi hiç çıkmıyor, yönetici ekranında "müşteri" yazıyordu (`business` / `shop`; tür artık dar).
-60. Süresi dolmuş öne çıkarma "etkinleştir" deyince sessizce yayına girmiyordu; şimdi nedenini söyler. Profil türünde her zaman hata veren "Görsel ekle" düğmesi kaldırıldı.
+### T16 (27.12.2026): vitrin ve yorumlar (kısaltıldı)
+56-60. Yanıtla yorum "düzenlendi" görünüyordu; gizlenen yorum yeniden yazılınca yayına dönüyordu (`hiddenBefore`); hesaplayıcı sınır ölçüde alt kademeyi alıyordu; "İşletme" etiketi; süresi dolmuş öne çıkarma.
 
 ### T17 (27.12.2026): Telegram botu ve borç hatırlatma
 61. **Ciddi:** oturumu düşmüş (15 dk ya da yeniden başlatma) "Evet, kapat" düğmesi başka müşterinin borcunu siliyordu: `customerId` boş, TypeORM `where: { id: undefined }` koşulunu yok sayıp ilk müşteriyi döndürüyor. Bot oturumsuz düğmeyi reddeder, onay tek kullanımlık anahtar taşır (`newConfirm`/`takeConfirm`); `CustomersService.findOne`, `lockBalance`, `applyMovement` boş kimliği reddeder.
@@ -172,6 +160,15 @@ Eskiden geride kalmış şube ana işletmenin bir sonraki uzatmasında (ya da bi
 102. Tedarikçiye giden sipariş metni metre ve kg malzemede "adet" yazıyordu; alım formu ve geçmişi kg'da aynı. Stok hareketi CSV'si Türkiye saatinden 3 saat geriydi; alım geçmişi günü UTC'ye göreydi, para birimi hep TL görünüyordu (koddan).
 Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 
+### T25 (27.12.2026): müşteri paneli, düzenlemede müşteri değişimi, son tabaka
+103. **Teklif düzenlenirken müşteri değiştirilince "kaydedildi" deniyor, eski müşteri kalıyordu**: eager yüklenen `buyerCustomer` nesnesi kayıtta kimliği eziyordu. Giderin türü/projesi aynı (sütun yazılır). Eski yanlış kayıtlar düzelmez. Öteki eager ilişkiler okundu, aynı hata bulunmadı.
+104. Teklif başka müşteriye çevrilince talebi açan hesap teklifin no ve tutarını görmeye devam ederdi (103 yüzünden bugüne kadar oluşamıyordu). `requestQuoteSql` ve talep sorguları alıcıyı da karşılaştırır.
+105. İşletme teklifi hazırlarken müşteri "Teklif hazır / Teklif null: ₺0,00" görüyordu (`requestLabel`, `requestQuoteText`). Açılamayan ayrıntı sonsuz yükleniyordu, şimdi nedeni ve geri düğmesi var (koddan).
+106. Aynı anda gönderilen bağ isteği 4 kayıt açıyordu; talep sınırı da işlem içinde, hesap kilidiyle sayılır (`lockAccount`; sınır aşımı eski sürümde canlı gösterilmedi).
+107. Başka hesaba bağlanmış cariye ait davet kodu "Bu kayıt zaten var" diyordu; şimdi "geçersiz". Onayda o carinin açık daveti, cari silinince/anonimleşince hesap bağı kapanır.
+108. **Son tabaka da kullanılınca kalem satın alma önerisinden, panodan ve sabah özetinden düşüyordu.** Son 30 günde tükenen tabaka 0 adetle sayılır; yeni alınan tabakaya uyarı seviyesi geçer.
+"İşletme gördü" yazımı iptal edilen talebi yeniden açamaz (koşullu; yarış canlıda üretilemedi).
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -194,7 +191,8 @@ Sağlam: başka işletmenin tedarikçisi reddediliyor (403).
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
 
 17. Anonimleştirilen carinin talep kayıtlarında (`quote_requests.contact_*`) ad ve telefon kalıyor, tekrarlayan işleri sürüyor olabilir (koddan; canlı denenmedi).
-18. Rulo/adet malzeme bitince (0) stoktan kalkıyorsa satın alma önerisinden de düşer; en acil kalem listede görünmez (koddan, denenmedi). Tabaka tükenmesi anlık uyarı da vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir.
+18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
+19. Yeni talep ekranında dükkân seçiminde "tüm iller" seçilince profildeki ile geri dönüyor olabilir (koddan, denenmedi).
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -247,3 +245,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.
 - T23 · 27.12.2026 · cari, hata 93-97 · sunucu testleri; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: satın alma ve tedarikçi.
 - T24 · 27.12.2026 · satın alma ve tedarikçi, hata 98-102 · sunucu 1.241, ön yüz 249 test, tsc, eslint, derleme; canlı ayrı veritabanında, alım formu telefon boyunda. Yeni fikir yazılmadı. Sıradaki: şüphe 18, sonra müşteri paneli.
+- T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.

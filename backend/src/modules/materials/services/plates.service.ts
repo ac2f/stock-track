@@ -583,10 +583,10 @@ export class PlatesService {
    * `findOne`'dan farkı: piyasa fiyatları (`supplierPrices`) yüklenmez; yalnız kalem ve şablonu gerekir.
    * Bulunamayan kalem varsa `findOne` ile aynı hata.
    */
-  async findMany(ids: string[]): Promise<Map<string, MaterialPlate>> {
+  async findMany(ids: string[], withDeleted = false): Promise<Map<string, MaterialPlate>> {
     const unique = [...new Set(ids)];
     if (!unique.length) return new Map();
-    const rows = await this.platesRepo.find({ where: { id: In(unique) } });
+    const rows = await this.platesRepo.find({ where: { id: In(unique) }, withDeleted });
     if (rows.length !== unique.length) {
       throw new NotFoundException("Stok kalemi bulunamadı.");
     }

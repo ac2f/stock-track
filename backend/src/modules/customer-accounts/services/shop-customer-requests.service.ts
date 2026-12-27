@@ -88,7 +88,9 @@ export class ShopCustomerRequestsService {
     if (req.status === 'new') {
       req.status = 'seen';
       req.seenAt = new Date();
-      await this.requests.update(req.id, { status: 'seen', seenAt: req.seenAt });
+      // Koşullu: müşteri bu arada iptal ettiyse talep yeniden açılmaz.
+      const res = await this.requests.update({ id: req.id, status: 'new' }, { status: 'seen', seenAt: req.seenAt });
+      if (!res.affected) Object.assign(req, await this.find(id));
     }
     const attachments: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT id, file_name, mime_type, size_bytes, created_at FROM quote_request_attachments
@@ -335,6 +337,12 @@ export class ShopCustomerRequestsService {
         [linkId, shopId, customerId, userId],
       );
       if (!affectedRows(res)) throw new NotFoundException('Bekleyen bağlanma isteği bulunamadı.');
+      // Bu carinin açık daveti artık kullanılamaz.
+      await this.dataSource.query(
+        `UPDATE customer_account_links SET status = 'revoked', revoked_by = 'shop', invite_code_hash = NULL, updated_at = now()
+          WHERE shop_id = $1 AND customer_id = $2 AND status = 'invited' AND deleted_at IS NULL`,
+        [shopId, customerId],
+      );
     } catch (err) {
       if ((err as { code?: string }).code === '23505') {
         throw new ConflictException('Bu müşteri hesabı ya da kaydı zaten bağlı.');

@@ -196,7 +196,7 @@ export class PlateSuggestService {
       [shopId],
     );
     if (!rows.length) return [];
-    const plates = await this.platesService.findMany(rows.map((r) => r.id));
+    const plates = await this.platesService.findMany(rows.map((r) => r.id), true);
     const groups = new Map<string, ReorderGroup>();
     for (const r of rows) {
       const key = r.supplier_id ?? "";

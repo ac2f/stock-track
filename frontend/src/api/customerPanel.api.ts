@@ -53,7 +53,8 @@ export interface PanelRequest {
   materialPreference: string | null;
   attachmentCount: number;
   shop: PanelShop;
-  quote: { id: string; quoteNo: string; status: string; total: number; currency: string } | null;
+  /** Gönderilmemiş teklifte durum 'preparing', öteki alanlar boş. */
+  quote: { id: string | null; quoteNo: string | null; status: string; total: number | null; currency: string | null } | null;
   attachments?: RequestAttachment[];
 }
 

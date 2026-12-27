@@ -1,3 +1,4 @@
+import { Customer } from '../../customers/entities/customer.entity';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import {
   BadRequestException,
@@ -190,6 +191,9 @@ export class QuotesService {
         await manager.delete(QuoteItem, { quoteId: quote.id });
         // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
         Object.assign(quote, built.fields, {
+          // Eager yüklenen eski müşteri nesnesi kalırsa kayıtta buyer_customer_id'yi ezer: değiştirilen müşteri
+          // sessizce yok sayılıyordu.
+          buyerCustomer: built.buyer,
           items: built.items,
           customerDecision: null,
           customerDecisionNote: null,
@@ -830,6 +834,7 @@ export class QuotesService {
   private async buildQuoteData(dto: CreateQuoteDto): Promise<{
     fields: Partial<Quote>;
     items: QuoteItem[];
+    buyer: Customer;
   }> {
     const buyer = await this.customersService.findOne(dto.buyerCustomerId);
     if (dto.ownerCustomerId) {
@@ -1023,6 +1028,7 @@ export class QuotesService {
         dueDate: dueDateOf(dto.quoteDate ? new Date(dto.quoteDate) : ShopContext.now(), termDays),
       },
       items: stampLines(items),
+      buyer,
     };
   }
 
