@@ -9,6 +9,8 @@ export interface IncomingRequest {
   title: string;
   description: string;
   status: 'new' | 'seen' | 'converting' | 'quoted' | 'declined' | 'cancelled';
+  /** Teklife çevrilebilir ya da reddedilebilir (açılan teklifi silinen talep de). */
+  canAnswer: boolean;
   /** Müşteri hesabından mı, üye olmadan vitrinden mi geldi. */
   source: 'account' | 'showcase';
   pick: { typeId: string; typeName: string; measureLabel: string | null; measure: number | null; quantity: number; unit: string; estimate: number | null; currency: string | null } | null;

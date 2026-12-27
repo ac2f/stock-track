@@ -16,16 +16,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useUrlField } from '../../hooks/useUrlState';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { incomingLabel, quoteLabel } from './requestLabels';
 
 type Tab = 'requests' | 'links' | 'activity';
-const STATUS_LABEL: Record<string, string> = {
-  new: 'Yeni',
-  seen: 'Görüldü',
-  converting: 'Çevriliyor',
-  quoted: 'Teklif verildi',
-  declined: 'Reddedildi',
-  cancelled: 'Müşteri iptal etti',
-};
 const ACTION_LABEL: Record<string, string> = { accepted: 'onayladı', rejected: 'reddetti', revision: 'revizyon istedi' };
 
 /**
@@ -94,7 +87,7 @@ function RequestsList() {
             <button className="card w-full text-left" onClick={() => setOpenId(r.id)}>
               <div className="flex items-start justify-between gap-2">
                 <span className="font-medium">{r.title}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'new' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>{STATUS_LABEL[r.status] ?? r.status}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'new' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>{incomingLabel(r)}</span>
               </div>
               <p className="text-xs text-slate-500">
                 {r.source === 'showcase' && <FromShowcase />}
@@ -139,7 +132,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
   });
   if (!data) return <LoadingBlock rows={4} />;
   const fromShowcase = data.source === 'showcase';
-  const open = data.status === 'new' || data.status === 'seen';
+  const open = data.canAnswer;
   return (
     <div className="space-y-3">
       <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
@@ -148,7 +141,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="card space-y-2">
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-base font-semibold">{data.title}</h2>
-          <span className="text-xs text-slate-500">{STATUS_LABEL[data.status] ?? data.status}</span>
+          <span className="text-xs text-slate-500">{incomingLabel(data)}</span>
         </div>
         <p className="whitespace-pre-wrap text-sm">{data.description}</p>
         {fromShowcase ? (
@@ -191,7 +184,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
         )}
         {data.quote && (
           <p className="text-sm">
-            Teklif {data.quote.quoteNo} ({data.quote.status}) · {formatMoney(data.quote.total, data.quote.currency)}
+            Teklif {data.quote.quoteNo} ({quoteLabel(data.quote.status)}) · {formatMoney(data.quote.total, data.quote.currency)}
           </p>
         )}
         {data.declineReason && <p className="text-sm text-slate-500">Ret notu: {data.declineReason}</p>}

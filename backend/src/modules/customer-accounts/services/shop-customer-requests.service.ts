@@ -34,6 +34,15 @@ export function newInviteCode(): string {
   return out;
 }
 
+/** Bu süreden uzun "çevriliyor" kalan talebin çevirmesi yarıda kesilmiştir (sunucu kapanması): yeniden yanıtlanabilir. */
+const STUCK_MINUTES = 5;
+
+/** Yanıtlanabilir talep: açık olan, çevirmesi yarıda kalan ya da açılan teklifi silinmiş olan. */
+const answerableSql = (open: string) => `(status = ANY(${open})
+          OR (status = 'converting' AND updated_at < now() - interval '${STUCK_MINUTES} minutes')
+          OR (status = 'quoted' AND NOT EXISTS (
+                SELECT 1 FROM quotes q WHERE q.id = quote_requests.quote_id AND q.shop_id = quote_requests.shop_id AND q.deleted_at IS NULL)))`;
+
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
 /**
@@ -145,7 +154,7 @@ export class ShopCustomerRequestsService {
     const req = await this.find(id);
     const res = await this.dataSource.query(
       `UPDATE quote_requests SET status = 'declined', decline_reason = $3, decided_at = now(), updated_at = now()
-        WHERE id = $1 AND shop_id = $2 AND status = ANY($4) RETURNING id`,
+        WHERE id = $1 AND shop_id = $2 AND ${answerableSql('$4')} RETURNING id`,
       [req.id, req.shopId, reason ?? null, OPEN_REQUEST_STATUSES],
     );
     if (!affectedRows(res)) throw new ConflictException('Bu talep zaten yanıtlanmış.');
@@ -163,7 +172,7 @@ export class ShopCustomerRequestsService {
     // Talep "çevriliyor" olarak kilitlenir: çift tıklamada iki teklif açılmasın.
     const claimed = await this.dataSource.query(
       `UPDATE quote_requests SET status = 'converting', updated_at = now()
-        WHERE id = $1 AND shop_id = $2 AND status = ANY($3) RETURNING id`,
+        WHERE id = $1 AND shop_id = $2 AND ${answerableSql('$3')} RETURNING id`,
       [req.id, req.shopId, OPEN_REQUEST_STATUSES],
     );
     if (!affectedRows(claimed)) throw new ConflictException('Bu talep zaten yanıtlanmış ya da çevriliyor.');
@@ -463,7 +472,7 @@ export class ShopCustomerRequestsService {
     const ids = rows.map((r) => r.quoteId).filter((x): x is string => !!x);
     const quotes: Record<string, unknown>[] = ids.length
       ? await this.dataSource.query(
-          `SELECT id, quote_no, status, total, currency FROM quotes WHERE id = ANY($1::uuid[]) AND shop_id = $2`,
+          `SELECT id, quote_no, status, total, currency FROM quotes WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND deleted_at IS NULL`,
           [ids, ShopContext.requireShopId()],
         )
       : [];
@@ -477,6 +486,10 @@ export class ShopCustomerRequestsService {
       title: r.title,
       description: r.description,
       status: r.status,
+      canAnswer:
+        (OPEN_REQUEST_STATUSES as readonly string[]).includes(r.status) ||
+        (r.status === 'quoted' && !q) ||
+        (r.status === 'converting' && Date.now() - new Date(r.updatedAt).getTime() > STUCK_MINUTES * 60_000),
       source: r.source,
       pick: r.showcasePick ?? null,
       createdAt: r.createdAt,

@@ -19,6 +19,10 @@ describe('müşteri paneli etiketleri', () => {
     expect(requestQuoteText(quote)).toBe('İşletme teklifinizi hazırlıyor.');
   });
 
+  it('teklifi silinen talepte "Teklif hazır" denmez', () => {
+    expect(requestLabel({ status: 'quoted', quote: null })).toBe('İşletme gördü');
+  });
+
   it('yalnız yanıt bekleyen teklifte "yanıtlayın" der', () => {
     const quote = { id: 'q', quoteNo: 'TKF-1', status: 'sent', total: 100, currency: 'TRY' };
     expect(requestQuoteText(quote)).toMatch(/yanıtlayın/);

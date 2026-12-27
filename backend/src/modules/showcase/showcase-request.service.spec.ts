@@ -19,11 +19,17 @@ const body = { serviceTypeId: TYPE, measure: 20, quantity: 12, name: ' Ayşe ', 
 const dto = (over: object = {}) => plainToInstance(ShowcaseQuoteRequestDto, { ...body, ...over }, { enableImplicitConversion: true });
 
 describe('vitrinden teklif isteği', () => {
-  function build(o: { accepts?: boolean; samePhone?: number; phoneDay?: number; shopDay?: number } = {}) {
+  function build(o: { accepts?: boolean; samePhone?: number; stored?: string; phoneDay?: number; shopDay?: number } = {}) {
     const saved: Record<string, unknown>[] = [];
     const manager = {
       query: jest.fn(async (sql: string) =>
-        /COUNT/.test(sql) ? [{ open: o.samePhone ?? 0, phone_day: o.phoneDay ?? 0, shop_day: o.shopDay ?? 0 }] : []),
+        /contact_phone/.test(sql)
+          ? [
+              ...Array.from({ length: o.samePhone ?? 0 }, () => ({ phone: o.stored ?? '+90 532 111 22 33', here: true, open: true, day: false })),
+              ...Array.from({ length: o.phoneDay ?? 0 }, () => ({ phone: '05321112233', here: false, open: false, day: true })),
+              ...Array.from({ length: o.shopDay ?? 0 }, () => ({ phone: '0533 999 88 77', here: true, open: false, day: true })),
+            ]
+          : []),
       create: (_e: unknown, d: Record<string, unknown>) => d,
       save: jest.fn(async (d: Record<string, unknown>) => (saved.push({ ...d, ctx: ShopContext.requireShopId() }), { ...d, id: 'r1' })),
     };
@@ -81,6 +87,12 @@ describe('vitrinden teklif isteği', () => {
       const err = await build(o).svc.create('r', dto()).catch((e: HttpException) => e);
       expect((err as HttpException).getStatus()).toBe(429);
     }
+  });
+
+  it('yanına dahili ya da ikinci numara yazılan telefon da aynı numara sayılır', async () => {
+    for (const phone of ['0532 111 22 33 / 0533 444 55 66', '0532 111 22 33 (12)', '+90 532 111 22 33'])
+      await expect(build({ samePhone: 3, stored: phone }).svc.create('r', dto({ phone }))).rejects.toBeInstanceOf(ConflictException);
+    await expect(build({ samePhone: 3, stored: '0533 444 55 66' }).svc.create('r', dto())).resolves.toEqual({ ok: true });
   });
 
   it('fiyatı olmayan ölçüde istek yine gider, tutar boş kalır; m² küsuratlı olabilir', () => {

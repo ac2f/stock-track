@@ -40,6 +40,8 @@ export function validPhone(v: string): boolean {
 /** Talebin durum yazısı: teklif açılmış ama henüz gönderilmemişse "hazır" denmez. */
 export function requestLabel(r: Pick<PanelRequest, 'status' | 'quote'>): string {
   if (r.status === 'quoted' && r.quote?.status === 'preparing') return 'Teklif hazırlanıyor';
+  // İşletme açtığı teklifi sildiyse ortada hazır bir teklif yoktur.
+  if (r.status === 'quoted' && !r.quote) return REQUEST_STATUS.seen.label;
   return REQUEST_STATUS[r.status]?.label ?? r.status;
 }
 

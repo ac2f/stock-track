@@ -20,6 +20,12 @@ const UNIT: Record<string, string> = { area: 'm²', length: 'metre', piece: 'ade
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const tr = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
 
+/**
+ * Numara farklı yazılsa da (+90, boşluk, dahili, yanına ikinci numara) aynı sayılsın. Yeni gelen ve kayıtlı numara aynı
+ * kuralla okunur; ayrı kurallarla okununca yanına ek yazılan numara sınıra takılmıyordu.
+ */
+export const phoneKey = (raw: string): string => (normalizePhone(raw) ?? raw.replace(/\D/g, '')).slice(-10);
+
 /** Kişinin seçtiği hizmet, ölçü ve miktar; tahmini tutar vitrindeki hesaplayıcıyla aynı kuralla sunucuda bulunur. */
 export function showcasePick(t: PublicPriceType, rawMeasure: number | null | undefined, rawQuantity: number): ShowcasePick {
   // Teklif satırı ölçüyü ve miktarı iki haneyle saklar; istek de aynı sayıyla dursun.
@@ -57,21 +63,25 @@ export class ShowcaseRequestService {
     const type = (await this.showcase.priceList(slug)).find((t) => t.id === dto.serviceTypeId);
     if (!type) throw new BadRequestException('Hizmet artık vitrinde değil. Sayfayı yenileyip tekrar seçin.');
     const pick = showcasePick(type, dto.measure, dto.quantity);
-    // Numara farklı yazılsa da aynı sayılsın: son 10 rakam karşılaştırılır.
-    const phone = (normalizePhone(dto.phone) ?? '').slice(-10);
-    const samePhone = `right(regexp_replace(contact_phone, '\\D', '', 'g'), 10) = $1`;
+    const phone = phoneKey(dto.phone);
 
     const saved = await ShopContext.forShop(shopId, () =>
       this.ds.transaction(async (m) => {
         // Sayım ve kayıt numara kilidiyle: aynı anda gönderilenler sınırı aşamaz.
         await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`vitrin-istek:${phone}`]);
-        const [n]: { open: number; phone_day: number; shop_day: number }[] = await m.query(
-          `SELECT COUNT(*) FILTER (WHERE shop_id = $2 AND status = ANY($3) AND ${samePhone})::int AS open,
-                  COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours' AND ${samePhone})::int AS phone_day,
-                  COUNT(*) FILTER (WHERE shop_id = $2 AND created_at > now() - interval '24 hours')::int AS shop_day
-             FROM quote_requests WHERE source = 'showcase' AND deleted_at IS NULL`,
-          [phone, shopId, OPEN_REQUEST_STATUSES],
+        const rows: { phone: string; here: boolean; open: boolean; day: boolean }[] = await m.query(
+          `SELECT contact_phone AS phone, shop_id = $1 AS here, status = ANY($2) AS open, created_at > now() - interval '24 hours' AS day
+             FROM quote_requests
+            WHERE source = 'showcase' AND deleted_at IS NULL
+              AND (created_at > now() - interval '24 hours' OR (shop_id = $1 AND status = ANY($2)))`,
+          [shopId, OPEN_REQUEST_STATUSES],
         );
+        const same = rows.filter((r) => phoneKey(r.phone) === phone);
+        const n = {
+          open: same.filter((r) => r.here && r.open).length,
+          phone_day: same.filter((r) => r.day).length,
+          shop_day: rows.filter((r) => r.here && r.day).length,
+        };
         if (n.open >= MAX_OPEN_PER_PHONE) {
           throw new ConflictException(`Bu işletmede yanıt bekleyen ${MAX_OPEN_PER_PHONE} isteğiniz var. İşletmenin size dönmesini bekleyin.`);
         }
