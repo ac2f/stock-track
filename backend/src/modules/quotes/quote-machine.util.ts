@@ -79,7 +79,9 @@ export function matchQuoteRecords(
           !out.jobs.has(j.id) &&
           (it.lineKind === QuoteLineKind.SERVICE
             ? !j.plateId && (j.serviceTypeId ?? null) === (it.serviceTypeId ?? null)
-            : !!j.plateId && j.plateId === it.plateId) &&
+            : it.plateId
+              ? j.plateId === it.plateId
+              : !j.plateId && !j.serviceTypeId) && // (müşteri talebinden açılan malzemesiz iş)
           (!strict || (same(j.quantity, it.quantity) && same(j.ratePerUnit, it.unitPrice))) &&
           (!exact || (sameSize(j, it) && sameMoney(num(j.quantityValue) * num(j.ratePerUnit), it.lineTotal, num(j.ratePerUnit) * 0.0001))),
       );

@@ -88,7 +88,7 @@ export class ShowcaseQuoteRequestDto {
 
   @Type(() => Number)
   @IsNumber()
-  @Min(0.001, { message: 'Miktar sıfırdan büyük olmalı.' })
+  @Min(0.01, { message: 'Miktar sıfırdan büyük olmalı.' })
   @Max(100_000)
   quantity: number;
 

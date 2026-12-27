@@ -128,9 +128,20 @@ type FormItem = QuoteItemInput & {
   linkedProcessing?: boolean;
   /** Yeni malzeme: teklif onaylanınca stoğa eklenir, kalemin plakası olur. */
   material?: NewMaterialDraft;
+  /** Müşteri talebinden açılan taslaktaki malzemesiz işleme satırı: malzeme seçmeden de fiyatlanıp kaydedilir. */
+  freeWork?: boolean;
   /** 🔒 Nihai fiyat hesabında birim fiyatı sabit kalır (yalnız arayüz durumu). */
   priceLocked?: boolean;
 };
+
+/**
+ * Kalem kaydedilebilir mi: plaka seçilmiş, yeni malzeme tanımlanmış, hizmette hizmet seçilmiş, serbest (stoksuz)
+ * kalemde ad yazılmış ya da müşteri talebinden gelen malzemesiz iş.
+ */
+export function lineReady(i: Pick<FormItem, 'lineKind' | 'serviceTypeId' | 'plateId' | 'material' | 'adhoc' | 'itemName' | 'freeWork'>): boolean {
+  if (i.lineKind === 'service') return !!i.serviceTypeId;
+  return !!i.plateId || !!i.material || !!((i.adhoc || i.freeWork) && i.itemName?.trim());
+}
 
 /** Bugünün yerel tarihi (YYYY-MM-DD) — tarih alanları için. */
 function todayStr(): string {
@@ -1787,6 +1798,7 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
       : undefined,
     // Serbest (stoksuz) kalem: plakasız, tarifsiz kaydedilmiş satış kalemi; ürün türü saklıysa geri gelir.
     adhoc: it.lineKind === 'sale' && !it.plateId && !nm,
+    freeWork: it.lineKind === 'processing' && !it.plateId && !nm && !!it.itemName?.trim(),
     adhocTemplateId: it.templateId ?? undefined,
     nameAuto: it.nameAuto ?? undefined,
     // Hizmet kalemi
@@ -2257,14 +2269,7 @@ function NewQuoteForm({
   const canSubmit =
     buyerCustomerId &&
     items.length > 0 &&
-    // Her kalem ya bir plaka seçmeli, yeni malzeme tanımlamalı ya da serbest
-    // (stoksuz) kalemde ad girmeli.
-    items.every(
-      (i) =>
-        (i.lineKind === 'service' ? !!i.serviceTypeId : i.plateId) ||
-        i.material ||
-        (i.adhoc && i.itemName?.trim()),
-    ) &&
+    items.every(lineReady) &&
     !ownerConflict;
 
   // Hizmet kataloğu (hizmet kalemleri ve kombinasyon indirimi).
@@ -2415,7 +2420,7 @@ function NewQuoteForm({
     ? 'Önce alıcı müşteriyi seçin.'
     : items.length === 0
       ? 'En az bir satış veya işleme kalemi ekleyin.'
-      : !items.every((i) => i.plateId || i.material || (i.adhoc && i.itemName?.trim()))
+      : !items.every(lineReady)
         ? 'Her kalemde malzeme seçin ya da yeni malzeme ekleyin (serbest kalemde malzeme adını yazın).'
         : ownerConflict
           ? 'Farklı sahiplerin malzemeleri aynı teklifte olamaz.'
@@ -2450,6 +2455,7 @@ function NewQuoteForm({
         adhocTemplateId: _tpl,
         linkedProcessing: _linked,
         priceLocked: _locked,
+        freeWork: _free,
         material,
         ...rest
       } = it;
@@ -3142,9 +3148,9 @@ function NewQuoteForm({
 
           <Field
             label={
-              item.ownerCustomerId ? 'Sahibin malzemesi / plaka' : 'Malzeme / plaka'
+              item.freeWork ? 'Malzeme / plaka (isteğe bağlı)' : item.ownerCustomerId ? 'Sahibin malzemesi / plaka' : 'Malzeme / plaka'
             }
-            required
+            required={!item.freeWork}
           >
             {item.lineKind === 'sale' ? (
               <SalePlatePicker

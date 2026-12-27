@@ -64,6 +64,7 @@ import { hasTiedLines, stampLines } from '../../../common/utils/line-order';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
+import { pricedMeasure } from '../quote-measure';
 import { lineMaterialName } from '../../materials/line-name';
 
 export interface QuoteConversionResult {
@@ -680,8 +681,9 @@ export class QuotesService {
       const processingDates: (string | undefined)[] = [];
       for (const l of procLines) {
         const procDto: CreateProcessingJobDto = {
-          // İşleme kalemi fiziksel bir malzeme gerektirir (plaka zorunlu).
-          plateId: l.plateId!,
+          plateId: l.plateId ?? undefined,
+          // Müşteri talebinden açılan taslakta malzeme yoktur: iş satırın adıyla açılır, stoktan düşülmez.
+          title: l.plateId ? undefined : l.itemName?.trim() || 'İşleme',
           customerId: quote.buyerCustomerId,
           billingUnit: l.billingUnit ?? undefined,
           quantity: Number(l.quantity),
@@ -694,7 +696,7 @@ export class QuotesService {
           overrideRatePerUnit: Number(l.unitPrice),
           // Asgari tercihi ve teklifte asgariyle faturalanan ölçü işe aynen taşınır.
           noMinimum: minimumSkipped(l.minimumMode, quote.minimumOff) || undefined,
-          billedQuantityValue: l.billedMeasure != null ? Number(l.billedMeasure) : undefined,
+          billedQuantityValue: l.billedMeasure != null ? Number(l.billedMeasure) : l.plateId ? undefined : pricedMeasure(l),
           consumeWhole: !!l.consumeWhole,
           currency: quote.currency,
           warehouseId: quote.warehouseId ?? undefined,
@@ -712,6 +714,8 @@ export class QuotesService {
             quote.note?.trim()
               ? `Teklif ${quote.quoteNo}: ${quote.note.trim()}`
               : `Teklif ${quote.quoteNo}`,
+            // Malzemesiz işte ebat ayrı tutulmaz; atölye görsün diye nota yazılır.
+            !l.plateId && l.widthMm && l.heightMm ? `${Number(l.widthMm)}×${Number(l.heightMm)} mm` : null,
             l.description?.trim() || null,
           ]
             .filter(Boolean)

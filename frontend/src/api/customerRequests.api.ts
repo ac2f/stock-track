@@ -56,7 +56,7 @@ export const customerRequests = {
   get: async (id: string) => (await api.get<IncomingRequest>(`${P}/${id}`)).data,
   decline: async (id: string, reason?: string) => (await api.post(`${P}/${id}/decline`, { reason: reason || undefined })).data,
   convert: async (id: string, customerId?: string) =>
-    (await api.post<{ quoteId: string; quoteNo: string; customerId: string; customerCreated: boolean }>(`${P}/${id}/convert`, { customerId })).data,
+    (await api.post<{ quoteId: string; quoteNo: string; customerId: string; customerCreated: boolean }>(`${P}/${id}/convert`, { customerId }, { silent: true })).data,
   links: async () => (await api.get<AccountLink[]>(`${P}/links`)).data,
   invite: async (customerId: string) =>
     (await api.post<{ code: string; expiresAt: string; customer: { name: string } }>(`${P}/links/invite`, { customerId })).data,

@@ -2,6 +2,8 @@ import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { FieldModule } from '../field/field.module';
+import { CurrencyModule } from '../currency/currency.module';
+import { ServiceCatalogModule } from '../service-catalog/service-catalog.module';
 import { CustomersModule } from '../customers/customers.module';
 import { GeoModule } from '../geo/geo.module';
 import { PlatformModule } from '../platform/platform.module';
@@ -18,7 +20,7 @@ import { ShopCustomerRequestsService } from './services/shop-customer-requests.s
 
 /** Sektör dışı müşteri hesapları (docs/MUSTERI-HESABI.md). Varlıklar TypeORM'a autoLoadEntities/glob ile girer. */
 @Module({
-  imports: [AuthModule, CustomersModule, FieldModule, GeoModule, LegalModule, PlatformModule, QuotesModule, StockModule, UsersModule],
+  imports: [AuthModule, CurrencyModule, CustomersModule, FieldModule, GeoModule, LegalModule, PlatformModule, QuotesModule, ServiceCatalogModule, StockModule, UsersModule],
   controllers: [
     CustomerRegistrationController,
     CustomerPanelController,

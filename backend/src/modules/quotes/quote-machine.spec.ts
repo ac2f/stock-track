@@ -71,3 +71,12 @@ describe('teklif kalemi ↔ iş / satış eşleşmesi', () => {
     expect(matchQuoteRecords(items, [{ ...jobs[0], ratePerUnit: 500 }], [], false).jobs.size).toBe(0);
   });
 });
+
+describe('malzemesiz işleme satırı', () => {
+  it('kendi işiyle eşlenir; hizmet işini ya da malzemeli işi almaz', () => {
+    const line = { id: 'i1', lineKind: QuoteLineKind.PROCESSING, plateId: null, quantity: 1, unitPrice: 750, lineTotal: 750 };
+    const job = (id: string, over: object) => ({ id, plateId: null, serviceTypeId: null, quantity: 1, quantityValue: 1, ratePerUnit: 750, ...over });
+    const jobs = [job('hizmet', { serviceTypeId: 'h' }), job('malzemeli', { plateId: 'p' }), job('serbest', {})];
+    expect([...matchQuoteRecords([line] as never, jobs as never, [], false).jobs]).toEqual([['serbest', 'i1']]);
+  });
+});

@@ -213,7 +213,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Vitrinde "Teklif iste" formu ve isteğin "Gelen talepler"e düşmesi
-- [ ] 2: "Teklife çevir" deyince seçilen hizmetin, ölçünün ve adedin teklif satırına dolması
+- [x] 2: "Teklife çevir" deyince seçilen hizmetin, ölçünün ve adedin teklif satırına dolması
 - [ ] 3: İstek gelince uygulama içi bildirim, bağlıysa Telegram mesajı
 
 **Değişmeyecekler:** WhatsApp düğmesi, müşteri hesabından gelen talepler, fiyatlarınız. Kendiliğinden teklif gönderilmez.

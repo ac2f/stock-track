@@ -1,6 +1,7 @@
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { QuoteLineKind } from '../../common/enums/quote-status.enum';
 import { computeQuantityValue } from '../processing/processing-calc.util';
+import type { QuoteItem } from './entities/quote-item.entity';
 
 type Num = number | string | null;
 
@@ -66,4 +67,21 @@ export function jobQuantityUnit(j: Record<string, unknown>): string {
   const unit = String(j.qty_basis ?? '');
   if (!j.qty_plate && Number(j.quantity) === Number(j.qty_value)) return SERVICE_UNIT[unit] ?? 'adet';
   return unit === 'length' && j.qty_length != null ? 'adet' : saleQuantityUnit(unit);
+}
+
+/** Teklif kaleminin fiyatlanan ölçüsü (birim fiyatla çarpılan miktar); teklif hesabıyla aynı kural. */
+export function pricedMeasure(it: Pick<QuoteItem, 'lineKind' | 'quantity' | 'billingUnit' | 'widthMm' | 'heightMm' | 'lengthMeters' | 'durationMinutes' | 'billedMeasure'>): number {
+  if (it.lineKind === QuoteLineKind.SERVICE) return Number(it.quantity);
+  if (it.billedMeasure != null) return Number(it.billedMeasure);
+  const unit = it.billingUnit ?? MeasurementType.AREA;
+  if (unit === MeasurementType.AREA && (it.widthMm == null || it.heightMm == null)) return Number(it.quantity);
+  if (unit === MeasurementType.LENGTH && it.lengthMeters == null) return Number(it.quantity);
+  return computeQuantityValue({
+    billingUnit: unit,
+    durationMinutes: it.durationMinutes != null ? Number(it.durationMinutes) : undefined,
+    quantity: Number(it.quantity),
+    widthMm: it.widthMm != null ? Number(it.widthMm) : null,
+    heightMm: it.heightMm != null ? Number(it.heightMm) : null,
+    lengthMeters: it.lengthMeters != null ? Number(it.lengthMeters) : undefined,
+  });
 }

@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
@@ -9,7 +8,7 @@ import { OwnerSettlementType, SaleStockSource } from '../../../common/enums/sale
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { businessMarginOf, lineTotalOf, ownerShareCommission } from '../../sales/sale-calc.util';
-import { computeQuantityValue } from '../../processing/processing-calc.util';
+import { pricedMeasure } from '../quote-measure';
 import { FiscalService } from '../../fiscal/fiscal.service';
 import { SettingsService, PRICE_EDIT_SCOPE_DAYS } from '../../settings/settings.service';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
@@ -49,23 +48,6 @@ export interface RepricePlan {
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
-
-/** Teklif kaleminin fiyatlanan ölçüsü (birim fiyatla çarpılan miktar); teklif hesabıyla aynı kural. */
-export function pricedMeasure(it: Pick<QuoteItem, 'lineKind' | 'quantity' | 'billingUnit' | 'widthMm' | 'heightMm' | 'lengthMeters' | 'durationMinutes' | 'billedMeasure'>): number {
-  if (it.lineKind === QuoteLineKind.SERVICE) return num(it.quantity);
-  if (it.billedMeasure != null) return num(it.billedMeasure);
-  const unit = it.billingUnit ?? MeasurementType.AREA;
-  if (unit === MeasurementType.AREA && (it.widthMm == null || it.heightMm == null)) return num(it.quantity);
-  if (unit === MeasurementType.LENGTH && it.lengthMeters == null) return num(it.quantity);
-  return computeQuantityValue({
-    billingUnit: unit,
-    durationMinutes: it.durationMinutes != null ? num(it.durationMinutes) : undefined,
-    quantity: num(it.quantity),
-    widthMm: it.widthMm != null ? num(it.widthMm) : null,
-    heightMm: it.heightMm != null ? num(it.heightMm) : null,
-    lengthMeters: it.lengthMeters != null ? num(it.lengthMeters) : undefined,
-  });
-}
 
 /** Satışın cari kayıtları: alıcının borcu ve sahibin payı. Müşteri kendi malını aldıysa ikisi de aynı carididir, türü ayırır. */
 export function saleEntries(entries: CustomerLedgerEntry[], sale: { buyerCustomerId: string; ownerCustomerId?: string | null }) {

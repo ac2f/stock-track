@@ -15,7 +15,10 @@ import { ShopContext } from '../../../common/shop/shop-context';
 import { normalizePhone } from '../../../common/utils/phone.util';
 import { Customer } from '../../customers/entities/customer.entity';
 import { CustomersService } from '../../customers/services/customers.service';
+import type { QuoteItemDto } from '../../quotes/dto/create-quote.dto';
 import { QuotesService } from '../../quotes/services/quotes.service';
+import { CurrencyService } from '../../currency/currency.service';
+import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
 import { QueryShopRequestsDto } from '../dto/customer-account.dto';
 import { CustomerAccountLink } from '../entities/customer-account-link.entity';
 import { OPEN_REQUEST_STATUSES, QuoteRequest } from '../entities/quote-request.entity';
@@ -50,6 +53,8 @@ export class ShopCustomerRequestsService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly customers: CustomersService,
     private readonly quotes: QuotesService,
+    private readonly services: ServiceCatalogService,
+    private readonly currency: CurrencyService,
   ) {}
 
   private get requests() {
@@ -136,7 +141,8 @@ export class ShopCustomerRequestsService {
 
   /**
    * Talebi teklif taslağına çevirir (tek tık): müşteri kaydı telefonla eşleşir (seçilmediyse ilk eşleşen),
-   * yoksa talepteki bilgilerle açılır; taslakta talebi anlatan tek bir serbest kalem olur (fiyat 0).
+   * yoksa talepteki bilgilerle açılır; taslakta talebi anlatan tek bir serbest kalem olur (fiyat 0), vitrinden
+   * gelen istekte seçilen hizmetin satırı.
    * İşletme fiyatı yazıp teklifi "gönderildi" yapınca müşteri panelinde görünür.
    */
   async convert(id: string, userId: string, customerId?: string) {
@@ -178,7 +184,7 @@ export class ShopCustomerRequestsService {
           buyerCustomerId: customer.id,
           note: `${req.source === 'showcase' ? 'Vitrinden gelen istekten' : 'Müşteri talebinden'} (${req.title}).`,
           items: [
-            {
+            (await this.showcaseLine(req)) ?? {
               lineKind: QuoteLineKind.PROCESSING,
               itemName: req.title,
               description: lines.join('\n').slice(0, 1000),
@@ -206,6 +212,37 @@ export class ShopCustomerRequestsService {
       ]);
       throw err;
     }
+  }
+
+  /**
+   * Vitrinden gelen isteğin hizmet satırı: seçilen hizmet, ölçü ve miktar; fiyat BUGÜNKÜ kademeden (kişinin gördüğü
+   * tahmin talepte durur). Ölçü yazılmadıysa ya da kademe yoksa fiyat boş kalır. Hizmet silindiyse null (serbest satır).
+   */
+  private async showcaseLine(req: QuoteRequest): Promise<QuoteItemDto | null> {
+    const p = req.showcasePick;
+    if (!p) return null;
+    const found = await this.services.resolveLine(p.typeId, null, p.measure).catch((err) => {
+      if (err instanceof NotFoundException) return null;
+      throw err;
+    });
+    if (!found) return null;
+    const unmeasured = !!p.measureLabel && p.measure == null;
+    const tier = unmeasured ? null : found.tier;
+    // Teklif formu ana para biriminde çalışır: dövizli kademe çevrilir, kur yoksa fiyatı işletme yazar.
+    const price = tier
+      ? await this.currency.convert(Number(tier.price), tier.currency, this.currency.baseCurrency).then((c) => c.amount, () => 0)
+      : 0;
+    const noteAt = `\n${req.description}`.indexOf('\nNot: ');
+    return {
+      lineKind: QuoteLineKind.SERVICE,
+      serviceTypeId: p.typeId,
+      ...(tier ? { serviceTierId: tier.id } : {}),
+      ...(unmeasured ? { itemName: found.type.name } : {}),
+      ...(p.measure != null ? { measureValue: p.measure } : {}),
+      quantity: p.quantity,
+      unitPrice: price,
+      ...(noteAt >= 0 ? { description: req.description.slice(noteAt + 5).slice(0, 1000) } : {}),
+    };
   }
 
   /** Müşterilerin bu işletmenin tekliflerine verdiği son yanıtlar (onay, ret, revizyon). */

@@ -124,7 +124,8 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
     onSuccess: (r) => {
       refresh();
       toast.success('Teklif taslağı açıldı', r.customerCreated ? 'Müşteri kaydı da oluşturuldu.' : `${r.quoteNo}`);
-      navigate('/quotes');
+      // Vitrin isteğinde satır dolu gelir: işletme fiyatı kontrol etsin diye yalnız o teklif açılır.
+      navigate(data?.source === 'showcase' ? `/quotes?q=${encodeURIComponent(r.quoteNo)}` : '/quotes');
     },
     onError: (e) => toast.error('Teklife çevrilemedi', apiErrorMessage(e)),
   });

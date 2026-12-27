@@ -1,7 +1,8 @@
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { priceEditView } from '../../settings/settings.service';
-import { pricedMeasure, repriceJob, shareDiscount, saleEntries } from './quote-reprice.service';
+import { pricedMeasure } from '../quote-measure';
+import { repriceJob, shareDiscount, saleEntries } from './quote-reprice.service';
 
 describe('Onaylı teklif fiyat düzeltme', () => {
   const base = { quantity: 1, widthMm: null, heightMm: null, lengthMeters: null, durationMinutes: null, billedMeasure: null };

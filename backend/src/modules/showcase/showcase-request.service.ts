@@ -15,11 +15,14 @@ export const MAX_PER_PHONE_DAY = 10;
 export const MAX_PER_SHOP_DAY = 100;
 
 const UNIT: Record<string, string> = { area: 'm²', length: 'metre', piece: 'adet', time: 'saat', weight: 'kg' };
+const round2 = (n: number) => Math.round(n * 100) / 100;
 const tr = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
 
 /** Kişinin seçtiği hizmet, ölçü ve miktar; tahmini tutar vitrindeki hesaplayıcıyla aynı kuralla sunucuda bulunur. */
-export function showcasePick(t: PublicPriceType, measure: number | null | undefined, quantity: number): ShowcasePick {
-  const m = t.measureLabel ? measure ?? null : null;
+export function showcasePick(t: PublicPriceType, rawMeasure: number | null | undefined, rawQuantity: number): ShowcasePick {
+  // Teklif satırı ölçüyü ve miktarı iki haneyle saklar; istek de aynı sayıyla dursun.
+  const quantity = round2(rawQuantity);
+  const m = t.measureLabel && rawMeasure != null ? round2(rawMeasure) : null;
   const tier = !t.measureLabel
     ? t.tiers[0]
     : m == null
@@ -32,7 +35,7 @@ export function showcasePick(t: PublicPriceType, measure: number | null | undefi
     measure: m,
     quantity,
     unit: tier?.unit ?? t.unit,
-    estimate: tier ? Math.round(tier.price * quantity * 100) / 100 : null,
+    estimate: tier ? round2(tier.price * quantity) : null,
     currency: tier?.currency ?? null,
   };
 }

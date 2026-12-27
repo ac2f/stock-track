@@ -1027,7 +1027,9 @@ il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresin
   **📝 Teklif iste** düğmesi çıkar (Hizmetler ekranında en az bir hizmet **Vitrine koy** ile işaretli olmalı).
 - Kişi hizmeti, ölçüyü ve miktarı seçer, adını ve telefonunu yazar, isterse not ekler. Üye olması gerekmez.
 - İstek **Gelen talepler** ekranına **🪪 vitrinden** etiketiyle düşer; kişinin gördüğü tahmini tutar da yazılıdır.
-  Kendiliğinden teklif gitmez. Reddederseniz kişiye haber verilmez.
+  **Teklif taslağına çevir** deyince müşteri, hizmet, ölçü ve miktar dolu gelir; fiyat hizmetin bugünkü kademesinden
+  yazılır (ölçü yazılmadıysa boş kalır). Fiyatı kontrol edip siz gönderirsiniz, kendiliğinden teklif gitmez.
+  Reddederseniz kişiye haber verilmez.
 - Aynı numaradan en çok 3 isteğiniz yanıt bekleyebilir; aynı bağlantıdan art arda gönderilen istekler durdurulur.
   Numaranın gerçekten o kişinin olduğunu program denetleyemez; arayarak doğrulayın.
 
