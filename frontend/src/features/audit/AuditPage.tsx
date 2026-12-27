@@ -58,8 +58,9 @@ export function AuditPage() {
       fetchAuditLogs({
         entity: entity.trim() || undefined,
         action: action || undefined,
-        from: from ? new Date(from).toISOString() : undefined,
-        to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+        // Yalnız gün gider: sunucu Türkiye gününün başını ve sonunu alır.
+        from: from || undefined,
+        to: to || undefined,
         page,
         limit: 50,
       }),

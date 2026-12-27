@@ -687,7 +687,7 @@ function Catalogs() {
   const delProj = useMutation({ mutationFn: deleteProject, onSuccess: invProj });
 
   const submitCat = () => {
-    if (!catName.trim()) return;
+    if (!catName.trim() || addCat.isPending) return;
     addCat.mutate({
       name: catName.trim(),
       isRecurring: catRecurring,
@@ -696,7 +696,7 @@ function Catalogs() {
     });
   };
   const submitProj = () => {
-    if (projName.trim()) addProj.mutate({ name: projName.trim() });
+    if (projName.trim() && !addProj.isPending) addProj.mutate({ name: projName.trim() });
   };
 
   return (

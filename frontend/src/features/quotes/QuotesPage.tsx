@@ -17,6 +17,7 @@ import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
 import { pickLimitNote } from '../../lib/pickLimit';
+import { indexAfterInsert, indexAfterRemove, indexAfterReorder } from '../../lib/lineIndex';
 import { bestBundle, bundleLabel } from '../../lib/services';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
@@ -1866,6 +1867,15 @@ function NewQuoteForm({
   const [materialPanel, setMaterialPanel] = useState<number | null>(null);
   // Stoksuz kalemde ürün türü bulucusu açık olan kalem.
   const [adhocPick, setAdhocPick] = useState<number | null>(null);
+  // Kalemler sıra numarasıyla çizilir. Silme, geri alma ve sürüklemede numaralar kayar: nesil değişince satırlar
+  // yeniden kurulur (seçicinin açık/kapalı hâli başka kaleme geçmesin) ve açık paneller kalemini izler.
+  const [lineGen, setLineGen] = useState(0);
+  const shiftLines = (move: (open: number | null) => number | null) => {
+    setLineGen((g) => g + 1);
+    setMaterialPanel(move);
+    setAdhocPick(move);
+    setSelected(new Set());
+  };
   const { data: allTemplates } = useMaterialTemplates();
   const [items, setItems] = useState<FormItem[]>(
     () => editQuote?.items.map((it) => quoteItemToForm(it, editQuote)) ?? [],
@@ -2148,18 +2158,19 @@ function NewQuoteForm({
   const remove = (i: number) => {
     const gone = items[i];
     setItems((it) => it.filter((_, idx) => idx !== i));
-    // Sıra numaraları kaydığından seçim sıfırlanır.
-    setSelected(new Set());
+    shiftLines((open) => indexAfterRemove(open, i));
     // 13 Kalem hemen kalkar; 5 sn içinde "Geri al" ile aynı sıraya geri döner.
     if (gone)
       undoToast(`${i + 1}. kalem kaldırıldı`, {
         commit: () => undefined,
-        undo: () =>
+        undo: () => {
           setItems((it) => {
             const n = [...it];
             n.splice(Math.min(i, n.length), 0, gone);
             return n;
-          }),
+          });
+          shiftLines((open) => indexAfterInsert(open, i));
+        },
       });
   };
 
@@ -2929,13 +2940,13 @@ function NewQuoteForm({
         getId={lineId}
         onReorder={(ids) => {
           setItems((it) => ids.map((id) => it[Number(id)]).filter(Boolean));
-          setSelected(new Set());
+          shiftLines((open) => indexAfterReorder(open, ids));
         }}
         render={({ item, i }, handle) => {
         if (item.lineKind === 'service') {
           return (
             <ServiceLineCard
-              key={i}
+              key={`${lineGen}-${i}`}
               handle={handle}
               index={i}
               item={item}
@@ -2975,7 +2986,7 @@ function NewQuoteForm({
         );
         return (
         <div
-          key={i}
+          key={`${lineGen}-${i}`}
           className={`space-y-3 rounded-xl border border-l-4 border-slate-200 bg-white p-3 dark:border-slate-700 ${
             item.lineKind === 'sale'
               ? '!border-l-emerald-500'

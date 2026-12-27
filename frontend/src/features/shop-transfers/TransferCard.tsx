@@ -135,7 +135,7 @@ function NoteAction({
         onChange={(e) => setNote(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setOpen(false);
-          if (e.key === 'Enter') onSubmit(note);
+          if (e.key === 'Enter' && !busy) onSubmit(note);
         }}
       />
       <div className="flex gap-2">

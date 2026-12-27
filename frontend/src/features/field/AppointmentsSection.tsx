@@ -59,7 +59,7 @@ export function AppointmentsSection({ jobId, quoteId, canWrite }: { jobId?: stri
   return (
     <section className="space-y-2" aria-label="Randevular">
       {canWrite && !form && <button className="btn btn-primary btn-sm" onClick={() => setForm({})}>＋ Keşif / montaj randevusu</button>}
-      {form && <AppointmentForm initial={form.edit} jobId={jobId} quoteId={quoteId} onDone={() => setForm(null)} onCancel={() => setForm(null)} />}
+      {form && <AppointmentForm key={form.edit?.id ?? 'new'} initial={form.edit} jobId={jobId} quoteId={quoteId} onDone={() => setForm(null)} onCancel={() => setForm(null)} />}
       {data?.length === 0 && !form && <EmptyState compact icon="📅" title="Randevu yok" hint="Keşif, montaj ya da teslim randevusu ekleyin." />}
       {data?.map((a) => <AppointmentCard key={a.id} a={a} onEdit={(x) => setForm({ edit: x })} />)}
     </section>
