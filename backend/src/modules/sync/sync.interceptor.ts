@@ -15,7 +15,7 @@ import { from, Observable, throwError } from 'rxjs';
 import { catchError, mergeMap } from 'rxjs/operators';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
-import { encodeHeaderJson, REPLAY_RESULT_HEADER } from './sync-replay.secret';
+import { encodeResultHeader, REPLAY_RESULT_HEADER } from './sync-replay.secret';
 import { shouldJournal, syncRouteInfo } from './sync-request';
 
 const KEY_RE = /^[A-Za-z0-9_-]{8,100}$/;
@@ -61,7 +61,7 @@ export class SyncInterceptor implements NestInterceptor {
         mergeMap(async (body) => {
           const capture = store.sync?.capture;
           if (capture && !res.headersSent) {
-            res.setHeader(REPLAY_RESULT_HEADER, encodeHeaderJson(capture));
+            res.setHeader(REPLAY_RESULT_HEADER, encodeResultHeader(capture));
           }
           return body;
         }),

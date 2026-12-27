@@ -1,15 +1,21 @@
 import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { ShopContext } from '../../common/shop/shop-context';
 import { allocatePlateSkus, formatSku, skuPrefix } from './plate-sku.util';
 
 const SHOP = '00000000-0000-4000-8000-000000000001';
 
 /** Sayaç + (varsa) dolu kodlar sahte; çağrıları sayar. */
-function fakeManager(opts: { start?: number; taken?: (skus: string[]) => string[] } = {}) {
+function fakeManager(opts: { start?: number; taken?: (skus: string[]) => string[]; max?: number } = {}) {
   let counter = opts.start ?? 0;
   const calls: string[] = [];
   const manager = {
     query: jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql.startsWith('UPDATE shop_counters')) {
+        calls.push('jump');
+        counter = Math.max(counter, Number(params[2]), opts.max ?? 0);
+        return [];
+      }
       if (sql.includes('shop_counters')) {
         calls.push('counter');
         counter += Number(params[1]);
@@ -60,7 +66,51 @@ describe('stok kodu', () => {
     const { manager, calls } = fakeManager({ taken: (skus) => skus.filter((s) => s === 'PLEKSI-000002') });
     const skus = await allocatePlateSkus(manager, SHOP, 'pleksi', 2);
     expect(skus).toEqual(['PLEKSI-000003', 'PLEKSI-000004']);
-    expect(calls).toEqual(['counter', 'check', 'counter', 'check']);
+    expect(calls).toEqual(['counter', 'check', 'jump', 'counter', 'check']);
+  });
+
+  it('sayaç mevcut kodların çok gerisindeyse (yerel sunucuda sıfırdan başlar) son kodun ilerisine geçer', async () => {
+    const existing = new Set(Array.from({ length: 1260 }, (_, i) => formatSku('PLEKSI', i + 1)));
+    const { manager, calls } = fakeManager({ taken: (skus) => skus.filter((s) => existing.has(s)), max: 1260 });
+    await expect(allocatePlateSkus(manager, SHOP, 'pleksi', 2)).resolves.toEqual(['PLEKSI-001261', 'PLEKSI-001262']);
+    expect(calls).toEqual(['counter', 'check', 'jump', 'counter', 'check']);
+  });
+
+  describe('yerel sunucudan aktarılan işlem', () => {
+    const replay = (kept: string, fn: () => Promise<unknown>) =>
+      ShopContext.run(
+        {
+          sync: {
+            replay: { replicaId: 'r', actor: 'user', clientIds: {}, docNos: { material_plates: kept } },
+            capture: { inserted: [], docNos: {} },
+          },
+        },
+        fn,
+      );
+
+    it('yerelde verilen kodlar boşsa aynen, istekteki sırayla korunur', async () => {
+      await replay('PLEKSI-000007,PLEKSI-000008,MDF-000009', async () => {
+        const { manager, calls } = fakeManager({ start: 40 });
+        expect(await allocatePlateSkus(manager, SHOP, 'pleksi', 2)).toEqual(['PLEKSI-000007', 'PLEKSI-000008']);
+        expect(await allocatePlateSkus(manager, SHOP, 'mdf', 1)).toEqual(['MDF-000009']);
+        expect(calls).toEqual(['check', 'check']);
+        expect(ShopContext.current()?.sync?.capture?.docNos.material_plates).toBe('PLEKSI-000007,PLEKSI-000008,MDF-000009');
+      });
+    });
+
+    it('merkezde dolu olan kod için yenisi verilir, ötekiler korunur ve aynı kod iki kez çıkmaz', async () => {
+      await replay('PLEKSI-000007,PLEKSI-000008', async () => {
+        const { manager } = fakeManager({ start: 7, taken: (skus) => skus.filter((s) => s === 'PLEKSI-000007') });
+        expect(await allocatePlateSkus(manager, SHOP, 'pleksi', 2)).toEqual(['PLEKSI-000009', 'PLEKSI-000008']);
+      });
+    });
+
+    it('başka türün ya da bozuk bir kod kullanılmaz', async () => {
+      await replay("MDF-000001,x' OR 1=1", async () => {
+        const { manager } = fakeManager();
+        expect(await allocatePlateSkus(manager, SHOP, 'pleksi', 2)).toEqual(['PLEKSI-000001', 'PLEKSI-000002']);
+      });
+    });
   });
 
   it('sürekli çakışırsa sonsuz döngüye girmez: ConflictException', async () => {

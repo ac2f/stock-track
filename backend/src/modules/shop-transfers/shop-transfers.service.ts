@@ -17,6 +17,7 @@ import {
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { ShopContext } from '../../common/shop/shop-context';
 import { can } from '../../common/shop/shop-permissions';
+import { stampLines } from '../../common/utils/line-order';
 import { roundMoney, totalAreaM2 } from '../../common/utils/area.util';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { Customer } from '../customers/entities/customer.entity';
@@ -1276,7 +1277,7 @@ export class ShopTransfersService {
         currency: opts.currency,
         note: opts.note,
         totalAmount: roundMoney(orderItems.reduce((s, it) => s + Number(it.lineTotal), 0)),
-        items: orderItems,
+        items: stampLines(orderItems),
       }),
     );
     return { purchaseOrderId: order.id, items };

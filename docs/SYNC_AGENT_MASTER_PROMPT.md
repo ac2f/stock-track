@@ -108,10 +108,13 @@ gösterir), Corel/runner değişiklikleri, merkez sunucu değişiklikleri,
 - `POST /sync/push` `{ ops ≤100 }` → `{ results:[{ opId, outcome:'applied'|'duplicate'|'rejected'|'retry'|'skipped', httpStatus?, body?, error?, created?:{ inserted:[{table,id}], docNos } }] }`
   - op: `{ opId, actor:'user'|'corel', userId?, shopId, method, path:'/v1/…', body, occurredAt, clientIds:[{table,id}], docNos }`
   - giden kutusu satırından birebir: `opId=id`, `clientIds=created_ids`, `docNos=doc_nos`, `occurredAt=occurred_at`.
+  - paket en çok 25 MB; **413** gelirse partiyi yarıya bölüp yeniden gönder.
 
 Satırlar `to_jsonb` biçimindedir (veritabanı sütun adları). Yerel şema
 merkezle aynı sürümdedir; satırı `jsonb_populate_record(NULL::"tablo", $1)` ile
-yaz.
+yaz. Her satır `SAVEPOINT` içinde yazılır; 23505 (benzersizlik) ve 23503 (dış
+anahtar) hatası veren satırlar partinin sonunda, ilerleme olduğu sürece yeniden
+denenir (numarası merkezde kayan belgeler birbirinin eski numarasını bekler).
 
 ### Yerel sunucu
 - `GET /system/info` (oturumsuz) → `{ role:'replica', version, schemaHash, ready, serverTime }`

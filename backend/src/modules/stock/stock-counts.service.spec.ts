@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ShopContext } from '../../common/shop/shop-context';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
-import { StockCountsService } from './stock-counts.service';
+import { countLineId, StockCountsService } from './stock-counts.service';
 
 const SHOP = '11111111-1111-4111-8111-111111111111';
 const admin = { userId: 'u1', isAdmin: true };
@@ -52,6 +52,16 @@ describe('stok sayımı', () => {
     expect(plates.adjustStock).not.toHaveBeenCalled();
     const lineSave = saved.find((a) => Array.isArray((a as unknown[])[1])) as unknown[];
     expect((lineSave[1] as { expectedQty: number }[]).map((l) => l.expectedQty)).toEqual([10, 4]);
+  });
+
+  it('satır kimliği sıraya değil kaleme bağlıdır (yerelde sayılan miktar merkezde başka kaleme yazılmaz)', async () => {
+    const { service, saved } = setup();
+    await ShopContext.forShop(SHOP, () => service.create({}, admin));
+    const lines = (saved.find((a) => Array.isArray((a as unknown[])[1])) as unknown[])[1] as { id: string; plateId: string }[];
+    expect(lines.map((l) => l.id)).toEqual(lines.map((l) => countLineId('c1', l.plateId, 'w1')));
+    expect(new Set(lines.map((l) => l.id)).size).toBe(2);
+    expect(lines.every((l) => ShopContext.isUuid(l.id))).toBe(true);
+    expect(countLineId('c2', 'p1', 'w1')).not.toBe(countLineId('c1', 'p1', 'w1'));
   });
 
   it('yönetici olmayan onaylayamaz ve hiçbir şey yazılmaz', async () => {

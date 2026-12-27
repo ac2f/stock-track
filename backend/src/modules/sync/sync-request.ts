@@ -1,14 +1,22 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { NextFunction, Request, Response } from 'express';
+import { json, type NextFunction, type Request, type Response } from 'express';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ShopAccessGuard } from '../shops/shop-access.guard';
 import { PRIMARY_ONLY_KEY, SYNC_JOURNAL_KEY, SYNC_SKIP_KEY } from './sync.decorators';
-import { decodeHeaderJson, isReplaySecret, REPLAY_HEADER, REPLAY_META_HEADER } from './sync-replay.secret';
+import { isReplaySecret, REPLAY_HEADER } from './sync-replay.secret';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** İç yeniden oynatma isteğinin üst bilgisi (`X-Sync-Meta`, base64url JSON). */
+/** Eşitleme isteklerinin gövde sınırı: yüzlerce işlemlik paket tek seferde gelebilir. */
+export const SYNC_BODY_LIMIT = '25mb';
+
+/** İç yeniden oynatma isteğinin gövdesi: işlemin asıl gövdesi ve üst bilgisi. */
+export interface ReplayBody {
+  meta: ReplayMeta;
+  body: unknown;
+}
+
 export interface ReplayMeta {
   replicaId: string;
   actor: 'user' | 'corel';
@@ -23,33 +31,39 @@ export interface ReplayMeta {
  * shopContextMiddleware'den SONRA çalışır.
  */
 export function syncReplayMiddleware(secret: string) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  const parse = json({ limit: SYNC_BODY_LIMIT });
+  return (req: Request, res: Response, next: NextFunction): void => {
     const header = req.headers[REPLAY_HEADER];
     const candidate = Array.isArray(header) ? header[0] : header;
-    if (candidate && isReplaySecret(candidate, secret)) {
-      const raw = req.headers[REPLAY_META_HEADER];
-      const meta = decodeHeaderJson<ReplayMeta>(Array.isArray(raw) ? raw[0] : raw);
+    if (!candidate || !isReplaySecret(candidate, secret)) return next();
+    // Gövde burada çözülür (genel çözümleyici çözülmüş gövdeyi atlar) ve asıl işlemin gövdesiyle değiştirilir.
+    parse(req, res, (err?: unknown) => {
+      if (err) return next(err);
+      const { meta, body } = (req.body ?? {}) as Partial<ReplayBody>;
+      req.body = body ?? {};
       const store = ShopContext.current();
-      if (meta && store) {
-        const clientIds: Record<string, string[]> = {};
-        for (const { table, id } of meta.clientIds ?? []) {
-          if (typeof table !== 'string' || !ShopContext.isUuid(id)) continue;
-          (clientIds[table] ??= []).push(id);
-        }
-        const at = meta.occurredAt ? new Date(meta.occurredAt) : undefined;
-        store.sync = {
-          replay: {
-            replicaId: String(meta.replicaId ?? ''),
-            actor: meta.actor === 'corel' ? 'corel' : 'user',
-            occurredAt: at && !Number.isNaN(at.getTime()) ? at : undefined,
-            clientIds,
-            docNos: meta.docNos && typeof meta.docNos === 'object' ? meta.docNos : {},
-          },
-          capture: { inserted: [], docNos: {} },
-        };
-      }
-    }
-    next();
+      if (meta && store) store.sync = replayState(meta);
+      next();
+    });
+  };
+}
+
+function replayState(meta: ReplayMeta): NonNullable<NonNullable<ReturnType<typeof ShopContext.current>>['sync']> {
+  const clientIds: Record<string, string[]> = {};
+  for (const { table, id } of meta.clientIds ?? []) {
+    if (typeof table !== 'string' || !ShopContext.isUuid(id)) continue;
+    (clientIds[table] ??= []).push(id);
+  }
+  const at = meta.occurredAt ? new Date(meta.occurredAt) : undefined;
+  return {
+    replay: {
+      replicaId: String(meta.replicaId ?? ''),
+      actor: meta.actor === 'corel' ? 'corel' : 'user',
+      occurredAt: at && !Number.isNaN(at.getTime()) ? at : undefined,
+      clientIds,
+      docNos: meta.docNos && typeof meta.docNos === 'object' ? meta.docNos : {},
+    },
+    capture: { inserted: [], docNos: {} },
   };
 }
 

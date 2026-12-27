@@ -18,6 +18,7 @@ import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../common/dto/paginated-result';
+import { stampLines } from '../../common/utils/line-order';
 import { roundMoney, totalAreaM2 } from '../../common/utils/area.util';
 import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
@@ -320,7 +321,7 @@ export class SalesService {
       baseSaleTotal,
       baseOwnerAmount,
       note: dto.note,
-      items,
+      items: stampLines(items),
       vatMode: vat ? vat.mode : 'none',
       netTotal: vat ? vat.netTotal : 0,
       vatTotal: vat ? vat.vatTotal : 0,

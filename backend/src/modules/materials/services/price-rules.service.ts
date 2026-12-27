@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThan, Repository } from 'typeorm';
+import { ShopContext } from '../../../common/shop/shop-context';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
@@ -326,7 +327,7 @@ export class PriceRulesService {
         price: dto.price,
         currency,
         note: dto.note !== undefined ? dto.note?.trim() || null : entry.note,
-        priceUpdatedAt: new Date(),
+        priceUpdatedAt: ShopContext.now(),
       });
     } else {
       entry = await this.entriesRepo.save(
@@ -336,7 +337,7 @@ export class PriceRulesService {
           price: dto.price,
           currency,
           note: dto.note?.trim() || null,
-          priceUpdatedAt: new Date(),
+          priceUpdatedAt: ShopContext.now(),
         }),
       );
     }

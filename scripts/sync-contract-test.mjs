@@ -67,13 +67,32 @@ async function applyRows(rows) {
   try {
     await db.query(`SET LOCAL stocktrack.sync_origin = 'upstream'`);
     for (const d of dels) await db.query(`DELETE FROM "${d.table}" WHERE id = $1`, [d.id]);
-    for (const u of ups) {
-      const c = cols.get(u.table).map((x) => `"${x}"`).join(', ');
-      await db.query(
-        `INSERT INTO "${u.table}" SELECT * FROM jsonb_populate_record(NULL::"${u.table}", $1::jsonb)
-         ON CONFLICT (id) DO UPDATE SET (${c}) = (SELECT ${cols.get(u.table).map((x) => `EXCLUDED."${x}"`).join(', ')})`,
-        [JSON.stringify(u.row)],
-      );
+    // Yazılamayan satır (bağlı kayıt henüz yok ya da numarası/kodu hâlâ sırası gelmemiş başka bir satırda) sona bırakılır;
+    // bir turda hiç ilerleme olmazsa hata gerçektir. Örnek: iki tarafta da TKF-…-0005 verildi; merkez yereldekini 0006,
+    // yereldeki 0006'yı 0007 yaptı → önce 0007 yazılmadan 0006 yazılamaz.
+    let left = ups;
+    while (left.length) {
+      const waiting = [];
+      let last;
+      for (const u of left) {
+        const c = cols.get(u.table).map((x) => `"${x}"`).join(', ');
+        await db.query('SAVEPOINT satir');
+        try {
+          await db.query(
+            `INSERT INTO "${u.table}" SELECT * FROM jsonb_populate_record(NULL::"${u.table}", $1::jsonb)
+             ON CONFLICT (id) DO UPDATE SET (${c}) = (SELECT ${cols.get(u.table).map((x) => `EXCLUDED."${x}"`).join(', ')})`,
+            [JSON.stringify(u.row)],
+          );
+          await db.query('RELEASE SAVEPOINT satir');
+        } catch (err) {
+          if (err.code !== '23505' && err.code !== '23503') throw err;
+          await db.query('ROLLBACK TO SAVEPOINT satir');
+          waiting.push(u);
+          last = err;
+        }
+      }
+      if (waiting.length === left.length) throw last;
+      left = waiting;
     }
     await db.query('COMMIT');
   } catch (err) {
@@ -195,6 +214,9 @@ const owner = (await P('POST', '/auth/login', { body: OWNER })).data.accessToken
 const me = (await P('GET', '/auth/me', { token: owner })).data;
 const main = me.shops[0].id;
 const shop = (await P('POST', '/shops', { token: owner, body: { name: `Sözleşme ${tag}`, copyFromShopId: main, copyCatalog: true } })).data.id;
+// Corel dükkân başına açılan bir özelliktir; yeni dükkânda kapalı gelir.
+const feat = await P('PATCH', `/platform/businesses/${shop}`, { token: owner, body: { features: { corel: true } } });
+if (feat.status >= 300) throw new Error(`Corel özelliği açılamadı: ${feat.status}`);
 const corelKey = (await P('POST', '/settings/corel/rotate', { token: owner, shop })).data.apiKey;
 const plate = (await P('POST', '/plates/batch', { token: owner, shop, body: { items: [{ categoryName: `Vida${tag}`, measurementType: 'piece', name: `Vida ${tag}`, quantityInStock: 10 }] } })).data.plateIds[0];
 const R = (await P('POST', '/sync/replicas', { token: owner, body: { name: `Sözleşme PC ${tag}`, shopIds: [shop] } })).data.token;

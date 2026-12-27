@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ShopContext } from '../../../common/shop/shop-context';
 import { roundMoney } from '../../../common/utils/area.util';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { SuppliersService } from '../../suppliers/suppliers.service';
@@ -57,7 +58,7 @@ export class SupplierPricesService {
       price.price = dto.price;
       price.currency = dto.currency ?? price.currency;
       price.note = dto.note ?? price.note;
-      price.priceUpdatedAt = new Date();
+      price.priceUpdatedAt = ShopContext.now();
     } else {
       price = this.pricesRepo.create({
         plateId,
@@ -66,7 +67,7 @@ export class SupplierPricesService {
         currency: dto.currency ?? 'TRY',
         unit,
         note: dto.note,
-        priceUpdatedAt: new Date(),
+        priceUpdatedAt: ShopContext.now(),
       });
     }
     return this.pricesRepo.save(price);

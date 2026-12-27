@@ -1,4 +1,5 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { AfterLoad, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { sortLines } from '../../../common/utils/line-order';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { User } from '../../users/entities/user.entity';
@@ -79,6 +80,11 @@ export class Sale extends ShopScopedEntity {
 
   @OneToMany(() => SaleItem, (item) => item.sale, { cascade: true, eager: true })
   items: SaleItem[];
+
+  @AfterLoad()
+  protected orderItems(): void {
+    sortLines(this.items);
+  }
 
   // ── KDV (docs/MALI.md) ──
   /** Fiyat biçimi: 'none' (KDV yok, eski davranış) | 'excluded' (KDV hariç) | 'included' (KDV dahil). */

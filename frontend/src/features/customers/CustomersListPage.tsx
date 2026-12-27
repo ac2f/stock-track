@@ -31,6 +31,7 @@ import {
 } from '../../api/customers.api';
 import { downloadFile } from '../../api/documents.api';
 import { downloadCustomerData } from '../../api/compliance.api';
+import { customerOrigin } from '../../api/system.api';
 import { PdfViewer } from '../../components/PdfViewer';
 import { fold } from '../../lib/search';
 import { useBankAccounts, useDisplaySettings, useStaff } from '../../hooks/useReferenceData';
@@ -819,7 +820,7 @@ function EditCustomerForm({
 
 /**
  * 🔗 Müşteri portal linki paneli: link üret → kopyala / WhatsApp'tan gönder /
- * iptal et. Link, uygulamanın kendi adresi üzerinden kurulur (her ortamda doğru).
+ * iptal et. Link, uygulamanın kendi adresi üzerinden kurulur; yerel sunucuda merkezin adresiyle.
  */
 function PortalLinkPanel({ customer }: { customer: Customer }) {
   const [link, setLink] = useState<string | null>(null);
@@ -828,7 +829,7 @@ function PortalLinkPanel({ customer }: { customer: Customer }) {
   const issueMut = useMutation({
     mutationFn: () => issuePortalLink(customer.id),
     onSuccess: (res) => {
-      setLink(`${window.location.origin}/portal/${res.token}`);
+      setLink(`${customerOrigin()}/portal/${res.token}`);
       setCopied(false);
     },
   });

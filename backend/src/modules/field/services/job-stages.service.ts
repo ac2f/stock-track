@@ -110,7 +110,7 @@ export class JobStagesService {
     const from = stages.find((s) => s.id === job.stageId);
     let historyId = '';
     await this.ds.transaction(async (m) => {
-      await m.getRepository(ProcessingJob).update({ id: jobId }, { stageId: to.id, stageChangedAt: new Date() });
+      await m.getRepository(ProcessingJob).update({ id: jobId }, { stageId: to.id, stageChangedAt: ShopContext.now() });
       const h = m.getRepository(JobStageHistory);
       const row = await h.save(
         h.create({

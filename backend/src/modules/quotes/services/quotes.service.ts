@@ -59,6 +59,7 @@ import { ServiceCatalogService } from '../../service-catalog/service-catalog.ser
 import { bestBundle, bundleLabel } from '../../service-catalog/service-catalog.util';
 import { QueryQuoteDto } from '../dto/query-quote.dto';
 import { foldedWords, sqlFold } from '../../../common/utils/search.util';
+import { hasTiedLines, stampLines } from '../../../common/utils/line-order';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
@@ -231,6 +232,8 @@ export class QuotesService {
    * İdempotent: plakası olan kalem atlanır.
    */
   private async materializePending(quote: Quote): Promise<void> {
+    // Bu kalemlerden sırayla stok kalemi, satış ve iş açılır.
+    if (quote.items) quote.items = ShopContext.keepOrder('quotes.items', quote.items);
     for (const it of quote.items ?? []) {
       if (!it.newMaterial || it.plateId) continue;
       const m = it.newMaterial as unknown as BatchPlateItemDto;
@@ -367,7 +370,7 @@ export class QuotesService {
         'Klasörler teklif işe dönüştürülünce açılır; önce teklifi işe dönüştürün.',
       );
     }
-    await this.quotesRepo.update(id, { foldersRequestedAt: new Date() });
+    await this.quotesRepo.update(id, { foldersRequestedAt: ShopContext.now() });
     return this.findOne(id);
   }
 
@@ -380,6 +383,15 @@ export class QuotesService {
     });
     if (!quote) {
       throw new NotFoundException('Teklif bulunamadı.');
+    }
+    if (hasTiedLines(quote.items)) {
+      // Kalem sırası yazılmadan önceki teklif: satırların tablodaki yeri, girildikleri sıraya en yakın bilgidir.
+      const rows: { id: string }[] = await this.dataSource.query(
+        `SELECT id FROM quote_items WHERE quote_id = $1 ORDER BY created_at, ctid`,
+        [id],
+      );
+      const pos = new Map(rows.map((r, i) => [r.id, i]));
+      quote.items.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
     return quote;
   }
@@ -989,7 +1001,7 @@ export class QuotesService {
         paymentTermDays: termDays,
         dueDate: dueDateOf(dto.quoteDate ? new Date(dto.quoteDate) : ShopContext.now(), termDays),
       },
-      items,
+      items: stampLines(items),
     };
   }
 

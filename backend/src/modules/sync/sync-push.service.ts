@@ -8,13 +8,11 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { SyncReplica } from './entities/sync-replica.entity';
 import {
   decodeHeaderJson,
-  encodeHeaderJson,
   REPLAY_HEADER,
-  REPLAY_META_HEADER,
   REPLAY_RESULT_HEADER,
   replaySecret,
 } from './sync-replay.secret';
-import type { ReplayMeta } from './sync-request';
+import type { ReplayBody } from './sync-request';
 import { SyncReplicasService } from './sync-replicas.service';
 
 /** Replikanın gönderdiği tek işlem (giden kutusundaki satır). */
@@ -60,8 +58,6 @@ const METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const DENIED_PATH = /^\/v1\/(sync|auth|users|shops|backups|system|platform|registration|cache|exchange-rates|portal)(\/|\?|$)/;
 /** Corel eklentisinin (runner) işlemleri yalnız Corel uçlarına gider. */
 const COREL_PATH = /^\/v1\/corel\//;
-/** İç istek başlığı için üst sınır (Node varsayılanı 16 KB). */
-const META_MAX = 8 * 1024;
 
 /**
  * Replikadan gelen işlemleri merkezde uygular (docs/SYNC.md § Gönderme).
@@ -143,13 +139,18 @@ export class SyncPushService {
       'Idempotency-Key': opId,
       'X-Shop-Id': op.shopId,
       [REPLAY_HEADER]: this.secret,
-      [REPLAY_META_HEADER]: this.meta({
+    };
+    // Kimlik listesi gövdede gider: başlığa sığmayan (uzun teklif, toplu stok girişi) işlemde kayıtların bir bölümü
+    // merkezde başka kimlik alırdı ve onlara dokunan sonraki işlemler reddedilirdi.
+    const body: ReplayBody = {
+      meta: {
         replicaId: replica.id,
         actor: op.actor === 'corel' ? 'corel' : 'user',
         occurredAt: occurredAt.toISOString(),
         clientIds: op.clientIds ?? [],
         docNos: op.docNos ?? {},
-      }),
+      },
+      body: op.body ?? {},
     };
 
     if (op.actor !== 'corel') {
@@ -175,7 +176,7 @@ export class SyncPushService {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
         headers,
-        body: method === 'DELETE' && op.body == null ? undefined : JSON.stringify(op.body ?? {}),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(120_000),
       });
     } catch (err) {
@@ -210,25 +211,5 @@ export class SyncPushService {
       return { opId, outcome: 'retry', httpStatus: res.status, error: message };
     }
     return { opId, outcome: 'rejected', httpStatus: res.status, error: message };
-  }
-
-  /**
-   * İç isteğin üst bilgisi; sığmazsa kimlik listesi kısaltılır (önce her
-   * tablonun ilk kaydı — asıl kayıtlar — korunur).
-   */
-  private meta(meta: ReplayMeta): string {
-    let encoded = encodeHeaderJson(meta);
-    if (encoded.length <= META_MAX) return encoded;
-    const ids = meta.clientIds ?? [];
-    const firsts = ids.filter((x, i) => ids.findIndex((y) => y.table === x.table) === i);
-    const rest = ids.filter((x) => !firsts.includes(x));
-    const kept = [...firsts];
-    for (const x of rest) {
-      const next = encodeHeaderJson({ ...meta, clientIds: [...kept, x] });
-      if (next.length > META_MAX) break;
-      kept.push(x);
-    }
-    encoded = encodeHeaderJson({ ...meta, clientIds: kept });
-    return encoded.length <= META_MAX ? encoded : encodeHeaderJson({ ...meta, clientIds: firsts.slice(0, 20) });
   }
 }

@@ -394,7 +394,7 @@ export class CustomersService {
       );
     }
     if (!isUnrestrictedActor(actorRole)) {
-      const ageMs = Date.now() - new Date(entry.createdAt).getTime();
+      const ageMs = ShopContext.now().getTime() - new Date(entry.createdAt).getTime();
       if (ageMs > EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000) {
         throw new ForbiddenException(
           `Yalnızca son ${EDIT_WINDOW_DAYS} gün içinde girilmiş hareketler geri alınabilir. Daha eski kayıtlar için İşletme Sahibi'ne başvurun.`,
@@ -498,7 +498,14 @@ export class CustomersService {
   /** Müşteri portalı için yeni bir salt-okunur erişim token'ı üretir (varsa yeniler). */
   async issuePortalToken(id: string): Promise<string> {
     const customer = await this.findOne(id);
-    const token = randomBytes(24).toString('hex');
+    // Yerel sunucuda üretilip müşteriye gönderilen bağlantı, işlem merkeze aktarılınca da aynı kalır.
+    const [kept] = ShopContext.takeKept('customers.portal_token', 1);
+    const usable =
+      !!kept &&
+      /^[a-f0-9]{48}$/.test(kept) &&
+      !(await ShopContext.unscoped(() => this.customersRepo.exist({ where: { portalToken: kept }, withDeleted: true })));
+    const token = usable ? kept : randomBytes(24).toString('hex');
+    ShopContext.noteKept('customers.portal_token', [token]);
     // Sütun varsayılan seçimde yok (select: false) → doğrudan yazılır.
     await this.customersRepo.update(customer.id, { portalToken: token });
     return token;

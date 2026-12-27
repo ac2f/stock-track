@@ -34,6 +34,8 @@ export interface SyncRequestState {
     clientIds: Record<string, string[]>;
     /** Tablo başına istenen belge numarası (ör. quotes → TKF-2026-0042). */
     docNos: Record<string, string>;
+    /** `takeKept` ile alınan değer sayısı (anahtar başına). */
+    taken?: Record<string, number>;
   };
   /** İstek boyunca eklenen kayıtlar (giden kutusu / yeniden oynatma yanıtı için). */
   capture?: {
@@ -116,5 +118,38 @@ export const ShopContext = {
   /** Yeniden oynatmada replikanın verdiği belge numarası (yoksa undefined). */
   preferredDocNo(table: string): string | undefined {
     return storage.getStore()?.sync?.replay?.docNos?.[table];
+  },
+
+  /**
+   * İstekte sunucunun ürettiği, merkezde de aynı kalması gereken değerler (stok kodu, müşteri bağlantısının anahtarı):
+   * yerelde `noteKept` ile giden kutusuna yazılır, merkezde yeniden oynatılırken `takeKept` ile üretildikleri sırayla geri
+   * alınır. Belge numaralarıyla aynı yerde (`docNos`), virgülle ayrılarak taşınır.
+   */
+  noteKept(key: string, values: string[]): void {
+    const docNos = storage.getStore()?.sync?.capture?.docNos;
+    if (!docNos || !values.length) return;
+    docNos[key] = [...(docNos[key] ? [docNos[key]] : []), ...values].join(',');
+  },
+
+  takeKept(key: string, count: number): string[] {
+    const replay = storage.getStore()?.sync?.replay;
+    const raw = replay?.docNos?.[key];
+    if (!replay || typeof raw !== 'string' || !raw) return [];
+    replay.taken ??= {};
+    const from = replay.taken[key] ?? 0;
+    replay.taken[key] = from + count;
+    return raw.split(',').slice(from, from + count);
+  },
+
+  /**
+   * Okunan satırlardan sırayla kayıt açılacaksa (teklif kalemleri → işler) satırların işlenme sırası: yerelde not edilir,
+   * merkezde aynı sıra kullanılır. Yoksa yereldeki kimlikler merkezde başka satırların kayıtlarına düşerdi.
+   */
+  keepOrder<T extends { id: string }>(key: string, rows: T[]): T[] {
+    const at = new Map(ShopContext.takeKept(key, rows.length).map((id, i) => [id, i]));
+    const pos = (r: T) => at.get(r.id) ?? rows.length;
+    const ordered = at.size ? [...rows].sort((a, b) => pos(a) - pos(b)) : rows;
+    ShopContext.noteKept(key, ordered.map((r) => r.id));
+    return ordered;
   },
 };

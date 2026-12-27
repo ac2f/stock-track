@@ -379,7 +379,7 @@ export class ProcessingService {
             final,
             job.currency,
             this.currencyService.baseCurrency,
-            new Date(),
+            ShopContext.now(),
           );
           job.baseTotalCost = conv.amount;
           job.exchangeRate = conv.rate;

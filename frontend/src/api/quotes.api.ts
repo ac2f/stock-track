@@ -1,4 +1,5 @@
 import { api, API_URL } from './client';
+import { customerOrigin } from './system.api';
 import type { Paginated, Quote, QuoteItemInput, QuoteStatus } from '../types';
 
 export interface QuoteFilters {
@@ -179,7 +180,7 @@ export async function markQuoteReminded(id: string): Promise<Quote> {
 
 /** Müşteriye gönderilen herkese açık teklif adresi. */
 export function quoteShareUrl(token: string): string {
-  return `${window.location.origin}/teklif/${token}`;
+  return `${customerOrigin()}/teklif/${token}`;
 }
 
 export type LostReason = 'price' | 'time' | 'competitor' | 'no_need' | 'no_answer' | 'other';

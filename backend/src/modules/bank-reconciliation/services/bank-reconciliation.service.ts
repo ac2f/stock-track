@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
+import { ShopContext } from '../../../common/shop/shop-context';
 import { randomUUID } from 'node:crypto';
 import { Payment } from '../../customers/entities/payment.entity';
 import { Expense } from '../../expenses/entities/expense.entity';
@@ -291,7 +292,7 @@ export class BankReconciliationService {
     tx.matchType = type;
     tx.matchId = matchId;
     tx.matchedById = userId ?? null;
-    tx.matchedAt = new Date();
+    tx.matchedAt = ShopContext.now();
     return this.txRepo.save(tx);
   }
 

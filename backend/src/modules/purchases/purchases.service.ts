@@ -8,6 +8,7 @@ import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../common/dto/paginated-result';
+import { stampLines } from '../../common/utils/line-order';
 import { roundMoney } from '../../common/utils/area.util';
 import { PlatesService } from '../materials/services/plates.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
@@ -138,7 +139,7 @@ export class PurchasesService {
         currency: dto.currency ?? 'TRY',
         note: dto.note,
         totalAmount,
-        items,
+        items: stampLines(items),
         vatMode: vat ? vat.mode : 'none',
         netTotal: vat ? vat.netTotal : 0,
         vatTotal: vat ? vat.vatTotal : 0,

@@ -3,6 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { AuditRequest, clientIp } from '../audit/audit-request';
 import { AuditService } from '../audit/audit.service';
+import { isReplicaRole } from '../sync/sync-role';
 import { LegalAcceptance } from './entities/legal-acceptance.entity';
 import {
   LEGAL_KIND_LABELS,
@@ -62,9 +63,20 @@ export class LegalService implements OnModuleInit {
   /**
    * Hiç metni olmayan her tür için örnek şablon TASLAK olarak eklenir (yayımlanana dek kimseden onay istenmez).
    * Var olan türlere dokunulmaz; güncel şablon, Platform › Yasal metinler'den taslağa yüklenir.
+   *
+   * Yerel sunucu metinleri merkezden alır: burada eklenen şablon, merkezdeki aynı tür ve sürümle çakışır ve ilk
+   * yüklemeyi durdururdu. Önceki sürümün burada eklediği şablonlar da silinir (yerel günlükte yalnız yerelde eklenenler
+   * vardır, merkezden gelenlere dokunulmaz).
    */
   async onModuleInit(): Promise<void> {
     try {
+      if (isReplicaRole()) {
+        await this.ds.query(
+          `DELETE FROM legal_documents d USING sync_changes c
+            WHERE c.table_name = 'legal_documents' AND c.op = 'I' AND c.row_id = d.id`,
+        );
+        return;
+      }
       let added = 0;
       for (const t of LEGAL_TEMPLATES) {
         if ((await this.docs.count({ where: { kind: t.kind } })) > 0) continue;

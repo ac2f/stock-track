@@ -52,6 +52,7 @@ export async function fetchSystemInfo(): Promise<SystemInfo> {
 
 export async function fetchSyncStatus(): Promise<SyncStatus> {
   const { data } = await api.get<SyncStatus>('/system/sync');
+  setCustomerOrigin(data);
   return data;
 }
 
@@ -116,4 +117,25 @@ export async function updateReplica(
 
 export async function deleteReplica(id: string): Promise<void> {
   await api.delete(`/sync/replicas/${id}`);
+}
+
+let upstreamOrigin: string | null = null;
+
+/** Yerel sunucudaysak merkezin adresini saklar (müşteriye gönderilen bağlantılar için). */
+export function setCustomerOrigin(status: Pick<SyncStatus, 'role' | 'upstreamUrl'>): void {
+  upstreamOrigin = null;
+  if (status.role !== 'replica' || !status.upstreamUrl) return;
+  try {
+    upstreamOrigin = new URL(status.upstreamUrl).origin;
+  } catch {
+    // Geçersiz adres: arayüzün kendi adresi kullanılır.
+  }
+}
+
+/**
+ * Müşteriye gönderilen bağlantının kökü. Dükkândaki yerel sunucunun adresi (ör. http://192.168.1.20) müşteride açılmaz;
+ * orada bağlantı merkezin adresiyle kurulur.
+ */
+export function customerOrigin(): string {
+  return upstreamOrigin ?? window.location.origin;
 }

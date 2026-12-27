@@ -85,7 +85,7 @@ export class QuoteShareService {
       .addSelect('q.shareToken')
       .where('q.id = :id', { id })
       .getOne();
-    const token = row?.shareToken || randomBytes(24).toString('hex');
+    const token = row?.shareToken || (await this.newToken());
     let status = quote.status;
     if (status === QuoteStatus.DRAFT) status = QuoteStatus.SENT;
     await this.quotesRepo.update(id, {
@@ -108,6 +108,18 @@ export class QuoteShareService {
     await this.quotes.findOne(id);
     await this.quotesRepo.update(id, { remindedAt: ShopContext.now() });
     return this.quotes.findOne(id);
+  }
+
+  /** Yerel sunucuda üretilip müşteriye gönderilen bağlantı, işlem merkeze aktarılınca da aynı kalır. */
+  private async newToken(): Promise<string> {
+    const [kept] = ShopContext.takeKept('quotes.share_token', 1);
+    const usable =
+      !!kept &&
+      /^[a-f0-9]{48}$/.test(kept) &&
+      !(await ShopContext.unscoped(() => this.quotesRepo.exist({ where: { shareToken: kept }, withDeleted: true })));
+    const token = usable ? kept : randomBytes(24).toString('hex');
+    ShopContext.noteKept('quotes.share_token', [token]);
+    return token;
   }
 
   private async resolve(token: string): Promise<Quote> {

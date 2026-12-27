@@ -1,4 +1,5 @@
 import {
+  AfterLoad,
   Column,
   Entity,
   Index,
@@ -6,6 +7,7 @@ import {
   ManyToOne,
   OneToMany,
 } from 'typeorm';
+import { sortLines } from '../../../common/utils/line-order';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -230,6 +232,11 @@ export class Quote extends ShopScopedEntity {
     eager: true,
   })
   items: QuoteItem[];
+
+  @AfterLoad()
+  protected orderItems(): void {
+    sortLines(this.items);
+  }
 
   /**
    * İşin yapıldığı makine: yalnız iç rapor ("makine kazancı") ve üretim kuyruğu için. Müşteriye giden hiçbir çıktıda

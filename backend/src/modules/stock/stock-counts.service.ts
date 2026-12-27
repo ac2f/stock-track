@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { stableId } from '../../common/utils/stable-id';
 import { ShopContext } from '../../common/shop/shop-context';
 import { AuditService } from '../audit/audit.service';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
@@ -14,6 +15,15 @@ import { trDay } from '../../common/utils/tr-day.util';
 
 /** Bir sayım oturumundaki en çok satır (mobilde kullanılabilir kalsın; kapsam kategori/depo ile daraltılır). */
 export const MAX_COUNT_LINES = 3000;
+
+/**
+ * Sayım satırının kimliği sayım + kalem + depodan üretilir. Satırlar kimlikleriyle kaydedildiği için, yerel sunucuda açılan
+ * sayımın satırları merkezde ekleniş sırasına göre eşlenseydi sayılan miktar BAŞKA kaleme yazılırdı (iki tarafta satır
+ * sırası ve stok listesi farklı olabilir).
+ */
+export function countLineId(countId: string, plateId: string, warehouseId: string): string {
+  return stableId('stock_count_line', countId, plateId, warehouseId);
+}
 
 /** Sayımı onaylayabilen: işletme yöneticisi ya da sistem sahibi. */
 export interface CountActor {
@@ -68,6 +78,7 @@ export class StockCountsService {
           StockCountLine,
           levels.map((l) =>
             manager.create(StockCountLine, {
+              id: countLineId(count.id, l.plateId, l.warehouseId),
               countId: count.id,
               plateId: l.plateId,
               warehouseId: l.warehouseId,
@@ -214,6 +225,7 @@ export class StockCountsService {
       }
       const line = await repo.save(
         repo.create({
+          id: countLineId(id, dto.plateId, warehouseId),
           countId: id,
           plateId: dto.plateId,
           warehouseId,
@@ -234,7 +246,7 @@ export class StockCountsService {
     if (!actor.isAdmin) throw new ForbiddenException('Sayımı yalnızca işletme yöneticisi onaylayabilir.');
     const result = await this.dataSource.transaction(async (manager) => {
       const count = await this.openCount(manager, id, true);
-      const lines = await manager.find(StockCountLine, { where: { countId: id } });
+      const lines = await manager.find(StockCountLine, { where: { countId: id }, order: { id: 'ASC' } });
       let applied = 0;
       let unchanged = 0;
       let skipped = 0;

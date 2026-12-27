@@ -1,6 +1,8 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { StripNulPipe } from './common/pipes/strip-nul.pipe';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { json } from 'express';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
@@ -36,7 +38,7 @@ import { preUpgradeBackup } from './database/pre-upgrade-backup';
 import { installSyncCapture } from './modules/sync/sync-capture';
 import { SyncCaptureSubscriber } from './modules/sync/sync-capture.subscriber';
 import { SyncInterceptor } from './modules/sync/sync.interceptor';
-import { syncReplayMiddleware } from './modules/sync/sync-request';
+import { SYNC_BODY_LIMIT, syncReplayMiddleware } from './modules/sync/sync-request';
 import { replaySecret } from './modules/sync/sync-replay.secret';
 import { PrimaryOnlyGuard } from './modules/sync/primary-only.guard';
 
@@ -55,7 +57,7 @@ async function bootstrap(): Promise<void> {
   // Şema, NestFactory.create sırasında eşitlenir (yeni tablo/sütun eklenir). Veri olan bir
   // veritabanı ilk kez yükseltiliyorsa ÖNCE tam yedek alınır (veri kaybına karşı emniyet).
   const upgrade = await preUpgradeBackup();
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: false,
     // Üretimde ayrıntılı (debug/verbose) günlük yok: hem gürültü hem maliyet.
     logger: process.env.NODE_ENV === 'production' ? ['log', 'warn', 'error'] : undefined,
@@ -146,6 +148,11 @@ async function bootstrap(): Promise<void> {
   // Güvenlik & CORS (mobil + masaüstü istemciler için açık)
   app.use(helmet());
   app.enableCors({ origin: appConfig.corsOrigin, credentials: true });
+
+  // İstek gövdesi sınırı. Çatının öntanımlısı 100 KB'tır: birkaç yüz satırlık banka ekstresi ve birkaç günlük çevrimdışı
+  // işin eşitleme paketi buna sığmaz, istek "beklenmeyen hata" ile düşerdi.
+  app.use(`/${appConfig.globalPrefix.replace(/^\/+|\/+$/g, '')}/v1/sync`, json({ limit: SYNC_BODY_LIMIT }));
+  app.useBodyParser('json', { limit: '5mb' });
 
   app.setGlobalPrefix(appConfig.globalPrefix);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });

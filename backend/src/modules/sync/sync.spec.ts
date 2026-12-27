@@ -1,8 +1,9 @@
+import express from 'express';
 import { ShopContext } from '../../common/shop/shop-context';
 import { safePrefix } from './sync-feed.service';
 import { SyncPushService } from './sync-push.service';
-import { decodeHeaderJson, encodeHeaderJson, isReplaySecret, replaySecret } from './sync-replay.secret';
-import { rejectOnReplica, shouldJournal, SyncRouteInfo } from './sync-request';
+import { decodeHeaderJson, encodeHeaderJson, encodeResultHeader, isReplaySecret, replaySecret } from './sync-replay.secret';
+import { rejectOnReplica, shouldJournal, SyncRouteInfo, syncReplayMiddleware } from './sync-request';
 
 const at = (msAgo: number, now: number) => new Date(now - msAgo);
 
@@ -83,6 +84,56 @@ describe('Eşitleme', () => {
     });
   });
 
+  describe('uzun işlemler', () => {
+    const uuid = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+    const listen = (app: express.Express) =>
+      new Promise<{ url: string; close: () => void }>((resolve) => {
+        const server = app.listen(0, '127.0.0.1', () =>
+          resolve({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => server.close() }),
+        );
+      });
+
+    it('yüzlerce kaydın kimliği ve asıl gövde eksiksiz ulaşır (başlığa sığmazdı)', async () => {
+      const app = express();
+      app.use((_req, _res, next) => ShopContext.run({}, next));
+      app.use(syncReplayMiddleware('gizli'));
+      app.use(express.json());
+      app.use((req, res) => {
+        const replay = ShopContext.current()?.sync?.replay;
+        res.json({ body: req.body, ids: replay?.clientIds.quote_items?.length ?? null, no: replay?.docNos.quotes ?? null });
+      });
+      const s = await listen(app);
+      const clientIds = Array.from({ length: 1500 }, (_, i) => ({ table: 'quote_items', id: uuid(i) }));
+      const send = (secret: string) =>
+        fetch(`${s.url}/v1/quotes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Sync-Replay': secret },
+          body: JSON.stringify({ meta: { replicaId: 'r', actor: 'user', clientIds, docNos: { quotes: 'TKF-2026-0042' } }, body: { a: 1 } }),
+        });
+      try {
+        await expect((await send('gizli')).json()).resolves.toEqual({ body: { a: 1 }, ids: 1500, no: 'TKF-2026-0042' });
+        // Gizli değer yanlışsa: gövde açılmaz, bağlam yazılmaz (dışarıdan kimlik ya da tarih verilemez).
+        clientIds.length = 1;
+        await expect((await send('yanlis')).json()).resolves.toMatchObject({ body: { meta: { replicaId: 'r' } }, ids: null, no: null });
+      } finally {
+        s.close();
+      }
+    });
+
+    it('yanıt başlığı sınırı aşmaz; her tablonun ilk kaydı ve belge numarası kalır', () => {
+      const inserted = [{ table: 'quotes', id: uuid(0) }, ...Array.from({ length: 1500 }, (_, i) => ({ table: 'quote_items', id: uuid(i) }))];
+      const h = encodeResultHeader({ inserted, docNos: { quotes: 'TKF-2026-0042', material_plates: 'X-000001,'.repeat(2000) } });
+      expect(h.length).toBeLessThanOrEqual(8 * 1024);
+      expect(decodeHeaderJson(h)).toEqual({
+        inserted: [inserted[0], inserted[1]],
+        docNos: { quotes: 'TKF-2026-0042' },
+        truncated: true,
+      });
+      const small = { inserted: inserted.slice(0, 3), docNos: { quotes: 'T' } };
+      expect(decodeHeaderJson(encodeResultHeader(small))).toEqual(small);
+    });
+  });
+
   describe('push ön denetimi', () => {
     const replica = { id: 'r1', name: 'Dükkân PC', shopIds: ['0f8fad5b-d9cb-469f-a165-70867728950e'] };
     const service = new SyncPushService(
@@ -156,6 +207,9 @@ describe('Eşitleme', () => {
         },
       );
       ShopContext.run({}, () => {
+        // Yeniden oynatma dışında: saklanan değer yok, not alma da sessizce geçer.
+        ShopContext.noteKept('x', ['a']);
+        expect(ShopContext.takeKept('x', 1)).toEqual([]);
         expect(Math.abs(ShopContext.now().getTime() - Date.now())).toBeLessThan(1000);
       });
     });

@@ -216,7 +216,17 @@ opId`. Sonuç:
   söylenmeli).
 - **Zaman:** iş tarihi verilmemiş kayıtlar (satış, tahsilat, alış, iş, gider,
   cari hareketi, runner klasörü…) ve kayıtların `created_at`'i `occurredAt`
-  olur — bağlantının geldiği saat değil.
+  olur — bağlantının geldiği saat değil. Süreli haklar da (3 günlük geri alma,
+  fiyat düzeltme süresi) işlemin yapıldığı ana göre sayılır.
+- **Yerelde üretilen öteki değerler** de `docNos` içinde virgüllü liste olarak
+  gelir ve merkezde aynen kullanılır: stok kodları (`material_plates`; etiketi
+  basılmış olabilir), müşteriye verilen bağlantı jetonları
+  (`quotes.share_token`, `customers.portal_token`) ve teklif kalemlerinin
+  işlenme sırası (`quotes.items`). Ajan bunları yorumlamaz, olduğu gibi taşır.
+- Kimlikler **sırayla** eşlendiği için, bir istekte aynı tabloya birden çok satır
+  açan kod satırları iki tarafta aynı sırada açmalıdır: okunan satırlardan kayıt
+  açılıyorsa `ShopContext.keepOrder`, ya da kimlik içerikten türetilir
+  (`stableId`; sayım satırları böyledir).
 - Aktarılamayan yollar: `/v1/sync`, `/v1/auth`, `/v1/users`, `/v1/shops`,
   `/v1/backups`, `/v1/system`, `/v1/platform`, `/v1/registration`,
   `/v1/exchange-rates`, `/v1/portal` → `rejected`. Asıl kural merkezdedir:
@@ -224,8 +234,12 @@ opId`. Sonuç:
   (dükkânsız uç → 403). Yoksa yalnız bir dükkâna verilmiş yerel sunucu anahtarıyla,
   işlem sistem sahibi adına gönderilerek platform yönetimi (abonelik, özellikler,
   onay) kullanılabilirdi. `corel` işlemi yalnız `/v1/corel/…` uçlarına gider.
-- `clientIds` iç istek başlığına sığmazsa (≈8 KB) her tablonun ilk kaydı
-  korunarak kısaltılır.
+- Bir işlemde en çok 20.000 `clientIds`; bir gönderim paketi en çok 25 MB
+  (aşarsa 413: partiyi küçültüp yeniden gönder). Yanıttaki `created` çok uzunsa
+  kısaltılır ve `created.truncated: true` gelir; asıl kimlikler yine korunmuştur,
+  rebase farkı düzeltir.
+- Yerel sunucuda oluşturulan teklif/hesap bağlantısı merkezin adresini taşır;
+  müşteride işlem merkeze gönderildikten sonra açılır.
 
 ## 5. Yerel sunucu uçları
 
@@ -301,8 +315,11 @@ INSERT INTO "<table>" SELECT * FROM jsonb_populate_record(NULL::"<table>", $1::j
 ON CONFLICT (id) DO UPDATE SET (<sütunlar>) = (SELECT EXCLUDED.<sütunlar>);
 COMMIT;
 ```
-Kendine bağlı dış anahtar yoktur; `order` sırası yeterlidir. Yine de bir
-dış anahtar hatası olursa o satırları partinin sonunda yeniden dene.
+Her satırı `SAVEPOINT` içinde yaz. **Benzersizlik (23505)** ya da dış anahtar
+(23503) hatası veren satırı partinin sonunda yeniden dene; bir turda hiçbiri
+yazılamazsa hata gerçektir. Bu kural zorunludur: iki tarafta da TKF-…-0005
+verildiyse merkez yereldeki 0005'i 0006, 0006'yı 0007 yapar; 0007 yazılmadan
+0006 yazılamaz (örnek: `scripts/sync-contract-test.mjs` `applyRows`).
 Alternatif: `SET LOCAL session_replication_role = replica` (süper kullanıcı ya
 da `GRANT SET ON PARAMETER` gerekir) hem dış anahtar denetimini hem
 tetikleyiciyi kapatır.

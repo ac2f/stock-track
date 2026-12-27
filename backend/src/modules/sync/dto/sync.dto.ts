@@ -121,7 +121,7 @@ export class PushOpDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(2000)
+  @ArrayMaxSize(20000)
   @ValidateNested({ each: true })
   @Type(() => ClientIdDto)
   clientIds?: ClientIdDto[];

@@ -1,4 +1,5 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { AfterLoad, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { sortLines } from '../../../common/utils/line-order';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { Vehicle } from '../../vehicles/entities/vehicle.entity';
@@ -72,6 +73,11 @@ export class PurchaseOrder extends ShopScopedEntity {
     eager: true,
   })
   items: PurchaseOrderItem[];
+
+  @AfterLoad()
+  protected orderItems(): void {
+    sortLines(this.items);
+  }
 
   // ── KDV (docs/MALI.md) ──
   /** Fiyat biçimi: 'none' (KDV yok, eski davranış) | 'excluded' (KDV hariç) | 'included' (KDV dahil). */

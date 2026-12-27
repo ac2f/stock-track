@@ -691,7 +691,7 @@ export class PaymentsService {
 
   private assertEditable(payment: Payment, actorRole?: string): void {
     if (isUnrestrictedActor(actorRole)) return;
-    const ageMs = Date.now() - new Date(payment.createdAt).getTime();
+    const ageMs = ShopContext.now().getTime() - new Date(payment.createdAt).getTime();
     const maxMs = EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
     if (ageMs > maxMs) {
       throw new ForbiddenException(

@@ -483,16 +483,16 @@ export class SettingsService {
 
   async getPriceEditWindow(): Promise<PriceEditWindow> {
     const s = await this.getOrCreate();
-    return priceEditView(s.priceEditUntil ?? null, s.priceEditOpenedBy ?? null);
+    return priceEditView(s.priceEditUntil ?? null, s.priceEditOpenedBy ?? null, ShopContext.now().getTime());
   }
 
   /** Pencereyi {@link PRICE_EDIT_MINUTES} dakikalığına açar (açıksa süreyi baştan başlatır) ya da kapatır. */
   async setPriceEditWindow(open: boolean, openedBy?: string): Promise<PriceEditWindow> {
     const s = await this.getOrCreate();
-    s.priceEditUntil = open ? new Date(Date.now() + PRICE_EDIT_MINUTES * 60_000) : null;
+    s.priceEditUntil = open ? new Date(ShopContext.now().getTime() + PRICE_EDIT_MINUTES * 60_000) : null;
     s.priceEditOpenedBy = open ? openedBy?.slice(0, 120) ?? null : null;
     await this.repo.save(s);
-    return priceEditView(s.priceEditUntil, s.priceEditOpenedBy ?? null);
+    return priceEditView(s.priceEditUntil, s.priceEditOpenedBy ?? null, ShopContext.now().getTime());
   }
 
   async getMorningSummary(): Promise<MorningSummarySettings> {

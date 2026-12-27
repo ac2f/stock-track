@@ -53,6 +53,11 @@ export function isDatabaseDown(exception: unknown): boolean {
   );
 }
 
+/** Gövde sınırını aşan istek (gövde çözümleyicinin hatası): sunucu sorunu değil, gönderilen veri büyük. */
+function isTooLarge(exception: unknown): boolean {
+  return (exception as { type?: string } | null)?.type === 'entity.too.large';
+}
+
 function constraintMessage(exception: unknown): string | null {
   if (!(exception instanceof QueryFailedError)) return null;
   const code = (exception as QueryFailedError & { driverError?: { code?: string } }).driverError?.code;
@@ -75,6 +80,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof QueryFailedError &&
       BAD_TEXT_CODES.has((exception as QueryFailedError & { driverError?: { code?: string } }).driverError?.code ?? '');
     const dbDown = !(exception instanceof HttpException) && isDatabaseDown(exception);
+    const tooLarge = isTooLarge(exception);
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -82,6 +88,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? HttpStatus.CONFLICT
           : badText
             ? HttpStatus.BAD_REQUEST
+          : tooLarge
+            ? HttpStatus.PAYLOAD_TOO_LARGE
           : dbDown
             ? HttpStatus.SERVICE_UNAVAILABLE
             : HttpStatus.INTERNAL_SERVER_ERROR;
@@ -90,6 +98,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       constraint ??
       (badText
         ? 'Girilen metin kaydedilemiyor (geçersiz karakter ya da biçim).'
+        : tooLarge
+          ? 'Gönderilen veri çok büyük. Dosyayı ya da listeyi bölüp yeniden deneyin.'
         : dbDown
           ? 'Veritabanına şu an ulaşılamıyor.'
           : 'Beklenmeyen bir hata oluştu.');

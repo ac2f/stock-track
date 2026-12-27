@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { ShopContext } from '../../../common/shop/shop-context';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
@@ -409,6 +410,20 @@ describe('PaymentsService — ödeme geri alma', () => {
     await expect(
       service.remove(CUSTOMER, PAYMENT_ID, UserRole.OWNER),
     ).resolves.toEqual({ currentBalance: 250 });
+  });
+
+  it('yerel sunucudan geç aktarılan silmede süre, silmenin yapıldığı ana göre ölçülür', async () => {
+    const { service, paymentsRepo } = buildService();
+    paymentsRepo.findOne.mockResolvedValue(payment(10));
+    const at = (daysAgo: number) =>
+      ShopContext.run(
+        { sync: { replay: { replicaId: 'r', actor: 'user', occurredAt: new Date(Date.now() - daysAgo * 86_400_000), clientIds: {}, docNos: {} } } },
+        () => service.remove(CUSTOMER, PAYMENT_ID, UserRole.EMPLOYEE),
+      );
+    // Ödeme 10 gün önce; 9 gün önce (1 günlükken) silinmiş, bağlantı bugün gelmiş.
+    await expect(at(9)).resolves.toEqual({ currentBalance: 250 });
+    // 5 günlükken silinmek istenmiş: yerelde de merkezde de olmaz.
+    await expect(at(5)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
 

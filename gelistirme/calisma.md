@@ -36,10 +36,10 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | az | orta | bakılmadı |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; borç hatırlatması ve bot bakılmadı |
-| Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | az | yüksek | bakılmadı |
+| Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 karar bekliyor. Sıradaki: hata arama (eşitleme). T11 hata arama yapıldı (yedek). Sıradaki hata arama: T14 (eşitleme).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4 karar bekliyor. Sıradaki: hata arama (KDV ve kur, işletmeler arası ve vitrin, hatırlatma ve bot, saha, lisans sınırları).
 
 ## Commit bekleyenler
 Yok.
@@ -129,6 +129,21 @@ Araç notu: arayüz sunucusu `vite.sh ac|kapat` ile, tek kapıda (`--strictPort`
 ### T12 (27.12.2026): fire sıralaması
 Fikir 3 bitti. `sumWaste` + `rankWaste` (`waste.util.ts`), malzeme ebatsız adla (`MaterialPlate.kindName`) toplanır. Sağlam: 36 rastgele kesim, malzeme ve iş sırası bağımsız sayımla birebir; malzemelerin ve işlerin toplamı = genel toplam.
 
+### T13 (27.12.2026): merkez-yerel eşitleme
+Soru: yerelde günlerce yapılan işler merkezde birebir aynı oluyor mu? Merkez kimlikleri tablo başına **sırayla** eşler; sırası belirsiz her çoklu kayıt yanlış satıra düşer.
+42. Boş yerel sunucu kendi yasal taslaklarını ekliyordu, ilk yükleme (tür, sürüm) çakışmasıyla ölüyordu: yeni yerel sunucu hiç başlayamıyordu.
+43. **Yerelde başlayan sayımın satırları merkezde başka ürünlere bağlanıyordu**: sayılan miktar başka ürüne yazıldı (1 tabaka → 41). Satır kimliği içerikten (`stableId`).
+44. Yerelde verilen stok kodu merkezde değişiyordu (basılı etiket yanlış) ve kod çakışınca eşitleme kalıcı duruyordu. Kod `docNos` ile taşınır; dolu koda rastlayan sayaç en yükseğin üstüne atlar.
+45. Bir işlemde ~80'den çok kayıt varsa kimlikler taşınmıyordu (8 KB başlık). Bilgi gövdede gider.
+46. Yerelde oluşturulan teklif ve hesap bağlantısı eşitlemeden sonra ölüyordu, adresi de dükkân ağınınkiydi. Jeton korunur, adres merkezin (`customerOrigin`).
+47. 100 KB'ı geçen gönderim paketi hep 500 alıyordu, eşitleme duruyordu; aynı sınır büyük banka ekstresini de reddediyordu. Sınır 5 MB, eşitlemede 25 MB; aşarsa anlaşılır 413.
+48. Geri alma (3 gün) ve fiyat düzeltme süresi merkeze varış saatiyle ölçülüyordu. `ShopContext.now()`.
+49. **Teklif, satış ve alış kalemleri karışık sırada dönüyordu** (yeni teklif A-B-C-D-E → ayrıntı, düzenleme ve belge E-D-C-B-A). Çevrimdışı dönüştürülen teklifte işler merkezde başka ürüne bağlanıyordu (4 iş). `line-order.ts`: kalemlere 1 ms arayla `created_at`, `@AfterLoad` sıralar; eski teklifler tablodaki yerine göre. Eşitlemede `ShopContext.keepOrder`.
+
+Yeni kod kuralı: okunan satırlardan sırayla kayıt açılıyorsa `keepOrder`, "şimdi" için `ShopContext.now()`.
+Sağlam: tek ve çift taraflı rastgele iş (tohum 2, 5, 6, 11), eşitleme sonunda farklı satır 0, tekrar gönderim hepsi yinelenen; `sync-contract-test.mjs` tamamı geçti (Corel özelliğini kendisi açar). Zararsız farklar: bildirim kimliği, silinme saati, sayım adındaki gün.
+Eski satış ve alışlarda (aynı ana yazılmış kalemler) sıra bilgisi yok, gelen sıra kalır. Eşitleme ajanı bu depolarda değil: 23505 kuralı (`SYNC.md` § tur) ajana da eklenmeli, ajan denenmedi.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -144,12 +159,14 @@ Fikir 3 bitti. `sumWaste` + `rankWaste` (`waste.util.ts`), malzeme ebatsız adla
 10. (kanıtlandı ve düzeltildi, T7, hata 28)
 11. Mutabakat puanında gün farkı sunucu saatine göre (`daysBetween`); gece girilen tahsilatta 1 gün kayabilir, etkisi yalnız sıralama puanı.
 12. Borç hatırlatma saati (`DEBT_REMINDER_CRON`), kur ve yedek zamanı dilimsiz: Docker'da 09:00 yerine Türkiye 12:00'de çalışır (cron ifadesinden; canlı beklenmedi).
+13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
 2. Hiç izni olmayan çalışan tedarikçi telefonunu, banka IBAN'ını ve varsayılan kâr oranını okuyabiliyor (formlar için açık). Kapatılsın mı?
 3. Ayın 29-31'ine kurulan aylık tekrarlayan iş Şubat'tan sonra 28'inde kalıyor (31.01 → 28.02 → 28.03 → 28.04, kanıtlı). Düzeltmek için ayın günü saklanmalı: `recurring_jobs` içine yeni sütun. Eklensin mi?
 4. Yedek arayüzden en çok 20 MB yüklenebiliyor (`frontend/nginx.conf`, bütün yüklemeler için koruyucu sınır). Yalnız geri yükleme adresi için yükseltilsin mi?
+5. Her yerel sunucuya bütün işletmelerin kullanıcıları (parola özetleriyle) ve dükkân kayıtları gidiyor (`scope: global`, belgelenmiş). Yalnız o dükkânların çalışanları ve sistem sahipleri gönderilsin mi? (güvenlik ayarı; koddan okundu, canlı denenmedi)
 
 ## Fikirlerin teknik notları
 **1. Havaleden tahsilat:** `BankReconciliationPage.tsx` `TransactionRow` aday yoksa "tahsilatı girip tekrar arayın" diyor. `PaymentsService.create` + `BankReconciliationService.confirm` tek işlemde birleşir; aynı hareketten ikinci tahsilat için hareket satırı kilitlenmeli. Müşteri tahmini `nameOverlap` (12/12 örnek, uydurma adlarla). IBAN hatırlama yeni tablo/sütun ister: `bank_transactions.counterparty_iban` zaten dolu, eşleşmiş geçmişten de türetilebilir.
@@ -164,7 +181,6 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 
 ## Tur geçmişi
 - Şifreli yedek sıkıştırılmıyor, base64: 50 MB'ı geçince Telegram kabul etmez (yalnız başarısızlık bildirimi düşer).
-- Merkez-yerel eşitleme (`sync`) bu gözle hiç denenmedi.
 - T1 · 27.12.2026 · harita çıkarıldı; cari ve banka · 9 hata düzeltildi, 1 fikir yazıldı.
 - T2 · 27.12.2026 · stok ve üretim kuyruğu · 8 hata düzeltildi, 1 fikir yazıldı (mutabakat dışı).
 - T3 · 27.12.2026 · raporlar · 7 hata düzeltildi, 1 fikir yazıldı (fire hesabı). Sıradaki: yetki ve müşteri paneli (yetki ve gizlilik yolu).
@@ -177,3 +193,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T10 · 27.12.2026 · fikir 3, parça 1 (Fire bölümü) + hata 33 · sunucu ve ön yüz testleri, eslint, tsc; 473 rastgele kesim; tarayıcıda telefon ve masaüstü. Sıradaki: T11 hata arama.
 - T11 · 27.12.2026 · hata arama: yedek ve geri yükleme, hata 34-41 · sunucu ve ön yüz testleri, eslint, tsc; ayrı veritabanında canlı; tarayıcıda telefon ve masaüstü. Kullanıcıya soru 4: 20 MB yükleme sınırı (`frontend/nginx.conf`). Sıradaki: fikir 3 parça 2.
 - T12 · 27.12.2026 · fikir 3, parça 2 (bitti); fikir 4 deftere yazıldı · sunucu ve ön yüz testleri, eslint, tsc; canlı karşılaştırma; tarayıcıda telefon ve masaüstü.
+- T13 · 27.12.2026 · hata arama: merkez-yerel eşitleme, hata 42-49 · sunucu 1.173, ön yüz 247 test, eslint, tsc, derleme; ayrı veritabanlarında bir merkez, iki yerel sunucu. Yeni soru 5. Tarayıcıda bakılmadı (görünen değişiklik yalnız kalem sırası ve bağlantı adresi).
