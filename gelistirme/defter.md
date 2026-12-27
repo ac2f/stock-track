@@ -17,6 +17,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Karar bekliyor |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Karar bekliyor |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Karar bekliyor |
+| 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -331,4 +332,34 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Değişmeyecekler:** Yeni alım girme, stok ve satışlar. Geri alma mal kullanıldıysa satışa dokunmaz.
 **Zor yanı:** Tabaka alımında her tabaka ayrı kayıttır; bir kısmı kesildiyse geri alma yalnız dokunulmamış tabakalar için yapılabilir. Fikir 8 de yapılırsa düzeltme tedarikçi borcunu da değiştirmelidir.
+**Büyüklük:** orta
+
+## 11. Satıştan iade
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Müşteri aldığı malın bir kısmını geri getirince yalnız o kısmı geri alırsınız; satışın kalanı olduğu gibi durur.
+
+**Bugün nasıl:** Satışı geri almanın tek yolu kaynak teklifi silmek (rehber 5.18). O da teklifin tamamını, kuyruktaki işleriyle birlikte geri alır. Müşteri 10 LED trafodan 2'sini geri getirdiğinde bunu yapamazsınız. Cariye elle alacak yazıp stoğu ayrıca elle artırmanız gerekir. O zaman da satış raporda 10 adet görünmeye devam eder; ciro ve kâr fazla çıkar.
+
+**Nasıl çalışacak:**
+1. Kuyruk ekranındaki "Malzeme satışları" listesinde ya da müşterinin ekstresinde satışa dokunup "İade al" dersiniz.
+2. Satıştaki kalemler çıkar; hangisinden ne kadar geldiğini yazarsınız. Satılandan fazlası yazılamaz.
+3. Program iade tutarını satıştaki fiyattan hesaplar, indirim ve KDV varsa payıyla düşer. Tutarı değiştirebilirsiniz.
+4. Mal sağlamsa "stoğa geri koy", bozuksa "stoğa koyma" seçersiniz.
+5. Kaydedince müşterinin borcu iade kadar azalır. Ekstrede ayrı bir "İade" satırı görünür; ilk satış silinmez.
+6. Müşteri parayı önceden ödediyse iade tutarı alacağı olur; isterseniz parayı geri verdiğinizi aynı ekranda yazarsınız.
+
+**Örnek:** Ahmet Bey'e tanesi 300 ₺'den 10 trafo sattınız, borcu 3.000 ₺. İkisini geri getirdi. İade kaydından sonra borcu 2.400 ₺, stoğunuz 2 adet fazla olur; o ayın cirosu 600 ₺ azalır.
+
+**Sizden beklenen kararlar:**
+1. İade hangi ayın raporundan düşsün? a) İadenin yapıldığı ayın. b) Satışın yapıldığı ayın. Önerim: a, çünkü geçmiş ayın raporu sonradan değişmez.
+2. Kim iade alabilsin? a) Tahsilat girme yetkisi olanlar. b) Yalnız yönetici. Önerim: a, müşteri tezgâhtayken yönetici beklenmez; kimin yaptığı kayıtta görünür.
+
+**Parçalar:**
+- [ ] 1: Adet ve metreyle satılan malda iade (stok, cari, ekstre, rapor)
+- [ ] 2: Tabakadan kesilen parçada iade: parça kendi ölçüsüyle ayrı stok kaydı olur
+- [ ] 3: Müşteriye ait (emanet) malın iadesi ve müşteriye para geri verme
+
+**Değişmeyecekler:** Teklifi silip bütün satışı geri alma bugünkü gibi kalır. İşçilik ve kesim işleri iade edilmez.
+**Zor yanı:** Kesilen parça tabakaya yeniden yapışmaz; bu yüzden tabakada iade, tam tabakayı değil parçayı stoğa koyar. İade faturası programdan kesilmez, muhasebecinizin ayrıca kesmesi gerekir.
 **Büyüklük:** orta

@@ -219,7 +219,7 @@ Bot canlı denemesi: `createApplicationContext` + `installShopScope` + `handle()
 Elenen adaylar (T3): yaşlandırmadan toplu borç hatırlatma (hatırlatma zaten var), rapor ay karşılaştırması (küçük).
 Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar eden işlerde otomatik malzeme siparişi (dayanağı zayıf).
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
-- Fikir 8: `purchase_orders.due_date` ve `payment_term_days` var, ödenmiş/ödenmemiş bilgisi yok; `dashboard.totalPayable` = cari alacaklılar + sürekli gider. Yeni tablo gerekir (tedarikçi defteri).
+- Fikir 8: `purchase_orders.due_date` ve `payment_term_days` var, ödenmiş/ödenmemiş bilgisi yok; `dashboard.totalPayable` = cari alacaklılar + sürekli gider. Yeni tablo gerekir (tedarikçi defteri). · Fikir 11: `reverseSale` bütün satışı siler, kısmisi yok; yeni tablo gerekir (iade + kalemleri), `profit-analysis`, `dashboard`, `sales/summary`, ekstre ve e-Fatura taslağı iadeyi düşmeli; adet/metre `adjustStock`, tabaka parçası `withdrawOffcuts` ile eklenen parça gibi yeni kayıt.
 - Fikir 9: `stock_movements.owner_customer_id` sahibi tutuyor (tabaka kesimi `info` satırı, miktar 0, not "Kesim: boy … düştü"); ebat için iş `consumed_*` sütunları. `inventory-reports` yalnız sahip başına toplam. Yeni sütun: bağda (link) "malzemesini görsün".
 - Fikir 10: `purchases.controller.ts`te yalnız ekleme, liste, ayrıntı var. Tabaka alımı her tabakaya ayrı plaka açar (`purchased`), hareketler `linkMovements(…, 'purchase', id)` ile bağlı; geri alma bunlardan yürür. Maliyet `PlateCostService` son alıştan. Kimin değiştirdiği denetim kaydından.
 
@@ -247,4 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T42-T43 · 27.12.2026 · sabah özeti, stok uyarısı, kuyruk ve iş föyü, hata 175-179 · bütün testler, tsc, eslint, derleme; canlı önce/sonra.
 - T44-T45 · 27.12.2026 · e-Fatura taslağı, kuyrukta satış, çek/senet, hata 180-184 · bütün testler, tsc, eslint, derleme; canlı ve tarayıcıda.
 - T46-T48 · 27.12.2026 · yeni stok formu, tahsilat ve cari düzeltme, Telegram'da borç kapatma, hata 185-197 · bütün testler, tsc, eslint, derleme; tarayıcıda ve bot canlı kopyada.
-- T49 · 27.12.2026 · tarih süzgeçleri, hata 198 · sunucu 621 + 714, ön yüz 271 test, tsc, eslint, derleme; beş rapor canlı önce/sonra, tarayıcıda. Yeni fikir yazılmadı.
+- T49 · 27.12.2026 · tarih süzgeçleri, hata 198 · sunucu 621 + 714, ön yüz 271 test, tsc, eslint, derleme; beş rapor canlı önce/sonra, tarayıcıda. Fikir 11 (satıştan iade) deftere yazıldı.
