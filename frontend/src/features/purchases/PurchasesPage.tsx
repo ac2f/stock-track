@@ -31,6 +31,7 @@ import { needsSheetSize, plateRemainingLabel, stockQtyUnit } from '../../lib/pla
 import { mapLimit } from '../../lib/concurrency';
 import { GroupSection } from '../../components/GroupSection';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { EditPurchaseForm, PurchaseHistory } from './EditPurchase';
 import { ReorderPanel } from './ReorderPanel';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -678,7 +679,11 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
  * ve tedarikçi yönetimi. Alış fiyatları tedarikçi fiyat listesine işlenebilir.
  */
 export function PurchasesPage() {
-  const { can } = useAuth();
+  const { can, isOwner, isShopAdmin } = useAuth();
+  // Kayıtlı alımı yalnız yönetici düzeltir (geçmiş kârı değiştirir).
+  const canEdit = can('purchases', 'write') && (isOwner || isShopAdmin);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [supplierReq, setSupplierReq] = useState(0);
   // Alım geçmişi sayfalı (eskiden yalnız son 50 alım görünüyordu).
@@ -794,6 +799,26 @@ export function PurchasesPage() {
                   </li>
                 ))}
               </ul>
+              {canEdit && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className="btn-secondary btn-sm"
+                    aria-expanded={editId === o.id}
+                    onClick={() => setEditId(editId === o.id ? null : o.id)}
+                  >
+                    {editId === o.id ? 'Kapat' : 'Düzelt'}
+                  </button>
+                  <button
+                    className="btn-ghost btn-sm"
+                    aria-expanded={historyId === o.id}
+                    onClick={() => setHistoryId(historyId === o.id ? null : o.id)}
+                  >
+                    Düzeltme geçmişi
+                  </button>
+                </div>
+              )}
+              {canEdit && editId === o.id && <EditPurchaseForm order={o} onDone={() => setEditId(null)} />}
+              {canEdit && historyId === o.id && <PurchaseHistory id={o.id} />}
             </div>
           ))}
         </GroupSection>

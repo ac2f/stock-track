@@ -10,14 +10,14 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 1 | Havaleden tek dokunuşla tahsilat | Bankaya gelen parayı ikinci kez elle yazmazsınız | Reddedildi |
 | 2 | Söz verilen teslim günü | Geciken ve bugün yetişmesi gereken işi müşteri aramadan görürsünüz | Bitti |
 | 3 | Fire hesabı | Çöpe giden malzemenin kaç metrekare ve kaç lira olduğunu görürsünüz | Bitti |
-| 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Karar bekliyor |
+| 4 | Bekleyen işleri birlikte kesme | Aynı malzemeden işler için daha az tabaka gider | Reddedildi |
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
-| 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
-| 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Karar bekliyor |
-| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Karar bekliyor |
-| 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Karar bekliyor |
-| 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Karar bekliyor |
-| 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Karar bekliyor |
+| 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Onaylandı |
+| 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
+| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Onaylandı |
+| 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Onaylandı |
+| 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Yapılıyor |
+| 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -119,7 +119,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 - 27.12.2026: Onaylandı, kararlar 1a, 2a, 3b. Fire ayrı satırda görünür, yalnız sizin malınız sayılır. Teklif hazırlarken uyarı olmaz (3. öneriyi istemediniz), 3. parça bu yüzden yapılmayacak.
 
 ## 4. Bekleyen işleri birlikte kesme
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Reddedildi · 27.12.2026 (istemediniz)
 
 **Tek cümleyle:** Kuyrukta aynı malzemeden bekleyen işleri tek tabakaya nasıl sığdıracağınızı program çizer, daha az tabaka gider.
 
@@ -192,7 +192,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 - 27.12.2026: Yanıtlarınız işlendi. Köşelere dokunma ilk parçaya alındı (saydam ve her renk için), büyük parça için duvarda çekim eklendi, kenarı kendi bulma 3. parçaya kaydı. LiDAR'ın sınırları yazıldı.
 
 ## 6. Vitrinden doğrudan teklif isteği
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Vitrininize bakan kişi üye olmadan teklif ister; istek "Gelen talepler"inize düşer, siz tek düğmeyle taslak teklife çevirirsiniz.
 
@@ -221,7 +221,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 7. Maliyeti bilinmeyen stok
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Reddedildi · 27.12.2026 (istemediniz)
 
 **Tek cümleyle:** Alış fiyatı bilinmeyen malzemeler tek listede görünür, fiyatını yazarsınız; kâr, fire ve stok değeri tamamlanır.
 
@@ -249,7 +249,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 8. Tedarikçi hesabı
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Aldığınız malın borcu tedarikçinin hesabına yazılır, ödedikçe düşer; kime ne kadar borcunuz olduğunu ve vadesini görürsünüz.
 
@@ -278,7 +278,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** büyük
 
 ## 9. Müşteri malı dökümü
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Fason iş yaptığınız müşterinin getirdiği malzemenin ne kadarının geldiği, hangi işte ne kadarının harcandığı ve ne kaldığı tek sayfada görünür.
 
@@ -306,7 +306,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 10. Yanlış girilen alımı düzeltme
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Yapılıyor · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Satın almada yanlış yazdığınız fiyatı, adedi ya da tedarikçiyi sonradan düzeltir, hiç olmaması gereken alımı geri alırsınız.
 
@@ -326,16 +326,17 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 2. Eski alımlar için süre sınırı olsun mu? a) Olmasın, ama kimin neyi değiştirdiği görünsün. b) Tahsilattaki gibi 3 gün. Önerim: a, yanlış fiyat çoğunlukla ay sonunda raporda fark edilir.
 
 **Parçalar:**
-- [ ] 1: Fiyat, tedarikçi, tarih ve belge bilgisini düzeltme (stok değişmez)
+- [x] 1: Fiyat, tedarikçi, tarih ve belge bilgisini düzeltme (stok değişmez)
 - [ ] 2: Alımı geri alma
 - [ ] 3: Adet düzeltme
 
 **Değişmeyecekler:** Yeni alım girme, stok ve satışlar. Geri alma mal kullanıldıysa satışa dokunmaz.
 **Zor yanı:** Tabaka alımında her tabaka ayrı kayıttır; bir kısmı kesildiyse geri alma yalnız dokunulmamış tabakalar için yapılabilir. Fikir 8 de yapılırsa düzeltme tedarikçi borcunu da değiştirmelidir.
 **Büyüklük:** orta
+**Değişiklikler:** 27.12.2026 · Kararlar önerilen gibi alındı (yalnız yönetici, süre sınırı yok, değişiklik geçmişi görünür). Alımla birlikte tedarikçi fiyat listesine yazılmış yanlış fiyat da düzelir. İşletmeler arası alım buradan düzeltilmez.
 
 ## 11. Satıştan iade
-**Durum:** Karar bekliyor · 27.12.2026
+**Durum:** Reddedildi · 27.12.2026 (istemediniz)
 
 **Tek cümleyle:** Müşteri aldığı malın bir kısmını geri getirince yalnız o kısmı geri alırsınız; satışın kalanı olduğu gibi durur.
 

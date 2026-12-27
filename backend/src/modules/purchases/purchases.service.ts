@@ -3,23 +3,33 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, FindOptionsWhere, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { Between, DataSource, EntityManager, FindOptionsWhere, IsNull, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../common/dto/paginated-result';
 import { stampLines } from '../../common/utils/line-order';
 import { roundMoney } from '../../common/utils/area.util';
-import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
+import { filterFrom, filterTo, trDay } from '../../common/utils/tr-day.util';
 import { PlatesService } from '../materials/services/plates.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchaseDto } from './dto/query-purchase.dto';
+import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { ShopContext } from '../../common/shop/shop-context';
+import { computeVatDocument } from '../../common/money/vat-calc';
+import { AuditService } from '../audit/audit.service';
+import { SupplierMaterialPrice } from '../materials/entities/supplier-material-price.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
 import { DOC_KINDS } from '../fiscal/doc-number';
+
+/** Alım kaydedilirken fiyat listesine işlenen fiyat, kayıttan hemen sonra yazılır. */
+const LIST_PRICE_WINDOW_MS = 5 * 60_000;
+
+const money = (v: unknown) => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 @Injectable()
 export class PurchasesService {
@@ -33,6 +43,7 @@ export class PurchasesService {
     private readonly dataSource: DataSource,
     private readonly fiscal: FiscalService,
     configService: ConfigService,
+    private readonly audit: AuditService,
   ) {
     this.defaultWarehouseCode =
       configService.get<string>('business.defaultWarehouseCode') ?? 'MERKEZ';
@@ -172,6 +183,157 @@ export class PurchasesService {
 
       return saved;
     });
+  }
+
+  /**
+   * Kayıtlı alımı düzeltir: fiyat, tedarikçi, tarih, not. Stok DEĞİŞMEZ; maliyet ve kâr alıştan okunduğu
+   * için kendiliğinden yeni fiyata döner. Eski ve yeni değerler hareket geçmişine yazılır.
+   */
+  async update(id: string, dto: UpdatePurchaseDto): Promise<PurchaseOrder> {
+    const changes = await this.dataSource.transaction((manager) => this.applyUpdate(manager, id, dto));
+    if (changes.length) {
+      await this.audit.record({
+        action: 'update',
+        entity: 'purchases',
+        entityId: id,
+        summary: `Alım düzeltildi · ${changes.join(' · ')}`.slice(0, 480),
+        changes: { degisenler: changes },
+      });
+    }
+    return this.findOne(id);
+  }
+
+  private async applyUpdate(manager: EntityManager, id: string, dto: UpdatePurchaseDto): Promise<string[]> {
+    // İlişkiler yüklenmez: yüklenmiş tedarikçi nesnesi, değişen kimliği kayıtta ezerdi.
+    const order = await manager.findOne(PurchaseOrder, {
+      where: { id },
+      loadEagerRelations: false,
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!order) throw new NotFoundException('Satın alma kaydı bulunamadı.');
+    const linked: unknown[] = await manager.query(
+      `SELECT 1 FROM shop_transfers WHERE purchase_order_id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [id],
+    );
+    if (linked.length) {
+      throw new BadRequestException(
+        'Bu alım başka bir işletmeyle yapılan alım satımdan geldi; karşı tarafın satışıyla aynı kalması için buradan düzeltilemez.',
+      );
+    }
+
+    const changes: string[] = [];
+    const oldSupplierId = order.supplierId;
+    if (dto.supplierId && dto.supplierId !== order.supplierId) {
+      const next = await manager.findOne(Supplier, { where: { id: dto.supplierId } });
+      if (!next) throw new BadRequestException('Tedarikçi bulunamadı.');
+      const prev = await manager.findOne(Supplier, { where: { id: order.supplierId }, withDeleted: true });
+      changes.push(`tedarikçi: ${prev?.name ?? '—'} → ${next.name}`);
+      order.supplierId = next.id;
+    }
+    if (dto.purchaseDate) {
+      const next = new Date(dto.purchaseDate);
+      if (trDay(next) !== trDay(order.purchaseDate)) {
+        changes.push(`tarih: ${trDay(order.purchaseDate)} → ${trDay(next)}`);
+        order.purchaseDate = next;
+        order.dueDate = dueDateOf(next, order.paymentTermDays);
+      }
+    }
+    if (dto.note !== undefined) {
+      const note = dto.note.trim() || null;
+      if (note !== (order.note || null)) {
+        changes.push(`not: ${order.note || '—'} → ${note ?? '—'}`);
+        order.note = note as string; // boş not NULL yazılır (undefined kaydedilmez)
+      }
+    }
+    if (dto.items?.length) changes.push(...(await this.applyPrices(manager, order, oldSupplierId, dto.items)));
+    if (changes.length) await manager.save(order);
+    return changes;
+  }
+
+  private async applyPrices(
+    manager: EntityManager,
+    order: PurchaseOrder,
+    listSupplierId: string,
+    prices: { id: string; unitPrice: number }[],
+  ): Promise<string[]> {
+    // Tükenen (silinmiş) malzemenin adı da geçmişte görünsün.
+    const items = await manager.find(PurchaseOrderItem, {
+      where: { purchaseOrderId: order.id, deletedAt: IsNull() },
+      withDeleted: true,
+    });
+    const changes: string[] = [];
+    const changed: { item: PurchaseOrderItem; old: number }[] = [];
+    for (const p of prices) {
+      const item = items.find((i) => i.id === p.id);
+      if (!item) throw new BadRequestException('Kalem bu alımda bulunamadı; sayfayı yenileyip tekrar deneyin.');
+      const old = Number(item.unitPrice);
+      if (old === p.unitPrice) continue;
+      changes.push(`${item.plate?.name ?? 'malzeme'} fiyatı: ${money(old)} → ${money(p.unitPrice)} ${order.currency}`);
+      item.unitPrice = p.unitPrice;
+      item.lineTotal = roundMoney(Number(item.quantity) * p.unitPrice);
+      changed.push({ item, old });
+    }
+    if (!changed.length) return [];
+
+    // Belge kendi KDV biçimini ve oranlarını korur (işletme ayarı sonradan değişmiş olabilir).
+    if (order.vatMode === 'included' || order.vatMode === 'excluded') {
+      const vat = computeVatDocument(
+        order.vatMode,
+        items.map((i) => ({
+          amount: Number(i.lineTotal),
+          vatRate: Number(i.vatRate ?? 0),
+          withholdingTenths: Number(i.withholdingTenths ?? 0),
+        })),
+        0,
+      );
+      items.forEach((i, k) => {
+        i.netAmount = vat.lines[k].net;
+        i.vatAmount = vat.lines[k].vat;
+      });
+      order.netTotal = vat.netTotal;
+      order.vatTotal = vat.vatTotal;
+      order.withholdingTotal = vat.withholdingTotal;
+      order.totalAmount = vat.grandTotal;
+    } else {
+      order.totalAmount = roundMoney(items.reduce((s, i) => s + Number(i.lineTotal), 0));
+    }
+    await manager.save(items);
+    await this.fixListPrices(manager, order, listSupplierId, changed);
+    return changes;
+  }
+
+  /**
+   * Alım kaydedilirken tedarikçi fiyat listesine işlenen yanlış fiyat da düzelir. Yalnız o alımla birlikte
+   * yazılmış ve hâlâ eski (yanlış) tutarda duran satır; sonradan girilen liste fiyatına dokunulmaz.
+   */
+  private async fixListPrices(
+    manager: EntityManager,
+    order: PurchaseOrder,
+    supplierId: string,
+    changed: { item: PurchaseOrderItem; old: number }[],
+  ): Promise<void> {
+    const rows = await manager.find(SupplierMaterialPrice, {
+      where: { supplierId, deletedAt: IsNull() },
+      relations: { plate: true },
+      withDeleted: true,
+    });
+    const from = new Date(order.createdAt).getTime();
+    for (const { item, old } of changed) {
+      if (!(Number(item.unitPrice) > 0)) continue;
+      const hits = rows.filter((r) => {
+        const at = new Date(r.priceUpdatedAt).getTime();
+        return (
+          Number(r.price) === old &&
+          r.currency === order.currency &&
+          !!r.plate?.templateId &&
+          r.plate.templateId === item.plate?.templateId &&
+          at >= from &&
+          at <= from + LIST_PRICE_WINDOW_MS
+        );
+      });
+      for (const r of hits) r.price = Number(item.unitPrice);
+      if (hits.length) await manager.save(hits);
+    }
   }
 
   async findAll(

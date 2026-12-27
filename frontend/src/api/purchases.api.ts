@@ -3,6 +3,7 @@ import type { Paginated } from '../types';
 import type { Supplier } from './suppliers.api';
 
 export interface PurchaseItemRow {
+  id: string;
   plateId: string;
   /** `deletedAt` doluysa malzemenin stoğu tükendi (stok listesinden kalktı). */
   plate?: { name: string; measurementType?: string; deletedAt?: string | null };
@@ -64,5 +65,19 @@ export async function createPurchase(
   input: CreatePurchaseInput,
 ): Promise<PurchaseOrder> {
   const { data } = await api.post<PurchaseOrder>('/purchases', input);
+  return data;
+}
+
+export interface UpdatePurchaseInput {
+  supplierId?: string;
+  purchaseDate?: string;
+  /** Boş metin notu siler. */
+  note?: string;
+  items?: { id: string; unitPrice: number }[];
+}
+
+/** Kayıtlı alımı düzeltir (yalnız yönetici); stok değişmez. */
+export async function updatePurchase(id: string, input: UpdatePurchaseInput): Promise<PurchaseOrder> {
+  const { data } = await api.patch<PurchaseOrder>(`/purchases/${id}`, input);
   return data;
 }

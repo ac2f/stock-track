@@ -19,6 +19,7 @@ export interface AuditEntry {
 
 export interface AuditQuery {
   entity?: string;
+  entityId?: string;
   action?: string;
   userId?: string;
   from?: string;
