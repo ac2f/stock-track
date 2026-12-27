@@ -11,6 +11,8 @@ export interface SummaryJob {
   customer: string | null;
   plate: string;
   quantity: number;
+  /** Miktarın birimi (adet yazılmaz). */
+  unit?: string;
   /** Süreyle faturalanan işte dakika. */
   minutes?: number | null;
   /** Müşteriye söz verilen gün (YYYY-MM-DD). */
@@ -21,12 +23,17 @@ export interface SummaryNeed {
   plate: string;
   needed: number;
   inStock: number;
+  /** "m", "kg", "adet". */
+  unit?: string;
+  /** Tabaka: her kalem tek tabakadır; parça adedi tabaka sayısı değildir. */
+  sheet?: 'ok' | 'missing' | 'small';
 }
 
 export interface SummaryLow {
   plate: string;
   inStock: number;
   reorderLevel: number;
+  unit?: string;
 }
 
 export interface SummaryQuote {
@@ -73,6 +80,24 @@ function money(n: number, currency: string): string {
   );
 }
 
+const SHEET_TEXT = {
+  ok: 'tabaka stokta',
+  missing: 'tabaka stokta yok ⚠️',
+  small: 'tabaka stokta, kesilecek ölçü sığmıyor ⚠️',
+} as const;
+
+type Num = number | string | null | undefined;
+
+/** Kesilecek parçalar tabakaya sığar mı? Yalnız kesin sığmayanı söyler (ölçüsü yazılmamış iş sığar sayılır). */
+export function cutFits(sheet: { widthMm?: Num; heightMm?: Num }, cut: { widthMm?: Num; heightMm?: Num; quantity: Num }): boolean {
+  const side = (a: Num, b: Num) => [Number(a) || 0, Number(b) || 0].sort((x, y) => x - y);
+  const [sMin, sMax] = side(sheet.widthMm, sheet.heightMm);
+  const [cMin, cMax] = side(cut.widthMm, cut.heightMm);
+  if (!sMin || !cMin) return true;
+  const tol = 1; // mm (stok düşümündeki tolerans)
+  return cMin <= sMin + tol && cMax <= sMax + tol && cMin * cMax * (Number(cut.quantity) || 1) <= (sMin + tol) * (sMax + tol);
+}
+
 /** Listenin ilk satırları; fazlası "… ve 4 iş daha". */
 function rows<T>(items: T[], max: number, line: (item: T) => string, what: string): string[] {
   const out = items.slice(0, max).map(line);
@@ -80,7 +105,7 @@ function rows<T>(items: T[], max: number, line: (item: T) => string, what: strin
   return out;
 }
 
-const jobLine = (j: SummaryJob): string => `• ${j.customer ? `${j.customer} — ` : ''}${j.plate} ×${qty(j.quantity)}`;
+const jobLine = (j: SummaryJob): string => `• ${j.customer ? `${j.customer} — ` : ''}${j.plate} ×${qty(j.quantity)}${j.unit && j.unit !== 'adet' ? ` ${j.unit}` : ''}`;
 
 export function buildMorningSummary(d: MorningSummaryData): string {
   let text = '';
@@ -160,10 +185,12 @@ function render(d: MorningSummaryData, max: number): string {
   if (d.needs.length > 0) {
     out.push('', '📦 Gereken plakalar');
     const line = (n: SummaryNeed) => {
+      if (n.sheet) return `• ${n.plate} — ${SHEET_TEXT[n.sheet]}`;
       const short = n.needed - n.inStock;
+      const u = n.unit ? ` ${n.unit}` : '';
       return (
-        `• ${n.plate} — ${qty(n.needed)} gerekli, stokta ${qty(n.inStock)}` +
-        (short > 0 ? ` ⚠️ ${qty(short)} eksik` : '')
+        `• ${n.plate} — ${qty(n.needed)}${u} gerekli, stokta ${qty(n.inStock)}${u}` +
+        (short > 0 ? ` ⚠️ ${qty(short)}${u} eksik` : '')
       );
     };
     out.push(...rows(d.needs, max, line, 'malzeme'));
@@ -172,7 +199,7 @@ function render(d: MorningSummaryData, max: number): string {
   // ── Azalan stok ──
   if (d.low.length > 0) {
     out.push('', '📉 Azalan stok');
-    out.push(...rows(d.low, max, (l) => `• ${l.plate} — ${qty(l.inStock)} (sipariş seviyesi ${qty(l.reorderLevel)})`, 'malzeme'));
+    out.push(...rows(d.low, max, (l) => `• ${l.plate} — ${qty(l.inStock)}${l.unit ? ` ${l.unit}` : ''} (sipariş seviyesi ${qty(l.reorderLevel)})`, 'malzeme'));
   }
 
   // ── Onaylı ama işe dönüşmemiş teklifler ──

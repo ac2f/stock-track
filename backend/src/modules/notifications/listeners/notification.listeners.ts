@@ -8,6 +8,7 @@ import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
 import { NotificationTopic } from '../enums/notification-topic';
 import { formatMoney } from '../customer/customer-notice.util';
+import { saleQuantityUnit } from '../../quotes/quote-measure';
 import { ShopContext } from '../../../common/shop/shop-context';
 
 export interface PaymentReceivedEvent {
@@ -34,6 +35,7 @@ export interface StockLowEvent {
   warehouseId?: string;
   quantity: number;
   reorderLevel: number;
+  measurementType?: string;
 }
 
 @Injectable()
@@ -194,10 +196,11 @@ export class NotificationListeners {
   @OnEvent('stock.low')
   async onStockLow(e: StockLowEvent): Promise<void> {
     // Hedef owner chat (varsayılan); recipient verilmezse TelegramChannel default'u kullanır.
+    const amount = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${saleQuantityUnit(e.measurementType)}`;
     await this.notifications.notify({
       type: NotificationType.STOCK_LOW,
       subject: 'Kritik stok uyarısı',
-      body: `${e.plateName} stoğu kritik seviyede: ${e.quantity} (eşik: ${e.reorderLevel}).`,
+      body: `${e.plateName} stoğu kritik seviyede: ${amount(e.quantity)} (eşik: ${amount(e.reorderLevel)}).`,
       relatedType: 'plate',
       relatedId: e.plateId,
     });

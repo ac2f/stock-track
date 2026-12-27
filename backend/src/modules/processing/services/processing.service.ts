@@ -21,7 +21,7 @@ import {
 } from "../../../common/dto/paginated-result";
 import { roundMoney } from "../../../common/utils/area.util";
 import { trDayEndOf, trDayStartOf } from "../../../common/utils/tr-day.util";
-import { billedMinutes, computeQuantityValue } from "../processing-calc.util";
+import { billedMinutes, computeQuantityValue, stockUseOf } from "../processing-calc.util";
 import { PlatesService } from "../../materials/services/plates.service";
 import { WarehousesService } from "../../warehouses/warehouses.service";
 import { CurrencyService } from "../../currency/currency.service";
@@ -100,9 +100,7 @@ export class ProcessingService {
    * düşülürken 12 metrelik iş rulodan 1 metre eksiltiyordu). Uzunluk bilinmiyorsa (süreyle iş) adet geçerlidir.
    */
   private usedQuantity(plate: MaterialPlate, quantity: number, lengthM?: number | string | null): number {
-    const metres = Number(lengthM) || 0;
-    if (plate.measurementType !== MeasurementType.LENGTH || metres <= 0) return quantity;
-    return Math.round(metres * quantity * 100) / 100;
+    return stockUseOf(plate.measurementType, quantity, lengthM);
   }
 
   /** İşin malzemesi kimin stoğundan düşmüştü (iptal ve silmede oraya döner)? */

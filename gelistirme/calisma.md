@@ -153,10 +153,12 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 165-168. Öneri tedarikçiyi ve fiyatı başka ebattan alıyordu (`LAST_PURCHASE_SQL`); sipariş metni kesilmiş ebadı istiyordu; düşürülen uyarı seviyesi kesilmiş/tükenmiş tabakada eski kalıyordu (`spreadReorderLevel`); tek tabakada boşuna "Az kaldı" yazıyordu. Eşitleme ekranı okundu, yerel sunucuyla açılmadı.
 ### T40 (27.12.2026): hızlı arama ve stok hareketleri (kısaltıldı)
 169-172. Hızlı arama önceki aramanın müşterisini açıyordu (`resultsMatch`); hareketlerde bitiş tarihi düşüyordu; "Son kullanılanlar" kullanıcılara ortaktı; rulo "adet", tabaka "m2" yazıyordu (`stockUnitOf`).
-### T41 (27.12.2026): müşterinin gördüğü miktarlar
-173. Paylaşılan teklif bağlantısı ve müşteri panelindeki teklif: 12 m "12 adet", 90 dk'lık iş "1 adet × 600 / dk" yazıyordu; ölçü × fiyat tutarı vermiyordu. Yazdırılan teklifin kuralı `quotes/quote-measure.ts` `quoteLineMeasure` oldu, üç yer de onu kullanır (ön yüz `lib/quoteLineMeasure.ts`).
-174. "Siparişlerim", saha panosu ve toplu stok girişi taslağı her miktara "adet" yazıyordu (`jobQuantityUnit`, `saleQuantityUnit`). Malzemesiz işte miktar hizmetin birimidir.
-Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç canlı çağrılmalı. Denetim (audit) ekranı okundu, hata görülmedi.
+### T41 (27.12.2026): müşterinin gördüğü miktarlar (kısaltıldı)
+173-174. Teklif bağlantısı, müşteri paneli, Siparişlerim, saha panosu ve toplu giriş taslağı metreye, saate "adet" yazıyordu; ortak kural `quotes/quote-measure.ts`. Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç canlı çağrılmalı.
+### T42 (27.12.2026): sabah özeti ve stok uyarısı
+175. **Sabah özeti "Gereken plakalar" yanlıştı** (`needsOf`): tek tabakadan 10 parça "9 eksik" yazıyordu; 4 × 2,5 m rulo işi "4 gerekli, stokta 6" deyip gerçek eksiği gizliyordu; sığmayan kesim söylenmiyordu; aynı teklifte satılan tabaka ve stoktan düşmeyecek iş "eksik" görünüyordu. Miktar kuralı artık stok düşümüyle ortak (`stockUseOf`).
+176. Sabah özeti ve "Kritik stok uyarısı" birim yazmıyordu.
+Sağlam: değişiklik talepleri ve araçlar okundu. Aynı teklifte satış + işleme stoğu iki kez düşürür: rehberde yazılı, ekranda soruluyor.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -168,7 +170,6 @@ Ders: iş tablosunda sütun `length_m`; ham sorguyu birim testi yakalamaz, uç c
 7. İş tamamlanırken nihai tutar dövizde bugünün kuruyla çevriliyor, tamamlanma gününkiyle değil.
 8. Banka hareketi ve gider listelerinde bitiş günü (`<= :to`) saatli kayıtta dışarıda kalabilir.
 9. Dövizli alış ve gider raporda kura çevrilmeden toplanıyor (`po.total_amount`, `expenses.amount`); ekrandan dövizli girilemiyor, yalnız API.
-10. (kanıtlandı ve düzeltildi, T7, hata 28)
 11. Mutabakat puanında gün farkı sunucu saatine göre (`daysBetween`); gece girilen tahsilatta 1 gün kayabilir, etkisi yalnız sıralama puanı.
 12. Kur ve yedek zamanı dilimsiz (borç hatırlatma T17'de düzeldi): Docker'da Türkiye saatinden 3 saat geç çalışır (cron ifadesinden; canlı beklenmedi).
 13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
@@ -223,9 +224,7 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T11-T12 · 27.12.2026 · yedek ve geri yükleme (hata 34-41), fikir 3 parça 2 (bitti), fikir 4 yazıldı.
 - T13-T16 · 27.12.2026 · eşitleme, KDV ve kur, işletmeler arası, vitrin; hata 42-60, soru 5, fikir 5 ve 6 yazıldı. Fikir 6 notu: `quote_requests.account_id` boş olamaz, köken alanı ister; dönüştürme `shop-customer-requests.service.ts`.
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
-- T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.
-- T18 · 27.12.2026 · tekrarlayan işler ve saha, hata 69-75 · sunucu ve ön yüz testleri, tsc, eslint, derleme; canlı ayrı veritabanında; teklif, tedarikçi ve randevu formu tarayıcıda, stok formu yalnız sunucu yanıtıyla. Not: arayüzü `NODE_ENV` ayarlıyken derleme, adres 3000'e gömülür (`env -u NODE_ENV`). Yeni fikir yazılmadı. Sıradaki: lisans sınırları.
-- T19 · 27.12.2026 · lisans ve paket sınırları, hata 76-79 · sunucu 1.216, ön yüz 247 test, tsc, eslint; canlı ayrı veritabanında. Yeni fikir yazılmadı. Sıradaki: stok değeri raporu.
+- T17-T19 · 27.12.2026 · Telegram botu ve borç hatırlatma, tekrarlayan işler ve saha, lisans sınırları; hata 61-79 (gerçek Telegram'a gönderilmedi). Not: arayüz `NODE_ENV` ayarlıyken derlenirse adres 3000'e gömülür: `env -u NODE_ENV`.
 - T20 · 27.12.2026 · stok değeri ve maliyet, hata 80-84 · sunucu 1.224 test, tsc, eslint; canlı ayrı veritabanında. Fikir 7 yazıldı. Sıradaki: KDV açık işletme (şüphe 16), kurulum betiği.
 - T21 · 27.12.2026 · kurulum betikleri, hata 85-88 · sahte docker testi (kalıcı), PowerShell 7. Yeni fikir yazılmadı. Sıradaki: teklif (T1'den beri bakılmadı).
 - T22 · 27.12.2026 · teklifte müşteri yanıtı, hata 89-92 · sunucu 1.231, ön yüz 247 test; canlı ve tarayıcıda. Yeni fikir yazılmadı. Sıradaki: cari.
@@ -248,3 +247,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T39 · 27.12.2026 · uyarı seviyesi, hata 167-168, soru 14 · sunucu 1.307, ön yüz 263 test, tsc, eslint, derleme; canlı önce/sonra (rozet yalnız testle). Yeni fikir yazılmadı.
 - T40 · 27.12.2026 · hızlı arama ve stok hareketleri, hata 169-172 · sunucu 1.308, ön yüz 264 test, tsc, eslint, derleme; tarayıcıda önce/sonra (sayım ekranı ve ikinci kullanıcı açılmadı). Yeni fikir yazılmadı.
 - T41 · 27.12.2026 · müşterinin gördüğü miktarlar, hata 173-174 · sunucu 1.315, ön yüz 266 test, tsc, eslint, derleme; bağlantı, panel, saha panosu tarayıcıda (toplu giriş taslağı açılmadı). Yeni fikir yazılmadı.
+- T42 · 27.12.2026 · sabah özeti ve stok uyarısı, hata 175-176 · sunucu testlerinin hepsi (613 + 705), tsc, eslint, derleme; canlı önce/sonra (Telegram'a gerçek gönderim denenmedi). Yeni fikir yazılmadı.

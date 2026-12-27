@@ -766,6 +766,7 @@ export class PlatesService {
             warehouseId,
             quantity: newTotal,
             reorderLevel: Number(plate.reorderLevel),
+            measurementType: plate.measurementType,
           });
         }
       }

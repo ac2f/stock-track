@@ -11,6 +11,9 @@ import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { Quote } from '../quotes/entities/quote.entity';
+import { stockUseOf } from '../processing/processing-calc.util';
+import { jobQuantityUnit, saleQuantityUnit } from '../quotes/quote-measure';
+import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { SettingsService } from '../settings/settings.service';
 import {
   NotificationChannel,
@@ -20,6 +23,7 @@ import { NotificationsService } from './notifications.service';
 import { ShopAccessService } from '../shops/shop-access.service';
 import {
   buildMorningSummary,
+  cutFits,
   plateText,
   SummaryLow,
   SummaryNeed,
@@ -96,41 +100,7 @@ export class MorningSummaryService {
       withDeleted: true, // tükenip stoktan kalkan tabakanın adı da yazılsın
     });
 
-    // Henüz stoğu düşülmemiş işlerin plakaları: gereken ve mevcut adet.
-    const neededBy = new Map<string, number>();
-    for (const j of jobs) {
-      if (j.stockConsumed || !j.plateId) continue; // (hizmet işinde malzeme yok)
-      neededBy.set(
-        j.plateId,
-        (neededBy.get(j.plateId) ?? 0) + Number(j.quantity),
-      );
-    }
-    const needs: SummaryNeed[] = [];
-    if (neededBy.size > 0) {
-      const ids = [...neededBy.keys()];
-      const levels = await this.levelsRepo.find({
-        where: { plateId: In(ids) },
-      });
-      const stockBy = new Map<string, number>();
-      for (const l of levels) {
-        stockBy.set(
-          l.plateId,
-          (stockBy.get(l.plateId) ?? 0) + Number(l.quantity),
-        );
-      }
-      const plates = await this.platesRepo.find({
-        where: { id: In(ids) },
-        withDeleted: true,
-      });
-      for (const p of plates) {
-        needs.push({
-          plate: plateText(p),
-          needed: neededBy.get(p.id) ?? 0,
-          inStock: stockBy.get(p.id) ?? 0,
-        });
-      }
-      needs.sort((a, b) => b.needed - b.inStock - (a.needed - a.inStock));
-    }
+    const needs = await this.needsOf(jobs);
 
     const lowRows: LowStockRow[] = await this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]);
     const lowPlates = lowRows.length
@@ -138,7 +108,7 @@ export class MorningSummaryService {
       : new Map<string, MaterialPlate>();
     const low: SummaryLow[] = lowRows
       .filter((r) => lowPlates.has(r.id))
-      .map((r) => ({ plate: plateText(lowPlates.get(r.id)!), inStock: Number(r.qty), reorderLevel: Number(r.reorder) }));
+      .map((r) => ({ plate: plateText(lowPlates.get(r.id)!), inStock: Number(r.qty), reorderLevel: Number(r.reorder), unit: saleQuantityUnit(lowPlates.get(r.id)!.measurementType) }));
 
     const quotes = await this.quotesRepo.find({
       where: { status: QuoteStatus.ACCEPTED },
@@ -158,6 +128,13 @@ export class MorningSummaryService {
         // hizmet işinde malzeme yok: işin adı
         plate: j.plate ? plateText(j.plate) : j.title?.trim() || 'Hizmet',
         quantity: Number(j.quantity),
+        unit: jobQuantityUnit({
+          qty_basis: j.billingUnit,
+          qty_length: j.lengthM,
+          qty_plate: j.plateId,
+          qty_value: j.quantityValue,
+          quantity: j.quantity,
+        }),
         minutes: j.durationMinutes != null ? Number(j.durationMinutes) : null,
         promisedDate: j.promisedDate ?? null,
       })),
@@ -170,6 +147,44 @@ export class MorningSummaryService {
         currency: q.currency,
       })),
     });
+  }
+
+  /** Bitince stoktan düşecek işlerin malzemesi: ne gerekiyor, stokta ne var (eksik olan önce). */
+  private async needsOf(jobs: ProcessingJob[]): Promise<SummaryNeed[]> {
+    // Malzemesi düşülmüş iş, hizmet işi ve stoktan düşmeyecek (deposuz) iş malzeme beklemez.
+    const open = jobs.filter((j) => !j.stockConsumed && j.plateId && j.warehouseId);
+    if (!open.length) return [];
+    // Aynı teklifte satılan tabaka işin kendisidir: satışta stoktan düştü, "yok" uyarısı verilmesin.
+    const sold: { id: string }[] = await this.dataSource.query(
+      `SELECT j.id FROM processing_jobs j
+         JOIN quotes q ON q.id = j.quote_id AND q.shop_id = j.shop_id
+         JOIN sale_items si ON si.sale_id = q.converted_sale_id AND si.plate_id = j.plate_id AND si.deleted_at IS NULL
+        WHERE j.id = ANY($1)`,
+      [open.map((j) => j.id)],
+    );
+    const soldIds = new Set(sold.map((r) => r.id));
+    const byPlate = new Map<string, ProcessingJob[]>();
+    for (const j of open) byPlate.set(j.plateId!, [...(byPlate.get(j.plateId!) ?? []), j]);
+    const ids = [...byPlate.keys()];
+    const levels = await this.levelsRepo.find({ where: { plateId: In(ids) } });
+    const stockBy = new Map<string, number>();
+    for (const l of levels) stockBy.set(l.plateId, (stockBy.get(l.plateId) ?? 0) + Number(l.quantity));
+    const plates = await this.platesRepo.find({ where: { id: In(ids) }, withDeleted: true });
+    const needs: SummaryNeed[] = [];
+    for (const p of plates) {
+      const inStock = stockBy.get(p.id) ?? 0;
+      const own = byPlate.get(p.id) ?? [];
+      if (p.measurementType === MeasurementType.AREA) {
+        const cuts = own.filter((j) => !soldIds.has(j.id));
+        if (!cuts.length) continue;
+        const sheet = !(inStock > 0) ? 'missing' : cuts.every((j) => j.consumeWhole || cutFits(p, j)) ? 'ok' : 'small';
+        needs.push({ plate: plateText(p), needed: 1, inStock: sheet === 'ok' ? 1 : 0, sheet });
+        continue;
+      }
+      const needed = own.reduce((n, j) => n + stockUseOf(p.measurementType, Number(j.quantity), j.lengthM), 0);
+      needs.push({ plate: plateText(p), needed, inStock, unit: saleQuantityUnit(p.measurementType) });
+    }
+    return needs.sort((a, b) => b.needed - b.inStock - (a.needed - a.inStock));
   }
 
   /** Dünün tahsilat/cirosu, yanıt bekleyen teklifler ve bugünün tekrarlayan işleri. */

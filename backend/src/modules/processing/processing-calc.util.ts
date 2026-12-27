@@ -105,3 +105,13 @@ export function minimumSkipped(
   if (itemMode === 'apply') return false;
   return !!quoteOff;
 }
+
+/**
+ * İş tamamlanınca stoktan düşecek miktar (tabaka dışı malzeme). Boyu ayrı yazılan rulo işinde adet × boy; uzunluk
+ * bilinmiyorsa (süreyle iş ya da miktar zaten metre) iş miktarı. Sabah özeti de aynı kuralı kullanır.
+ */
+export function stockUseOf(measurementType: string | null | undefined, quantity: number, lengthM?: number | string | null): number {
+  const metres = Number(lengthM) || 0;
+  if (measurementType !== MeasurementType.LENGTH || metres <= 0) return quantity;
+  return Math.round(metres * quantity * 100) / 100;
+}

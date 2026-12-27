@@ -1,4 +1,4 @@
-import { buildMorningSummary, plateText } from './morning-summary.util';
+import { buildMorningSummary, cutFits, plateText } from './morning-summary.util';
 
 describe('Sabah özeti', () => {
   const base = {
@@ -159,5 +159,35 @@ describe('Sabah özetinde söz verilen gün', () => {
     });
     expect(t.length).toBeLessThanOrEqual(3902);
     for (const x of ['🔴', '🛠', '📦', '📉', '📄 Onaylı, işe dönüşmemiş teklifler (80)', '⏳']) expect(t).toContain(x);
+  });
+});
+
+describe('Sabah özetinde gereken malzeme', () => {
+  it('rulo metreyle, tabaka parça sayısı yazılmadan', () => {
+    const t = buildMorningSummary({
+      business: 'X', date: new Date('2026-10-25T05:00:00Z'), timeZone: 'Europe/Istanbul', quotes: [],
+      jobs: [{ machine: null, customer: null, plate: 'Şerit', quantity: 12, unit: 'm' }, { machine: null, customer: null, plate: 'Vida', quantity: 3, unit: 'adet' }],
+      needs: [
+        { plate: 'Şerit', needed: 10, inStock: 6, unit: 'm' },
+        { plate: 'Levha', needed: 1, inStock: 1, sheet: 'ok' },
+        { plate: 'Küçük', needed: 1, inStock: 0, sheet: 'small' },
+      ],
+      low: [{ plate: 'Bant', inStock: 4.5, reorderLevel: 5, unit: 'm' }],
+    });
+    expect(t).toContain('• Şerit ×12 m\n');
+    expect(t).toContain('• Vida ×3\n');
+    expect(t).toContain('• Şerit — 10 m gerekli, stokta 6 m ⚠️ 4 m eksik');
+    expect(t).toContain('• Levha — tabaka stokta\n');
+    expect(t).toContain('• Küçük — tabaka stokta, kesilecek ölçü sığmıyor ⚠️');
+    expect(t).toContain('• Bant — 4,5 m (sipariş seviyesi 5)');
+  });
+
+  it('yalnız kesin sığmayan kesim uyarılır', () => {
+    const sheet = { widthMm: '2000.00', heightMm: '1000.00' };
+    expect(cutFits(sheet, { widthMm: 100, heightMm: 100, quantity: 10 })).toBe(true);
+    expect(cutFits(sheet, { widthMm: 1000, heightMm: 2000, quantity: 1 })).toBe(true); // çevrilir
+    expect(cutFits(sheet, { widthMm: null, heightMm: null, quantity: 5 })).toBe(true);
+    expect(cutFits(sheet, { widthMm: 1200, heightMm: 1200, quantity: 1 })).toBe(false);
+    expect(cutFits(sheet, { widthMm: 1000, heightMm: 1000, quantity: 3 })).toBe(false);
   });
 });
