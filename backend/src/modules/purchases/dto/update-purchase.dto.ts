@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 /** Kayıtlı alım kaleminin düzeltmesi: yalnız gönderilen alan değişir. */
 export class UpdatePurchaseItemDto {
@@ -28,6 +28,19 @@ export class UpdatePurchaseDto {
   @IsOptional()
   @IsDateString()
   purchaseDate?: string;
+
+  /** true: tutar tedarikçinin hesabına borç yazılır; false: peşin ödendi. */
+  @IsOptional()
+  @Transform(({ obj }) => (obj as { onCredit?: unknown }).onCredit)
+  @IsBoolean()
+  onCredit?: boolean;
+
+  /** Vade (gün); 0 vadeyi kaldırır. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  paymentTermDays?: number;
 
   /** Boş metin notu siler. */
   @IsOptional()

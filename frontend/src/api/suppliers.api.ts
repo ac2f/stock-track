@@ -46,3 +46,41 @@ export async function updateSupplier(
 export async function deleteSupplier(id: string): Promise<void> {
   await api.delete(`/suppliers/${id}`);
 }
+
+export interface SupplierBalance {
+  currency: string;
+  /** Kalan borç; eksi ise fazla ödenmiştir. */
+  balance: number;
+  nextDue: { date: string; amount: number } | null;
+}
+
+/** Borcu ya da ödemesi olan tedarikçilerin hesabı (satın alma yetkisiyle). */
+export async function fetchSupplierAccounts(): Promise<{ supplierId: string; balances: SupplierBalance[] }[]> {
+  const { data } = await api.get<{ supplierId: string; balances: SupplierBalance[] }[]>('/suppliers/accounts');
+  return data;
+}
+
+export interface SupplierPayment {
+  id: string;
+  amount: number;
+  currency: string;
+  paidOn: string;
+  note?: string | null;
+}
+
+export async function fetchSupplierPayments(supplierId: string): Promise<SupplierPayment[]> {
+  const { data } = await api.get<SupplierPayment[]>(`/suppliers/${supplierId}/payments`);
+  return data;
+}
+
+export async function addSupplierPayment(
+  supplierId: string,
+  input: { amount: number; currency?: string; paidOn?: string; note?: string },
+): Promise<SupplierPayment> {
+  const { data } = await api.post<SupplierPayment>(`/suppliers/${supplierId}/payments`, input);
+  return data;
+}
+
+export async function deleteSupplierPayment(supplierId: string, id: string): Promise<void> {
+  await api.delete(`/suppliers/${supplierId}/payments/${id}`);
+}

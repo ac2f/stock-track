@@ -14,7 +14,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 5 | Fire parçanın şeklini fotoğrafla çıkarma | Düzgün olmayan artan parçalar da stokta ölçüsüyle durur ve kesimde kullanılır | Reddedildi |
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Bitti |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Reddedildi |
-| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Onaylandı |
+| 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Yapılıyor |
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
@@ -249,7 +249,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 8. Tedarikçi hesabı
-**Durum:** Onaylandı · 27.12.2026 ("uygulanabilir" dediniz)
+**Durum:** Yapılıyor, 1. parça bitti · 27.12.2026 ("uygulanabilir" dediniz)
 
 **Tek cümleyle:** Aldığınız malın borcu tedarikçinin hesabına yazılır, ödedikçe düşer; kime ne kadar borcunuz olduğunu ve vadesini görürsünüz.
 
@@ -269,7 +269,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 3. Tedarikçi borcunu kim görsün? a) Satın alma yetkisi olanlar. b) Yalnız yönetici. Önerim: a, alış fiyatlarını zaten onlar giriyor.
 
 **Parçalar:**
-- [ ] 1: Alımda peşin/borç seçimi, tedarikçide borç ve ödeme yazma
+- [x] 1: Alımda peşin/borç seçimi, tedarikçide borç ve ödeme yazma
 - [ ] 2: Tedarikçi ekstresi ve açılış borcu
 - [ ] 3: Vadesi gelenlerin sabah özetinde ve "Ödenecek" tutarında görünmesi
 

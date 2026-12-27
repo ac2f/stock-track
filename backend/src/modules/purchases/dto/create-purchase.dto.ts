@@ -1,7 +1,8 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -59,7 +60,13 @@ export class CreatePurchaseDto {
   @IsIn(['excluded', 'included', 'none'])
   vatMode?: 'excluded' | 'included' | 'none';
 
-  // Ödeme koşulu (gün); verilmezse işletme varsayılanı.
+  /** true: tutar tedarikçinin hesabına borç yazılır; false: peşin ödendi. */
+  @IsOptional()
+  @Transform(({ obj }) => (obj as { onCredit?: unknown }).onCredit)
+  @IsBoolean()
+  onCredit?: boolean;
+
+  // Ödeme koşulu (gün); verilmezse işletme varsayılanı (borç yazılan alımda vadesiz).
   @IsOptional()
   @IsInt()
   @Min(0)

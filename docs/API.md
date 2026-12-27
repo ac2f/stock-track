@@ -301,9 +301,12 @@ verilmeden adlarla) aynı özellikli tür varsa o kullanılır.
 ## Purchases (Satın Alma)
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|
-| POST | `/purchases` | 🧑‍🔧 | `{ supplierId, vehicleId, items[] }` — personel token'dan alınır; stok artar |
+| POST | `/purchases` | 🧑‍🔧 | `{ supplierId, vehicleId, items[], onCredit?, paymentTermDays? }` — personel token'dan alınır; stok artar; `onCredit` tutarı tedarikçiye borç yazar |
 | GET | `/purchases` | 👥 | `?supplierId=&from=&to=` |
 | GET | `/purchases/:id` | 👥 | |
+| GET | `/suppliers/accounts` | `purchases` | Tedarikçi borçları: `[{ supplierId, balances: [{ currency, balance, nextDue }] }]` |
+| GET/POST | `/suppliers/:id/payments` | `purchases` | Ödemeler / ödeme yaz `{ amount, currency?, paidOn?, note? }` |
+| DELETE | `/suppliers/:id/payments/:pid` | yönetici | Yanlış ödemeyi siler; borç geri gelir |
 
 Kalem: `{ plateId, quantity, unitPrice, widthMm?, heightMm? }`. Tabakada
 alınan parçanın ölçüsü verilirse alış maliyeti (m²) standart tabaka yerine bu

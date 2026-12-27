@@ -32,7 +32,9 @@ import { mapLimit } from '../../lib/concurrency';
 import { GroupSection } from '../../components/GroupSection';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { EditPurchaseForm, PurchaseHistory, UndoPurchasePanel } from './EditPurchase';
+import { PaymentChoice } from './PaymentChoice';
 import { ReorderPanel } from './ReorderPanel';
+import { SupplierDebtLine, SupplierPaymentPanel, totalDebtText, useSupplierAccounts } from './SupplierDebt';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
@@ -221,6 +223,8 @@ function NewPurchaseForm({
     todayIso(),
   );
   const [note, setNote] = useState('');
+  const [onCredit, setOnCredit] = useState(true);
+  const [term, setTerm] = useState('');
   const [recordPrices, setRecordPrices] = useState(true);
   const [items, setItems] = useState<PurchaseItemInput[]>([
     { plateId: '', quantity: 1, unitPrice: 0 },
@@ -275,6 +279,7 @@ function NewPurchaseForm({
     // Alış maliyeti, fiyat önerisi ve tedarikçi fiyat listeleri de değişir.
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['purchases'] });
+      qc.invalidateQueries({ queryKey: ['supplier-accounts'] });
       qc.invalidateQueries({ queryKey: ['plates'] });
       qc.invalidateQueries({ queryKey: ['plate-costs'] });
       qc.invalidateQueries({ queryKey: ['plate-pricing'] });
@@ -340,6 +345,7 @@ function NewPurchaseForm({
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
+        <PaymentChoice onCredit={onCredit} term={term} onCreditChange={setOnCredit} onTermChange={setTerm} />
       </div>
 
       <div className="space-y-2">
@@ -464,6 +470,8 @@ function NewPurchaseForm({
             mut.mutate({
               supplierId,
               purchaseDate,
+              onCredit,
+              paymentTermDays: onCredit && Number(term) > 0 ? Math.round(Number(term)) : undefined,
               note: note.trim() || undefined,
               items,
             })
@@ -479,6 +487,10 @@ function NewPurchaseForm({
 /** Tedarikçi yönetimi (ekle/düzenle/sil). */
 function SuppliersSection({ newRequest }: { newRequest: number }) {
   const qc = useQueryClient();
+  const { can, isOwner, isShopAdmin } = useAuth();
+  const accounts = useSupplierAccounts();
+  const totalDebt = totalDebtText(accounts);
+  const [payFor, setPayFor] = useState<string | null>(null);
   const [form, setForm] = useState<SupplierInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -529,6 +541,7 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
           {!!suppliers?.length && (
             <span className="ml-1.5 font-normal text-slate-500">({suppliers.length})</span>
           )}
+          {totalDebt && <span className="ml-1.5 font-normal text-slate-500">· toplam borcunuz {totalDebt}</span>}
         </h2>
         {!form && !empty && (
           <button className="btn-secondary btn-sm" onClick={openNew}>
@@ -619,8 +632,18 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
             <div className="min-w-0">
               <p className="truncate font-semibold">{s.name}</p>
               {contact && <p className="truncate text-xs text-slate-500">{contact}</p>}
+              <SupplierDebtLine balances={accounts.get(s.id)} />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {can('purchases', 'write') && (
+                <button
+                  className="btn-secondary btn-sm"
+                  aria-expanded={payFor === s.id}
+                  onClick={() => setPayFor(payFor === s.id ? null : s.id)}
+                >
+                  Ödeme yap
+                </button>
+              )}
               <button
                 className="btn-secondary btn-sm"
                 onClick={() => {
@@ -654,6 +677,14 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
                 Sil
               </button>
             </div>
+            {payFor === s.id && (
+              <SupplierPaymentPanel
+                supplierId={s.id}
+                balances={accounts.get(s.id) ?? []}
+                canDelete={isOwner || isShopAdmin}
+                onDone={() => setPayFor(null)}
+              />
+            )}
           </div>
         );
       })}
@@ -769,6 +800,9 @@ export function PurchasesPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold tabular-nums">{formatDate(o.purchaseDate)}</p>
+                  {o.onCredit && (
+                    <p className="text-xs text-slate-500">Borç yazıldı{o.dueDate ? ` · vade ${formatDate(o.dueDate)}` : ''}</p>
+                  )}
                   {o.note && <p className="break-words text-xs text-slate-500">{o.note}</p>}
                 </div>
                 <span className="shrink-0 text-right text-base font-bold tabular-nums">

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { Supplier } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
+import { SupplierAccountsService } from './supplier-accounts.service';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class SuppliersService {
   constructor(
     @InjectRepository(Supplier)
     private readonly suppliersRepo: Repository<Supplier>,
+    private readonly accounts: SupplierAccountsService,
   ) {}
 
   create(dto: CreateSupplierDto): Promise<Supplier> {
@@ -39,6 +41,7 @@ export class SuppliersService {
 
   async remove(id: string): Promise<void> {
     const supplier = await this.findOne(id);
+    await this.accounts.assertSettled(id);
     await this.suppliersRepo.softRemove(supplier);
   }
 }

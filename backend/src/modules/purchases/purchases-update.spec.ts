@@ -71,6 +71,16 @@ describe('PurchasesService.update', () => {
     expect(order).toMatchObject({ supplierId: 's2', note: null, dueDate: '2026-02-04', totalAmount: 180000 });
   });
 
+  it('peşin alım borca çevrilir, vadesi değişir ve kaldırılır', async () => {
+    const { run, order, audit } = build();
+    order.onCredit = false;
+    await run({ onCredit: true, paymentTermDays: 45 });
+    expect(order).toMatchObject({ onCredit: true, paymentTermDays: 45, dueDate: '2026-02-24' });
+    expect((audit.record.mock.calls as unknown as { summary: string }[][])[0][0].summary).toContain('ödeme: peşin → borç · vade: 30 → 45 gün');
+    await run({ paymentTermDays: 0 });
+    expect(order).toMatchObject({ onCredit: true, paymentTermDays: null, dueDate: null });
+  });
+
   it('kimin neyi değiştirdiği yazılır: eski ve yeni değer', async () => {
     const { run, audit } = build();
     await run({ supplierId: 's2', items: [{ id: 'k1', unitPrice: 1800 }] });

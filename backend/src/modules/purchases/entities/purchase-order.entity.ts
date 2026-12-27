@@ -100,6 +100,10 @@ export class PurchaseOrder extends ShopScopedEntity {
   docNo?: string | null;
 
   // ── Vade / ödeme koşulu ──
+  /** Tutarı tedarikçinin hesabına borç yazıldı. Eski alımlar ve işletmeler arası alışlar borç sayılmaz. */
+  @Column({ name: 'on_credit', type: 'boolean', default: false })
+  onCredit: boolean;
+
   /** Ödeme koşulu (gün); 0 = peşin. */
   @Column({ name: 'payment_term_days', type: 'int', nullable: true })
   paymentTermDays?: number | null;

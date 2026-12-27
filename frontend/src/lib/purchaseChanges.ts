@@ -3,13 +3,17 @@ import type { PurchaseOrder, UpdatePurchaseInput } from '../api/purchases.api';
 
 /** Düzeltme formundan yalnız değişen alanlar; hiçbiri değişmediyse null (gönderilecek bir şey yok). */
 export function purchaseChanges(
-  order: Pick<PurchaseOrder, 'supplierId' | 'purchaseDate' | 'note' | 'items'>,
-  form: { supplierId: string; day: string; note: string; prices: Record<string, string>; quantities: Record<string, string> },
+  order: Pick<PurchaseOrder, 'supplierId' | 'purchaseDate' | 'note' | 'items' | 'onCredit' | 'paymentTermDays'>,
+  form: { supplierId: string; day: string; onCredit?: boolean; term?: string; note: string; prices: Record<string, string>; quantities: Record<string, string> },
 ): UpdatePurchaseInput | null {
   const out: UpdatePurchaseInput = {};
   if (form.supplierId && form.supplierId !== order.supplierId) out.supplierId = form.supplierId;
   const day = changedDay(order.purchaseDate, form.day);
   if (day) out.purchaseDate = day;
+  if (form.onCredit !== undefined && form.onCredit !== !!order.onCredit) out.onCredit = form.onCredit;
+  // Vade yalnız borçta sorulur; boşaltılan vade 0 gider (kaldırılır).
+  const term = Math.round(Number(form.term || 0));
+  if (form.onCredit && form.term !== undefined && term !== (order.paymentTermDays ?? 0)) out.paymentTermDays = term;
   // Boşaltılan not boş metin gider: gönderilmezse eskisi kalırdı.
   if (form.note.trim() !== (order.note ?? '').trim()) out.note = form.note.trim();
   const changed = (typed: string | undefined, now: number) => {

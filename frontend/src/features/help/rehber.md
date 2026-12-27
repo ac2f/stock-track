@@ -894,20 +894,27 @@ salt okunurdur; müşteri bir şey değiştiremez.
 2. **+ Yeni alım** (`N`): *Tedarikçi*, *Alım tarihi*, not (irsaliye no vb.); kalemler için malzeme seçin (ürün
    türüyle süzülür), **Adet** (rulo için **Uzunluk (metre)**) ve **Birim alış fiyatı**. **+ Kalem ekle**.
    Standart ebadı kayıtlı olmayan tabakada **Tabaka eni/boyu** da sorulur; seçtiğiniz kalemin ebadıyla dolu gelir.
+   **Ödeme:** **Borç yaz** hazır seçili gelir; tutar tedarikçinin hesabına eklenir, isterseniz **Vade (gün)** yazarsınız.
+   Parasını hemen verdiyseniz **Peşin ödedim** seçin, borç oluşmaz.
 3. **Alış fiyatlarını tedarikçi fiyat listesine işle** işaretliyse fiyatlar piyasa karşılaştırmasına yazılır.
 4. **Alımı kaydet (stok girer).** Tabaka alımında her tabaka ayrı stok kaydı olarak açılır.
 5. Yanlış yazdıysanız alımın altındaki **Düzelt** ile miktarı, birim fiyatı, tedarikçiyi, tarihi ve notu değiştirin
-   (yalnız işletme yöneticisi). Miktarı değiştirirseniz stok da aradaki fark kadar artar ya da azalır; kullanılmış malın
+   (yalnız işletme yöneticisi). Ödeme biçimi ve vade de buradan değişir. Miktarı değiştirirseniz stok da aradaki fark kadar artar ya da azalır; kullanılmış malın
    altına inemezsiniz, 0 yazarsanız kalem alımdan çıkar. Stok değeri ve bu maldan yapılmış satışların kârı yeni fiyata göre
    hesaplanır. **Düzeltme geçmişi** kimin neyi değiştirdiğini eski ve yeni değeriyle gösterir.
 6. Hiç olmaması gereken alım için **Geri al** (yalnız işletme yöneticisi): gelen mal stoktan çıkar, alım listeden
    kalkar. Malın bir kısmı satıldıysa, kesildiyse ya da açık bir teklifteyse hangisi olduğu yazar ve yalnız kalanı geri
    alabilirsiniz; satışlara dokunulmaz. Tedarikçinin fiyat listesindeki fiyat yerinde kalır.
 
-Alış kaydı teklifteki **kâr hesabının** kaynağıdır. Alımı yapan kişi oturumdan kaydedilir. Tedarikçiye borç/ödeme
-takibi bu ekranda tutulmaz.
+Alış kaydı teklifteki **kâr hesabının** kaynağıdır. Alımı yapan kişi oturumdan kaydedilir.
 
-> **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın: malzeme satılınca alış
+**Tedarikçi borcu:** Tedarikçinin satırında kalan borcunuz ve en yakın vade yazar; vadesi geçen kırmızı görünür. **Ödeme yap**
+ile tutarı yazınca borç düşer, ödeme en eski vadeden başlayarak sayılır. Fazla öderseniz sonraki alımdan düşer. Alımı
+düzeltir ya da geri alırsanız borç da değişir. Dövizli alımın borcu kendi para biriminde kalır. Yanlış yazılan ödemeyi
+işletme yöneticisi aynı yerden siler. Hesabı kapanmamış tedarikçi silinmez. Borcu satın alma yetkisi olanlar görür. Bu
+özellikten önce girilen alımlar ve işletmeler arası alışlar borç sayılmaz.
+
+> **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın, **Ödeme yap** ile girin: malzeme satılınca alış
 > maliyeti kârdan zaten düşer, gider de yazarsanız aynı para iki kez düşer ve kârınız olduğundan az görünür.
 
 <a id="banka-mutabakati"></a>

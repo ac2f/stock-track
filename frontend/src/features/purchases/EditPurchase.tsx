@@ -8,6 +8,7 @@ import { formatDate, formatMoney, formatNumber, isoDay } from '../../lib/format'
 import { stockQtyUnit } from '../../lib/plateLabel';
 import { purchaseChanges } from '../../lib/purchaseChanges';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { PaymentChoice } from './PaymentChoice';
 
 /** Geri almada ve adet düzeltmede stok da değişir. */
 const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 'purchase-undo'];
@@ -15,6 +16,7 @@ const STOCK_KEYS = ['plates', 'plate', 'plate-stock-levels', 'stock-movements', 
 /** Alım düzeltilince değişebilen listeler: alış maliyeti, kâr, fiyat önerisi, raporlar. */
 const AFTER_EDIT_KEYS = [
   'purchases',
+  'supplier-accounts',
   'plate-costs',
   'plate-pricing',
   'plate-prices',
@@ -34,13 +36,15 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
   const [supplierId, setSupplierId] = useState(order.supplierId);
   const [day, setDay] = useState(isoDay(order.purchaseDate) ?? '');
   const [note, setNote] = useState(order.note ?? '');
+  const [onCredit, setOnCredit] = useState(!!order.onCredit);
+  const [term, setTerm] = useState(order.paymentTermDays ? String(order.paymentTermDays) : '');
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.unitPrice))])),
   );
   const [quantities, setQuantities] = useState<Record<string, string>>(() =>
     Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.quantity))])),
   );
-  const input = purchaseChanges(order, { supplierId, day, note, prices, quantities });
+  const input = purchaseChanges(order, { supplierId, day, onCredit, term, note, prices, quantities });
   const stockChanges = !!input?.items?.some((i) => i.quantity !== undefined);
   const allZero = order.items.every((i) => Number(quantities[i.id]) === 0);
   const bad = (v?: string) => !(v?.trim() && Number(v) >= 0);
@@ -87,6 +91,7 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
           <span className="label">Not (ops.)</span>
           <input className="input" maxLength={1000} placeholder="İrsaliye no vb." value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
+        <PaymentChoice onCredit={onCredit} term={term} onCreditChange={setOnCredit} onTermChange={setTerm} />
       </div>
       {order.items.map((it) => (
         <div key={it.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_7rem_9rem]">

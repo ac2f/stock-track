@@ -33,4 +33,9 @@ describe('purchaseChanges', () => {
     }));
   it('boş bırakılan fiyat 0 sayılıp gönderilmez', () =>
     expect(purchaseChanges(order, { ...same, prices: { a: '', b: '50' } })).toBeNull());
+  it('peşin alım borca çevrilir; vade yalnız borçta gider, boşaltılınca 0 olur', () => {
+    expect(purchaseChanges(order, { ...same, onCredit: true, term: '30' })).toEqual({ onCredit: true, paymentTermDays: 30 });
+    expect(purchaseChanges({ ...order, onCredit: true, paymentTermDays: 30 }, { ...same, onCredit: true, term: '' })).toEqual({ paymentTermDays: 0 });
+    expect(purchaseChanges(order, { ...same, onCredit: false, term: '30' })).toBeNull();
+  });
 });

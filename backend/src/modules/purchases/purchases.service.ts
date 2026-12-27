@@ -150,7 +150,10 @@ export class PurchasesService {
         ? vat.grandTotal
         : roundMoney(items.reduce((sum, it) => sum + Number(it.lineTotal), 0));
       const purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : ShopContext.now();
-      const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, undefined, manager);
+      // Borç yazılan alımda vade yazılmadıysa vadesizdir; müşteriler için ayarlanan ödeme koşulu tedarikçiye uygulanmaz.
+      const termDays = dto.onCredit
+        ? dto.paymentTermDays ?? null
+        : await this.fiscal.resolveTermDays(dto.paymentTermDays, undefined, manager);
 
       const order = manager.create(PurchaseOrder, {
         supplierId: dto.supplierId,
@@ -166,6 +169,7 @@ export class PurchasesService {
         netTotal: vat ? vat.netTotal : 0,
         vatTotal: vat ? vat.vatTotal : 0,
         withholdingTotal: vat ? vat.withholdingTotal : 0,
+        onCredit: !!dto.onCredit,
         paymentTermDays: termDays,
         dueDate: dueDateOf(purchaseDate, termDays),
         docNo: await this.fiscal.nextDocNo(manager, DOC_KINDS.purchase, purchaseDate),
@@ -237,6 +241,15 @@ export class PurchasesService {
         order.purchaseDate = next;
         order.dueDate = dueDateOf(next, order.paymentTermDays);
       }
+    }
+    if (dto.onCredit !== undefined && dto.onCredit !== order.onCredit) {
+      changes.push(dto.onCredit ? 'ödeme: peşin → borç' : 'ödeme: borç → peşin');
+      order.onCredit = dto.onCredit;
+    }
+    if (dto.paymentTermDays !== undefined && dto.paymentTermDays !== (order.paymentTermDays ?? 0)) {
+      changes.push(`vade: ${order.paymentTermDays ?? 0} → ${dto.paymentTermDays} gün`);
+      order.paymentTermDays = dto.paymentTermDays || null;
+      order.dueDate = dueDateOf(order.purchaseDate, order.paymentTermDays);
     }
     if (dto.note !== undefined) {
       const note = dto.note.trim() || null;

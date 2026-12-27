@@ -21,6 +21,10 @@ export interface PurchaseOrder {
   purchaseDate: string;
   currency: string;
   totalAmount: number;
+  /** Tutar tedarikçinin hesabına borç yazıldı. */
+  onCredit?: boolean;
+  paymentTermDays?: number | null;
+  dueDate?: string | null;
   note?: string | null;
   items: PurchaseItemRow[];
 }
@@ -56,6 +60,10 @@ export interface CreatePurchaseInput {
   warehouseId?: string;
   purchaseDate?: string; // YYYY-MM-DD; boşsa şimdi
   currency?: string;
+  /** true: borç yazılır; false: peşin ödendi. */
+  onCredit?: boolean;
+  /** Borçta vade (gün); boşsa vadesiz. */
+  paymentTermDays?: number;
   note?: string;
   items: PurchaseItemInput[];
 }
@@ -71,6 +79,9 @@ export async function createPurchase(
 export interface UpdatePurchaseInput {
   supplierId?: string;
   purchaseDate?: string;
+  onCredit?: boolean;
+  /** Vade (gün); 0 kaldırır. */
+  paymentTermDays?: number;
   /** Boş metin notu siler. */
   note?: string;
   /** `quantity` 0 kalemi alımdan çıkarır; stok aradaki fark kadar değişir. */
