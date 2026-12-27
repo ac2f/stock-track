@@ -168,7 +168,8 @@ export class CustomersService {
   }
 
   async findOne(id: string): Promise<Customer> {
-    const customer = await this.customersRepo.findOne({ where: { id } });
+    // Kimlik boşsa TypeORM koşulu yok sayar ve ilk müşteriyi döndürürdü.
+    const customer = id ? await this.customersRepo.findOne({ where: { id } }) : null;
     if (!customer) {
       throw new NotFoundException('Müşteri bulunamadı.');
     }

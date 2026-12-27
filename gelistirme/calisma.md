@@ -166,6 +166,16 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 59. İşletmenin yazdığı yorumda "İşletme" etiketi hiç çıkmıyor, yönetici ekranında "müşteri" yazıyordu (`business` / `shop`; tür artık dar).
 60. Süresi dolmuş öne çıkarma "etkinleştir" deyince sessizce yayına girmiyordu; şimdi nedenini söyler. Profil türünde her zaman hata veren "Görsel ekle" düğmesi kaldırıldı.
 
+### T17 (27.12.2026): Telegram botu ve borç hatırlatma
+61. **Ciddi:** oturumu düşmüş (15 dk ya da yeniden başlatma) "Evet, kapat" düğmesi başka müşterinin borcunu siliyordu: `customerId` boş, TypeORM `where: { id: undefined }` koşulunu yok sayıp ilk müşteriyi döndürüyor. Bot oturumsuz düğmeyi reddeder, onay tek kullanımlık anahtar taşır (`newConfirm`/`takeConfirm`); `CustomersService.findOne`, `lockBalance`, `applyMovement` boş kimliği reddeder.
+62. Vazgeçilen "borcu kapat" seçimi sonraki tahsilata taşınıyor, kalan borcu indirimle siliyordu; vazgeçilen tutar beklentisi de kalıyordu. `cst`, `pay`, `set`, `led` oturumu sıfırlar.
+63. Grupta iki kişinin işlemi karışıyordu (birinin yazdığı tutar ötekinin müşterisine). Oturum artık kişi başına (`actAs`); dükkân seçimi sohbet başına kaldı.
+64. "2 adet 1500" → 21.500, "1.500 TL 50 kuruş" → 1,50 yazılıyordu. Tek anlamlı tutar değilse sorar.
+65. Reddedilen ya da hata veren işlemde bot susuyordu; nedenini yazar.
+66. Kiralaması dolmuş işletmede bot kayıt yazabiliyordu (web yazdırmıyor); askıdaki işletme de listeden çıktı.
+67. Adında tek `_` ya da `*` olan ürün ve müşteri bildirimleri Telegram'da reddediliyordu (Markdown). HTML'e geçti; tutarlar "1.234,50 ₺".
+68. Borç hatırlatma 09:00 yerine 12:00'de gidiyor (UTC), pasif ve anonim cariler de sayılıyordu.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
@@ -180,8 +190,10 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 9. Dövizli alış ve gider raporda kura çevrilmeden toplanıyor (`po.total_amount`, `expenses.amount`); ekrandan dövizli girilemiyor, yalnız API.
 10. (kanıtlandı ve düzeltildi, T7, hata 28)
 11. Mutabakat puanında gün farkı sunucu saatine göre (`daysBetween`); gece girilen tahsilatta 1 gün kayabilir, etkisi yalnız sıralama puanı.
-12. Borç hatırlatma saati (`DEBT_REMINDER_CRON`), kur ve yedek zamanı dilimsiz: Docker'da 09:00 yerine Türkiye 12:00'de çalışır (cron ifadesinden; canlı beklenmedi).
+12. Kur ve yedek zamanı dilimsiz (borç hatırlatma T17'de düzeldi): Docker'da Türkiye saatinden 3 saat geç çalışır (cron ifadesinden; canlı beklenmedi).
 13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
+
+14. TypeORM boş kimlik tuzağı (hata 61) başka iç çağrılarda da olabilir; web adreslerinden boş kimlik gelmiyor, iç çağrılar taranmadı.
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -221,3 +233,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T15 · 27.12.2026 · işletmeler arası işlem, hata 52-55 · sunucu testleri, eslint, tsc; canlı ayrı veritabanında; ön yüz değişmedi, testleri çalıştırılmadı. Fikir 5 (kullanıcının) deftere yazıldı. Sıradaki: vitrin ve yorumlar.
 - T16 · 27.12.2026 · vitrin ve yorumlar, hata 56-60 · sunucu 1185, ön yüz 247 test, tsc, eslint, derleme; yorum akışı canlı ayrı veritabanında, etiket tarayıcıda. Fikir 6 yazıldı. `quote_requests.account_id` boş olamaz: fikir 6 bu sütunu ve bir köken alanını ister; dönüştürme `shop-customer-requests.service.ts`. Sıradaki: borç hatırlatma ve Telegram botu.
 - 27.12.2026 · Fikir 5 iptal (kullanıcı sözü: "Fireyi dijitale aktarmayı iptal et. Fotoğraflı da istemiyorum."). Fire şekli çıkarma, fotoğraf ya da LiDAR fikri yeniden önerilmez.
+- T17 · 27.12.2026 · Telegram botu ve borç hatırlatma, hata 61-68 · sunucu 1.205 test, tsc, eslint; canlı, sahte Telegram ile (gerçek Telegram'a gönderilmedi); ön yüz değişmedi, testleri çalıştırılmadı. Sıradaki: şüphe 14 taraması, saha işleri.

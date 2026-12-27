@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { LedgerEntryType } from '../../common/enums/ledger-entry-type.enum';
@@ -30,7 +30,7 @@ export interface BotAccess {
   /** Hesaba bağlı: izinler uygulanır. */
   linked: boolean;
   isOwner: boolean;
-  shops: { id: string; name: string; permissions?: ShopPermissions }[];
+  shops: { id: string; name: string; permissions?: ShopPermissions; expired?: boolean }[];
 }
 
 /** Düğmenin gerektirdiği izin (hesaba bağlı kullanıcıda denetlenir). */
@@ -52,6 +52,11 @@ const NEEDS: Record<string, [ShopModule, 'read' | 'write']> = {
   stk: ['stock', 'read'],
   rep: ['reports', 'read'],
 };
+
+/** Sürmekte olan bir işlemin (seçilmiş müşterinin) düğmeleri: oturum düşmüşse çalışmaz. */
+const IN_FLOW = new Set(['pm', 'emp', 'bnk', 'payok', 'setfull', 'setpart', 'setfree', 'setfreeok']);
+/** Para yazan onay düğmeleri: yalnız son gösterilen onay ekranından, bir kez. */
+const CONFIRMS = new Set(['payok', 'setfreeok']);
 
 /** Yazılı girdi beklenen adımın gerektirdiği izin. */
 const AWAIT_NEEDS: Record<string, [ShopModule, 'read' | 'write']> = {
@@ -169,6 +174,7 @@ export class TelegramBotService {
       return;
     }
     this.access = access;
+    this.sessions.actAs(fromId);
 
     // Sohbetin dükkânı: seçilmişse o (hâlâ girebiliyorsa), yoksa ilki.
     // Bundan sonraki her okuma/yazma o dükkânın bağlamında yapılır.
@@ -183,19 +189,38 @@ export class TelegramBotService {
     }
 
     await ShopContext.forShop(shopId, async () => {
-      if (callback) {
-        await this.api.answerCallback(callback.id);
-        await this.route(
-          chatId,
-          callback.data ?? 'home',
-          callback.message?.message_id,
-        );
-        return;
+      try {
+        await this.dispatch(chatId, text, callback);
+      } catch (err) {
+        await this.reportFailure(chatId, err);
       }
-
-      if (!text) return;
-      await this.handleText(chatId, text);
     });
+  }
+
+  private async dispatch(chatId: number, text: string, callback: TelegramUpdate['callback_query']): Promise<void> {
+    if (callback) {
+      await this.api.answerCallback(callback.id);
+      await this.route(
+        chatId,
+        callback.data ?? 'home',
+        callback.message?.message_id,
+      );
+      return;
+    }
+
+    if (!text) return;
+    await this.handleText(chatId, text);
+  }
+
+  /** İşlem reddedildi ya da hata verdi: kişi "kaydoldu" sanmasın. İç hata ayrıntısı yalnız günlüğe yazılır. */
+  private async reportFailure(chatId: number, err: unknown): Promise<void> {
+    let reason = 'İşlem yapılamadı. Müşteri kartından kontrol edip yeniden deneyin.';
+    if (err instanceof HttpException && err.getStatus() < 500) {
+      const res = err.getResponse() as { message?: string | string[] } | string;
+      const msg = typeof res === 'string' ? res : (res.message ?? err.message);
+      reason = Array.isArray(msg) ? msg.join(' ') : msg;
+    } else this.logger.warn(`Telegram olayı işlenemedi: ${(err as Error).message}`);
+    await this.api.sendMessage(chatId, `⚠️ ${TelegramApiService.escape(reason)}`, [[{ text: '⬅️ Ana menü', data: 'home' }]]);
   }
 
   /**
@@ -207,12 +232,12 @@ export class TelegramBotService {
     const user = await this.users?.findByTelegramId(String(fromId));
     if (user) {
       const shops = (await this.shopAccess.listFor({ id: user.id, role: user.role })).filter(
-        (s) => s.isActive,
+        (s) => s.isActive && s.status === 'active',
       );
       return {
         linked: true,
         isOwner: user.role === UserRole.OWNER,
-        shops: shops.map((s) => ({ id: s.id, name: s.name, permissions: s.permissions })),
+        shops: shops.map((s) => ({ id: s.id, name: s.name, permissions: s.permissions, expired: s.expired })),
       };
     }
     if (await this.settings.isUserAllowed(fromId)) {
@@ -222,12 +247,19 @@ export class TelegramBotService {
     return null;
   }
 
-  /** Hesaba bağlı kullanıcı bu dükkânda bu işi yapabilir mi? */
-  private can(need: [ShopModule, 'read' | 'write'] | undefined): boolean {
+  /** Hesaba bağlı kullanıcı bu dükkânda bu işi yapamıyorsa nedenini söyleyen ekran; yapabiliyorsa null. */
+  private denied(need: [ShopModule, 'read' | 'write'] | undefined): Screen | null {
     const a = this.access;
-    if (!need || !a || !a.linked || a.isOwner) return true;
+    if (!need || !a || !a.linked || a.isOwner) return null;
     const shop = a.shops.find((s) => s.id === ShopContext.shopId());
-    return !!shop?.permissions?.[need[0]]?.[need[1]];
+    if (!shop?.permissions?.[need[0]]?.[need[1]]) return this.noPermission();
+    // Web'deki kuralın aynısı (shop-access.guard.ts): süresi dolmuş işletme yalnız görüntüler.
+    if (need[1] === 'write' && shop.expired) return this.notice('⛔ Kiralama süresi dolmuş: verileri görüntüleyebilirsiniz, değişiklik yapılamaz.');
+    return null;
+  }
+
+  private notice(text: string): Screen {
+    return { text, keyboard: [[{ text: '⬅️ Ana menü', data: 'home' }]] };
   }
 
   /** Ana menü: dükkân satırı yalnız birden çok dükkâna girebilene. */
@@ -320,9 +352,10 @@ export class TelegramBotService {
     }
 
     const session = this.sessions.get(chatId);
-    if (session.awaiting && !this.can(AWAIT_NEEDS[session.awaiting])) {
+    const denied = session.awaiting ? this.denied(AWAIT_NEEDS[session.awaiting]) : null;
+    if (denied) {
       this.sessions.reset(chatId);
-      return this.show(chatId, this.noPermission());
+      return this.show(chatId, denied);
     }
     switch (session.awaiting) {
       case 'customer-search':
@@ -372,13 +405,14 @@ export class TelegramBotService {
     }
   }
 
-  /** "1.500,50" / "1500.5" gibi girdileri sayıya çevirir. */
+  /**
+   * "1.500,50" / "1500.5" / "1 500 TL" gibi girdileri sayıya çevirir. Metin tek bir tutar değilse ("2 adet 1500",
+   * "1.500 TL 50 kuruş") ya da iki anlama geliyorsa ("1,500") tahmin etmez, null döner: hareket onaysız yazılıyor.
+   */
   private parseAmount(text: string): number | null {
-    const normalized = text
-      .replace(/[^\d.,-]/g, '')
-      .replace(/\.(?=\d{3}\b)/g, '')
-      .replace(',', '.');
-    const value = Number(normalized);
+    const raw = text.trim().replace(/^₺\s*/, '').replace(/\s*(₺|tl|try|lira)\.?$/i, '');
+    if (!/^(\d+|\d{1,3}([. ]\d{3})+)(,\d{1,2})?$|^\d+\.\d{1,2}$/.test(raw)) return null;
+    const value = Number(/^\d+\.\d{1,2}$/.test(raw) ? raw : raw.replace(/[. ]/g, '').replace(',', '.'));
     if (!Number.isFinite(value) || value <= 0) return null;
     return Math.round(value * 100) / 100;
   }
@@ -397,8 +431,14 @@ export class TelegramBotService {
     messageId?: number,
   ): Promise<void> {
     const [head, ...rest] = data.split(':');
-    if (!this.can(NEEDS[head]) || (head === 'bkp' && this.access?.linked && !this.access.isOwner)) {
-      return this.show(chatId, this.noPermission(), messageId);
+    const denied = head === 'bkp' && this.access?.linked && !this.access.isOwner ? this.noPermission() : this.denied(NEEDS[head]);
+    if (denied) return this.show(chatId, denied, messageId);
+    // Yeni mesajla yanıtlanır: gruptaki başka birinin süren işleminin ekranı ezilmesin.
+    if (
+      IN_FLOW.has(head) &&
+      (!this.sessions.get(chatId).data.customerId || (CONFIRMS.has(head) && !this.sessions.takeConfirm(chatId, rest[0])))
+    ) {
+      return this.show(chatId, this.notice('⌛ Bu işlemin süresi dolmuş ya da başka bir işleme geçilmiş; hiçbir şey kaydedilmedi. Müşteriyi yeniden seçin.'));
     }
 
     switch (head) {
@@ -417,6 +457,8 @@ export class TelegramBotService {
       case 'cari':
         return this.show(chatId, this.screens.cariPrompt(chatId), messageId);
       case 'cst':
+        // "Vazgeç" de buraya döner: beklenen tutar ve seçilmiş kapatma kalmasın.
+        this.sessions.reset(chatId);
         return this.show(
           chatId,
           await this.screens.customerCard(rest[0]),

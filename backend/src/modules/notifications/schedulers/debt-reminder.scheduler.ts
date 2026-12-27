@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
+import { formatMoney } from '../customer/customer-notice.util';
 import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -32,7 +33,7 @@ export class DebtReminderScheduler {
       configService.get<number>('notifications.debtReminderThreshold') ?? 0;
   }
 
-  @Cron(process.env.DEBT_REMINDER_CRON || '0 9 * * *')
+  @Cron(process.env.DEBT_REMINDER_CRON || '0 9 * * *', { timeZone: process.env.SUBSCRIPTION_REMINDER_TZ || 'Europe/Istanbul' })
   async handle(): Promise<void> {
     if (!this.enabled) {
       return;
@@ -47,6 +48,7 @@ export class DebtReminderScheduler {
       .createQueryBuilder('c')
       .addSelect('c.portalToken')
       .where('c.current_balance > :threshold', { threshold: this.threshold })
+      .andWhere('c.is_active AND c.anonymized_at IS NULL')
       .getMany();
     this.logger.log(`Borç hatırlatma: ${debtors.length} müşteri.`);
     // Portal temel adresi sistem sahibinin ayarıdır (işletme değiştiremez).
@@ -61,7 +63,7 @@ export class DebtReminderScheduler {
         type: NotificationType.DEBT_REMINDER,
         subject: 'Borç hatırlatması',
         body:
-          `Sayın ${customer.name}, güncel bakiyeniz ${customer.currentBalance}. ` +
+          `Sayın ${customer.name}, güncel bakiyeniz ${formatMoney(customer.currentBalance)}. ` +
           `Ödemeniz için teşekkür ederiz.${portalLink}`,
         telegramChatId: customer.telegramChatId,
         relatedType: 'customer',

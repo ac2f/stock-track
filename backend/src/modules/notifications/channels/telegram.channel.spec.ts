@@ -41,8 +41,13 @@ describe('TelegramChannel — konu yönlendirmesi', () => {
       channel(2).send({ subject: 'Klasör', body: 'açıldı', topic: NotificationTopic.COREL }),
     );
     expect(sent).toEqual([
-      expect.objectContaining({ chat_id: '-200', text: '🏪 Merkez\\_1\n*Klasör*\naçıldı' }),
+      expect.objectContaining({ chat_id: '-200', text: '🏪 Merkez_1\n<b>Klasör</b>\naçıldı', parse_mode: 'HTML' }),
     ]);
+  });
+
+  it('metindeki _ * [ < & mesajı bozmaz (tek alt çizgili ürün adı gönderimi düşürüyordu)', async () => {
+    await ShopContext.forShop(SHOP, () => channel(1).send({ subject: 'Stok_*', body: 'pleksi_3mm <10 & [x' }));
+    expect(sent[0]).toMatchObject({ parse_mode: 'HTML', text: '<b>Stok_*</b>\npleksi_3mm &lt;10 &amp; [x' });
   });
 
   it('tek dükkânda ad eklenmez; kapalı konu gönderilmez ve kabul edilmez', async () => {

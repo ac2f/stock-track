@@ -10,6 +10,9 @@ import { isReplicaRole, REPLICA_SILENT_MESSAGE } from '../../sync/sync-role';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { NotificationTopic } from '../enums/notification-topic';
 
+/** Mesaj HTML biçiminde gider: müşteri/ürün adındaki `_`, `*` gibi karakterler Markdown'da mesajı reddettiriyordu. */
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /** "Yeniden başlat" düğmesinin döndürdüğü bağlantı durumu. */
 export interface TelegramVerifyResult {
   ok: boolean;
@@ -66,7 +69,7 @@ export class TelegramChannel implements NotificationChannelPort {
     }
     const text =
       shopLine +
-      (message.subject ? `*${message.subject}*\n${message.body}` : message.body);
+      (message.subject ? `<b>${esc(message.subject)}</b>\n${esc(message.body)}` : esc(message.body));
     try {
       const res = await fetch(
         `https://api.telegram.org/bot${botToken}/sendMessage`,
@@ -76,7 +79,7 @@ export class TelegramChannel implements NotificationChannelPort {
           body: JSON.stringify({
             chat_id: chatId,
             text,
-            parse_mode: 'Markdown',
+            parse_mode: 'HTML',
           }),
         },
       );
@@ -98,12 +101,7 @@ export class TelegramChannel implements NotificationChannelPort {
   private async shopLine(): Promise<string> {
     if (!ShopContext.shopId() || (await this.settings.activeShopCount()) < 2) return '';
     const name = await this.settings.currentShopName();
-    return name ? `🏪 ${TelegramChannel.escapeMarkdown(name)}\n` : '';
-  }
-
-  /** Telegram'ın eski Markdown biçiminde özel karakterleri kaçırır. */
-  static escapeMarkdown(s: string): string {
-    return s.replace(/([_*`[])/g, '\\$1');
+    return name ? `🏪 ${esc(name)}\n` : '';
   }
 
   /**

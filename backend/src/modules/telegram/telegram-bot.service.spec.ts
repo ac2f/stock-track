@@ -1,4 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
 import { TelegramBotService } from './telegram-bot.service';
+import { TelegramSessionService } from './telegram-session.service';
 
 /**
  * Güvenlik kapısı: hiçbir komut, gönderen yetkili kullanıcı listesinde
@@ -14,7 +16,8 @@ describe('TelegramBotService — yetki doğrulaması', () => {
 
   function buildBot(
     allowedIds: string[],
-    linked: Record<string, { role: string; shops: { id: string; name: string; permissions: unknown }[] }> = {},
+    linked: Record<string, { role: string; shops: { id: string; name: string; permissions: unknown; expired?: boolean }[] }> = {},
+    realSessions?: TelegramSessionService,
   ) {
     const sent: { chatId: number; text: string }[] = [];
     const screensCalled: string[] = [];
@@ -50,9 +53,17 @@ describe('TelegramBotService — yetki doğrulaması', () => {
       customerResults: screen('customerResults'),
       topDebtors: screen('topDebtors'),
       paymentSave: screen('paymentSave'),
+      settleFree: screen('settleFree'),
+      settleFreeConfirm: screen('settleFreeConfirm'),
+      ledgerPrompt: screen('ledgerPrompt'),
+      ledgerSave: jest.fn(async (_chat: number, amount: number) => {
+        screensCalled.push(`ledgerSave:${amount}`);
+        return { text: 'ok', keyboard: [] };
+      }),
     };
 
-    const sessions = {
+    const mockSessions = {
+      actAs: jest.fn(),
       shopOf: jest.fn(() => undefined),
       setShop: jest.fn(),
       get: jest.fn(() => ({ data: {}, updatedAt: Date.now() })),
@@ -61,6 +72,7 @@ describe('TelegramBotService — yetki doğrulaması', () => {
       clearAwaiting: jest.fn(),
       sweep: jest.fn(),
     };
+    const sessions = (realSessions ?? mockSessions) as typeof mockSessions;
 
     const settings = {
       getAllowedUserIds: jest.fn(async () => allowedIds),
@@ -75,7 +87,7 @@ describe('TelegramBotService — yetki doğrulaması', () => {
         { id: SHOP_B, name: 'Şube' },
       ]),
       listFor: jest.fn(async (actor: { id: string }) =>
-        linked[actor.id].shops.map((x) => ({ ...x, isActive: true, isAdmin: false })),
+        linked[actor.id].shops.map((x) => ({ ...x, isActive: true, status: 'active', isAdmin: false })),
       ),
     };
     const users = {
@@ -93,7 +105,7 @@ describe('TelegramBotService — yetki doğrulaması', () => {
       { get: jest.fn(() => true) } as never,
       users as never,
     );
-    return { bot, api, sent, screensCalled, settings, sessions, homeShops };
+    return { bot, api, sent, screens, screensCalled, settings, sessions, homeShops };
   }
 
   /** Özel bir olayı doğrudan işleyiciye verir (poll döngüsünü atlar). */
@@ -243,6 +255,94 @@ describe('TelegramBotService — yetki doğrulaması', () => {
       const { bot, homeShops } = buildBot([String(ALLOWED)]);
       await handle(bot, message(ALLOWED, '/menu'));
       expect((homeShops[0] as unknown[]).length).toBe(2);
+    });
+  });
+
+  describe('para yazan akışlar', () => {
+    const WORKER = 222;
+    const full = { customers: { read: true, write: true }, payments: { read: true, write: true } };
+
+    it('oturumu düşmüş onay düğmesi hiçbir şey yazmaz, sebebini söyler', async () => {
+      const { bot, screensCalled, sent } = buildBot([String(ALLOWED)], {}, new TelegramSessionService());
+      for (const d of ['setfreeok', 'setfreeok:abc', 'payok', 'payok:abc', 'setfree', 'setfull', 'pm:card']) await handle(bot, button(ALLOWED, d));
+      expect(screensCalled).toEqual([]);
+      expect(sent).toHaveLength(7);
+      expect(sent.every((x) => x.text.includes('süresi dolmuş'))).toBe(true);
+    });
+
+    it('onay düğmesi yalnız gösterildiği işlemi, bir kez onaylar', async () => {
+      const sessions = new TelegramSessionService();
+      const { bot, screensCalled } = buildBot([String(ALLOWED)], {}, sessions);
+      sessions.actAs(ALLOWED);
+      const old = sessions.newConfirm(-100);
+      const current = sessions.newConfirm(-100);
+      sessions.patch(-100, { data: { customerId: 'c1' } });
+      await handle(bot, button(ALLOWED, `setfreeok:${old}`));
+      expect(screensCalled).toEqual([]);
+      await handle(bot, button(ALLOWED, `setfreeok:${current}`));
+      await handle(bot, button(ALLOWED, `setfreeok:${current}`));
+      expect(screensCalled).toEqual(['settleFree']);
+    });
+
+    it('grupta iki kişinin yarım işlemleri karışmaz', () => {
+      const sessions = new TelegramSessionService();
+      sessions.actAs(1);
+      sessions.patch(-100, { data: { customerId: 'ali' } });
+      sessions.actAs(2);
+      sessions.patch(-100, { data: { customerId: 'veli' } });
+      sessions.actAs(1);
+      expect(sessions.get(-100).data.customerId).toBe('ali');
+    });
+
+    it('vazgeçip müşteri kartına dönünce yarım işlem kalmaz', async () => {
+      const sessions = new TelegramSessionService();
+      const { bot, screensCalled } = buildBot([String(ALLOWED)], {}, sessions);
+      sessions.actAs(ALLOWED);
+      sessions.patch(-100, { awaiting: 'ledger-amount', data: { customerId: 'c1', closeDebt: '1' } });
+      await handle(bot, button(ALLOWED, 'cst:c1'));
+      await handle(bot, message(ALLOWED, '1500'));
+      expect(screensCalled).toEqual(['customerCard', 'home']);
+      expect(sessions.get(-100).data.closeDebt).toBeUndefined();
+    });
+
+    it('reddedilen işlemin nedeni kişiye yazılır; iç hata ayrıntısı yazılmaz', async () => {
+      const { bot, screens, sent } = buildBot([String(ALLOWED)]);
+      (screens as Record<string, unknown>).customerCard = async () => {
+        throw new BadRequestException('Tutar <çok> yüksek.');
+      };
+      await handle(bot, button(ALLOWED, 'cst:c1'));
+      expect(sent[0].text).toContain('Tutar &lt;çok&gt; yüksek.');
+      (screens as Record<string, unknown>).customerCard = async () => {
+        throw new Error('null value in column "customer_id"');
+      };
+      await handle(bot, button(ALLOWED, 'cst:c1'));
+      expect(sent[1].text).toContain('İşlem yapılamadı');
+      expect(sent[1].text).not.toContain('customer_id');
+    });
+
+    it('kiralaması dolmuş işletmede yalnız görüntüler', async () => {
+      const { bot, screensCalled, api } = buildBot([], {
+        [WORKER]: { role: 'employee', shops: [{ id: SHOP_B, name: 'Şube', permissions: full, expired: true }] },
+      });
+      await handle(bot, button(WORKER, 'cst:c1'));
+      await handle(bot, button(WORKER, 'pay:c1'));
+      expect(screensCalled).toEqual(['customerCard']);
+      expect(String((api.editMessage.mock.calls as unknown as unknown[][]).at(-1)?.[2])).toContain('Kiralama süresi dolmuş');
+    });
+
+    it.each([
+      ['1500', 1500], ['1.500,50', 1500.5], ['1500.5', 1500.5], ['1.500', 1500], ['1.500.000 TL', 1500000], ['₺1 500,00', 1500], ['1500 tl.', 1500],
+      ['2 adet 1500', null], ['1.500 TL 50 kuruş', null], ['1,500', null], ['-50', null], ['0', null], ['10-20', null],
+    ])('tutar "%s" → %s', async (text, amount) => {
+      const sessions = new TelegramSessionService();
+      const { bot, screensCalled, sent } = buildBot([String(ALLOWED)], {}, sessions);
+      sessions.actAs(ALLOWED);
+      sessions.patch(-100, { awaiting: 'ledger-amount', data: { customerId: 'c1' } });
+      await handle(bot, message(ALLOWED, text));
+      if (amount === null) {
+        expect(screensCalled).toEqual([]);
+        expect(sent[0].text).toContain('Tutarı anlayamadım');
+      } else expect(screensCalled).toEqual([`ledgerSave:${amount}`]);
     });
   });
 });

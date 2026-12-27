@@ -62,6 +62,7 @@ export class CustomerAccountService {
 
   /** Müşteri satırını kilitler ve güncel bakiyeyi döner: karar (ör. "borç var mı") kilit altında verilsin. */
   async lockBalance(manager: EntityManager, customerId: string): Promise<number> {
+    if (!customerId) throw new NotFoundException('Müşteri bulunamadı.');
     const customer = await manager.findOne(Customer, {
       where: { id: customerId },
       lock: { mode: 'for_no_key_update' },
@@ -75,6 +76,8 @@ export class CustomerAccountService {
     type: LedgerEntryType,
     m: LedgerMovement,
   ): Promise<number> {
+    // Boş kimlikte TypeORM koşulu yok sayar: hareket ilk müşteriye yazılırdı.
+    if (!m.customerId) throw new NotFoundException('Müşteri bulunamadı.');
     // Satırı kilitleyerek oku → eşzamanlı hareketlerde tutarlılık.
     const customer = await manager.findOne(Customer, {
       where: { id: m.customerId },

@@ -31,6 +31,9 @@ const money = new Intl.NumberFormat('tr-TR', {
 
 const esc = TelegramApiService.escape;
 
+/** Gün Türkiye saatine göre (sunucu UTC olabilir). */
+const dayTr = (d: Date | string) => new Date(d).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+
 /** Listelerde sayfa başına kaç kayıt gösterilir. */
 const PAGE = 8;
 
@@ -184,7 +187,7 @@ export class TelegramScreensService {
 
     const lines = statement.entries.slice(-5).map((e) => {
       const sign = e.entryType === LedgerEntryType.DEBIT ? '➕' : '➖';
-      const date = new Date(e.occurredAt).toLocaleDateString('tr-TR');
+      const date = dayTr(e.occurredAt);
       return `${sign} ${date} · ${money.format(Number(e.amount))} — ${esc(
         e.description ?? e.sourceType,
       )}`;
@@ -192,7 +195,7 @@ export class TelegramScreensService {
 
     const period =
       statement.scope === 'since-settlement' && statement.lastSettledAt
-        ? `Son borç kapatma: ${new Date(statement.lastSettledAt).toLocaleDateString('tr-TR')}`
+        ? `Son borç kapatma: ${dayTr(statement.lastSettledAt)}`
         : 'Tüm hareketler';
 
     return {
@@ -231,7 +234,7 @@ export class TelegramScreensService {
       scope: 'all',
     });
     const rows = statement.entries.slice(-20).map((e) => {
-      const date = new Date(e.occurredAt).toLocaleDateString('tr-TR');
+      const date = dayTr(e.occurredAt);
       const kind = e.entryType === LedgerEntryType.DEBIT ? 'Borç ' : 'Ödeme';
       return `${date} ${kind} ${money.format(Number(e.amount))} → ${money.format(
         Number(e.balanceAfter),
@@ -254,6 +257,7 @@ export class TelegramScreensService {
   // ── Tahsilat akışı ──────────────────────────────────────────────────
   async paymentAmountPrompt(chatId: number, customerId: string): Promise<Screen> {
     const customer = await this.customers.findOne(customerId);
+    this.sessions.reset(chatId); // önceki işlemden "borcu kapat" seçimi kalmasın
     this.sessions.patch(chatId, {
       awaiting: 'payment-amount',
       data: { customerId },
@@ -354,7 +358,7 @@ export class TelegramScreensService {
         (closing ? 'Kalan borç <b>indirimle kapatılacak</b>.\n' : '') +
         `\nMevcut borç: ${money.format(Number(customer.currentBalance))}`,
       keyboard: [
-        [{ text: '✅ Kaydet', data: 'payok' }],
+        [{ text: '✅ Kaydet', data: `payok:${this.sessions.newConfirm(chatId)}` }],
         [{ text: '↩️ Vazgeç', data: `cst:${data.customerId}` }],
       ],
     };
@@ -391,7 +395,8 @@ export class TelegramScreensService {
   async settlePrompt(chatId: number, customerId: string): Promise<Screen> {
     const customer = await this.customers.findOne(customerId);
     const balance = Number(customer.currentBalance);
-    this.sessions.patch(chatId, { data: { customerId }, awaiting: undefined });
+    this.sessions.reset(chatId);
+    this.sessions.patch(chatId, { data: { customerId } });
     return {
       text:
         `<b>🧾 Borç kapatma — ${esc(customer.name)}</b>\n` +
@@ -424,7 +429,7 @@ export class TelegramScreensService {
         `<b>${money.format(Number(customer.currentBalance))}</b> borç, hiç para ` +
         'alınmadan <b>indirimle</b> kapatılacak.\n\nDevam edilsin mi?',
       keyboard: [
-        [{ text: '✅ Evet, kapat', data: 'setfreeok' }],
+        [{ text: '✅ Evet, kapat', data: `setfreeok:${this.sessions.newConfirm(chatId)}` }],
         [{ text: '↩️ Vazgeç', data: `cst:${data.customerId}` }],
       ],
     };
@@ -457,6 +462,7 @@ export class TelegramScreensService {
     entryType: LedgerEntryType,
   ): Promise<Screen> {
     const customer = await this.customers.findOne(customerId);
+    this.sessions.reset(chatId);
     this.sessions.patch(chatId, {
       awaiting: 'ledger-amount',
       data: { customerId, entryType },
@@ -535,7 +541,7 @@ export class TelegramScreensService {
       const p = plate as typeof plate & { owners?: string[] };
       const owners = p.owners?.length ? p.owners.join(', ') : 'İşletme';
       const qty = Number(p.quantityInStock);
-      const unit = p.measurementType === 'length' ? 'm' : 'adet';
+      const unit = p.measurementType === 'length' ? 'm' : p.measurementType === 'weight' ? 'kg' : 'adet';
       return `• <b>${esc(p.name)}</b>\n   ${qty} ${unit} · ${esc(owners)}`;
     });
 
@@ -637,12 +643,11 @@ export class TelegramScreensService {
     // Ayın başı ve bugünün sonu Türkiye saatine göre (sunucu UTC olabilir).
     const { start } = reportPeriod();
     const pl = await this.reports.profitLoss(start, todayPeriod().end);
-    const day = (d: Date) => d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
     const row = (label: string, value: number) =>
       `${label}: <b>${money.format(value)}</b>`;
     return {
       text:
-        `<b>💹 Kâr-zarar</b>\n${day(start)} — ${day(new Date())}\n\n` +
+        `<b>💹 Kâr-zarar</b>\n${dayTr(start)} — ${dayTr(new Date())}\n\n` +
         [
           row('Gelir (işleme + satış kârı)', Number(pl.income ?? 0)),
           row('Giderler', Number(pl.expense ?? 0)),

@@ -7,6 +7,7 @@ import { Customer } from '../../customers/entities/customer.entity';
 import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
 import { NotificationTopic } from '../enums/notification-topic';
+import { formatMoney } from '../customer/customer-notice.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 
 export interface PaymentReceivedEvent {
@@ -56,8 +57,8 @@ export class NotificationListeners {
       type: NotificationType.PAYMENT_RECEIVED,
       subject: kind,
       body:
-        `${customer?.name ?? 'Müşteri'} — tutar: ${e.baseAmount}. ` +
-        `Kalan bakiye: ${e.balanceAfter}.`,
+        `${customer?.name ?? 'Müşteri'} — tutar: ${formatMoney(e.baseAmount)}. ` +
+        `Kalan bakiye: ${formatMoney(e.balanceAfter)}.`,
       telegramChatId: customer?.telegramChatId,
       // WhatsApp/e-posta ile müşteriye bildirim artık müşteri bildirimleri matrisinden (customer/) gider: şube ayarı,
       // vazgeçme ve günlük sınır orada uygulanır. Bu iç kanal yalnız Telegram ve defterdir.
@@ -76,7 +77,7 @@ export class NotificationListeners {
       await this.notifications.notify({
         type: NotificationType.SALE_CREATED,
         subject: 'Malzemeniz satıldı',
-        body: `Satıştan payınız: ${e.baseOwnerAmount}.`,
+        body: `Satıştan payınız: ${formatMoney(e.baseOwnerAmount)}.`,
         telegramChatId: owner?.telegramChatId,
         relatedType: 'sale',
         relatedId: e.saleId,
@@ -86,7 +87,7 @@ export class NotificationListeners {
       await this.notifications.notify({
         type: NotificationType.SALE_CREATED,
         subject: 'Satış kaydedildi',
-        body: `Satış tutarı: ${e.baseSaleTotal}, kâr: ${e.businessMargin}.`,
+        body: `Satış tutarı: ${formatMoney(e.baseSaleTotal)}, kâr: ${formatMoney(e.businessMargin)}.`,
         relatedType: 'sale',
         relatedId: e.saleId,
       });
