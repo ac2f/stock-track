@@ -40,7 +40,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Yedek, eşitleme, kurulum | Yedek, çevrimdışı sunucu | `backups`, `sync` | orta | yüksek | T11: yedek → 8 hata; T13: eşitleme, iki tarafta rastgele iş → 8 hata; kurulum betiği bakılmadı |
 
 ## Yarım iş
-Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 karar bekliyor. Sıradaki: hata arama (17: anonimleştirmede kalan metinler; 19).
+Yok. Onaylı fikirler: 2 (teslim günü, kararlar 1a 2a 3a) ve 3 (fire, kararlar 1a 2a 3b; teklifte uyarı YOK). Fikir 2 bitti (T5, T6, T8, T9). Fikir 3 bitti (T12). Fikir 4, 6 ve 7 karar bekliyor, 5 iptal. Fikir 8 ve 9 karar bekliyor. Sıradaki: hata arama (19; teklif satırında müşteri malı ile karışık sahiplik; belgeler/PDF hiç bakılmadı).
 
 ## Commit bekleyenler
 Yok.
@@ -108,13 +108,8 @@ Araç notu: `komsu` satıcı olmalı (sistem sahibi iki tarafı yönettiğinden 
 ### T21 (27.12.2026): kurulum betikleri (kısaltıldı)
 85-88. `--reset` yedekleri ve şifre anahtarını siliyordu; güncelleme `.env` eklerini siliyordu; 2 dakikada açılmayan güncellemeye "sıfırlayın" deniyordu; eski parola yazısı. Test: `bash scripts/test_kurulum.sh`. Gerçek Docker ve Windows'ta denenmedi.
 
-### T22 (27.12.2026): teklif, müşterinin yanıtı
-89. **Müşteri görmediği fiyatı onaylıyordu**: sayfa 1.000 gösterirken işletme 1.500 yapınca "Onaylıyorum" 1.500'lük satış açıyordu (bağlantı ve müşteri paneli). Müşteri gördüğü hâlin izini (`quote-revision.ts`) geri gönderir; değiştiyse 409 ve sayfa yenilenir. Eski sayfa iz göndermez, denetlenmez.
-90. Reddedilip yeniden gönderilen teklifte müşteri yalnız "reddettiniz" yazısını görüyor, yanıt veremiyordu. Yeniden açılınca eski yanıt silinir.
-91. Aynı anda onay ve rette satış açılıyor, teklifte "müşteri reddetti" kalıyordu. Yanıt artık teklif kilidi altında yazılır (`CustomerAnswer`).
-92. Bağlantısız gönderilen teklifte her hatırlatma sayacı sıfırlıyordu (`updated_at`): 3. gün uyarısı yineleniyor, 7. gün uyarısı gelmiyordu.
-Önlem: `share` okuduğu durumu geri yazmaz (dönüştürmeyle yarış; canlı 1 denemede görülmedi). Sağlam: "kaydet ve tamamla" tek teklif açar.
-Çalıştırılan: sunucu 1.231, ön yüz 247 test, tsc, eslint, derleme; 89-92 canlı (ayrı veritabanı); 89 bağlantı sayfasında tarayıcıda, telefon boyunda. Müşteri panelinin ekranı ve ucu canlı denenmedi (aynı denetimi kullanır).
+### T22 (27.12.2026): teklif, müşterinin yanıtı (kısaltıldı)
+89-92. Müşteri görmediği yeni fiyatı onaylıyordu (`quote-revision.ts` izi, 409); yeniden gönderilen teklife yanıt veremiyordu; aynı anda onay/ret tutarsız kalıyordu (yanıt teklif kilidi altında); hatırlatma sayacı sıfırlanıyordu. Müşteri panelinin ekranı canlı denenmedi.
 
 ### T23 (27.12.2026): cari
 93. **Cari bilgisi düzenlenirken aynı anda hareket yazılınca bakiye defterden ayrılıyordu** (25 carinin 4'ü): okunan satırın tamamı geri kaydediliyordu. Yalnız gelen alanlar yazılır (`definedFields`). Aynı kalıp stok kalemi düzenleme ve perakende fiyatta stok adedi için vardı (orada koddan görüldü, yarış canlı üretilmedi).
@@ -166,6 +161,7 @@ Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karş�
 ### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı
 124. **Cari silinince/anonimleşince kişisel bilgisinin kopyaları kalıyordu**: giden bildirim metni ve değişkenleri, randevu adresi, prova onayındaki ad ve IP, uygulama içi bildirimdeki ad, randevu denetim izindeki adres. `customer-traces.ts`, `redactEntity`. Bekleyen bildirim gönderilmez. Kanıt yolu: benzersiz adlı cariyle her türden kayıt, sonra bütün metin sütunlarında arama (`tur28.cjs` düzeni). Eskiden silinmiş carilerin izleri kalır (soru 10).
 125. Cari verisi dışa aktarımı "tüm veri" deyip çek, taksit, teklif talebi, randevu, prova ve bildirimleri vermiyordu.
+126. **Müşterinin getirdiği adet/metre malı işlenince müşterinin stoğundan düşmüyordu**; hemen biten iş "Yetersiz stok" diyor, rulo işletme stoğunu eksiye indiriyordu. `stockOwnerFor` (işletmenin malı yoksa işin müşterisininki), iade `consumedOwnerOf` ile düştüğü yere. Eski işler düzelmez, sayımla düzeltilir.
 
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
@@ -202,6 +198,7 @@ Sınır: tek satışta kalemler ayrı depolardaysa satış en çok kalemi karş�
 7. KDV açık işletmede kâr ve maliyet KDV'yi de içeriyor (`docs/MALI.md` bilinçli sınır; şüphe 16). Raporlarda KDV ayrılsın mı? Öneri: evet.
 8. Elle girilen cari hareketini ve 3 günden eski tahsilatı yalnız sistem sahibi geri alabiliyor; kiralayan işletmenin yöneticisi kendi kaydını alamıyor (ekran ve sunucu aynı). İşletme yöneticisine açılsın mı? (yetki) Öneri: evet.
 9. Geçmişte 93 yüzünden kaymış bakiyeler bir kez taranıp defterden düzeltilsin mi? (gerçek veri) Öneri: önce yalnız liste.
+10. 124'ten önce silinmiş carilerin bildirim metni, randevu adresi ve prova onayında kalan bilgileri bir kez temizlensin mi? (gerçek veri; geri alınamaz) Öneri: evet.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -216,6 +213,7 @@ Elenen adaylar (T3): yaşlandırmadan toplu borç hatırlatma (hatırlatma zaten
 Elenen adaylar (T2): taksit ekranı (reddedilen tahsilat fikrine yakın), tekrar eden işlerde otomatik malzeme siparişi (dayanağı zayıf).
 Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taksit hatırlatma (hatırlatma zaten var).
 - Fikir 8: `purchase_orders.due_date` ve `payment_term_days` var, ödenmiş/ödenmemiş bilgisi yok; `dashboard.totalPayable` = cari alacaklılar + sürekli gider. Yeni tablo gerekir (tedarikçi defteri).
+- Fikir 9: `stock_movements.owner_customer_id` sahibi tutuyor (tabaka kesimi `info` satırı, miktar 0, not "Kesim: boy … düştü"); ebat için iş `consumed_*` sütunları. `inventory-reports` yalnız sahip başına toplam. Yeni sütun: bağda (link) "malzemesini görsün".
 
 ## Tur geçmişi
 - Şifreli yedek sıkıştırılmıyor, base64: 50 MB'ı geçince Telegram kabul etmez (yalnız başarısızlık bildirimi düşer).
@@ -247,3 +245,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T25 · 27.12.2026 · müşteri paneli, teklif/gider düzenleme, son tabaka, hata 103-108 · sunucu 1.246, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, talep ekranı telefon boyunda. Yeni fikir yazılmadı.
 - T26 · 27.12.2026 · giderler, silinip yeniden eklenen kayıtlar, il seçimi, hata 109-115 · sunucu 1.252, ön yüz 251 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, gider ekranı telefon boyunda. Yeni fikir: 8.
 - T27 · 27.12.2026 · sayım, içe aktarma, depo silme, ikinci depo, hata 116-123 · sunucu 1.262, ön yüz 252 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, sayım ekranı telefon boyunda. Yeni fikir yazılmadı.
+- T28 · 27.12.2026 · silinen carinin izleri, KVKK dışa aktarımı, müşteri malının işlenmesi, hata 124-126 · sunucu 1.263 test, tsc, eslint; canlı ayrı veritabanında önce/sonra. Ön yüz değişmedi. Fikir 9 yazıldı.

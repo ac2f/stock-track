@@ -10,7 +10,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, IsNull, Repository } from "typeorm";
+import { DataSource, EntityManager, In, IsNull, LessThan, Repository } from "typeorm";
 import { BusinessConfig } from "../../../config/configuration";
 import { LedgerSourceType } from "../../../common/enums/ledger-source-type.enum";
 import { MeasurementType } from "../../../common/enums/measurement-type.enum";
@@ -37,6 +37,7 @@ import { ProcessingRatesService } from "./processing-rates.service";
 import { foldedWords, sqlFold } from "../../../common/utils/search.util";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { trDay } from '../../../common/utils/tr-day.util';
+import { StockMovement } from "../../stock/entities/stock-movement.entity";
 import { placeInSlots } from './queue-order.util';
 
 export interface ProcessingQueueGroup {
@@ -74,6 +75,36 @@ export class ProcessingService {
    * İşleme kaydı oluşturur (kendi transaction'ında). Teklif dönüşümü gibi dış bir
    * transaction içinden çağrılmak istenirse `persist()` doğrudan kullanılabilir.
    */
+  /**
+   * Adet/metre işinde malzeme kimin stoğundan düşer? İşletmenin bu kalemde malı yoksa ve işin müşterisinin emanet malı
+   * varsa müşterininkinden (yoksa müşterinin malı hiç azalmıyor, rulo işletme stoğunu eksiye düşürüyordu).
+   */
+  private async stockOwnerFor(manager: EntityManager, plate: MaterialPlate, customerId?: string | null): Promise<string | null> {
+    if (!customerId || plate.measurementType === MeasurementType.AREA) return null; // tabaka ebattan düşer
+    const top = async (ownerCustomerId: string | null) =>
+      Number(
+        (
+          await manager.findOne(StockLevel, {
+            where: { plateId: plate.id, ownerCustomerId: ownerCustomerId ?? IsNull() },
+            order: { quantity: "DESC" },
+            loadEagerRelations: false,
+          })
+        )?.quantity ?? 0,
+      );
+    if ((await top(null)) > 0) return null;
+    return (await top(customerId)) > 0 ? customerId : null;
+  }
+
+  /** İşin malzemesi kimin stoğundan düşmüştü (iptal ve silmede oraya döner)? */
+  private async consumedOwnerOf(manager: EntityManager, jobId: string): Promise<string | null> {
+    const last = await manager.findOne(StockMovement, {
+      where: { refType: "processing_job", refId: jobId, quantity: LessThan(0) },
+      order: { createdAt: "DESC" },
+      loadEagerRelations: false,
+    });
+    return last?.ownerCustomerId ?? null;
+  }
+
   async create(
     dto: CreateProcessingJobDto,
     processedById: string,
@@ -176,13 +207,14 @@ export class ProcessingService {
       dto.status ??
       (deferred ? ProcessingStatus.PENDING : ProcessingStatus.COMPLETED);
 
+    const stockOwner = consumeIntent && plate ? await this.stockOwnerFor(manager, plate, dto.customerId) : null;
     const warehouse = consumeIntent
       ? dto.warehouseId
         ? await this.warehousesService.findOne(dto.warehouseId)
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
-            plate && plate.measurementType !== MeasurementType.AREA ? [{ plateId: plate.id, quantity }] : [],
+            plate && plate.measurementType !== MeasurementType.AREA ? [{ plateId: plate.id, quantity, ownerCustomerId: stockOwner }] : [],
           )
       : null;
 
@@ -241,6 +273,7 @@ export class ProcessingService {
         consumedWidthMm: byDims ? widthMm : null,
         consumedHeightMm: byDims ? heightMm : null,
         areaM2: billingUnit === MeasurementType.AREA ? measuredValue : null,
+        ownerCustomerId: stockOwner,
         manager,
         movement: { type: "processing", refType: "processing_job", refId: saved.id },
       });
@@ -430,9 +463,10 @@ export class ProcessingService {
             // İşletme stoğundan mevcut kadarını düş — yetersizse tamamlamayı
             // engelleme (örn. konsinye plakada işletme stoğu 0 olabilir).
             // Mevcut, İŞİN deposundaki miktardır (kalemin bütün depolardaki toplamı değil).
+            const owner = plate ? await this.stockOwnerFor(manager, plate, job.customerId) : null;
             const levelIn = (warehouseId: string) =>
               manager.findOne(StockLevel, {
-                where: { plateId: job.plateId!, warehouseId, ownerCustomerId: IsNull() },
+                where: { plateId: job.plateId!, warehouseId, ownerCustomerId: owner ?? IsNull() },
                 lock: { mode: "for_no_key_update" },
                 loadEagerRelations: false,
               });
@@ -440,7 +474,7 @@ export class ProcessingService {
             if (plate && !(Number(level?.quantity ?? 0) > 0)) {
               // İş açıldığında seçilen depoda mal yok ama başka depoda olabilir (iş sessizce stoktan düşmeden bitmesin).
               const holder = await this.warehousesService.resolveDefault(this.defaultWarehouseCode, manager, [
-                { plateId: plate.id, quantity: Number(job.quantity) },
+                { plateId: plate.id, quantity: Number(job.quantity), ownerCustomerId: owner },
               ]);
               const other = holder.id === job.warehouseId ? null : await levelIn(holder.id);
               if (Number(other?.quantity ?? 0) > 0) {
@@ -455,7 +489,7 @@ export class ProcessingService {
                 job.plateId!,
                 job.warehouseId,
                 -consume,
-                null,
+                owner,
                 manager,
                 false,
                 { type: "processing", refType: "processing_job", refId: job.id },
@@ -517,7 +551,7 @@ export class ProcessingService {
                 job.plateId!,
                 job.warehouseId,
                 refund,
-                null,
+                await this.consumedOwnerOf(manager, job.id),
                 manager,
                 false,
                 { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },
@@ -954,14 +988,14 @@ export class ProcessingService {
         }, { type: "return", refType: "processing_job", refId: job.id, note: "İş silindi" });
         await this.platesService.withdrawOffcuts(manager, job.id);
       } else {
-        // Adet/metre işi: fiilen düşülen miktarı işletme stoğuna geri ekle.
+        // Adet/metre işi: fiilen düşülen miktarı düştüğü yere (işletme ya da müşteri malı) geri ekle.
         const refund = Number(job.consumedQuantity) || 0;
         if (refund > 0) {
           await this.platesService.adjustStock(
             job.plateId!,
             job.warehouseId,
             refund,
-            null,
+            await this.consumedOwnerOf(manager, job.id),
             manager,
             false,
             { type: "return", refType: "processing_job", refId: job.id, note: "İş iptali" },

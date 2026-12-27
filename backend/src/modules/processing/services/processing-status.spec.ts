@@ -4,11 +4,12 @@ import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { MaterialSize } from '../../materials/entities/material-size.entity';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { ProcessingJob } from '../entities/processing-job.entity';
+import { StockMovement } from '../../stock/entities/stock-movement.entity';
 import { ProcessingService } from './processing.service';
 
 /** İş durumu değişince stok ve cari: ne kadar düştüyse o kadar iade, bitmiş iş bir daha bitmez. */
 describe('ProcessingService — durum, stok ve borç', () => {
-  function build(job: Partial<ProcessingJob>, opts: { level?: number; holder?: string; plateTotal?: number; sheet?: boolean; plate?: object } = {}) {
+  function build(job: Partial<ProcessingJob>, opts: { level?: number; holder?: string; owned?: number; plateTotal?: number; sheet?: boolean; plate?: object } = {}) {
     const row = {
       id: 'j1', plateId: 'p1', warehouseId: 'w1', customerId: 'c1', quantity: 5, billingUnit: MeasurementType.PIECE,
       quantityValue: 5, baseTotalCost: 50, totalCost: 50, extraCost: 0, currency: 'TRY', status: ProcessingStatus.PENDING,
@@ -16,9 +17,11 @@ describe('ProcessingService — durum, stok ve borç', () => {
       ...job,
     } as ProcessingJob;
     const manager = {
-      findOne: jest.fn(async (e: unknown, q?: { where?: { warehouseId?: string } }) => {
+      findOne: jest.fn(async (e: unknown, q?: { where?: { warehouseId?: string; ownerCustomerId?: unknown } }) => {
         if (e === ProcessingJob) return row;
         if (e === MaterialPlate) return { id: 'p1', name: 'LED', templateId: 't1', measurementType: opts.sheet ? MeasurementType.AREA : MeasurementType.PIECE, quantityInStock: opts.plateTotal ?? 0, ...opts.plate };
+        if (e === StockLevel && opts.owned) return typeof q?.where?.ownerCustomerId === 'string' ? { quantity: opts.owned } : null;
+        if (e === StockMovement) return opts.owned ? { ownerCustomerId: row.customerId } : null;
         if (e === StockLevel && q?.where?.warehouseId === 'other') return { quantity: 5 };
         if (e === StockLevel) return opts.level == null ? null : { quantity: opts.level };
         if (e === MaterialSize) return (opts.plate as { size?: object } | undefined)?.size ?? null;
@@ -106,6 +109,15 @@ describe('ProcessingService — durum, stok ve borç', () => {
     await service.setStatus('j1', ProcessingStatus.COMPLETED);
     expect((plates.adjustStock.mock.calls as unknown[][])[0].slice(0, 3)).toEqual(['p1', 'other', -2]);
     expect(row).toMatchObject({ status: ProcessingStatus.COMPLETED, warehouseId: 'other', consumedQuantity: 2 });
+  });
+
+  it('müşterinin getirdiği malzeme işlenince müşterinin stoğundan düşer, iptalde oraya döner', async () => {
+    const { service, plates, row } = build({ quantity: 3 }, { owned: 10 });
+    await service.setStatus('j1', ProcessingStatus.COMPLETED);
+    await service.setStatus('j1', ProcessingStatus.CANCELLED);
+    const calls = (plates.adjustStock.mock.calls as unknown[][]).map((c) => [c[2], c[3]]);
+    expect(row.customerId).toBeTruthy();
+    expect(calls).toEqual([[-3, row.customerId], [3, row.customerId]]);
   });
 
   it('malzeme hiçbir depoda yoksa iş yine tamamlanır, olmayan düşülmez', async () => {

@@ -15,6 +15,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 6 | Vitrinden doğrudan teklif isteği | Vitrine bakan kişinin isteği, siz yeniden yazmadan taslak teklif olur | Karar bekliyor |
 | 7 | Maliyeti bilinmeyen stok | Kâr, fire ve stok değeri eksiksiz çıkar; stoğu bozmadan maliyet yazarsınız | Karar bekliyor |
 | 8 | Tedarikçi hesabı | Hangi tedarikçiye ne kadar borcunuz var, ne zaman ödenecek, görürsünüz | Karar bekliyor |
+| 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -273,3 +274,31 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişmeyecekler:** Müşteri carileri, stok, alış maliyeti ve kâr hesabı. Ödeme takibi istemeyen işletme "peşin" seçip bugünkü gibi çalışır.
 **Zor yanı:** Dövizli alımda borç o para biriminde tutulmalı, yoksa kur değişince kalan tutar yanlış görünür. Bugüne kadar ödemeleri gider yazdıysanız eski kayıtlar kendiliğinden ayıklanmaz.
 **Büyüklük:** büyük
+
+## 9. Müşteri malı dökümü
+**Durum:** Karar bekliyor · 27.12.2026
+
+**Tek cümleyle:** Fason iş yaptığınız müşterinin getirdiği malzemenin ne kadarının geldiği, hangi işte ne kadarının harcandığı ve ne kaldığı tek sayfada görünür.
+
+**Bugün nasıl:** Müşterinin malını stoğa "Müşteriye ait" diye giriyorsunuz. Program her kesimi ve her düşüşü biliyor, ama bunu müşteriye göre toplayıp göstermiyor: müşterinin sayfasında, ekstresinde ve kendi panelinde malzemesi hiç yok. "Benim malzemeden ne kaldı?" sorusu için stok listesinde müşteriyi aratıp kalemlere tek tek bakmanız gerekiyor.
+
+**Nasıl çalışacak:**
+1. Müşterinin sayfasında "Malzemesi" bölümü açılır: elinizdeki her malı, kalan ebadı ya da adediyle görünür.
+2. Bir mala dokununca hareketleri çıkar: ne zaman geldi, hangi işte ne kadar kesildi, ne kadar kaldı.
+3. "Dökümü ver" ile bunun PDF'ini alır ya da WhatsApp'tan gönderirsiniz.
+4. İsterseniz müşteri kendi panelinde de aynı listeyi görür, sizi aramadan öğrenir.
+
+**Örnek:** Ayşe Hanım 5 tabaka pleksi bıraktı, üç işte 3 tam tabaka ve birinin yarısı kesildi. Sayfasında "1 tabaka 2050×3050, 1 tabaka 2050×1525 kaldı" yazar; altında üç iş tarihiyle sıralanır.
+
+**Sizden beklenen kararlar:**
+1. Müşteri kendi panelinde görsün mü? a) Siz müşteri başına açarsanız görür. b) Bağlı her müşteri görür. c) Yalnız siz görün. Önerim: a, çünkü hangi müşteriye göstereceğinize siz karar verirsiniz.
+2. Dökümde kesimden çöpe giden alan (fire) ayrı yazsın mı? a) Hayır, yalnız düşen ve kalan. b) Evet. Önerim: a, fire müşteriyle tartışma çıkarabilir; siz fire raporunda zaten görüyorsunuz.
+
+**Parçalar:**
+- [ ] 1: Müşteri sayfasında malzemesi ve hareketleri
+- [ ] 2: Yazdırılan ve gönderilen döküm
+- [ ] 3: Müşteri panelinde görünme
+
+**Değişmeyecekler:** Müşteri malının girilmesi, işlenmesi, satılması ve fiyatlar. Dökümde tutar yazmaz.
+**Zor yanı:** Adet ve metre malı bugüne kadar işlenince müşterinin stoğundan düşmüyordu (bu tur düzelttim). Eski kayıtlarda kalan fazla görünür; bir kez sayım yapıp düzeltmek gerekir.
+**Büyüklük:** orta
