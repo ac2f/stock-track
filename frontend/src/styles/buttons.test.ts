@@ -16,7 +16,7 @@ function matches(selector: string, className: string): boolean {
 // Vitest .css içeriğini boş verir; dosya doğrudan okunur.
 const source: string = readFileSync('src/styles/index.css', 'utf8');
 
-/** Sade düğmenin fare üstü zemini: açık ve koyu tema. */
+/** Sade düğme kuralının (`.btn:not([class*='bg-'] …):hover`) zemini: açık ve koyu tema. */
 const PLAIN = ['#f1f5f9', '#334155'];
 
 describe('düğmelerin fare üstü rengi', () => {
@@ -26,7 +26,7 @@ describe('düğmelerin fare üstü rengi', () => {
     const hover: { selector: string; color: string }[] = [];
     root.walkDecls('background-color', (d) => {
       if (d.parent?.type !== 'rule' || !PLAIN.includes(d.value)) return;
-      for (const selector of (d.parent as postcss.Rule).selectors) if (/\.btn.*:hover/.test(selector)) hover.push({ selector, color: d.value });
+      for (const selector of (d.parent as postcss.Rule).selectors) if (/:not\(\[class\*='bg-'\].*:hover/.test(selector)) hover.push({ selector, color: d.value });
     });
     const colors = (className: string) => hover.filter((h) => matches(h.selector, className)).map((h) => h.color);
 
