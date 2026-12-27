@@ -82,7 +82,7 @@ function build(opts: { memberRows?: unknown[]; userByEmail?: unknown; allowedTel
     limits as never,
     {} as never,
   );
-  return { service, shops, members, users, access, settings, limits };
+  return { service, shops, members, users, access, settings, limits, dataSource, manager };
 }
 
 describe('ShopsService — işletmeye gösterilen veri', () => {
@@ -144,6 +144,45 @@ describe('ShopsService — ekibe kullanıcı ekleme', () => {
     members.findOne.mockResolvedValue(null);
 
     await expect(service.addMember(adminUser, SHOP_A, dto as never)).resolves.toMatchObject({ userId: 'u-a2' });
+  });
+});
+
+describe('ShopsService — ekipten çıkan ve silinen çalışan', () => {
+  const former = { id: 'eski', email: 'eski@x.com', fullName: 'Eski Çalışan', role: UserRole.EMPLOYEE, kind: 'business', isActive: true };
+
+  it('çıkarılan ve başka yerde çalışmayan kişi e-postayla geri eklenir', async () => {
+    const { service, members, dataSource } = build({ userByEmail: former, memberRows: [] });
+    dataSource.query.mockResolvedValue([{ shop_id: SHOP_A, n: '1' }]);
+    await service.addMember(adminUser, SHOP_A, { email: 'Eski@X.com', permissions: {} } as never);
+    expect(members.save).toHaveBeenCalled();
+    expect((dataSource.query.mock.calls as unknown[][])[0][1]).toEqual(['eski', [SHOP_A], 'eski@x.com']);
+  });
+
+  it('bu işletmede hiç çalışmamış kişi yine "bulunamadı" (e-posta taraması olmasın)', async () => {
+    const { service, dataSource } = build({ userByEmail: former, memberRows: [] });
+    dataSource.query.mockResolvedValue([]);
+    await expect(service.addMember(adminUser, SHOP_A, { email: 'eski@x.com', permissions: {} } as never)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('çıkarıldıktan sonra başka işletmeye giren kişi geri eklenemez', async () => {
+    const { service, dataSource } = build({ userByEmail: former, memberRows: [{ shopId: SHOP_B, userId: 'eski' }] });
+    dataSource.query.mockResolvedValue([{ x: 1 }] as never);
+    await expect(service.addMember(adminUser, SHOP_A, { email: 'eski@x.com', permissions: {} } as never)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('yeni hesabın e-postası küçük harfle saklanır; silinmiş hesabın tuttuğu e-posta serbest kalır', async () => {
+    const { service, members, manager } = build({ memberRows: [] });
+    members.save.mockImplementation(async (m: any) => ({ id: 'yeni', ...m }));
+    await service.addMember(adminUser, SHOP_A, {
+      newUser: { fullName: 'Yeni', email: ' Yeni@X.com ', password: 'Deneme123!x' },
+      permissions: {},
+    } as never);
+    expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('deleted_at IS NOT NULL'), ['yeni@x.com']);
+    expect(members.create).toHaveBeenCalledWith(expect.objectContaining({ email: 'yeni@x.com' }));
   });
 });
 

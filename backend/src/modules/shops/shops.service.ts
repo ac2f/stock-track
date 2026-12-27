@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, Raw, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { ShopContext } from '../../common/shop/shop-context';
 import {
@@ -20,6 +20,7 @@ import {
 import { seedShopDefaults } from '../../database/seed';
 import { SettingsService } from '../settings/settings.service';
 import { User } from '../users/entities/user.entity';
+import { normalizeEmail, releaseDeletedAccount } from '../users/users.service';
 import {
   AddMemberDto,
   CreateShopDto,
@@ -274,9 +275,9 @@ export class ShopsService {
     let user: User | null = null;
     let newUser: Partial<User> | null = null;
     if (dto.newUser) {
-      const email = dto.newUser.email.trim();
-      if (await this.users.findOne({ where: { email }, withDeleted: true })) {
-        throw new ConflictException('Bu e-posta zaten kayıtlı; kullanıcıyı e-postasıyla ekleyin.');
+      const email = normalizeEmail(dto.newUser.email);
+      if (await this.userByEmail(email)) {
+        throw new ConflictException('Bu e-posta zaten kayıtlı; "Var olan kullanıcı" ile e-postasını yazarak ekleyin.');
       }
       newUser = {
         fullName: dto.newUser.fullName.trim(),
@@ -291,12 +292,20 @@ export class ShopsService {
       if (!mine.isOwner) throw new ForbiddenException('Kullanıcıyı e-postasıyla ekleyin.');
       user = await this.users.findOne({ where: { id: dto.userId } });
     } else if (dto.email) {
-      user = await this.users.findOne({ where: { email: dto.email.trim() } });
+      user = await this.userByEmail(dto.email);
       // İşletme yöneticisi yalnız ZATEN kendi yönettiği bir dükkânın üyesini (çok şubeli
       // işletme) bu dükkâna ekleyebilir. Başka işletmenin çalışanı ya da kayıtlı herhangi bir
       // e-posta bulunamamış gibi yanıtlanır: e-posta taraması ve başkasının ekibine
-      // girmek mümkün olmasın.
-      if (user && !mine.isOwner && !(await this.sharesManagedShop(actor, user.id))) user = null;
+      // girmek mümkün olmasın. Bu işletmenin ekibinden çıkarılmış ve başka yerde çalışmayan
+      // kişi geri alınabilir (yanlışlıkla çıkarılan çalışan dışarıda kalmasın).
+      if (
+        user &&
+        !mine.isOwner &&
+        !(await this.sharesManagedShop(actor, user.id)) &&
+        !(await this.formerMember(actor, user))
+      ) {
+        user = null;
+      }
     } else {
       throw new BadRequestException('Eklenecek kullanıcıyı seçin ya da yeni hesap bilgilerini girin.');
     }
@@ -322,6 +331,7 @@ export class ShopsService {
           });
         }
       }
+      if (newUser) await releaseDeletedAccount(m, newUser.email!);
       if (newUser) user = await m.getRepository(User).save(m.getRepository(User).create(newUser));
       const repo = m.getRepository(ShopMember);
       if (await repo.findOne({ where: { shopId, userId: user!.id } })) {
@@ -501,6 +511,30 @@ export class ShopsService {
     if (!managed.length) return false;
     const rows = await this.members.find({ where: { userId } });
     return rows.some((m) => managed.includes(m.shopId));
+  }
+
+  /** Etkin hesap, e-posta büyük/küçük harfe bakılmadan. */
+  private userByEmail(email: string): Promise<User | null> {
+    return this.users.findOne({ where: { email: Raw((a) => `lower(${a}) = :email`, { email: normalizeEmail(email) }) } });
+  }
+
+  /**
+   * Hiçbir ekipte olmayan bu kişi, daha önce `actor`ın yönettiği bir dükkânda mıydı? Üyelik silinince iz
+   * kalmadığından denetim kaydına bakılır: hesabı o dükkân açmış ya da kişi o dükkânda işlem yapmış.
+   */
+  private async formerMember(actor: ShopActor, user: User): Promise<boolean> {
+    if ((await this.members.find({ where: { userId: user.id } })).length) return false;
+    const managed = (await this.adminShops(actor)).map((s) => s.id);
+    if (!managed.length) return false;
+    const rows: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM audit_logs
+        WHERE (user_id = $1 AND status < 300 AND shop_id = ANY($2::uuid[]))
+           OR (entity = 'shops' AND action = 'members' AND status < 300 AND entity_id = ANY($2::text[])
+               AND lower(changes -> 'newUser' ->> 'email') = $3)
+        LIMIT 1`,
+      [user.id, managed, normalizeEmail(user.email)],
+    );
+    return rows.length > 0;
   }
 
   private async adminShops(actor: ShopActor): Promise<Shop[]> {

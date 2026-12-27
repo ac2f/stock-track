@@ -260,8 +260,8 @@ görünür, **tutar asla görünmez** ([Müşteri ağı](#musteri-agi)).
 
 **Ekip** ekranını sistem sahibi ve dükkân yöneticileri görür.
 
-1. **+ Kişi ekle** (`N`): *Yeni hesap* (ad soyad, giriş e-postası, parola en az 8 karakter, telefon) ya da *Var
-   olan kullanıcı* (başka dükkânınızdaki biri).
+1. **+ Kişi ekle** (`N`): *Yeni hesap* (ad soyad, giriş e-postası, parola en az 10 karakter, harf ve rakam içerir,
+   telefon) ya da *Var olan kullanıcı* (başka dükkânınızdaki biri ya da daha önce ekipten çıkardığınız kişi).
 2. **İzinler** tablosunda her alan için **Okuma** ve **Yazma** ayrı işaretlenir. Hazır kümeler: *Hiçbiri*,
    *Hepsini görür*, *Tezgâh (çalışan)*, *Tam yetki*.
 3. **🛡️ Yönetici** işareti kişiyi o dükkânın yöneticisi yapar.

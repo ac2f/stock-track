@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { ShopMember } from '../shops/entities/shop-member.entity';
 import { UserRole } from '../../common/enums/user-role.enum';
@@ -41,6 +41,21 @@ export function toAdminView(u: User): AdminUserView {
   };
 }
 
+/** E-posta büyük/küçük harfe duyarsızdır (giriş de öyle arar): boşluksuz ve küçük harf saklanır. */
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+/**
+ * Silinmiş hesabın tuttuğu e-posta ve Telegram kimliğini serbest bırakır: benzersizlik silinmiş satırı da
+ * sayar, yoksa silinen çalışana bir daha hesap açılamaz. Eski kayıtlardaki "yapan kişi" bağı ve adı kalır.
+ */
+export async function releaseDeletedAccount(m: EntityManager, email: string): Promise<void> {
+  await m.query(
+    `UPDATE users SET email = 'silinmis-' || id || '@hesap.invalid', telegram_user_id = NULL, updated_at = now()
+      WHERE lower(email) = $1 AND deleted_at IS NOT NULL`,
+    [normalizeEmail(email)],
+  );
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -49,16 +64,15 @@ export class UsersService {
   ) {}
 
   async create(dto: CreateUserDto): Promise<User> {
-    const exists = await this.usersRepo.findOne({
-      where: { email: dto.email },
-    });
-    if (exists) {
+    const email = normalizeEmail(dto.email);
+    if (await this.findByEmailWithPassword(email)) {
       throw new ConflictException('Bu e-posta zaten kayıtlı.');
     }
+    await releaseDeletedAccount(this.usersRepo.manager, email);
 
     const user = this.usersRepo.create({
       fullName: dto.fullName,
-      email: dto.email,
+      email,
       phone: dto.phone,
       role: dto.role,
       isActive: dto.isActive ?? true,
@@ -102,6 +116,11 @@ export class UsersService {
   async update(id: string, dto: UpdateUserDto): Promise<User> {
     const user = await this.findOne(id);
     const { password, ...rest } = dto;
+    if (rest.email !== undefined) {
+      rest.email = normalizeEmail(rest.email);
+      const taken = await this.findByEmailWithPassword(rest.email);
+      if (taken && taken.id !== id) throw new ConflictException('Bu e-posta zaten kayıtlı.');
+    }
     Object.assign(user, rest);
     if (password) {
       user.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);

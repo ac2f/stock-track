@@ -33,7 +33,7 @@ Docker'da sunucu saati UTC'dir: tarih işlerini `TZ=UTC` ile de dene. Yerel dene
 | Üretim kuyruğu | İşler, tekrar eden işler, saha | `processing`, `field` | orta | yüksek | T2: iki yanıt, sıra bozma → 3 hata; T8: süzülüyken sürükleme → 1 hata; T18: saha ve tekrar eden işler, aynı anda ve boşaltma → 7 hata |
 | Mali işler | Fatura taslağı, taksit, KDV, kur | `fiscal`, `einvoice`, `currency` | orta | yüksek | T7: gece ve yılbaşı saati → 1 hata (11 kayıt türünde); T14: KDV ve kur, rastgele → 2 hata |
 | Raporlar | Pano, kâr, makine kazancı | `reports` | orta | orta | T3: iki yanıt (4 rapor + cari, 450 adım) → 7 hata; stok değeri ayrıntılı bakılmadı |
-| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; T19: süre ve sınırlar → 4 hata |
+| Yetki, işletmeler, lisans | Giriş, dükkân ayrımı, limit | `auth`, `shops`, `licensing`, `platform` | iyi | yüksek | T4: bütün uçlar yanlış hesapla denendi, sağlam; T19: süre ve sınırlar → 4 hata; T32: ekip hesapları ve açılış → 5 hata |
 | İşletmeler arası, vitrin | Transfer, talep, vitrin | `shop-transfers`, `showcase` | orta | orta | T15: transfer, aynı anda ve rastgele → 4 hata; T16: vitrin ve yorumlar → 5 hata |
 | Müşteri paneli ve paylaşım | Portal, hesap, teklif bağlantısı | `customer-accounts`, `portal` | orta | yüksek | T4: yetki ve gizlilik → sızıntı yok, 2 hata |
 | Bildirim, Telegram | Hatırlatma, sabah özeti, bot | `notifications`, `telegram` | orta | orta | T9: sabah özeti → 2 hata; T17: borç hatırlatması ve bot → 8 hata |
@@ -133,16 +133,8 @@ Eski yanlış kayıtlar düzelmez, sayımla düzeltilir. Sınır: tek satışın
 ### T28 (27.12.2026): silinen carinin kalan izleri, müşteri malı (kısaltıldı)
 124-126. Silinen carinin kişisel bilgisi bildirim, randevu ve provada kalıyordu (`customer-traces.ts`; eskiler için soru 10); veri dışa aktarımı eksikti; müşterinin getirdiği adet/metre malı stoğundan düşmüyordu (`stockOwnerFor`, `consumedOwnerOf`).
 
-### T29 (27.12.2026): belgeler ve dosyalar
-127. **Müşteriye verilen satış fişinde "İşletme kârı" ve "Malzeme sahibi payı" yazıyordu.** Kaldırıldı; raporlarda duruyor.
-128. İş fişinde indirim satırı yoktu: 301,50 + 20 = 271,50 görünüyordu.
-129. **Fiş, teklif, ekstre PDF/Excel tarihleri sunucu saatine göreydi**: 00:00-03:00 arası bir gün geri (`trDateText`). Gider raporunda tarih 2026-12-27 biçimindeydi.
-130. **CSV'lerde ondalık noktaydı** (teklif, ekstre, stok hareketi, gider): Türkçe Excel 12.5'i tarih, 123.75'i metin sayar (Excel kuralından; Excel'de açılıp bakılmadı). Teklif, ekstre ve gider CSV'si formül başlatan adı da etkisizleştirmiyordu. Ortak: `csv.util.ts`, ön yüzde `lib/csv.ts`.
-131. Satış fişinde "Adet 2 × 412,50 = 123,75" gibi tutmayan satırlar; ölçü ve birim yazılır, asgari belirtilir. Küçük parçanın alanı fişte, teklifte ve ekstrede iki haneye yuvarlanıyordu (0,0165 → 0,02).
-132. Ekstre adedi tutardan geri hesaplıyordu: yuvarlanmış fiyatta 300 adet "300,3 adet" (`billedMeasureOf`, fiş ile ortak).
-133. Teklif sayfasının kaynağında şablon açıklaması teklif bilgileriyle ikinci kez yazılıydı; 1080 pikselden dar ekranda "Yazdır" düğmesi başlığı örtüyordu.
-Kalan: hareketin saklanan açıklama metninde (`Satış: … 0,02 m²`) alan hâlâ iki hane; hesap etkilenmez.
-Sağlam: 13 sayfalık ekstre PDF'i (sütunlar, sayfa altlığı, toplam); mali rapor. Excel dosyaları okundu, açılmadı.
+### T29 (27.12.2026): belgeler ve dosyalar (kısaltıldı)
+127-133. Müşteriye verilen fişte işletme kârı yazıyordu; fişte indirim satırı yoktu; belge tarihleri sunucu saatineydi (`trDateText`); CSV'de ondalık noktaydı (`csv.util.ts`, `lib/csv.ts`); küçük alan iki haneye yuvarlanıyordu; ekstre adedi tutardan hesaplıyordu (`billedMeasureOf`); teklif sayfasında bilgi iki kez yazılıydı. Excel'de açılıp bakılmadı.
 
 ### T30 (27.12.2026): fiyat çatıları, hizmet kataloğu, sadakat
 134. **Tabaka başına girilen fiyat m²'ye yanlış alanla bölünüyordu**: kalemin kendi ebadı yerine ürün türünün standardı (2×3 m tabaka 3.000 ₺ → 500 yerine 1.500 ₺/m²); türde standart ebat yoksa kalan ölçü (tabaka kesildikçe öneri 600 → 2.400). `sheetOf`, `matched.size`.
@@ -161,31 +153,36 @@ Sınır: ne kalemde ne türde ebat kaydı olan tabakada (ölçü elle yazılmı�
 144. **(stock-track-runner 1.4.1) İnternet kesikken dönen iş klasörsüz kalabiliyordu**: runner yalnız son açtığı işten sonrasını soruyordu; daha erken dönüp geç görünen iş atlanıyordu. 10 dakikada bir 2 gün geriye bakar (`look_from`, `floor`); işlenenler kimliğinden atlanır (eşitleme kimliği korur). Kurulu runner güncellenmeden geçerli değil.
 Bakıldı, sağlam: anahtar koruması, müşteri/malzeme araması, makineler, kesim fiyatı ayarı (okuma).
 
+### T32 (27.12.2026): açılış adımı ve ekip hesapları
+145. **Sunucu her açıldığında yalnız ikinci depoda duran mal merkez depoya da yazılıyordu** (toplam 5, depolar 5+5): `seedShopDefaults` eski stok taşıma adımı yalnız merkez depoya bakıyordu. Depo toplamı ikiye katlanır, satış var olmayan maldan düşebilir. Haziran 2026'dan beri var. Bozulmuş kayıtlar kendiliğinden düzelmez → soru 11.
+146. Aynı adımda silinen örnek malzeme türü ve silinen/varsayılanı kaldırılan örnek tarife her açılışta geri geliyordu.
+147. **Ekipten çıkarılan çalışan geri eklenemiyordu**: "yeni hesap" → "zaten kayıtlı, e-postasıyla ekleyin"; e-postayla → "bulunamadı". Artık başka ekipte değilse ve denetim kaydına göre bu işletmede çalışmışsa eklenir (`formerMember`); hiç çalışmamış kişi yine "bulunamadı".
+148. Hesabı silinen kişiye aynı e-postayla hesap açılamıyordu, sistem sahibi de açamıyordu (`releaseDeletedAccount`; eski kayıtlardaki adı kalır). Kayıt olma ekranları bilerek eskisi gibi.
+149. Aynı e-postayla harf farkıyla ikinci hesap açılabiliyordu; giriş harfe bakmadığından biri giremez olurdu. Küçük harf saklanır, harfe bakılmadan aranır.
+Sağlam (okuma): parola sıfırlama, iki adımlı giriş, prova onayı; canlı: şube açarken katalog kopyası başka dükkâna bağ bırakmıyor.
+
 ## Şüpheler (kanıtlanmadı)
 1. Taksitten alınan tahsilat Cari'den silinince taksit ödenmiş kalıyor olabilir. `installment.payment_id` yalnız son ödemeyi tutar, kısmi ödemeler geri izlenemez (`fiscal/installments.service.ts`). Taksitin ekranı yok, yalnız API: etkisi düşük.
 2. Aynı taksite aynı anda iki ödeme: kalan, kilitten önce okunuyor.
 3. Eski borç kapatmayı ödemeye çevirirken tarih değişirse saklı `balance_after` yeniden hesaplanmıyor (ekstre etkilenmez).
 4. Mutabakat özeti yalnız son 300 hareketi sayıyor (`list` → `take(300)`).
 5. Çalışan kasası toplamı farklı para birimlerini düz topluyor olabilir (`SUM(p.amount)`).
-
 6. (kapandı, T5) `ProcessingService.update` artık kilitli okuyor; hata 50 denemede görülmemişti, önlem.
 7. İş tamamlanırken nihai tutar dövizde bugünün kuruyla çevriliyor, tamamlanma gününkiyle değil.
 8. Banka hareketi ve gider listelerinde bitiş günü (`<= :to`) saatli kayıtta dışarıda kalabilir.
-
 9. Dövizli alış ve gider raporda kura çevrilmeden toplanıyor (`po.total_amount`, `expenses.amount`); ekrandan dövizli girilemiyor, yalnız API.
 10. (kanıtlandı ve düzeltildi, T7, hata 28)
 11. Mutabakat puanında gün farkı sunucu saatine göre (`daysBetween`); gece girilen tahsilatta 1 gün kayabilir, etkisi yalnız sıralama puanı.
 12. Kur ve yedek zamanı dilimsiz (borç hatırlatma T17'de düzeldi): Docker'da Türkiye saatinden 3 saat geç çalışır (cron ifadesinden; canlı beklenmedi).
 13. Merkez yedekten geri yüklenince yerel sunucu bunu yalnız `seq` geriyse anlar. Merkez, ajan sormadan eski `seq`'i geçerse fark edilmez; yedekten sonra gönderilmiş işlemler de yerelde "uygulandı" sayılır.
-
 14. TypeORM boş kimlik tuzağı (hata 61): nesne alanından kimlik alan çağrılar T18'de okundu, sorunlu bulunmadı; `where: { id }` biçimindeki 160 çağrı tek tek izlenmedi.
 15. Bekleyen teklif hakkı doluyken reddedilmiş teklif yeniden "gönderildi" yapılınca limit sorulmuyor (`setStatusLocked` okundu, canlı denenmedi). Belge yalnız yeni eklemeyi sınırlıyor; kuralı sıkmak davranış değişikliği olur.
 16. KDV açık işletmede "KDV dahil" girilen alışın maliyeti KDV'yi de içeriyor (`unit_price`; net tutar `net_amount`'ta duruyor). `docs/MALI.md` kâr için bilinen sınır diyor; canlı denenmedi.
-
 17. (kanıtlandı ve düzeltildi, T28, hata 124)
 18. Tabaka tükenmesi anlık uyarı vermez (`reduceSheet` olay yaymıyor); sabah özeti gösterir. (Öneriden düşme: hata 108, düzeldi. Rulo/adet 0'da stokta kalıyor, sorun yok.)
 19. Sonradan "Sürekli" işaretlenen gider türüne tutar girilecek yer yok.
 - Runner: tek bir işin klasörü hep açılamıyorsa (yol çok uzun) sıradaki bütün işler bekler; sıra bozulmasın diye bilerek yazılmış, hata bildirilir.
+- Sistem sahibinin e-postası değiştirilir ya da hesabı silinirse açılış adımı ayardaki e-postayla yeni sahip hesabı açar (okundu; kurtarma yolu olabilir, dokunulmadı).
 
 ## Sorular
 1. Düzeltmeden önce silinmiş tahsilatlara bağlı eski banka hareketleri "eşleşti" kalır. Bir kez taranıp açılsın mı? (gerçek veri değişikliği)
@@ -198,6 +195,7 @@ Bakıldı, sağlam: anahtar koruması, müşteri/malzeme araması, makineler, ke
 8. Elle girilen cari hareketini ve 3 günden eski tahsilatı yalnız sistem sahibi geri alabiliyor; kiralayan işletmenin yöneticisi kendi kaydını alamıyor (ekran ve sunucu aynı). İşletme yöneticisine açılsın mı? (yetki) Öneri: evet.
 9. Geçmişte 93 yüzünden kaymış bakiyeler bir kez taranıp defterden düzeltilsin mi? (gerçek veri) Öneri: önce yalnız liste.
 10. 124'ten önce silinmiş carilerin bildirim metni, randevu adresi ve prova onayında kalan bilgileri bir kez temizlensin mi? (gerçek veri; geri alınamaz) Öneri: evet.
+11. 145 yüzünden merkez depoda fazladan görünen mallar bulunup düzeltilsin mi? (gerçek veri; bulunuşu: işletme malı depo toplamı > `quantity_in_stock`) Öneri: önce yalnız liste.
 
 ## Fikirlerin teknik notları
 **7. Maliyeti bilinmeyen stok:** yeri `PlateCostService.forPlates` (`source: 'manual'`, alıştan sonra gelir); `profit-analysis`, `waste-report`, `inventory-reports`, `pricing` hepsi oradan okur. Yeni sütun ya da tablo ister (tür + kalınlık/marka/varyant/renk başına fiyat). Elenen adaylar: hareketsiz stok listesi (fire raporu parçaları zaten gösteriyor), alış fiyatı artış uyarısı (dayanağı zayıf).
@@ -248,3 +246,4 @@ Elenen adaylar: makinenin saatlik maliyeti (elektrik/işçilik verisi yok), taks
 - T29 · 27.12.2026 · belgeler ve dosyalar, hata 127-133 · sunucu 1.274, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, belgeler görüntüyle. Yeni fikir yazılmadı.
 - T30 · 27.12.2026 · fiyat çatıları, hizmetler, sadakat, hata 134-140 · sunucu 1.278, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, indirim formu telefon boyunda. Yeni fikir yazılmadı.
 - T31 · 27.12.2026 · makine bağlantısı, hata 141-144 · sunucu 1.281, ön yüz 253, runner 35 test, tsc, eslint, derleme; canlı ayrı veritabanında önce/sonra, runner gerçek sunucuya karşı (Windows'ta denenmedi). Yeni fikir yazılmadı.
+- T32 · 27.12.2026 · açılış adımı, ekip hesapları, hata 145-149 · sunucu 1.289, ön yüz 253 test, tsc, eslint, derleme; canlı ayrı veritabanında yeniden başlatarak önce/sonra. Yeni fikir yazılmadı.

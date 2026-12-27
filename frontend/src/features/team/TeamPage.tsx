@@ -949,7 +949,7 @@ function AddMemberForm({
             <span className="label">Parola {req}</span>
             <input
               className="input"
-              placeholder="Parola (en az 8)"
+              placeholder="Parola (en az 10, harf ve rakam)"
               type="password"
               autoComplete="new-password"
               value={newUser.password}
