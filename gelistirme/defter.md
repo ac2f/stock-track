@@ -115,7 +115,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 
 **Tek cümleyle:** Kuyrukta aynı malzemeden bekleyen işleri tek tabakaya nasıl sığdıracağınızı program çizer, daha az tabaka gider.
 
-**Bugün nasıl:** Program her işi ayrı düşünüyor. 1500×3000 tabakadan 700×1000'lik iki iş keserseniz, ilki için tabakadan 700 mm'lik, ikincisi için bir 700 mm'lik şerit daha düşüyor. Oysa ikisi yan yana sığıyor ve tek şerit yetiyor. Yeni Fire bölümü bu kaybı artık gösteriyor ama azaltmaya yardım etmiyor.
+**Bugün nasıl:** Program her işi ayrı düşünüyor. 1500×3000 tabakadan 1000×700'lük (en 1000, boy 700) iki iş keserseniz, ilki için tabakadan 700 mm'lik, ikincisi için bir 700 mm'lik şerit daha düşüyor. Oysa parçaları çevirince ikisi yan yana sığıyor ve 1000 mm'lik tek şerit yetiyor. Yeni Fire bölümü bu kaybı artık gösteriyor ama azaltmaya yardım etmiyor.
 
 **Nasıl çalışacak:**
 1. Kuyrukta "Birlikte kes" düğmesine basarsınız. Program aynı malzemeden bekleyen işleri yan yana getirir: "Pleksi 3 mm: 6 iş".
@@ -124,7 +124,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 4. Çizimi yazdırıp makinenin başına götürürsünüz.
 5. Kesim bitince "Hepsi bitti" dersiniz; stoktan çizimdeki kadar düşer.
 
-**Örnek:** 700×1000'lik iki iş bekliyor. Bugün tabakadan 2,1 m² düşer, 0,7 m² boşa gider. Birlikte kesince 1,5 m² düşer, 0,1 m² boşa gider.
+**Örnek:** 1000×700'lük iki iş bekliyor. Bugün tabakadan 2,1 m² düşer, 0,7 m² boşa gider. Birlikte kesince 1,5 m² düşer, 0,1 m² boşa gider.
 
 **Sizden beklenen kararlar:**
 1. Parçaları tabakaya zaten başka bir programda (iyicam ya da Corel) mı yerleştiriyorsunuz? a) Evet, orada yapıyorum. b) Hayır, elle ya da göz kararı. Önerim: a ise bu fikri yapmayalım ya da yalnız 3. parçayı yapalım (stoktan doğru düşsün); aynı işi iki yerde yapmak yük olur.
