@@ -913,7 +913,8 @@ ile tutarı yazınca borç düşer, ödeme en eski vadeden başlayarak sayılır
 düzeltir ya da geri alırsanız borç da değişir. Dövizli alımın borcu kendi para biriminde kalır. **Hesap** düğmesi
 tedarikçinin alımlarını ve ödemelerini tarih sırasıyla (en yeni üstte), her satırda kalan borçla gösterir. Eski alımlardan
 kalan borcunuzu buradaki **Açılış borcu yaz** ile bir kez girersiniz (para birimi başına bir tane); ödeme önce ondan düşer.
-Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez. Vadesi
+Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez;
+sildiğiniz tedarikçinin eski alımını düzeltince hesap yeniden açılırsa tedarikçi listeye geri gelir. Vadesi
 geçen ve 7 gün içinde gelen ödemeler sabah özetinde, toplam borç **Rapor** ekranındaki *Ödenecek* tutarında yer alır.
 Tedarikçi başına borcu satın alma yetkisi olanlar görür; toplamı rapor yetkisi olanlar da görür. Bu
 özellikten önce girilen alımlar ve işletmeler arası alışlar borç sayılmaz.
