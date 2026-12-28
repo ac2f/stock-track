@@ -11,7 +11,7 @@ describe('QuotesService geriye dönük giriş', () => {
     const createBatch = jest.fn((_dto: { items: Record<string, unknown>[] }) =>
       Promise.resolve({ plateIds: ['plate-new'] }),
     );
-    const update = jest.fn(() => Promise.resolve());
+    const update = jest.fn(() => Promise.resolve({ affected: 1 }));
     const itemUpdate = jest.fn(() => Promise.resolve());
     const convert = jest.fn(() =>
       Promise.resolve({
@@ -103,7 +103,7 @@ describe('QuotesService geriye dönük giriş', () => {
     it('complete: kabul eder, işleri tamamlanmış dönüştürür ve özet verir', async () => {
       const t = build();
       const out = await t.finalize({ id: 'q1' }, { finalize: 'complete' }, 'u1');
-      expect(t.update).toHaveBeenCalledWith('q1', expect.objectContaining({ status: QuoteStatus.ACCEPTED, acceptedAt: expect.any(Date) }));
+      expect(t.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'q1' }), expect.objectContaining({ status: QuoteStatus.ACCEPTED, acceptedAt: expect.any(Date) }));
       expect(t.convert).toHaveBeenCalledWith('q1', 'u1', { completeProcessing: true, quiet: true });
       expect(out.conversion).toEqual({ saleId: 'sale1', processingJobIds: ['j1', 'j2'], completed: true });
     });

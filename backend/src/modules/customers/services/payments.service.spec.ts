@@ -202,6 +202,17 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(accountService.updateBySource).not.toHaveBeenCalled();
   });
 
+  it('ödeme bu arada başkasınca düzeltildiyse yeni hâli üstüne düzeltilir', async () => {
+    const { service, paymentsRepo, accountService } = buildService();
+    const old = { ...payment(0), updatedAt: new Date(1), note: 'eski' };
+    const fresh = { ...payment(0), updatedAt: new Date(2), note: 'yeni', paymentDate: new Date('2026-12-02') };
+    paymentsRepo.findOne.mockResolvedValueOnce(old).mockResolvedValue(fresh);
+    const res = await service.update(CUSTOMER, PAYMENT_ID, { amount: 5 } as never);
+    expect(res.payment).toMatchObject({ amount: 5, note: 'yeni', paymentDate: fresh.paymentDate });
+    expect(old.amount).not.toBe(5);
+    expect(accountService.updateBySource).toHaveBeenCalledTimes(1);
+  });
+
   it('ödemeyi silerken bağlı borç kapatma indirimini de geri alır', async () => {
     const { service, paymentsRepo, removed, deleted } = buildService();
     paymentsRepo.findOne.mockResolvedValue(payment(0));

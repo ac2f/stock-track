@@ -10,7 +10,7 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
   it('teklifin müşterisi değişince ilişki nesnesi de değişir', async () => {
     const eski = { id: 'eski' };
     const yeni = { id: 'yeni' };
-    const quote = { id: 'q', status: 'draft', buyerCustomerId: 'eski', buyerCustomer: eski };
+    const quote = { id: 'q', status: 'draft', buyerCustomerId: 'eski', buyerCustomer: eski, remindedAt: null, sentAt: null, customerViewedAt: null };
     const service = Object.create(QuotesService.prototype) as QuotesService;
     const save = jest.fn(async (q: unknown) => q);
     Object.assign(service, {
@@ -20,20 +20,23 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
       finalizeIfAsked: async (q: unknown) => q,
       dataSource: { transaction: (cb: (m: unknown) => unknown) => cb({ delete: jest.fn(), save }) },
     });
-    await service.update('q', {} as never);
+    const saved = await service.update('q', {} as never);
+    // Bu sırada paylaşma ya da hatırlatma bu alanları yazmış olabilir: okunan eski değer geri yazılmaz.
+    for (const k of ['status', 'remindedAt', 'sentAt', 'customerViewedAt']) expect(save.mock.calls[0][0]).not.toHaveProperty(k);
+    expect(saved).toMatchObject({ status: 'draft', buyerCustomerId: 'yeni' });
     expect(save.mock.calls[0][0]).toMatchObject({ buyerCustomerId: 'yeni', buyerCustomer: { id: 'yeni' } });
   });
 
   it('ekranda görülenden beri düzenlenen teklif kaydedilmez, kabul edilmez, dönüştürülmez', async () => {
     const quote = { id: 'q', status: 'draft', items: [{ id: 'yeni-kalem' }] };
-    const save = jest.fn(async (q: unknown) => q);
+    const update = jest.fn(async () => undefined);
     const buildQuoteData = jest.fn(async () => ({ fields: {}, items: [], buyer: {} }));
     const service = Object.assign(Object.create(QuotesService.prototype), {
       withQuoteLock: (_id: string, fn: () => unknown) => fn(),
       findOne: async () => quote,
       buildQuoteData,
       materializePending: jest.fn(),
-      quotesRepo: { save },
+      quotesRepo: { update },
       eventEmitter: { emit: jest.fn() },
     }) as QuotesService;
     const eski = { seenItemId: 'eski-kalem' };
@@ -43,10 +46,20 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
     quote.status = 'accepted';
     await expect(service.convert('q', 'u', eski)).rejects.toMatchObject({ status: 409 });
     expect(buildQuoteData).not.toHaveBeenCalled();
-    expect(save).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
     quote.status = 'draft';
     await service.setStatus('q', 'accepted' as never, undefined, undefined, 'yeni-kalem');
-    expect(save).toHaveBeenCalledTimes(1);
+    // Yalnız değişen sütunlar: aynı anda yazılan "hatırlatıldı" bilgisi silinmesin.
+    expect(update).toHaveBeenCalledWith('q', { status: 'accepted', acceptedAt: expect.any(Date), lostReason: null, lostNote: null });
+  });
+
+  it('"kaydet ve dönüştür" sırasında başkası teklifi dönüştürdüyse ikinci kez dönüştürülmez', async () => {
+    const convert = jest.fn();
+    const update = jest.fn(async (..._a: unknown[]) => ({ affected: 0 }));
+    const service = Object.assign(Object.create(QuotesService.prototype), { quotesRepo: { update }, convert });
+    await expect(service.finalizeIfAsked({ id: 'q' }, { finalize: 'convert' }, 'u')).rejects.toMatchObject({ status: 409 });
+    expect(update.mock.calls[0][0]).toMatchObject({ id: 'q', status: expect.anything() });
+    expect(convert).not.toHaveBeenCalled();
   });
 
   it('giderin türü ve projesi sütun olarak yazılır; verilmeyen alan yazılmaz', async () => {

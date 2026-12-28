@@ -67,6 +67,7 @@ import { QueryQuoteDto } from '../dto/query-quote.dto';
 import { foldedWords, sqlFold } from '../../../common/utils/search.util';
 import { hasTiedLines, stampLines } from '../../../common/utils/line-order';
 import { ShopContext } from '../../../common/shop/shop-context';
+import { writeChanged } from '../../../common/utils/update-columns.util';
 import { StockLevel } from '../../materials/entities/stock-level.entity';
 import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
 import { pricedMeasure } from '../quote-measure';
@@ -207,7 +208,8 @@ export class QuotesService {
       return this.dataSource.transaction(async (manager) => {
         await manager.delete(QuoteItem, { quoteId: quote.id });
         // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
-        Object.assign(quote, built.fields, {
+        const edit = {
+          ...built.fields,
           // Eager yüklenen eski müşteri nesnesi kalırsa kayıtta buyer_customer_id'yi ezer: değiştirilen müşteri
           // sessizce yok sayılıyordu.
           buyerCustomer: built.buyer,
@@ -215,12 +217,12 @@ export class QuotesService {
           customerDecision: null,
           customerDecisionNote: null,
           customerDecidedAt: null,
-          // Yazılmaz: bu sırada gelen müşteri yanıtının üstüne eski liste yazılmasın.
-          customerAnswers: undefined,
-        });
-        const row = await manager.save(quote);
+        };
+        // Yalnız düzenlenen alanlar gider: okunan teklif bütünüyle kaydedilince bu sırada yazılan paylaşma,
+        // hatırlatma, müşterinin görmesi ve yanıtı eski hâline dönüyordu (müşteriye giden bağlantı taslağa düşüyordu).
+        const row = await manager.save(Object.assign(new Quote(), edit, { id: quote.id }));
         await keepVersion(manager, id, before, userId);
-        return row;
+        return Object.assign(quote, row);
       });
     });
     return this.finalizeIfAsked(saved, dto, userId);
@@ -241,7 +243,12 @@ export class QuotesService {
     if (!userId) {
       throw new BadRequestException('Dönüştürme için kullanıcı gerekli.');
     }
-    await this.quotesRepo.update(quote.id, { status: QuoteStatus.ACCEPTED, acceptedAt: ShopContext.now() });
+    // Koşullu: kayıtla bu satır arasında başkası teklifi dönüştürdüyse ikinci satış açılmasın.
+    const { affected } = await this.quotesRepo.update(
+      { id: quote.id, status: In([QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.REJECTED]) },
+      { status: QuoteStatus.ACCEPTED, acceptedAt: ShopContext.now() },
+    );
+    if (!affected) throw new ConflictException('Teklif kaydedildi ama bu arada başkası kabul etti ya da dönüştürdü. Sayfayı yenileyin.');
     const res = await this.convert(quote.id, userId, {
       completeProcessing: dto.finalize === 'complete',
       // Geriye dönük kayıt: müşteriye "iş kuyruğa alındı/hazır" bildirimi gitmez.
@@ -502,7 +509,6 @@ export class QuotesService {
         throw new ConflictException('Bu teklif artık yanıt beklemiyor (onaylanmış, reddedilmiş ya da işletme geri almış).');
       }
       await answer.guard();
-      quote.customerAnswers = [...(quote.customerAnswers ?? []), answer.log];
     }
     if (quote.status === QuoteStatus.CONVERTED) {
       throw new BadRequestException('Dönüştürülmüş teklif değiştirilemez.');
@@ -516,6 +522,8 @@ export class QuotesService {
     if (status === QuoteStatus.ACCEPTED) {
       await this.materializePending(quote);
     }
+    const before = { ...quote };
+    if (answer) quote.customerAnswers = [...(quote.customerAnswers ?? []), answer.log];
     if (answer?.record) {
       Object.assign(quote, answer.record);
     } else if (quote.status !== status && (status === QuoteStatus.SENT || status === QuoteStatus.DRAFT)) {
@@ -528,10 +536,11 @@ export class QuotesService {
     // Kaybedilen teklifin nedeni (dönüşüm raporu); başka duruma geçince temizlenir.
     quote.lostReason = status === QuoteStatus.REJECTED ? lost?.lostReason ?? quote.lostReason ?? null : null;
     quote.lostNote = status === QuoteStatus.REJECTED ? lost?.lostNote?.trim() || quote.lostNote || null : null;
-    const saved = await this.quotesRepo.save(quote);
+    // Yalnız değişen sütunlar: `save` bu sırada yazılan "hatırlatıldı/paylaşıldı/görüldü" bilgisini siliyordu.
+    await writeChanged(this.quotesRepo, before, quote);
     // Müşteri bildirimi (teklif hazır/onaylandı): commit sonrası olay; hata akışı bozmaz.
-    this.eventEmitter.emit('quote.status-changed', { quoteId: saved.id, status });
-    return saved;
+    this.eventEmitter.emit('quote.status-changed', { quoteId: quote.id, status });
+    return quote;
   }
 
   /** Müşterinin değişiklik isteği: durum değişmez, istek geçmişe eklenir (önceki isteğin üstüne yazılmaz). */

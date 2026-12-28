@@ -546,6 +546,9 @@ export class PaymentsService {
       // Bu arada silindiyse `save` onu yeniden yazar, cari hareketi olmayan bir tahsilat doğardı.
       const stored = await manager.findOne(Payment, { where: { id: payment.id }, loadEagerRelations: false });
       if (!stored) throw new NotFoundException('Ödeme bulunamadı.');
+      // Aşağıda bütün alanlar yazılır: yukarıdaki okumadan beri başka bir düzeltme yazıldıysa baştan, yeni hâliyle
+      // hesaplanır (biri tutarı, öteki notu düzeltince birinin değişikliği kayboluyordu).
+      if (stored.updatedAt?.getTime() !== payment.updatedAt?.getTime()) return null;
       const previousBase = Number(stored.baseAmount);
       const [entry] = await manager.getRepository(CustomerLedgerEntry).find({
         where: { sourceType: LedgerSourceType.PAYMENT, sourceId: payment.id },
@@ -600,6 +603,7 @@ export class PaymentsService {
       if (toKurus(baseAmount) !== toKurus(previousBase)) await adjustInstallment(manager, payment.id, baseAmount - previousBase, false);
       return this.accountService.recomputeBalances(manager, customerId);
     });
+    if (currentBalance === null) return this.update(customerId, paymentId, dto, actorRole);
 
     const fresh = await this.paymentsRepo.findOne({ where: { id: paymentId } });
     return { payment: fresh ?? payment, currentBalance };

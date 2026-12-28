@@ -33,19 +33,19 @@ const log = { at: '2026-12-28T10:00:00Z', decision: 'rejected' as const, note: '
 describe('müşteri yanıtı ve teklif durumu', () => {
   const build = (quote: Record<string, unknown>) => {
     const service = Object.create(QuotesService.prototype) as QuotesService;
-    const save = jest.fn(async (x: unknown) => x);
-    Object.assign(service, { quotesRepo: { save }, eventEmitter: { emit: jest.fn() } });
+    const update = jest.fn(async () => undefined);
+    Object.assign(service, { quotesRepo: { update }, eventEmitter: { emit: jest.fn() } });
     jest.spyOn(service, 'withQuoteLock').mockImplementation((_id, fn) => fn());
     jest.spyOn(service, 'findOne').mockResolvedValue(quote as never);
-    return { service, save };
+    return { service, update };
   };
 
   it('kilit alındığında teklif artık yanıt beklemiyorsa yanıt yazılmaz', async () => {
     const quote = { id: 'q', status: QuoteStatus.ACCEPTED, customerDecision: 'accepted' };
-    const { service, save } = build(quote);
+    const { service, update } = build(quote);
     const answer = { guard: jest.fn(), log, record: { customerDecision: 'rejected', customerDecisionNote: null, customerDecidedAt: null } };
     await expect(service.setStatus('q', QuoteStatus.REJECTED, {}, answer)).rejects.toThrow('yanıt beklemiyor');
-    expect(save).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
     expect(quote.customerDecision).toBe('accepted');
   });
 
@@ -56,10 +56,10 @@ describe('müşteri yanıtı ve teklif durumu', () => {
   });
 
   it('teklif bakarken değiştiyse durum değişmez', async () => {
-    const { service, save } = build({ id: 'q', status: QuoteStatus.SENT });
+    const { service, update } = build({ id: 'q', status: QuoteStatus.SENT });
     const guard = async () => assertSeenRevision('a', 'b');
     await expect(service.setStatus('q', QuoteStatus.REJECTED, {}, { guard, log })).rejects.toThrow('güncelledi');
-    expect(save).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('reddedilen teklif yeniden gönderilince eski yanıt silinir (müşteri yeniden yanıtlayabilir)', async () => {
