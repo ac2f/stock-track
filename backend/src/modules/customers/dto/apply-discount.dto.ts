@@ -1,5 +1,5 @@
 import {
-  IsDateString,
+  IsBoolean, IsDateString,
   IsEnum,
   IsNumber,
   IsOptional,
@@ -36,6 +36,16 @@ export class SettleDebtDto {
   @IsNumber()
   @Min(0)
   paidAmount: number;
+
+  /** Borcu kapatanın ekranda gördüğü bakiye: bu arada değiştiyse görmediği borç silinmez. */
+  @IsOptional()
+  @IsNumber()
+  expectedBalance?: number;
+
+  /** İşlem internet yokken yapılıp sonradan gönderildi: para alınmıştır, reddedilmez; yalnız onaylanan fark yazılır. */
+  @IsOptional()
+  @IsBoolean()
+  collectedOffline?: boolean;
 
   // KDV'li tahsilat: tutar bu oranda KDV içerir; cariden KDV hariç kısmı düşer (0 → KDV'siz).
   @IsOptional()

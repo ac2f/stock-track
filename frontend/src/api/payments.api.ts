@@ -21,6 +21,8 @@ export interface CreatePaymentInput {
   referenceNo?: string;
   note?: string;
   closeDebt?: boolean; // tahsilattan sonra kalan borcu indirimle kapat
+  /** Borç kapatmada ekranda görülen bakiye: bu arada değiştiyse sunucu kapatmaz, yeni bakiyeyi söyler. */
+  expectedBalance?: number;
 }
 
 export interface CustomerPaymentFilters {

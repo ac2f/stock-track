@@ -189,7 +189,17 @@ export class StockCountsService {
       where: { plateId, warehouseId, ownerCustomerId: IsNull() },
       loadEagerRelations: false,
     });
-    return Number(level?.quantity ?? 0);
+    const quantity = Number(level?.quantity ?? 0);
+    // Yerel sunucuda sayılıp merkeze sonradan ulaşan sayım: sayılan, SAYILDIĞI andaki raftır. O andan sonra merkezde
+    // yazılan satış ve girişler çıkarılır; yoksa sayımdan sonraki satış, onayda geri alınmış olurdu.
+    const countedAt = ShopContext.current()?.sync?.replay?.occurredAt;
+    if (!countedAt) return quantity;
+    const [later]: { sum: string }[] = await manager.query(
+      `SELECT COALESCE(SUM(quantity), 0) AS sum FROM stock_movements
+        WHERE shop_id = $1 AND plate_id = $2 AND warehouse_id = $3 AND owner_customer_id IS NULL AND deleted_at IS NULL AND created_at > $4`,
+      [ShopContext.requireShopId(), plateId, warehouseId, countedAt],
+    );
+    return Math.round((quantity - Number(later.sum)) * 100) / 100;
   }
 
   /**

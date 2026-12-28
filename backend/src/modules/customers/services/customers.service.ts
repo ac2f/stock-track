@@ -42,6 +42,7 @@ import {
   QueryStatementDto,
   StatementScope,
 } from '../dto/query-statement.dto';
+import { closingDifference } from './debt-close';
 import { CustomerAccountService } from './customer-account.service';
 import { loadStatementDetails } from './statement-details';
 import { buildStatementDays, StatementEntryDetail } from './statement-view';
@@ -543,6 +544,8 @@ export class CustomersService {
         paymentDate: dto.paymentDate,
         note: dto.note,
         closeDebt: true,
+        expectedBalance: dto.expectedBalance,
+        collectedOffline: dto.collectedOffline,
       }, { requireDebt: true });
       return this.findOne(id);
     }
@@ -554,7 +557,7 @@ export class CustomersService {
       if (debt <= 0) throw new BadRequestException(NO_DEBT_MSG);
       await this.accountService.applyCredit(manager, {
         customerId: id,
-        amount: debt,
+        amount: closingDifference(debt, 0, dto.expectedBalance, dto.collectedOffline) ?? debt,
         sourceType: LedgerSourceType.DISCOUNT,
         description: dto.note?.trim() || 'İndirim (borç kapatma — para alınmadan)',
         occurredAt: dto.paymentDate ? new Date(dto.paymentDate) : ShopContext.now(),

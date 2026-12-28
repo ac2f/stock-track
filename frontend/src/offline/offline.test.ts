@@ -51,6 +51,8 @@ describe('çevrimdışı kuyruk', () => {
     const pay = queueRule('post', `/customers/${T}/payments`)!;
     expect(stampMoment(pay, { amount: 1, paymentDate: '2026-12-20' }, now)).toEqual({ amount: 1, paymentDate: '2026-12-20' });
     expect(queueRule('post', `/customers/${T}/settle`)?.moment).toBe('paymentDate');
+    // Borç kapatma: para alınmıştır, bakiye bu arada değişse de sunucu geri çevirmesin.
+    expect(stampMoment(pay, { amount: 1, expectedBalance: 5, paymentDate: '2026-12-20' }, now)).toEqual({ amount: 1, expectedBalance: 5, paymentDate: '2026-12-20', collectedOffline: true });
     expect(queueRule('patch', `/processing/${T}`)?.moment).toBeUndefined();
   });
 

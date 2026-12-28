@@ -1318,6 +1318,7 @@ function CustomerStatement({
     mutationFn: () =>
       settleCustomerDebt(customerId, {
         paidAmount: paidNum,
+        expectedBalance: currentBalance,
         paymentDate: settleDate || undefined,
         ...(paidNum > 0
           ? {
@@ -1347,6 +1348,11 @@ function CustomerStatement({
       setSettleReceivedById('');
       setSettleBankAccountId('');
       setSettleCardBusiness('');
+    },
+    // Borç bu arada değişmiş olabilir: ekran yeni bakiyeyi göstersin.
+    onError: () => {
+      qc.invalidateQueries({ queryKey: ['ledger', customerId] });
+      qc.invalidateQueries({ queryKey: ['customers'] });
     },
   });
 

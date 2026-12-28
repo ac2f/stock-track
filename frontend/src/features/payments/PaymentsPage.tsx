@@ -258,6 +258,8 @@ export function PaymentsPage() {
       // Kayıt sürerken başka müşteri seçildiyse onun için yazılanlar silinmez.
       if (id === customerId) setForm({ ...EMPTY, paymentDate: todayISO() });
     },
+    // Borç bu arada değişmiş olabilir: ekran yeni bakiyeyi göstersin.
+    onError: () => qc.invalidateQueries({ queryKey: ['customers'] }),
   });
 
   const canSubmit =
@@ -563,7 +565,12 @@ export function PaymentsPage() {
             <button
               className="btn-primary w-full sm:w-auto sm:px-6"
               disabled={!canSubmit}
-              onClick={() => createMut.mutate({ customerId, input: form })}
+              onClick={() =>
+                createMut.mutate({
+                  customerId,
+                  input: form.closeDebt && displayBalance != null ? { ...form, expectedBalance: displayBalance } : form,
+                })
+              }
             >
               {form.closeDebt ? 'Tahsil Et ve Borcu Kapat' : 'Ödemeyi Kaydet'}
             </button>

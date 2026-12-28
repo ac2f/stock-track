@@ -73,4 +73,14 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsBoolean()
   closeDebt?: boolean;
+
+  /** Borcu kapatanın ekranda gördüğü bakiye: bu arada değiştiyse görmediği borç silinmez. */
+  @IsOptional()
+  @IsNumber()
+  expectedBalance?: number;
+
+  /** İşlem internet yokken yapılıp sonradan gönderildi: para alınmıştır, reddedilmez; yalnız onaylanan fark yazılır. */
+  @IsOptional()
+  @IsBoolean()
+  collectedOffline?: boolean;
 }

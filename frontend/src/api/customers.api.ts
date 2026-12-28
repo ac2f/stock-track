@@ -241,6 +241,8 @@ export async function applyCustomerDiscount(
 
 export interface SettleDebtInput {
   paidAmount: number;
+  /** Ekranda görülen borç: bu arada değiştiyse sunucu kapatmaz, yeni bakiyeyi söyler. */
+  expectedBalance?: number;
   /** KDV'li tahsilat oranı (yüzde): bakiyeden KDV hariç kısım düşer. */
   vatRate?: number;
   method?: PaymentMethod;

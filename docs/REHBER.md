@@ -871,7 +871,8 @@ Müşteri satırından:
   seç…*. **📄 PDF** ekstreyi sayfada gösterir (*İndir*, *Yazdır*, *Yeni sekme*); **CSV** Excel için.
 - **Elle hareket:** geçmiş tarihli borç ya da alacak ekleme (*Tür*, *Tutar*, *Tarih*, *Açıklama*) — sisteme geçmeden
   önceki işler için.
-- **Borç kapatma:** tahsil edilen tutarı ve yöntemini girin; kalan fark "İndirim" olarak yazılır. Hiç para almadan
+- **Borç kapatma:** tahsil edilen tutarı ve yöntemini girin; kalan fark "İndirim" olarak yazılır. Borç
+  siz ekrana bakarken değiştiyse kapatılmaz, yeni bakiye gösterilir. Hiç para almadan
   kapatmak için tutarı boş/0 bırakın.
 - Yanlış hareket **Geri al** ile silinir (ödeme hareketiyse ödeme kaydı da silinir).
 - **📦 Malzemesi:** müşterinin sizdeki malı ve hareketleri ([Müşteri malı](#musteri-mali)).

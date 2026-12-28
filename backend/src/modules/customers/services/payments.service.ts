@@ -44,6 +44,7 @@ import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
 import { ConvertLegacyDebtCloseDto } from '../dto/convert-legacy-debt-close.dto';
 import { QueryCustomerPaymentsDto } from '../dto/query-payment.dto';
+import { closingDifference } from './debt-close';
 import { CustomerAccountService } from './customer-account.service';
 import { ShopContext } from '../../../common/shop/shop-context';
 
@@ -153,6 +154,11 @@ export class PaymentsService {
     const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
 
     const result = await this.dataSource.transaction(async (manager) => {
+      // Kapatılacak fark, müşteri kilitliyken ve hiçbir şey yazılmadan belirlenir.
+      const closing =
+        closeDebt && direction === PaymentDirection.INCOMING && dto.expectedBalance != null
+          ? closingDifference(await this.accountService.lockBalance(manager, customerId), ledgerAmount, dto.expectedBalance, dto.collectedOffline)
+          : null;
       if (opts.requireDebt && (await this.accountService.lockBalance(manager, customerId)) <= 0) {
         throw new BadRequestException(NO_DEBT_MSG);
       }
@@ -204,7 +210,7 @@ export class PaymentsService {
       // İndirim hareketi ödemeye BAĞLANIR (sourceId) → ödeme silindiğinde
       // indirim de birlikte geri alınır, borç eski haline döner.
       if (closeDebt && direction === PaymentDirection.INCOMING) {
-        const remaining = roundMoney(balanceAfter);
+        const remaining = closing ?? roundMoney(balanceAfter);
         // Fazla ödeme + "borç kapat": alacak bakiyesi bırakılmaz, fark bir
         // düzeltme (borç) ile sıfırlanır. Ödemeye bağlıdır → silinince geri alınır.
         if (remaining < 0) {

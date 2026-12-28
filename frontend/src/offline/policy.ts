@@ -51,12 +51,14 @@ export function queueRule(method: string | undefined, url: string | undefined): 
 /**
  * Sıraya alınan işlem YAPILDIĞI anı taşır: tarih alanı boşsa doldurulur. Yoksa sunucu gönderildiği anı yazıyor, cuma
  * internet yokken bitirilen iş pazartesi bitmiş ve borcu pazartesi yazılmış görünüyordu.
+ * Borç kapatma ayrıca işaretlenir: para alınmıştır, borç bu arada değişse de sunucu geri çevirmez (yalnız görülen fark silinir).
  */
 export function stampMoment(rule: QueueRule, body: unknown, now = new Date()): unknown {
   if (!rule.moment || !body || typeof body !== 'object' || Array.isArray(body)) return body;
-  const b = body as Record<string, unknown>;
-  if (b[rule.moment]) return body;
-  if (rule.moment === 'completedAt' && b.status !== 'completed') return body;
+  const raw = body as Record<string, unknown>;
+  const b = raw.expectedBalance != null ? { ...raw, collectedOffline: true } : raw;
+  if (b[rule.moment]) return b;
+  if (rule.moment === 'completedAt' && b.status !== 'completed') return b;
   return { ...b, [rule.moment]: now.toISOString() };
 }
 

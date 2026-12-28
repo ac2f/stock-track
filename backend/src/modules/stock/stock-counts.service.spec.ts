@@ -119,6 +119,7 @@ describe('stok sayımı', () => {
 /** Gün içinde sayım: açılıştan sonra satılan mal sayılırken zaten rafta değildir; ikinci kez düşülmez. */
 describe('stok sayımı — beklenen miktar sayım anındadır', () => {
   function build(line: Partial<StockCountLine>, level: number | null) {
+    const query = jest.fn(async (..._a: unknown[]): Promise<unknown[]> => []);
     const updates: Record<string, unknown>[] = [];
     const repo = {
       find: jest.fn(async () => [{ id: 'l1', plateId: 'p1', warehouseId: 'w1', expectedQty: 10, countedQty: null, ...line }]),
@@ -130,16 +131,30 @@ describe('stok sayımı — beklenen miktar sayım anındadır', () => {
       findOne: jest.fn(async (e: unknown) => (e === StockCount ? { id: 'c1', status: 'open' } : level == null ? null : { quantity: level })),
       find: jest.fn(async () => [{ id: 'p1', sku: 'SRT-1', measurementType: 'length' }]),
       getRepository: () => repo,
+      query,
     };
     const ds = { transaction: (cb: (m: unknown) => unknown) => cb(manager), manager };
     const service = new StockCountsService(ds as never, {} as never, {} as never, {} as never, { get: () => undefined } as never);
-    return { service, updates };
+    return { service, updates, query };
   }
 
   it('sayılan girilince beklenen, o anki stok olur', async () => {
     const { service, updates } = build({}, 7);
     await service.saveLines('c1', { lines: [{ lineId: 'l1', countedQty: 7 }] }, admin);
     expect(updates[0]).toMatchObject({ countedQty: 7, expectedQty: 7 });
+  });
+
+  it('yerelde sayılıp sonradan gelen sayımda beklenen, sayıldığı andaki stoktur (sonraki satış geri alınmaz)', async () => {
+    const { service, updates, query } = build({}, 380);
+    query.mockResolvedValue([{ sum: '-10' }]);
+    const at = new Date('2026-12-28T09:00:00Z');
+    const spy = jest.spyOn(ShopContext, 'current').mockReturnValue({ sync: { replay: { occurredAt: at } } } as never);
+    const shop = jest.spyOn(ShopContext, 'requireShopId').mockReturnValue(SHOP);
+    await service.saveLines('c1', { lines: [{ lineId: 'l1', countedQty: 385 }] }, admin);
+    spy.mockRestore();
+    shop.mockRestore();
+    expect(updates[0]).toMatchObject({ countedQty: 385, expectedQty: 390 });
+    expect(query.mock.calls[0][1]).toEqual([SHOP, 'p1', 'w1', at]);
   });
 
   it('aynı sayı yeniden gönderilirse (otomatik kayıt) beklenen değişmez', async () => {

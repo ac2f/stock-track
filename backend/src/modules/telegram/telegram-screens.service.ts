@@ -349,6 +349,7 @@ export class TelegramScreensService {
         ? (await this.banks.findOne(data.bankAccountId)).bankName
         : '';
     const closing = data.closeDebt === '1';
+    this.sessions.patch(chatId, { data: { seenBalance: String(Number(customer.currentBalance)) } });
     return {
       text:
         '<b>Onay</b>\n\n' +
@@ -375,6 +376,7 @@ export class TelegramScreensService {
       receivedById: data.receivedById || undefined,
       bankAccountId: data.bankAccountId || undefined,
       closeDebt,
+      ...(closeDebt && data.seenBalance ? { expectedBalance: Number(data.seenBalance) } : {}),
       note: 'Telegram üzerinden kaydedildi',
       // Onay beklerken borç başka yerden kapandıysa ikinci bir tahsilat yazılmaz.
     } as never, { requireDebt: closeDebt });
@@ -432,6 +434,7 @@ export class TelegramScreensService {
   async settleFreeConfirm(chatId: number): Promise<Screen> {
     const { data } = this.sessions.get(chatId);
     const customer = await this.customers.findOne(data.customerId);
+    this.sessions.patch(chatId, { data: { seenBalance: String(Number(customer.currentBalance)) } });
     return {
       text:
         '⚠️ <b>Onay</b>\n\n' +
@@ -450,6 +453,7 @@ export class TelegramScreensService {
     const customerId = data.customerId;
     const customer = await this.customers.settleDebt(customerId, {
       paidAmount: 0,
+      ...(data.seenBalance ? { expectedBalance: Number(data.seenBalance) } : {}),
       note: 'Telegram üzerinden borç kapatma',
     } as never);
     this.sessions.reset(chatId);
