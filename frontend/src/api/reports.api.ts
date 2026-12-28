@@ -20,6 +20,25 @@ export async function fetchAging(): Promise<CustomerAging[]> {
   return data;
 }
 
+/** Dönüşen satış ve işlerin toplamı teklif tutarını aşan teklif. */
+export interface OverBilledQuote {
+  quoteId: string;
+  quoteNo: string;
+  customerId: string | null;
+  customerName: string;
+  day: string;
+  currency: string;
+  quoteTotal: number;
+  billedTotal: number;
+  difference: number;
+  openJobs: number;
+}
+
+export async function fetchOverBilledQuotes(): Promise<OverBilledQuote[]> {
+  const { data } = await api.get<OverBilledQuote[]>('/reports/over-billed-quotes');
+  return data;
+}
+
 // ── Kâr analizi ──
 export interface ProfitRow {
   key: string;

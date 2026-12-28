@@ -82,6 +82,26 @@ describe('İşletmeler arası işlem', () => {
     expect((persist.mock.calls as unknown as [unknown, { vatMode?: string }][])[0][1].vatMode).toBe('none');
   });
 
+  it('alan işletmenin alışı tedarikçi hesabına borç yazılır; tedarikçi silinmişse durur', async () => {
+    const saved: Record<string, unknown>[] = [];
+    const run = (supplier: object | null) => {
+      const manager = {
+        findOne: async () => supplier,
+        create: (_: unknown, x: object) => x,
+        save: async (x: Record<string, unknown>) => (saved.push(x), { ...x, id: 'o' }),
+      };
+      const svc = build({ warehouses: { resolveDefault: async () => ({ id: 'w' }) }, warehousesService: { resolveDefault: async () => ({ id: 'w' }) } }) as unknown as {
+        receive(m: object, o: object): Promise<{ purchaseOrderId: string }>;
+      };
+      return ShopContext.forShop(B, () =>
+        svc.receive(manager, { lines: [], templateIds: new Map(), supplierId: 'd', actorId: 'u', transferDate: new Date(), currency: 'TRY', note: '', movementIds: [] }),
+      );
+    };
+    await run({ id: 'd' });
+    expect(saved[0]).toMatchObject({ supplierId: 'd', onCredit: true });
+    await expect(run(null)).rejects.toThrow('Tedarikçi bulunamadı');
+  });
+
   it('aynı kalem birden çok satırdaysa toplamı stokla karşılaştırılır', () => {
     const plate = { id: 'p', name: 'Vida', isActive: true, quantityInStock: 40 };
     const line = (quantity: number) => ({ plate, area: false, quantity });

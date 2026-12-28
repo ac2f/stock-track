@@ -437,7 +437,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** 1, 2 ve 3 birlikte orta; 4 orta; 5 büyük
 
 ## 14. Bu iş ne zaman biter?
-**Durum:** Karar bekliyor · 28.12.2026
+**Durum:** Onaylandı, yapılıyor · 28.12.2026 · Seçimler: 1b (m² başına dakika), 2a (pazartesi–cumartesi), 3b (bir gün pay)
 
 **Tek cümleyle:** Müşteri "ne zamana olur?" diye sorunca program, makinenin önündeki işlere bakıp size bir gün önerir ve yetişmeyecek işi günü geçmeden söyler.
 

@@ -132,7 +132,8 @@ describe('AuditQueryService (yetki)', () => {
     const { b, calls } = qb();
     const svc = new AuditQueryService({ createQueryBuilder: () => b } as never);
     await svc.list({ isOwner: false, access: { shopId: 's1', isAdmin: true } }, { shopId: 'baska-dukkan' });
-    expect(calls).toContainEqual(['a.shop_id = :shopId', { shopId: 's1' }]);
+    expect(calls[0][1]).toEqual({ shopId: 's1' });
+    expect(calls[0][0]).toContain('a.shop_id = :shopId');
     expect(calls.some(([, p]) => JSON.stringify(p).includes('baska-dukkan'))).toBe(false);
   });
 
@@ -142,7 +143,16 @@ describe('AuditQueryService (yetki)', () => {
     expect(all.calls.some(([s]) => s.includes('shop_id'))).toBe(false);
     const one = qb();
     await new AuditQueryService({ createQueryBuilder: () => one.b } as never).list({ isOwner: true }, { shopId: 'x' });
-    expect(one.calls).toContainEqual(['a.shop_id = :shopId', { shopId: 'x' }]);
+    expect(one.calls[0]).toEqual([expect.stringContaining('a.shop_id = :shopId'), { shopId: 'x' }]);
+  });
+
+  it('işletme, yalnız kendi ekibinin girişlerini görür; başarısız denemeler ve katılmadan önceki girişler görünmez', async () => {
+    const { b, calls } = qb();
+    await new AuditQueryService({ createQueryBuilder: () => b } as never).list({ isOwner: false, access: { shopId: 's1', isAdmin: true } }, {});
+    const sql = calls[0][0].replace(/\s+/g, ' ');
+    expect(sql).toMatch(/^\(a\.shop_id = :shopId OR /);
+    expect(sql).toContain("a.shop_id IS NULL AND a.entity = 'auth' AND a.action = 'login'");
+    expect(sql).toContain('sm.shop_id = :shopId AND sm.user_id = a.user_id AND sm.created_at <= a.created_at');
   });
 });
 

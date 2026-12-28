@@ -42,6 +42,7 @@ import {
   ShopActor,
 } from '../shops/shop-access.service';
 import { Supplier } from '../suppliers/entities/supplier.entity';
+import { reopenUnsettled, requireSupplier } from '../suppliers/supplier-accounts.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import {
   CreateShopTransferDto,
@@ -950,6 +951,8 @@ export class ShopTransfersService {
         if (transfer.purchaseOrderId) {
           await manager.delete(PurchaseOrderItem, { purchaseOrderId: transfer.purchaseOrderId });
           await manager.delete(PurchaseOrder, { id: transfer.purchaseOrderId });
+          // Borç ödenip tedarikçi silindiyse geri almadan doğan alacak sahipsiz kalmasın.
+          if (transfer.supplierId) await reopenUnsettled(manager, [transfer.supplierId]);
         }
         if (plateIds.length) {
           await manager.delete(StockLevel, { plateId: In(plateIds) });
@@ -1314,6 +1317,7 @@ export class ShopTransfersService {
       }
     }
 
+    await requireSupplier(manager, opts.supplierId); // aynı anda silinirse borç hiçbir ekranda görünmezdi
     const order = await manager.save(
       manager.create(PurchaseOrder, {
         supplierId: opts.supplierId,
@@ -1323,6 +1327,8 @@ export class ShopTransfersService {
         currency: opts.currency,
         note: opts.note,
         totalAmount: roundMoney(orderItems.reduce((s, it) => s + Number(it.lineTotal), 0)),
+        // Satan işletme bunu alıcının carisine borç yazar; alıcının tedarikçi hesabında da borç olarak durur (vadesiz).
+        onCredit: true,
         items: stampLines(orderItems),
       }),
     );

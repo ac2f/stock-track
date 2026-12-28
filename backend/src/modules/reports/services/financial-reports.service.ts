@@ -49,6 +49,21 @@ export interface ProfitLoss {
   net: number;
 }
 
+/** Dönüşen satış ve işlerin toplamı teklif tutarını aşan teklif. */
+export interface OverBilledQuote {
+  quoteId: string;
+  quoteNo: string;
+  customerId: string | null;
+  customerName: string;
+  day: string;
+  currency: string;
+  quoteTotal: number;
+  billedTotal: number;
+  difference: number;
+  /** Kuyrukta işi duruyor: tutarın bir kısmı cariye daha yazılmadı. */
+  openJobs: number;
+}
+
 interface PurchaseDayTotal {
   cur: string;
   day: string;
@@ -221,6 +236,44 @@ export class FinancialReportsService {
       .orderBy('c.current_balance', 'ASC')
       .take(limit)
       .getMany();
+  }
+
+  /**
+   * Teklifte yazandan fazlası yazılmış teklifler (büyük fark önce). Yalnız gösterir, hiçbir kaydı değiştirmez. İptal edilen
+   * iş de toplama girer: girmezse öteki kalemlerdeki fazlalığı örter.
+   */
+  async overBilledQuotes(): Promise<OverBilledQuote[]> {
+    const rows: Record<string, string | null>[] = await this.customersRepo.query(
+      `SELECT * FROM (
+         SELECT q.id, q.quote_no, q.currency, q.total, q.buyer_customer_id AS customer_id,
+                COALESCE(c.company_name, c.name, '—') AS customer,
+                to_char(COALESCE(q.converted_at, q.created_at) AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD') AS day,
+                COALESCE((SELECT s.sale_total FROM sales s WHERE s.id = q.converted_sale_id AND s.deleted_at IS NULL), 0) + j.total AS billed,
+                j.open, j.live + (q.converted_sale_id IS NOT NULL)::int AS live
+           FROM quotes q
+           LEFT JOIN customers c ON c.id = q.buyer_customer_id
+           CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM(p.total_cost), 0) AS total,
+                    COUNT(*) FILTER (WHERE p.status IN ('pending', 'in_progress')) AS open,
+                    COUNT(*) FILTER (WHERE p.status <> 'cancelled') AS live
+               FROM processing_jobs p WHERE p.quote_id = q.id AND p.deleted_at IS NULL) j
+          WHERE q.shop_id = $1 AND q.status = 'converted' AND q.deleted_at IS NULL
+       ) x WHERE billed - total > 0.05 AND live > 0
+       ORDER BY billed - total DESC, quote_no LIMIT 200`,
+      [ShopContext.requireShopId()],
+    );
+    return rows.map((r) => ({
+      quoteId: r.id!,
+      quoteNo: r.quote_no!,
+      customerId: r.customer_id,
+      customerName: r.customer!,
+      day: r.day!,
+      currency: r.currency!,
+      quoteTotal: Number(r.total),
+      billedTotal: Number(r.billed),
+      difference: roundMoney(Number(r.billed) - Number(r.total)),
+      openJobs: Number(r.open),
+    }));
   }
 
   private applyDateRange<T extends ObjectLiteral>(

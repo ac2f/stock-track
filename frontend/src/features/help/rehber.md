@@ -948,8 +948,9 @@ kalan borcunuzu buradaki **Açılış borcu yaz** ile bir kez girersiniz (para b
 Yanlış yazılan ödemeyi ya da açılış borcunu işletme yöneticisi **Hesap** içinden siler. Hesabı kapanmamış tedarikçi silinmez;
 sildiğiniz tedarikçinin eski alımını düzeltince hesap yeniden açılırsa tedarikçi listeye geri gelir. Vadesi
 geçen ve 7 gün içinde gelen ödemeler sabah özetinde, toplam borç **Rapor** ekranındaki *Ödenecek* tutarında yer alır.
-Tedarikçi başına borcu satın alma yetkisi olanlar görür; toplamı rapor yetkisi olanlar da görür. Bu
-özellikten önce girilen alımlar ve işletmeler arası alışlar borç sayılmaz.
+Tedarikçi başına borcu satın alma yetkisi olanlar görür; toplamı rapor yetkisi olanlar da görür.
+Başka işletmeden **🔁 İşletmeler Arası** ile aldığınız mal da o işletmenin hesabına vadesiz borç yazılır; belge geri alınınca
+borç da kalkar. Bu özellikten önce girilen alımlar ve 28 Aralık 2026'dan önceki işletmeler arası alışlar borç sayılmaz.
 
 > **Önemli:** Alımını buradan girdiğiniz malzemenin ödemesini **Gider** olarak ayrıca yazmayın, **Ödeme yap** ile girin: malzeme satılınca alış
 > maliyeti kârdan zaten düşer, gider de yazarsanız aynı para iki kez düşer ve kârınız olduğundan az görünür.
@@ -985,6 +986,9 @@ güne kadar):
   kısım da firedir. Müşteri malı, metre ve adetle düşen malzeme sayılmaz. Alış fiyatı girilmemişse yalnız metrekare
   görünür. Altında **en çok fire veren malzemeler** (aynı malzemenin bütün ebatları tek satır) ve **en çok fire
   veren işler** sıralanır; işin adına basınca iş föyü açılır.
+- **⚠️ Tekliften fazla yazılan tutarlar:** satış ve iş tutarlarının toplamı müşteriye verilen teklifi aşan teklifler;
+  yalnız varsa görünür. Eski bir hesap hatasından ya da sizin sonradan yaptığınız fiyat değişikliğinden olabilir.
+  Program hiçbirini düzeltmez, yalnız gösterir.
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
   Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:
@@ -1013,7 +1017,8 @@ Menü: **🔁 İşletmeler Arası**; stok kartında **İşletmeye sat**. Ekranı
 
 - Karşı işletme onaylayana kadar belge **"onay bekliyor"** kalır; iki tarafta da stok ya da cari değişmez.
 - Onaylanınca: satan işletmede alıcı işletme adına açılan cariye **satış** (stok düşer, borç yazılır); alan
-  işletmede satan işletme adına açılan tedarikçiden **alış** (malzeme stoğa girer, alış fiyatı maliyet olur).
+  işletmede satan işletme adına açılan tedarikçiden **alış** (malzeme stoğa girer, alış fiyatı maliyet olur, tutar
+  tedarikçi hesabına borç yazılır; ödeyince **Satın Alma › Tedarikçi**'de **Ödeme yap** deyin).
 - Reddedilirse hiçbir kayıt oluşmaz. Kendi şubeleriniz arasındaki ve otomatik onay yetkisi verilmiş işlemler hemen
   tamamlanır. Belge `DA-YYYY-NNNN` numarası alır.
 - **Gizlilik:** pazar yerinde maliyet, alış ve müşteri bilgisi yoktur; engellediğiniz işletme sizi göremez.
@@ -1270,7 +1275,7 @@ sistem sahibine sorun.
 ### 11.6 Uyum: denetim kaydı, veri dışa aktarma, müşteri anonimleştirme
 
 - **Hareket geçmişi** (menü, yönetici): giriş, silme, ayar, yetki ve tahsilat gibi kritik işlemlerin kimin tarafından
-  ne zaman yapıldığını gösterir. *Kayıt türü* kutusuna "Müşteri", "Teklif" gibi yazıp süzebilirsiniz. Kayıtlar
+  ne zaman yapıldığını gösterir. Yönetici, ekibindeki kişilerin programa ne zaman girdiğini de görür. *Kayıt türü* kutusuna "Müşteri", "Teklif" gibi yazıp süzebilirsiniz. Kayıtlar
   değiştirilemez, iki yıl saklanır. Bir yıldan eskiler sıkıştırılmış arşive geçer: aramada çıkmaz, sayfanın altındaki
   *Bir yıldan eski kayıtlar* bölümünden ay ay indirip Excel'de açarsınız.
 - **Veri ve Gizlilik** (menü): kendi hesap verinizi dışa aktarırsınız; yöneticiler işletmenin tüm verisini JSON olarak

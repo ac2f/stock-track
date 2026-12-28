@@ -89,6 +89,12 @@ export class ReportsController {
     return this.financialReports.profitLoss(query.from ? p.start : undefined, p.end);
   }
 
+  /** Teklifte yazandan fazlası borç yazılmış teklifler (yalnız liste). */
+  @Get('over-billed-quotes')
+  overBilledQuotes() {
+    return this.financialReports.overBilledQuotes();
+  }
+
   @Get('top-debtors')
   topDebtors(@Query() query: TopListQueryDto) {
     return this.financialReports.topDebtors(query.limit);

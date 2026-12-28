@@ -14,6 +14,13 @@ export interface AuditViewer {
   access?: Pick<ShopAccessInfo, 'shopId' | 'isAdmin'> | null;
 }
 
+/**
+ * Oturum açma bir işletmeye bağlı yazılmaz (kişi birden çok işletmede olabilir). İşletme, kendi ekibindekilerin
+ * girişlerini görür; kişi ekibe katılmadan önceki girişleri görünmez.
+ */
+const STAFF_LOGIN = `(a.shop_id IS NULL AND a.entity = 'auth' AND a.action = 'login' AND EXISTS (
+  SELECT 1 FROM shop_members sm WHERE sm.shop_id = :shopId AND sm.user_id = a.user_id AND sm.created_at <= a.created_at))`;
+
 /** Denetim kaydı okuma: işletme yöneticisi yalnız kendi dükkânını, sistem sahibi hepsini görür. */
 @Injectable()
 export class AuditQueryService {
@@ -55,7 +62,7 @@ export class AuditQueryService {
     const page = q.page ?? 1;
     const limit = q.limit ?? 50;
     const qb = this.repo.createQueryBuilder('a');
-    if (shopId) qb.andWhere('a.shop_id = :shopId', { shopId });
+    if (shopId) qb.andWhere(`(a.shop_id = :shopId OR ${STAFF_LOGIN})`, { shopId });
     if (q.entity) qb.andWhere('a.entity = :entity', { entity: q.entity });
     if (q.entityId) qb.andWhere('a.entity_id = :entityId', { entityId: q.entityId });
     if (q.userId) qb.andWhere('a.user_id = :userId', { userId: q.userId });
