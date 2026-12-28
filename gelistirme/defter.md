@@ -19,6 +19,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 | 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Karar bekliyor |
+| 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -398,3 +399,38 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişmeyecekler:** Teklif numarası, müşterinin gördüğü sayfa, onay, işe çevirme, stok ve cari aynı kalır. Kabul edilmiş teklif yine düzenlenemez.
 **Zor yanı:** Bugüne kadar değiştirilmiş tekliflerin eski halleri teklif kartında saklanmadı; geçmiş, özellik açıldıktan sonra başlar. Kopyada, artık stokta olmayan malzemenin kalemini sizin yeniden seçmeniz gerekebilir.
 **Büyüklük:** orta
+
+## 13. Yıllar geçse de hızlı ve hafif kalmak
+**Durum:** Karar bekliyor · 28.12.2026
+
+**Tek cümleyle:** Kayıt biriktikçe büyüyen yedekleri ve veritabanını küçültür, yavaşlayan birkaç ekranı hızlandırır; siz bir şey yapmazsınız.
+
+**Bugün nasıl:** Örnek verileri çoğaltıp yoğun bir işletmenin yaklaşık 3 yılı kadar kayıtla denedim: 118 bin iş, 38 bin satış, 437 bin stok hareketi, 1 milyon denetim kaydı, ayrıca 200 MB görsel. İyi haber: denediğim ekranların çoğu 0,1 saniyenin altında açıldı. Sorun daha çok yer kaplamada:
+- **Yedekler.** Her gece alınan yedek sıkıştırılmadan yazılıyor ve son 14 gece saklanıyor. Görseller yedekte iki katı yer tutuyor (200 MB görsel, 400 MB). Denemede bir yedek 1.280 MB oldu; 14 gecelik yer 18 GB eder.
+- **Denetim kaydı.** Görseller dışındaki verinin yarısından fazlası buydu (1 GB'ın 635 MB'ı). İki yıl saklanıyor.
+- **Eşitleme günlüğü.** Yerel sunucu kullanılmasa bile her değişiklik için ayrıca bir satır yazılıyor. Bu, denemede toplu stok yazmayı yaklaşık %60 uzattı.
+- **Yavaşlayanlar.** Stok değeri raporu 0,9; stok hareketleri 0,3; kâr zarar ve borç yaşlandırma 0,3 saniye. Hareketi çok olan müşterinin ekstresi (7.755 satır) 0,4 saniye ve 7 MB.
+
+**Nasıl çalışacak:**
+1. Gece yedeği sıkıştırılmış yazılır: denemede 1.280 MB yerine 300 MB, 14 gece 18 GB yerine yaklaşık 4 GB. Geri yükleme eski ve yeni yedeklerin ikisini de kabul eder.
+2. Stok hareketleri ve stok değeri gibi ekranların sorguları sadeleşir. Denemede hareketlerin sayımı 0,27 saniyeden 0,02'ye indi. Ötekilerin kazancı henüz ölçülmedi.
+3. Hiç yerel sunucu bağlanmadıysa eşitleme günlüğü yazılmaz. İlk yerel sunucu eklenince kendiliğinden başlar.
+4. Eski denetim kayıtları sıkıştırılmış arşive taşınır: denemede 90 günden eski 919 bin kayıt 60 MB'a sığdı.
+5. Görseller ve ekler veritabanından ayrı bir klasöre çıkar. Yedekte değişmeyen dosya her gece yeniden kopyalanmaz.
+
+**Örnek:** Üç yıl sonra 14 gecelik yedeğiniz diskte 18 GB yerine yaklaşık 4 GB tutar, 5. parçayla 2 GB'ın altına iner.
+
+**Sizden beklenen kararlar:**
+1. Hangi parçalar yapılsın? a) Yalnız 1, 2 ve 3. b) Hepsi. Önerim: a, kazancın çoğu burada ve riski daha düşük. 4 ve 5 gerçekten yer sıkışınca yapılabilir.
+2. 4 yapılırsa denetim kaydı ne zaman arşive gitsin? a) 1 yıl sonra. b) 90 gün sonra. Önerim: a, geçen aylara ekrandan bakmaya devam edersiniz. Arşive giden kayıt ekranda aranmaz; indirip bakarsınız.
+
+**Parçalar:**
+- [ ] 1: Sıkıştırılmış gece yedeği ve iki biçimi de tanıyan geri yükleme
+- [ ] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
+- [ ] 3: Yerel sunucu yokken eşitleme günlüğünün yazılmaması
+- [ ] 4: Eski denetim kayıtlarının arşivi
+- [ ] 5: Görsel ve eklerin ayrı klasöre taşınması
+
+**Değişmeyecekler:** Hiçbir iş kaydı silinmez. Rakamlar, raporların sonuçları ve saklanan gece sayısı aynı kalır.
+**Zor yanı:** Yedek biçimi değişince geri yükleme çok dikkatli denenmeli. 3. parçada, ilk yerel sunucu eklendiği anda hiçbir değişiklik kaçmamalı. 5. parçada yedek artık iki parçadır: veritabanı ve dosya klasörü. Ölçümler çoğaltılmış örnek veriyle yapıldı; denetim kaydının payı sizde daha küçük olabilir.
+**Büyüklük:** 1, 2 ve 3 birlikte orta; 4 orta; 5 büyük
