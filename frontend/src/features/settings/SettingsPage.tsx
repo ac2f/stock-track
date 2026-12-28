@@ -2243,7 +2243,11 @@ function ScreenLockSettings() {
 
   const save = () => {
     setErr(null);
-    const mins = Math.max(1, Number(minutes) || 0);
+    const mins = Number(minutes);
+    if (!(mins >= 1)) {
+      setErr('Kilitlenme süresi en az 1 dakika olmalıdır.');
+      return;
+    }
     // PIN yalnızca değiştirilmek istenirse gönderilir. Etkinleştiriliyor ama hiç
     // PIN tanımlı değilse yeni PIN zorunludur.
     const digits = pin.replace(/\D/g, '');

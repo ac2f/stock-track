@@ -144,7 +144,8 @@ gelmez, sizin veriniz de kimseye gitmez.
 - Birden çok dükkâna girebiliyorsanız menüdeki dükkân düğmeleriyle ya da başlıktaki renkli dükkân rozetiyle
   geçersiniz. **Her dükkânın deposu, müşterileri, teklifleri ve ödemeleri ayrıdır.**
 - **Ekran kilidi:** *Ayarlar › Ekran kilidi* — işlem yapılmayınca bu cihazda ekranı PIN ile kilitler (dükkânda
-  ortak bilgisayar için).
+  ortak bilgisayar için). Süre, bilgisayar uyurken ya da tarayıcı kapalıyken de işler; açık bütün sekmeler birlikte
+  kilitlenir ve birlikte açılır.
 - Arama kutuları yazım hatasını ve Türkçe harf farkını tolere eder: "bayaz akpolimr", "plexi" yazsanız da bulur.
 - Üstte kırmızı **Bazı bilgiler yüklenemedi** şeridi varsa sunucu bir bilgiyi verememiştir: boş görünen liste "kayıt yok"
   demek değildir. **Yeniden dene**'ye basın.

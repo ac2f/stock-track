@@ -3,10 +3,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { idleLeftMs } from '../lib/screenLock';
 
 /**
  * Arayüz ekran kilidi (kolaylık amaçlı — gerçek kimlik doğrulama DEĞİL).
@@ -22,6 +25,12 @@ const HASH_KEY = 'st_lock_pin_hash';
 const LEN_KEY = 'st_lock_pin_len';
 const MIN_KEY = 'st_lock_minutes';
 const LOCKED_KEY = 'st_locked';
+/** Son işlemin zamanı: bütün sekmeler paylaşır, tarayıcı kapanıp açılınca da bilinir. Oturum kapanınca silinir (api/client). */
+const ACTIVITY_KEY = 'st_last_activity';
+
+function lastActivity(): number | null {
+  return Number(localStorage.getItem(ACTIVITY_KEY)) || null;
+}
 
 /** Basit dizi hash'i (djb2) — PIN'i düz metin saklamamak için. */
 function hashPin(s: string): string {
@@ -82,9 +91,11 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<LockConfig>(() => readConfig());
   const ready = config.enabled && !!config.pinHash && config.pinLen > 0;
   const [locked, setLocked] = useState<boolean>(
-    () => readConfig().enabled && localStorage.getItem(LOCKED_KEY) === '1',
+    () => {
+      const c = readConfig();
+      return c.enabled && (localStorage.getItem(LOCKED_KEY) === '1' || idleLeftMs(lastActivity(), Date.now(), c.minutes) === 0);
+    },
   );
-  const timerRef = useRef<number | undefined>(undefined);
 
   const lock = useCallback(() => {
     localStorage.setItem(LOCKED_KEY, '1');
@@ -92,6 +103,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const unlock = useCallback(() => {
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
     localStorage.removeItem(LOCKED_KEY);
     setLocked(false);
   }, []);
@@ -111,26 +123,51 @@ export function LockProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(LEN_KEY);
       }
     }
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
     setConfig(readConfig());
+  }, []);
+
+  // Başka sekmede kilitlenen, açılan ya da ayarı değişen ekran burada da aynı olur.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ACTIVITY_KEY) return;
+      setConfig(readConfig());
+      setLocked(localStorage.getItem(LOCKED_KEY) === '1');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Hareketsizlik sayacı: yalnızca kilit hazır (etkin + PIN) ve açıkken çalışır.
   useEffect(() => {
     if (!ready || locked) return;
-    const reset = () => {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(
-        lock,
-        Math.max(1, config.minutes) * 60_000,
-      );
+    let timer: number | undefined;
+    let noted = 0;
+    // Süre saatle ölçülür: sayaç, bilgisayar uyurken durur.
+    const expired = () => {
+      const left = idleLeftMs(lastActivity(), Date.now(), config.minutes);
+      window.clearTimeout(timer);
+      if (left === 0) {
+        lock();
+        return true;
+      }
+      timer = window.setTimeout(expired, Math.min(left, 60_000));
+      return false;
     };
-    reset();
-    IDLE_EVENTS.forEach((e) =>
-      window.addEventListener(e, reset, { passive: true }),
-    );
+    const note = () => {
+      const now = Date.now();
+      if (Math.abs(now - noted) < 1000 || expired()) return;
+      noted = now;
+      localStorage.setItem(ACTIVITY_KEY, String(now));
+    };
+    if (!expired() && lastActivity() === null) note();
+    const options = { passive: true, capture: true };
+    IDLE_EVENTS.forEach((e) => window.addEventListener(e, note, options));
+    document.addEventListener('visibilitychange', expired);
     return () => {
-      window.clearTimeout(timerRef.current);
-      IDLE_EVENTS.forEach((e) => window.removeEventListener(e, reset));
+      window.clearTimeout(timer);
+      IDLE_EVENTS.forEach((e) => window.removeEventListener(e, note, options));
+      document.removeEventListener('visibilitychange', expired);
     };
   }, [ready, locked, config.minutes, lock]);
 
@@ -166,6 +203,19 @@ function LockOverlay({
   const [error, setError] = useState(false);
   const entryRef = useRef('');
   entryRef.current = entry;
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Kilitliyken arkadaki sayfa klavyeyle de kullanılamaz; açılınca imleç eski yerine döner.
+  useLayoutEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const behind = Array.from(document.body.children).filter((el) => el !== boxRef.current && !el.hasAttribute('inert'));
+    behind.forEach((el) => el.setAttribute('inert', ''));
+    boxRef.current?.focus();
+    return () => {
+      behind.forEach((el) => el.removeAttribute('inert'));
+      before?.focus?.();
+    };
+  }, []);
 
   const verify = useCallback(
     (val: string) => {
@@ -205,6 +255,9 @@ function LockOverlay({
   // Fiziksel klavye desteği (rakam / Backspace / Enter).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Uygulamanın kısayolları (Ctrl+K, Esc…) kilitliyken çalışmaz.
+      e.stopImmediatePropagation();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
         pressDigit(e.key);
@@ -216,14 +269,21 @@ function LockOverlay({
         verify(entryRef.current);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [pressDigit, backspace, verify]);
 
   const dots = Array.from({ length: pinLen || entry.length || 4 });
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/95 p-4 backdrop-blur">
+  return createPortal(
+    <div
+      ref={boxRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Arayüz kilitli"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/95 p-4 outline-none backdrop-blur"
+    >
       <div className="w-full max-w-xs space-y-5 rounded-2xl bg-white p-6 text-center shadow-2xl dark:bg-slate-800">
         <div>
           <div className="text-3xl">🔒</div>
@@ -291,6 +351,7 @@ function LockOverlay({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

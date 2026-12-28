@@ -52,6 +52,8 @@ export const tokenStore = {
   },
   clear() {
     localStorage.removeItem(ACCESS_KEY);
+    // Yeniden giriş yapan kişinin ekran kilidi süresi baştan başlar.
+    localStorage.removeItem('st_last_activity');
     localStorage.removeItem(REFRESH_KEY);
   },
 };
