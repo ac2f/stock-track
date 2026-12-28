@@ -22,6 +22,7 @@ export function SetupGate() {
     enabled: !!shop && isShopAdmin && !!user,
     staleTime: 5 * 60_000,
     retry: false,
+    meta: { ambient: true },
   });
   const open =
     !!data &&

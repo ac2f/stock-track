@@ -30,6 +30,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
     // Kur günlük güncellenir; 10 dakikada bir tazelemek fazlasıyla yeterli.
     refetchInterval: 10 * 60_000,
     staleTime: 5 * 60_000,
+    meta: { ambient: true },
   });
 
   const syncMut = useMutation({

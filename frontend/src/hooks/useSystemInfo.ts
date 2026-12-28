@@ -11,6 +11,7 @@ export function useSystemInfo() {
     queryFn: fetchSystemInfo,
     staleTime: 10 * 60_000,
     retry: 1,
+    meta: { ambient: true },
   });
 }
 
@@ -22,5 +23,6 @@ export function useSyncStatus(enabled: boolean) {
     enabled,
     refetchInterval: 15_000,
     staleTime: 10_000,
+    meta: { ambient: true },
   });
 }

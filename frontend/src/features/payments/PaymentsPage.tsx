@@ -659,7 +659,7 @@ function CashCollectionsPanel() {
   const qc = useQueryClient();
   const [detailFor, setDetailFor] = useState<string | null>(null);
 
-  const { data: collections } = useQuery({
+  const { data: collections, isError } = useQuery({
     queryKey: ['cash-collections'],
     queryFn: fetchCashCollections,
   });
@@ -681,7 +681,11 @@ function CashCollectionsPanel() {
     },
   });
 
-  if (!collections?.length) {
+  if (isError && !collections) {
+    return <p className="card py-3 text-sm text-red-700 dark:text-red-300">⚠️ Çalışanların üzerindeki nakit yüklenemedi.</p>;
+  }
+  if (!collections) return null;
+  if (!collections.length) {
     return (
       <div className="card flex items-center gap-2 py-3 text-sm text-slate-500">
         <span aria-hidden>✅</span> Çalışanlar üzerinde tahsil edilmemiş nakit yok.

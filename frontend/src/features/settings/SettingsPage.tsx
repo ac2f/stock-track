@@ -434,7 +434,7 @@ export function SettingsPage() {
       <SetupReopenCard />
 
       {shown.length === 0 && (
-        <EmptyState
+        <EmptyState always
           icon="🔎"
           title="Eşleşen ayar yok"
           hint={`“${query}” için bir bölüm bulunamadı. Başka bir sözcük deneyin: telegram, fiyat, PIN, kâr…`}

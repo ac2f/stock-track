@@ -484,7 +484,7 @@ export function CustomersListPage() {
       </div>
 
       {applied === null ? (
-        <EmptyState
+        <EmptyState always
           icon="🔒"
           title={
             <>

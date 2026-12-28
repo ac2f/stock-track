@@ -161,7 +161,7 @@ export function SyncPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Eşitleme" icon="🖥️" subtitle="Bu sunucu merkez sunucudur." />
-        <EmptyState
+        <EmptyState always
           icon="🏢"
           title="Merkez sunucuya bağlısınız"
           hint="Dükkândaki yerel sunucular (çevrimdışı çalışma) Ayarlar › Yerel sunucular bölümünden eklenir."

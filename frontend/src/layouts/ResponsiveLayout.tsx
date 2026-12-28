@@ -21,6 +21,7 @@ import { getBrand, setBrand } from '../lib/brand';
 import { CurrencyTicker } from '../components/CurrencyTicker';
 import { LockProvider, useLock } from '../context/LockContext';
 import { ShopChip, ShopColorBar, ShopSwitcher, useShopShortcuts } from '../components/ShopSwitcher';
+import { LoadFailedBar } from '../components/LoadFailedBar';
 import { OfflineBar } from '../components/OfflineBar';
 import { SetupGate } from '../features/setup/SetupGate';
 import { CommandPalette, ShortcutsHelp, useGlobalShortcuts } from '../components/CommandPalette';
@@ -51,6 +52,7 @@ function useQueueCount(enabled: boolean): number {
     enabled,
     refetchInterval: 60_000,
     staleTime: 30_000,
+    meta: { ambient: true },
   });
   return data?.count ?? 0;
 }
@@ -63,6 +65,7 @@ function usePendingTransferCount(enabled: boolean, shopId?: string): number {
     enabled,
     refetchInterval: 60_000,
     staleTime: 30_000,
+    meta: { ambient: true },
   });
   return data?.awaitingMe ?? 0;
 }
@@ -75,6 +78,7 @@ function useIncomingCount(enabled: boolean, shopId?: string): number {
     enabled,
     refetchInterval: 60_000,
     staleTime: 30_000,
+    meta: { ambient: true },
   });
   // Vitrinden istek gelince bir kez haber verilir (işletme başına, bu tarayıcıda).
   const navigate = useNavigate();
@@ -240,6 +244,7 @@ export function ResponsiveLayout() {
           <EmailVerifyBanner />
           <OfflineBar />
           <SyncStatusBar />
+          <LoadFailedBar />
           <SetupGate />
           <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 md:hidden">
             <BrandMark name={brandName} small />

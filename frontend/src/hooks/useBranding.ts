@@ -19,6 +19,7 @@ export function useBranding(): Branding {
     queryFn: fetchBranding,
     staleTime: 10 * 60_000,
     retry: 1,
+    meta: { ambient: true },
   });
   return data ?? DEFAULT_BRANDING;
 }

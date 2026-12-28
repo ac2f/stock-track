@@ -144,7 +144,7 @@ export function DashboardPage() {
       </div>
 
       {isError && !kpi ? (
-        <EmptyState
+        <EmptyState always
           compact
           icon="⚠️"
           title="Veriler yüklenemedi"

@@ -146,6 +146,8 @@ gelmez, sizin veriniz de kimseye gitmez.
 - **Ekran kilidi:** *Ayarlar › Ekran kilidi* — işlem yapılmayınca bu cihazda ekranı PIN ile kilitler (dükkânda
   ortak bilgisayar için).
 - Arama kutuları yazım hatasını ve Türkçe harf farkını tolere eder: "bayaz akpolimr", "plexi" yazsanız da bulur.
+- Üstte kırmızı **Bazı bilgiler yüklenemedi** şeridi varsa sunucu bir bilgiyi verememiştir: boş görünen liste "kayıt yok"
+  demek değildir. **Yeniden dene**'ye basın.
 - **Sayı yazarken** nokta binlik, virgül ondalıktır: `1.250` bin iki yüz elli, `12,5` on iki buçuktur. `12.5` de on iki buçuk
   sayılır. Kutudan çıkınca programın anladığı sayı görünür; kaydetmeden önce bir göz atın.
 

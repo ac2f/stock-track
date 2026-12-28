@@ -25,7 +25,7 @@ const TEXT: Record<UsageKind, { what: string; fix: string }> = {
 export function UsageLimitNotice({ kind }: { kind: UsageKind }) {
   const shopId = getActiveShopId();
   const { hasRole } = useAuth();
-  const { data } = useQuery({ queryKey: ['usage', shopId], queryFn: () => fetchUsage(shopId!), enabled: !!shopId, retry: false, staleTime: 15_000 });
+  const { data } = useQuery({ queryKey: ['usage', shopId], queryFn: () => fetchUsage(shopId!), enabled: !!shopId, retry: false, staleTime: 15_000, meta: { ambient: true } });
   const u = data?.[USAGE_KIND_KEY[kind]];
   const state = usageNoticeState(u, hasRole('owner'));
   if (!u || state === 'hidden') return null;

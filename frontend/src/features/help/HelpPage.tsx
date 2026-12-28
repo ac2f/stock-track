@@ -211,7 +211,7 @@ export function HelpPage() {
         <article className="card min-w-0 space-y-3">
           {!query && <BlocksView blocks={intro.filter((b) => !(b.t === 'heading' && b.level === 1))} />}
           {shown.length === 0 ? (
-            <EmptyState icon="🔍" title="Bu sözcüklerle bölüm bulunamadı" hint="Daha kısa ya da farklı bir sözcük deneyin." />
+            <EmptyState always icon="🔍" title="Bu sözcüklerle bölüm bulunamadı" hint="Daha kısa ya da farklı bir sözcük deneyin." />
           ) : (
             shown.map((s) => (
               <section key={s.id} className="space-y-3">

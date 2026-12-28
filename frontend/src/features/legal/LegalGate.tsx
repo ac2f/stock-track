@@ -11,7 +11,7 @@ import { LegalText } from './LegalText';
  */
 export function LegalGate({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['legal', 'status'], queryFn: fetchLegalStatus, staleTime: 5 * 60_000, retry: false });
+  const { data } = useQuery({ queryKey: ['legal', 'status'], meta: { ambient: true }, queryFn: fetchLegalStatus, staleTime: 5 * 60_000, retry: false });
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const accept = useMutation({
     mutationFn: (ids: string[]) => acceptLegal(ids),

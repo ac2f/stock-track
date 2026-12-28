@@ -167,7 +167,7 @@ function PendingOpsDialog({ onClose }: { onClose: () => void }) {
               : 'Sunucuya şu an ulaşılamıyor. Bu işlemler bu cihazda güvende; bağlantı gelince sırasıyla ve her biri yalnız bir kez gönderilir.'}
           </p>
           {ops.length === 0 && (
-            <EmptyState compact icon="✅" title="Kuyruk boş." hint="Gönderilmeyi bekleyen işlem yok." />
+            <EmptyState always compact icon="✅" title="Kuyruk boş." hint="Gönderilmeyi bekleyen işlem yok." />
           )}
           <ul className="space-y-2">
             {ops.map((op) => {

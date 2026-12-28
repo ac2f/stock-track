@@ -66,7 +66,7 @@ export function SetupWizardPage() {
     onError: (e) => toast.error('Kapatılamadı', apiErrorMessage(e)),
   });
 
-  if (!isShopAdmin) return <EmptyState icon="🔒" title="Kurulum sihirbazını işletme yöneticisi yönetir" />;
+  if (!isShopAdmin) return <EmptyState always icon="🔒" title="Kurulum sihirbazını işletme yöneticisi yönetir" />;
   if (isLoading || !data || idx === null) return <LoadingBlock />;
 
   const step = STEPS[idx];

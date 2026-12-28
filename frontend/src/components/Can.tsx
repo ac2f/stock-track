@@ -29,7 +29,7 @@ export function Can({
 export function NoAccess({ what }: { what?: string }) {
   const { shop, shops } = useAuth();
   return (
-    <EmptyState
+    <EmptyState always
       icon="🔒"
       title={<h1 className="text-xl font-bold">Yetkiniz yok</h1>}
       hint={
