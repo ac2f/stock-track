@@ -1175,7 +1175,10 @@ export class PlatesService {
     plateId: string,
     dto: TransferOwnershipDto,
   ): Promise<StockLevel> {
-    await this.findOne(plateId);
+    const plate = await this.findOne(plateId);
+    if (plate.measurementType === MeasurementType.AREA && dto.quantity != null && !Number.isInteger(dto.quantity)) {
+      throw new BadRequestException("Tabakada devredilecek adet tam sayı olmalı.");
+    }
     const fromOwner = dto.fromOwnerCustomerId ?? null;
     const toOwner = dto.toOwnerCustomerId ?? null;
     if (fromOwner === toOwner) {

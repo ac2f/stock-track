@@ -2,7 +2,7 @@ import { stockTransaction } from '../../common/shop/stock-transaction';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, MoreThan } from 'typeorm';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { stableId } from '../../common/utils/stable-id';
 import { ShopContext } from '../../common/shop/shop-context';
@@ -68,6 +68,11 @@ export class StockCountsService {
         .innerJoin('sl.plate', 'p')
         .innerJoin('p.template', 't')
         .where('sl.owner_customer_id IS NULL')
+        // Müşteriye devredilmiş ya da başka depoya geçmiş tabakanın geride kalan boş satırı sayılmaz.
+        .andWhere(
+          `NOT (sl.quantity = 0 AND p.measurement_type = 'area' AND EXISTS (
+             SELECT 1 FROM stock_levels o WHERE o.plate_id = sl.plate_id AND o.id <> sl.id AND o.quantity > 0 AND o.deleted_at IS NULL))`,
+        )
         .select(['sl.plateId', 'sl.warehouseId', 'sl.quantity']);
       if (dto.warehouseId) qb.andWhere('sl.warehouse_id = :wh', { wh: dto.warehouseId });
       if (dto.categoryId) qb.andWhere('t.category_id = :cat', { cat: dto.categoryId });
@@ -188,6 +193,24 @@ export class StockCountsService {
   }
 
   /**
+   * Tek tabakanın kendisi başka yerde duruyor mu (müşteriye devredilmiş ya da başka depoda)? Öyleyse burada 0 saymak
+   * tabakayı listeden silmez, 1 saymak ikinci bir tabaka açmaz.
+   */
+  private async sheetElsewhere(manager: EntityManager, plateId: string, warehouseId: string): Promise<boolean> {
+    const levels = await manager.find(StockLevel, { where: { plateId, quantity: MoreThan(0) }, loadEagerRelations: false });
+    return levels.some((l) => l.ownerCustomerId != null || l.warehouseId !== warehouseId);
+  }
+
+  private async assertSheetHere(manager: EntityManager, plate: MaterialPlate, warehouseId: string, counted: number, current: number): Promise<void> {
+    if (plate.measurementType !== MeasurementType.AREA || counted <= current) return;
+    if (await this.sheetElsewhere(manager, plate.id, warehouseId)) {
+      throw new BadRequestException(
+        `${plate.sku ?? 'Tabaka'}: bu tabaka müşteriye ait ya da başka depoda görünüyor, burada sayılmaz. Gerekirse önce stokta sahibini ya da deposunu düzeltin.`,
+      );
+    }
+  }
+
+  /**
    * Sayılan miktarları toplu kaydeder (mobil: birkaç satırda bir). `countedQty: null` girişi siler.
    * Beklenen miktar, satırın SAYILDIĞI andaki stoktur: sayım açıldıktan sonra satılan mal sayılırken
    * zaten rafta değildir, açılıştaki miktarla karşılaştırmak onu ikinci kez düşerdi.
@@ -211,12 +234,14 @@ export class StockCountsService {
         const changed = l.countedQty != null && (line.countedQty == null || Number(line.countedQty) !== Number(l.countedQty));
         const plate = plates.get(line.plateId);
         if (plate && l.countedQty != null) assertSheetCount(plate, l.countedQty, Number(line.expectedQty));
+        const current = changed ? await this.levelOf(manager, line.plateId, line.warehouseId) : Number(line.expectedQty);
+        if (plate && changed) await this.assertSheetHere(manager, plate, line.warehouseId, l.countedQty!, current);
         await repo.update(
           { id: l.lineId, countId: id },
           {
             countedQty: l.countedQty == null ? null : l.countedQty,
             countedById: l.countedQty == null ? null : actor.userId,
-            ...(changed ? { expectedQty: await this.levelOf(manager, line.plateId, line.warehouseId) } : {}),
+            ...(changed ? { expectedQty: current } : {}),
             ...(l.note !== undefined ? { note: l.note.trim() || null } : {}),
           },
         );
@@ -234,7 +259,9 @@ export class StockCountsService {
       const warehouseId = dto.warehouseId
         ? (await this.warehouses.findOne(dto.warehouseId, manager)).id
         : (await this.warehouses.resolveDefault(this.config.get<string>('business.defaultWarehouseCode') ?? 'MERKEZ', manager)).id;
-      assertSheetCount(plate, dto.countedQty, await this.levelOf(manager, dto.plateId, warehouseId));
+      const current = await this.levelOf(manager, dto.plateId, warehouseId);
+      assertSheetCount(plate, dto.countedQty, current);
+      await this.assertSheetHere(manager, plate, warehouseId, dto.countedQty, current);
       const repo = manager.getRepository(StockCountLine);
       const existing = await repo.findOne({ where: { countId: id, plateId: dto.plateId, warehouseId } });
       if (existing) {
@@ -243,7 +270,7 @@ export class StockCountsService {
           {
             countedQty: dto.countedQty,
             countedById: actor.userId,
-            expectedQty: await this.levelOf(manager, dto.plateId, warehouseId),
+            expectedQty: current,
           },
         );
         return { lineId: existing.id };
@@ -254,7 +281,7 @@ export class StockCountsService {
           countId: id,
           plateId: dto.plateId,
           warehouseId,
-          expectedQty: await this.levelOf(manager, dto.plateId, warehouseId),
+          expectedQty: current,
           countedQty: dto.countedQty,
           countedById: actor.userId,
         }),
@@ -280,7 +307,7 @@ export class StockCountsService {
           skipped++;
           continue;
         }
-        const delta = Math.round((Number(l.countedQty) - Number(l.expectedQty)) * 100) / 100;
+        let delta = Math.round((Number(l.countedQty) - Number(l.expectedQty)) * 100) / 100;
         const plate = await manager.findOne(MaterialPlate, { where: { id: l.plateId }, loadEagerRelations: false });
         if (!plate) {
           // Kalem bu arada tükendi/silindi: stoğu yeniden canlandırmayız.
@@ -289,7 +316,12 @@ export class StockCountsService {
         }
         const movement = { type: 'count' as const, refType: 'stock_count', refId: id, note: `Sayım: ${count.title}` };
         assertSheetCount(plate, Number(l.countedQty), Number(l.expectedQty));
-        if (plate.measurementType === MeasurementType.AREA && Number(l.countedQty) === 0) {
+        await this.assertSheetHere(manager, plate, l.warehouseId, Number(l.countedQty), Number(l.expectedQty));
+        const missing = plate.measurementType === MeasurementType.AREA && Number(l.countedQty) === 0;
+        if (missing && (await this.sheetElsewhere(manager, l.plateId, l.warehouseId))) {
+          // Tabaka müşterinin ya da başka depoda: yalnız bu depodaki işletme stoğu kapanır, tabaka durur.
+          delta = -(await this.levelOf(manager, l.plateId, l.warehouseId)) || 0;
+        } else if (missing) {
           // Adedi zaten 0 kalmış tabaka da (eski sayımlar) böylece listeden kalkar.
           await this.plates.removeMissingSheet(manager, l.plateId, movement);
           await manager.update(StockCountLine, { id: l.id }, { appliedDelta: delta });

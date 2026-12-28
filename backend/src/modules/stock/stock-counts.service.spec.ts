@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ShopContext } from '../../common/shop/shop-context';
+import { StockLevel } from '../materials/entities/stock-level.entity';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
 import { assertSheetCount, countLineId, StockCountsService } from './stock-counts.service';
 
@@ -164,5 +165,46 @@ describe('assertSheetCount', () => {
   });
   it('öteki malzemede sınır yok', () => {
     expect(() => assertSheetCount({ measurementType: 'length', sku: 'SRT-1' } as never, 12.5, 1)).not.toThrow();
+  });
+});
+
+/** Müşteriye devredilen tabakanın geride işletmeye ait boş (0) satırı kalır; sayım tabakanın kendisini silmemeli. */
+describe('stok sayımı — başka yerde duran tabaka', () => {
+  const build = (line: { expectedQty: number; countedQty: number }, levels: { quantity: number; warehouseId: string; ownerCustomerId: string | null }[]) => {
+    const own = levels.find((l) => l.ownerCustomerId === null && l.warehouseId === 'w1');
+    const manager = {
+      findOne: async (e: unknown) =>
+        e === StockCount ? { id: 'c1', title: 'S', status: 'open' } : e === StockLevel ? own ?? null : { id: 'p1', sku: 'T-1', measurementType: 'area' },
+      find: async (e: unknown) =>
+        e === StockLevel ? levels.filter((l) => l.quantity > 0) : [{ id: 'l1', plateId: 'p1', warehouseId: 'w1', ...line }],
+      update: async () => undefined,
+    };
+    const plates = { adjustStock: jest.fn(async () => undefined), removeMissingSheet: jest.fn(async () => undefined) };
+    const ds = { transaction: (cb: (m: unknown) => unknown) => cb({ ...manager, query: async () => [] }), manager };
+    const service = new StockCountsService(ds as never, plates as never, {} as never, { record: async () => undefined } as never, { get: () => undefined } as never);
+    return { plates, approve: () => ShopContext.forShop(SHOP, () => service.approve('c1', admin)) };
+  };
+  const customers = { quantity: 1, warehouseId: 'w1', ownerCustomerId: 'm1' };
+
+  it('müşterinin tabakası 0 sayılınca silinmez, 1 sayılınca ikinci tabaka açılmaz', async () => {
+    const empty = { quantity: 0, warehouseId: 'w1', ownerCustomerId: null };
+    const zero = build({ expectedQty: 0, countedQty: 0 }, [empty, customers]);
+    expect(await zero.approve()).toMatchObject({ applied: 0, unchanged: 1 });
+    expect(zero.plates.removeMissingSheet).not.toHaveBeenCalled();
+    await expect(build({ expectedQty: 0, countedQty: 1 }, [empty, customers]).approve()).rejects.toThrow('müşteriye ait ya da başka depoda');
+    // Sayıldıktan sonra devredildi: işletme stoğu zaten 0, eksiye düşmez.
+    const late = build({ expectedQty: 1, countedQty: 0 }, [empty, customers]);
+    await late.approve();
+    expect(late.plates.adjustStock).not.toHaveBeenCalled();
+  });
+
+  it('başka depodaki tabaka durur; hiçbir yerde olmayan listeden kalkar', async () => {
+    const here = { quantity: 1, warehouseId: 'w1', ownerCustomerId: null };
+    const other = build({ expectedQty: 0, countedQty: 0 }, [{ ...here, warehouseId: 'w2' }]);
+    await other.approve();
+    expect(other.plates.removeMissingSheet).not.toHaveBeenCalled();
+    const gone = build({ expectedQty: 1, countedQty: 0 }, [here]);
+    await gone.approve();
+    expect(gone.plates.removeMissingSheet).toHaveBeenCalled();
   });
 });
