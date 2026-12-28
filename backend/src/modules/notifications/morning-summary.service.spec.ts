@@ -15,6 +15,7 @@ describe('Sabah özeti kayıtları', () => {
       {} as never, {} as never, { get: () => true } as never,
       { query: async () => [] } as never,
       { dues: async () => [] } as never,
+      { loads: async () => [] } as never,
     );
     await ShopContext.forShop('11111111-1111-4111-8111-111111111111', () => service.build());
     expect(opts.withDeleted).toBe(true);
@@ -41,6 +42,7 @@ describe('Sabah özeti kayıtları', () => {
       {} as never, {} as never, { get: () => true } as never,
       { query: async (sql: string) => (sql.includes('sale_items') ? [{ id: '4' }] : []) } as never,
       { dues: async () => [] } as never,
+      { loads: async () => [] } as never,
     );
     const text = await ShopContext.forShop('11111111-1111-4111-8111-111111111111', () => service.build());
     const needs = text.split('Gereken plakalar\n')[1].split('\n\n')[0].split('\n');

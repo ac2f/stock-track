@@ -14,6 +14,7 @@ import { MachinesController } from './controllers/machines.controller';
 import { ProcessingRatesService } from './services/processing-rates.service';
 import { ProcessingService } from './services/processing.service';
 import { MachinesService } from './services/machines.service';
+import { MachineLoadService } from './services/machine-load.service';
 import { RecurringJob } from './entities/recurring-job.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { RecurringJobsController } from './controllers/recurring-jobs.controller';
@@ -36,8 +37,8 @@ import { PlatformModule } from '../platform/platform.module';
     MachinesController,
     RecurringJobsController,
   ],
-  providers: [ProcessingRatesService, ProcessingService, MachinesService, RecurringJobsService],
+  providers: [ProcessingRatesService, ProcessingService, MachinesService, RecurringJobsService, MachineLoadService],
   // Teklif modülü, dönüşümde ProcessingService.persist kullanır.
-  exports: [ProcessingService, RecurringJobsService],
+  exports: [ProcessingService, RecurringJobsService, MachineLoadService],
 })
 export class ProcessingModule {}

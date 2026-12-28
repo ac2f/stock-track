@@ -60,6 +60,14 @@ export class Machine extends ShopScopedEntity {
   @Column({ type: 'int', default: 1 })
   quantity: number;
 
+  /** Günde kaç saat çalıştığı ("bu iş ne zaman biter"). Boşsa makine için gün hesabı yapılmaz. */
+  @Column({ name: 'daily_hours', type: 'numeric', precision: 4, scale: 1, nullable: true })
+  dailyHours?: number | null;
+
+  /** m² başına kaç dakika: süresi bilinmeyen işin tahmini süresi bundan bulunur. */
+  @Column({ name: 'minutes_per_m2', type: 'numeric', precision: 8, scale: 2, nullable: true })
+  minutesPerM2?: number | null;
+
   /** Diğer işletmelerin rehberinde (işletme görünürse) listelensin mi? */
   @Column({ name: 'is_public', default: true })
   isPublic: boolean;

@@ -2753,7 +2753,7 @@ function NewQuoteForm({
 
       <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
 
-      <QuotePromisedField value={promisedDate} onChange={setPromisedDate} />
+      <QuotePromisedField value={promisedDate} onChange={setPromisedDate} items={items} machineId={machineId} perLine={machinePerLine} />
 
       {/* Teklif tarihi + geriye dönük kayıt: eski bir işi sisteme sonradan girerken
           gerçek tarih yazılır; kaydederken tek adımda tamamlanmış eklenebilir ve

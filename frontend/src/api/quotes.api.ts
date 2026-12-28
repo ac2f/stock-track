@@ -319,3 +319,14 @@ export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' 
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ note: note || undefined, name: name || undefined, seen }),
   });
+
+export interface SuggestedDay {
+  day: string | null;
+  machineName: string | null;
+  unknownJobs: number;
+}
+
+/** Makinelerin önündeki işe bakarak önerilen teslim günü. `work`: `makine:dakika,…`. */
+export async function fetchSuggestedDay(work: string): Promise<SuggestedDay> {
+  return (await api.get<SuggestedDay>('/quotes/suggested-day', { params: { work } })).data;
+}

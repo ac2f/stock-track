@@ -45,6 +45,22 @@ export async function fetchQueuePlateIds(): Promise<string[]> {
   return data;
 }
 
+export type MinutesSource = 'manual' | 'iyicam' | 'billed' | 'area';
+
+/** Makinenin önündeki iş (yalnız günlük saati yazılmış makineler). */
+export interface MachineLoad {
+  machineId: string;
+  machineName: string;
+  minutes: number;
+  unknownJobs: number;
+  finishDay: string | null;
+  jobs: { id: string; minutes: number | null; source: MinutesSource | null; finishDay: string }[];
+}
+
+export async function fetchMachineLoad(): Promise<MachineLoad[]> {
+  return (await api.get<MachineLoad[]>('/processing/machine-load')).data;
+}
+
 export interface ProcessingHistoryFilters {
   status?: ProcessingStatus;
   from?: string;
@@ -111,6 +127,8 @@ export interface UpdateProcessingJobInput {
   /** Söz verilen gün; null günü kaldırır. */
   promisedDate?: string | null;
   note?: string;
+  /** Tahmini süre (dakika); null elle yazılanı kaldırır. */
+  estimatedMinutes?: number | null;
 }
 
 /** Tamamlanmış/var olan işin tarihlerini ve notunu düzenler. */

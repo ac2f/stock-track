@@ -11,6 +11,7 @@ import {
   bulkUpdateProcessingJobs,
   deleteProcessingJob,
   fetchProcessingHistory,
+  fetchMachineLoad,
   fetchQueue,
   reorderQueue,
   setProcessingStatus,
@@ -60,6 +61,8 @@ import { keepWhileSearching } from '../../lib/placeholder';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { matchesPromised, promisedCounts, type PromisedFilter } from '../../lib/promised';
 import { PromisedDay } from './PromisedDay';
+import { JobEstimate } from './JobEstimate';
+import { loadText, type JobLoad } from '../../lib/machineLoad';
 import { FieldButton } from '../field/FieldButton';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -998,6 +1001,9 @@ export function ProcessingQueuePage() {
     () => (data ?? []).map((g) => ({ ...g, jobs: g.jobs.filter((j) => matchesPromised(j, dayFilter, today)) })),
     [data, dayFilter, today],
   );
+  // Makinenin önündeki iş bütün kuyruktan hesaplanır; süzgeç sayıyı değiştirmez.
+  const { data: loads } = useQuery({ queryKey: ['queue', 'load'], queryFn: fetchMachineLoad });
+  const loadOf = useMemo(() => new Map((loads ?? []).flatMap((m) => m.jobs.map((j) => [j.id, j] as const))), [loads]);
   const empty = groups.every((g) => g.jobs.length === 0);
   const allJobs = groups.flatMap((g) => g.jobs);
   const nodes = useMemo(() => {
@@ -1038,6 +1044,7 @@ export function ProcessingQueuePage() {
       key={job.id}
       handle={handle}
       job={job}
+      load={loadOf.get(job.id)}
       pending={mut.isPending}
       mini={miniView}
       selected={canBulk ? sel.has(job.id) : undefined}
@@ -1066,6 +1073,8 @@ export function ProcessingQueuePage() {
 
   const renderGroup = (node: QueueGroupNode) => {
     const total = groupTotal(node.jobs);
+    const load = groupBy === 'machine' ? loads?.find((m) => m.machineId === node.key) : undefined;
+    const ahead = load ? loadText(load, today) : '';
     return (
       <GroupSection
         key={node.key}
@@ -1074,6 +1083,7 @@ export function ProcessingQueuePage() {
         countLabel={`iş${total ? ` · ${formatMoney(total.total, total.currency)}` : ''}`}
         actions={canBulk ? <GroupSelect jobs={node.jobs} sel={sel} /> : undefined}
       >
+        {ahead && <p className="pl-1 text-xs font-medium text-slate-600 dark:text-slate-300">⏱ {ahead}</p>}
         {node.children
           ? node.children.map((child: QueueSubGroup) => (
               <div key={child.key} className="space-y-2">
@@ -1490,6 +1500,7 @@ const jobId = (j: ProcessingJob) => j.id;
 
 function QueueJobCard({
   job,
+  load,
   pending,
   mini = false,
   selected = false,
@@ -1498,6 +1509,8 @@ function QueueJobCard({
   handle,
 }: {
   job: ProcessingJob;
+  /** Tahmini süresi ve sıraya göre biteceği gün (makinenin günlük saati yazılmışsa). */
+  load?: JobLoad;
   pending: boolean;
   mini?: boolean;
   /** 11 Sürükle-bırak tutamağı (yetkili kullanıcıda). */
@@ -1596,6 +1609,7 @@ function QueueJobCard({
               {job.customer?.name ?? 'Müşterisiz'} · {jobMeasure(job)} · {formatDate(job.processedAt)}
             </p>
             <PromisedDay job={job} />
+            <JobEstimate job={job} load={load} />
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -1649,6 +1663,7 @@ function QueueJobCard({
               İşlenme: {formatDate(job.processedAt)} · {relativeDay(job.processedAt)}
             </p>
             <PromisedDay job={job} />
+            <JobEstimate job={job} load={load} />
           </div>
           {job.note && (
             <p className="mt-0.5 line-clamp-2 text-xs italic text-slate-500">“{job.note}”</p>

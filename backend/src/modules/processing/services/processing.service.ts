@@ -866,7 +866,7 @@ export class ProcessingService {
    */
   async update(
     id: string,
-    dto: { processedAt?: string; completedAt?: string; promisedDate?: string | null; note?: string },
+    dto: { processedAt?: string; completedAt?: string; promisedDate?: string | null; estimatedMinutes?: number | null; note?: string },
   ): Promise<ProcessingJob> {
     return stockTransaction(this.dataSource, async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
@@ -887,6 +887,9 @@ export class ProcessingService {
       }
       if (dto.promisedDate !== undefined) {
         job.promisedDate = dto.promisedDate || null;
+      }
+      if (dto.estimatedMinutes !== undefined) {
+        job.estimatedMinutes = dto.estimatedMinutes;
       }
       if (dto.note !== undefined) {
         job.note = dto.note;

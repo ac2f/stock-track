@@ -356,6 +356,8 @@ const emptyMachine = (): MachineInput => ({
   brand: null,
   model: null,
   quantity: 1,
+  dailyHours: null,
+  minutesPerM2: null,
   isPublic: true,
   notes: null,
 });
@@ -483,6 +485,8 @@ function MachineForm({
     brand: f.brand?.trim() || null,
     model: f.model?.trim() || null,
     quantity: Number(f.quantity) || 1,
+    dailyHours: Number(f.dailyHours) || null,
+    minutesPerM2: Number(f.minutesPerM2) || null,
     isPublic: !!f.isPublic,
     notes: f.notes?.trim() || null,
   });
@@ -494,6 +498,7 @@ function MachineForm({
         : createMachine(toBody()),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['machines'] });
+      qc.invalidateQueries({ queryKey: ['queue'] });
       toast.success(initial ? 'Makine güncellendi' : 'Makine eklendi');
       onClose();
     },
@@ -577,6 +582,12 @@ function MachineForm({
         </Field>
         <Field label="Adet">
           <NumberInput className="input" min={1} max={999} value={f.quantity ?? 1} onChange={(e) => set('quantity', Number(e.target.value) || 1)} />
+        </Field>
+        <Field label="Günde kaç saat çalışır?" hint="Yazarsanız kuyrukta işlerin ne gün biteceği, teklifte önerilen gün görünür. Adet 2 ise ikisi de sayılır.">
+          <NumberInput className="input" min={0.5} max={24} step={0.5} value={f.dailyHours ?? ''} onChange={(e) => set('dailyHours', e.target.value || null)} />
+        </Field>
+        <Field label="m² başına kaç dakika?" hint="Süresi bilinmeyen işin tahmini süresi bundan bulunur; boş kalabilir.">
+          <NumberInput className="input" min={0.01} max={10000} step="any" value={f.minutesPerM2 ?? ''} onChange={(e) => set('minutesPerM2', e.target.value || null)} />
         </Field>
         <Field label="Not">
           <input className="input" value={f.notes ?? ''} onChange={(e) => set('notes', e.target.value)} maxLength={300} />

@@ -20,6 +20,8 @@ import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto';
 import { QuotesService } from './services/quotes.service';
 import { QuoteRepriceService } from './services/quote-reprice.service';
 import { RepriceQuoteDto } from './dto/reprice-quote.dto';
+import { MachineLoadService } from '../processing/services/machine-load.service';
+import { SuggestedDayQueryDto } from './dto/suggested-day.dto';
 import { QuoteShareService } from './services/quote-share.service';
 import { QuoteStatsQueryDto, SaveQuoteTemplateDto } from './dto/quote-share.dto';
 import { SettingsService } from '../settings/settings.service';
@@ -41,6 +43,7 @@ export class QuotesController {
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
     private readonly shareService: QuoteShareService,
+    private readonly machineLoad: MachineLoadService,
   ) {}
 
   /** Dönüşüm oranı, kazanılan/kaybedilen tutar ve kayıp nedenleri. */
@@ -92,6 +95,17 @@ export class QuotesController {
   @Post(':id/remind')
   remind(@Param('id', ParseUUIDPipe) id: string) {
     return this.shareService.markReminded(id);
+  }
+
+  /** Teklifteki makinelerin önündeki işe bakarak önerilen teslim günü (yalnız öneri). */
+  @Get('suggested-day')
+  suggestedDay(@Query() q: SuggestedDayQueryDto) {
+    return this.machineLoad.suggest(
+      q.work.split(',').map((w) => {
+        const [machineId, minutes] = w.split(':');
+        return { machineId, minutes: Number(minutes) };
+      }),
+    );
   }
 
   /** Onaylı teklif fiyat düzeltme penceresi: açık mı, ne zamana kadar (her üye okur). */

@@ -71,6 +71,9 @@ export interface MachineRecord {
   brand: string | null;
   model: string | null;
   quantity: number;
+  /** Günde kaç saat çalıştığı; boş = gün hesabı yok. */
+  dailyHours?: number | string | null;
+  minutesPerM2?: number | string | null;
   isPublic: boolean;
   notes: string | null;
 }

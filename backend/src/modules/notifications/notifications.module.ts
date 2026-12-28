@@ -18,6 +18,7 @@ import { TelegramChannel } from './channels/telegram.channel';
 import { WhatsappChannel } from './channels/whatsapp.channel';
 import { NotificationListeners } from './listeners/notification.listeners';
 import { DebtReminderScheduler } from './schedulers/debt-reminder.scheduler';
+import { MachineLoadService } from '../processing/services/machine-load.service';
 import { MorningSummaryService } from './morning-summary.service';
 import { CustomerNoticeLog } from './customer/customer-notice-log.entity';
 import { CustomerNoticeSetting } from './customer/customer-notice-setting.entity';
@@ -64,6 +65,7 @@ import { CustomerNoticeService } from './customer/customer-notice.service';
     DebtReminderScheduler,
     SubscriptionReminderScheduler,
     MorningSummaryService,
+    MachineLoadService,
     CustomerNoticeService,
     CustomerNoticeListeners,
     CustomerNoticeScheduler,

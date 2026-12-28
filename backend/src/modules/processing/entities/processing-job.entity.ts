@@ -114,6 +114,10 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ name: 'promised_date', type: 'date', nullable: true })
   promisedDate?: string | null;
 
+  /** Elle yazılan tahmini süre (dakika). Yalnız "ne zaman biter" hesabı içindir, ücrete girmez. */
+  @Column({ name: 'estimated_minutes', type: 'numeric', precision: 9, scale: 1, nullable: true })
+  estimatedMinutes?: number | null;
+
   // Tabaka (AREA) için ölçüler; diğer birimlerde opsiyonel.
   @Column({ name: 'width_mm', type: 'numeric', precision: 10, scale: 2, nullable: true })
   widthMm?: number | null;

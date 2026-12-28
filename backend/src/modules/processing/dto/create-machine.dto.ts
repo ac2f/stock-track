@@ -2,6 +2,7 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -66,6 +67,19 @@ export class CreateMachineDto {
   @Min(1)
   @Max(999)
   quantity?: number;
+
+  /** Günde kaç saat çalıştığı; boş = gün hesabı yok. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(0.5)
+  @Max(24)
+  dailyHours?: number | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(10000)
+  minutesPerM2?: number | null;
 
   @IsOptional()
   @IsBoolean()

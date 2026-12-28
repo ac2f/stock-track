@@ -21,6 +21,7 @@ import {
   NotificationChannel,
   NotificationType,
 } from './enums/notification.enums';
+import { MachineLoadService } from '../processing/services/machine-load.service';
 import { NotificationsService } from './notifications.service';
 import { ShopAccessService } from '../shops/shop-access.service';
 import {
@@ -62,6 +63,7 @@ export class MorningSummaryService {
     configService: ConfigService,
     private readonly dataSource: DataSource,
     private readonly suppliers: SupplierAccountsService,
+    private readonly machineLoad: MachineLoadService,
   ) {
     this.schedulerEnabled =
       configService.get<boolean>('scheduler.enabled') ?? true;
@@ -125,6 +127,8 @@ export class MorningSummaryService {
     const now = ShopContext.now();
     const dues = supplierDues ? await this.suppliers.dues(trDay(new Date(now.getTime() + DUE_DAYS * 86_400_000))) : [];
 
+    const finish = new Map((await this.machineLoad.loads()).flatMap((m) => m.jobs.map((j) => [j.id, j.finishDay] as const)));
+
     return buildMorningSummary({
       ...extras,
       business: business.name,
@@ -146,6 +150,7 @@ export class MorningSummaryService {
         }),
         minutes: j.durationMinutes != null ? Number(j.durationMinutes) : null,
         promisedDate: j.promisedDate ?? null,
+        finishDay: finish.get(j.id) ?? null,
       })),
       needs,
       low,

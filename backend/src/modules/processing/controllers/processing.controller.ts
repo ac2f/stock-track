@@ -18,6 +18,7 @@ import { BulkUpdateProcessingJobsDto } from '../dto/bulk-update-processing-jobs.
 import { UpdateProcessingStatusDto } from '../dto/update-processing-status.dto';
 import { UpdateProcessingJobDto } from '../dto/update-processing-job.dto';
 import { ProcessingService } from '../services/processing.service';
+import { MachineLoadService } from '../services/machine-load.service';
 import { ReorderQueueDto } from '../dto/reorder-queue.dto';
 import { ShopScope } from '../../../common/shop/shop-access.decorator';
 
@@ -26,7 +27,10 @@ import { ShopScope } from '../../../common/shop/shop-access.decorator';
 @ShopScope('processing')
 @Controller({ path: 'processing', version: '1' })
 export class ProcessingController {
-  constructor(private readonly processingService: ProcessingService) {}
+  constructor(
+    private readonly processingService: ProcessingService,
+    private readonly machineLoad: MachineLoadService,
+  ) {}
 
   // İşleme kaydı çalışanın yetkisindedir; işlemi yapan token'dan alınır.
   @Post()
@@ -41,6 +45,12 @@ export class ProcessingController {
   @Get('queue')
   queue(@Query() query: QueryProcessingJobDto) {
     return this.processingService.queue(query);
+  }
+
+  /** Günlük saati yazılmış makinelerin önündeki iş, bittiği gün ve her işin biteceği gün. */
+  @Get('machine-load')
+  machineLoads() {
+    return this.machineLoad.loads();
   }
 
   /** Menü rozeti: kuyruktaki iş sayısı → `{ count }`. */

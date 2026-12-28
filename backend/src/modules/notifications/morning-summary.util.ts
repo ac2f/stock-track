@@ -17,6 +17,8 @@ export interface SummaryJob {
   minutes?: number | null;
   /** Müşteriye söz verilen gün (YYYY-MM-DD). */
   promisedDate?: string | null;
+  /** Makinenin sırasına göre biteceği gün (YYYY-MM-DD); makinenin saati yazılmamışsa boş. */
+  finishDay?: string | null;
 }
 
 export interface SummaryNeed {
@@ -161,6 +163,17 @@ function render(d: MorningSummaryData, max: number): string {
   }
   if (dueToday.length > 0) {
     out.push(`📅 Bugün yetişecek işler (${dueToday.length})`, ...rows(dueToday, urgentMax, jobLine, 'iş'), '');
+  }
+
+  const atRisk = promised
+    .filter((j) => j.late <= 0 && j.finishDay && j.finishDay > j.promisedDate!)
+    .sort((a, b) => b.late - a.late);
+  if (atRisk.length > 0) {
+    out.push(
+      `⚠️ Yetişmeyebilir (${atRisk.length})`,
+      ...rows(atRisk, urgentMax, (j) => `${jobLine(j)} · söz ${trDateText(j.promisedDate!)}, sıraya göre ${trDateText(j.finishDay!)}`, 'iş'),
+      '',
+    );
   }
 
   // ── Vadesi gelen tedarikçi ödemeleri ──
