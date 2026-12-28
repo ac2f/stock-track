@@ -59,7 +59,7 @@ import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
-import { bestBundle, bundleLabel } from '../../service-catalog/service-catalog.util';
+import { bestBundle, bundleLabel, discountedLines, shareDiscount } from '../../service-catalog/service-catalog.util';
 import { QueryQuoteDto } from '../dto/query-quote.dto';
 import { foldedWords, sqlFold } from '../../../common/utils/search.util';
 import { hasTiedLines, stampLines } from '../../../common/utils/line-order';
@@ -593,26 +593,18 @@ export class QuotesService {
     const serviceLines = quote.items.filter(
       (i) => i.lineKind === QuoteLineKind.SERVICE,
     );
-    const discountShare = new Map<string, number>();
     const discount = Number(quote.discountAmount) || 0;
-    if (discount > 0 && serviceLines.length) {
-      const ids = quote.discountBundleId
-        ? await this.services.bundleTypeIds(quote.discountBundleId)
-        : null;
-      const inBundle = serviceLines.filter(
-        (l) => !ids || (l.serviceTypeId && ids.includes(l.serviceTypeId)),
-      );
-      const base = inBundle.reduce((s, l) => s + Number(l.lineTotal), 0);
-      let left = discount;
-      inBundle.forEach((l, k) => {
-        const share =
-          k === inBundle.length - 1
-            ? roundMoney(left)
-            : roundMoney((discount * Number(l.lineTotal)) / (base || 1));
-        discountShare.set(l.id, share);
-        left = roundMoney(left - share);
-      });
-    }
+    const discountShare =
+      discount > 0 && serviceLines.length
+        ? shareDiscount(
+            discountedLines(
+              quote.discountBundleId ? await this.services.bundleTypeIds(quote.discountBundleId) : null,
+              serviceLines,
+              { amount: discount, label: quote.discountLabel },
+            ).map((l) => ({ id: l.id, amount: Number(l.lineTotal) })),
+            discount,
+          )
+        : new Map<string, number>();
 
     const events: { name: string; payload: unknown }[] = [];
 

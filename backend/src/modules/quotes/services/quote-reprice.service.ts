@@ -12,7 +12,7 @@ import { pricedMeasure } from '../quote-measure';
 import { FiscalService } from '../../fiscal/fiscal.service';
 import { SettingsService, PRICE_EDIT_SCOPE_DAYS } from '../../settings/settings.service';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
-import { bestBundle, bundleLabel } from '../../service-catalog/service-catalog.util';
+import { discountedLines, keptDiscount, shareDiscount } from '../../service-catalog/service-catalog.util';
 import { CustomerAccountService } from '../../customers/services/customer-account.service';
 import { CustomerLedgerEntry } from '../../customers/entities/customer-ledger-entry.entity';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -58,20 +58,6 @@ export function saleEntries(entries: CustomerLedgerEntry[], sale: { buyerCustome
       ? entries.find((e) => e.customerId === sale.ownerCustomerId && e.entryType === LedgerEntryType.CREDIT)
       : undefined,
   };
-}
-
-/** İndirimi paketteki kalemlere tutarlarıyla orantılı paylaştırır (dönüşümdeki kural). */
-export function shareDiscount(lines: { id: string; amount: number }[], discount: number): Map<string, number> {
-  const out = new Map<string, number>();
-  if (!(discount > 0) || !lines.length) return out;
-  const base = lines.reduce((s, l) => s + l.amount, 0);
-  let left = discount;
-  lines.forEach((l, k) => {
-    const share = k === lines.length - 1 ? roundMoney(left) : roundMoney((discount * l.amount) / (base || 1));
-    out.set(l.id, share);
-    left = roundMoney(left - share);
-  });
-  return out;
 }
 
 /**
@@ -202,17 +188,16 @@ export class QuoteRepriceService {
 
     // ── Teklif toplamları (indirim + KDV teklif kaydındaki kuralla) ──
     const subtotal = roundMoney(items.reduce((s, i) => s + newLine.get(i.id)!, 0));
-    const discount =
-      !quote.discountOff && items.some((i) => i.serviceTypeId)
-        ? bestBundle(
-            await this.services.activeBundles(),
-            items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: newLine.get(i.id)! })),
-          )
-        : null;
-    const discountAmount = discount?.amount ?? 0;
-    const bundleIds =
-      discountAmount > 0 && discount?.bundle.id ? await this.services.bundleTypeIds(discount.bundle.id) : null;
-    const inBundle = (i: QuoteItem) => !!i.serviceTypeId && (!bundleIds || bundleIds.includes(i.serviceTypeId));
+    // Paket sonradan kapanmış, değişmiş ya da yeni paket açılmış olabilir: müşterinin onayladığı indirim sürer.
+    const recorded = { amount: num(quote.discountAmount), label: quote.discountLabel };
+    const priced = items.filter((i) => i.lineKind === QuoteLineKind.SERVICE).map((i) => ({ id: i.id, serviceTypeId: i.serviceTypeId, lineTotal: oldLine.get(i.id)! }));
+    const members =
+      recorded.amount > 0
+        ? discountedLines(quote.discountBundleId ? await this.services.bundleTypeIds(quote.discountBundleId) : null, priced, recorded)
+        : [];
+    const discountAmount = members.length ? keptDiscount(members, members.map((l) => ({ lineTotal: newLine.get(l.id)! })), recorded) : 0;
+    const memberIds = new Set(members.map((l) => l.id));
+    const inBundle = (i: QuoteItem) => memberIds.has(i.id);
     const vat = await this.fiscal.computeVat(
       quote.vatMode,
       items.map((it) => ({
@@ -316,8 +301,7 @@ export class QuoteRepriceService {
         total,
         baseTotal: roundMoney(total * (num(quote.exchangeRate) || 1)),
         discountAmount,
-        discountLabel: discount ? bundleLabel(discount.bundle) : null,
-        discountBundleId: discount?.bundle.id ?? null,
+        ...(discountAmount > 0 ? {} : { discountLabel: null, discountBundleId: null }),
         netTotal: vat ? vat.netTotal : 0,
         vatTotal: vat ? vat.vatTotal : 0,
         withholdingTotal: vat ? vat.withholdingTotal : 0,

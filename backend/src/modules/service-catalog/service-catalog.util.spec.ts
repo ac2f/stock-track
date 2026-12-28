@@ -1,4 +1,4 @@
-import { bestBundle, bundleLabel, pickTier } from './service-catalog.util';
+import { bestBundle, bundleLabel, pickTier, discountedLines, keptDiscount, shareDiscount } from './service-catalog.util';
 
 describe('service-catalog.util', () => {
   const tiers = [
@@ -66,5 +66,43 @@ describe('kombinasyon indirimi: atlanan paketten sonrakiler de bakılır', () =>
     expect(pickTier(tiers, null)!.id).toBe('t1');
     expect(pickTier(tiers, Number.NaN)!.id).toBe('t1');
     expect(pickTier([], null)).toBeNull();
+  });
+});
+
+describe('teklifte kayıtlı indirim', () => {
+  const lines = [
+    { id: 'a', serviceTypeId: 'A', lineTotal: 1000 },
+    { id: 'b', serviceTypeId: 'B', lineTotal: 500 },
+    { id: 'c', serviceTypeId: 'C', lineTotal: 200 },
+  ];
+  const ten = { amount: 150, label: 'Kombinasyon indirimi — Harf (%10)' };
+  const ids = (l: { id: string }[]) => l.map((x) => x.id).join('');
+
+  it('indirim paketteki kalemlerindir', () => {
+    expect(ids(discountedLines(['A', 'B'], lines, ten))).toBe('ab');
+  });
+
+  it('paket sonradan değiştiyse, silindiyse ya da yüzdesi tutmuyorsa indirim bütün hizmetlere dağılır, kaybolmaz', () => {
+    expect(ids(discountedLines(['X', 'Y'], lines, ten))).toBe('abc');
+    expect(ids(discountedLines(null, lines, ten))).toBe('abc');
+    expect(ids(discountedLines(['B', 'C'], lines, ten))).toBe('abc');
+    expect(ids(discountedLines(['B', 'C'], lines, { amount: 900, label: 'Kombinasyon indirimi — Harf (sabit)' }))).toBe('abc');
+  });
+
+  it('fiyat düzeltilince onaylanan kural sürer', () => {
+    const [a, b] = lines;
+    expect(keptDiscount([a, b], [a, b], ten)).toBe(150);
+    expect(keptDiscount([a, b], [{ lineTotal: 800 }, b], ten)).toBe(130);
+    // Paketi artık bilinmeyen teklifte indirim oranı korunur.
+    expect(keptDiscount(lines, [{ lineTotal: 800 }, b, lines[2]], ten)).toBe(132.35);
+    const fixed = { amount: 150, label: 'Kombinasyon indirimi — Harf (sabit)' };
+    expect(keptDiscount([a, b], [{ lineTotal: 800 }, b], fixed)).toBe(150);
+    expect(keptDiscount([a, b], [{ lineTotal: 100 }, { lineTotal: 0 }], fixed)).toBe(100);
+  });
+
+  it('kuruş farkı bedelsiz kaleme yazılmaz', () => {
+    const m = shareDiscount([{ id: 'a', amount: 0.33 }, { id: 'b', amount: 0.33 }, { id: 'c', amount: 0.33 }, { id: 'd', amount: 0 }], 0.1);
+    expect(m.get('d')).toBe(0);
+    expect([...m.values()].reduce((s, v) => s + v, 0)).toBeCloseTo(0.1);
   });
 });

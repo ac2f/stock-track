@@ -247,6 +247,7 @@ nakliye …
 hizmet, **İndirim türü** (yüzde ya da sabit tutar). Teklifte paketteki hizmetlerin **hepsi** varsa indirim
 kendiliğinden ayrı bir satır olarak eklenir; birden çok paket uyarsa en büyük indirim seçilir. İndirim yalnız
 paketteki hizmetlerin tutarına uygulanır.
+Kabul edilmiş teklifte onaylanan indirim kalır: paketi sonradan değiştirmeniz ya da kapatmanız onu bozmaz.
 
 <a id="musteriler"></a>
 ### 3.8 Müşteriler
