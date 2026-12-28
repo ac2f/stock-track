@@ -589,7 +589,7 @@ function PermissionMatrix({
                     {!disabled && (
                       <button
                         type="button"
-                        className="mt-0.5 text-[11px] font-medium text-blue-600 hover:underline"
+                        className="mt-0.5 text-[11px] font-medium text-blue-600 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']"
                         title={full ? `${title} izinlerinin hepsini kaldır` : `Verebildiğiniz bütün ${title.toLocaleLowerCase('tr')} izinlerini ver`}
                         onClick={() => setColumn(level, !full)}
                       >

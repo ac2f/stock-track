@@ -163,7 +163,7 @@ export function LoginPage() {
               </p>
               <button
                 type="button"
-                className="mt-1 text-xs text-blue-700 hover:underline"
+                className="mt-1 text-xs text-blue-700 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']"
                 onClick={() => (setTwoFactorToken(null), setCode(''), setCodeAccepted(false), setChoices(null), setError(null))}
               >
                 ← Başka hesapla giriş yap

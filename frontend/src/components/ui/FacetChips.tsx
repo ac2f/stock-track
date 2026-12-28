@@ -141,7 +141,7 @@ export function FacetChips<T>({
         </div>
       ))}
       {!hideClear && state.activeCount > 0 && (
-        <button type="button" className="text-xs font-medium text-blue-600 underline" onClick={state.clear}>
+        <button type="button" className="text-xs font-medium text-blue-600 underline relative before:absolute before:-inset-2 before:content-['']" onClick={state.clear}>
           Süzgeçleri temizle
         </button>
       )}

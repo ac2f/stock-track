@@ -2650,7 +2650,7 @@ function DecryptionKeyPanel() {
   return (
     <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-sm">
       <button
-        className="text-xs font-medium text-indigo-700 underline"
+        className="text-xs font-medium text-indigo-700 underline relative before:absolute before:-inset-2 before:content-['']"
         aria-expanded={open}
         onClick={() => {
           setOpen((o) => !o);

@@ -103,7 +103,7 @@ export function PickOrNew({
       {isNew && !noList && (
         <button
           type="button"
-          className="mt-1 text-xs font-medium text-blue-600 hover:underline"
+          className="mt-1 text-xs font-medium text-blue-600 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']"
           onClick={() => {
             setForceNew(false);
             onChange('');

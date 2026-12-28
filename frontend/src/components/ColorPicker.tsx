@@ -229,7 +229,7 @@ export function ColorPicker({
         ) : (
           <button
             type="button"
-            className="text-xs font-semibold text-blue-600 underline"
+            className="text-xs font-semibold text-blue-600 underline relative before:absolute before:-inset-2 before:content-['']"
             onClick={() => {
               setNewName(term && !/\d/.test(term) ? term : selected?.name ?? '');
               setNewCode(/\d/.test(term) ? term : '');

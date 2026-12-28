@@ -334,7 +334,7 @@ function ShopCard({ s, own }: { s: DirectoryShop; own: boolean }) {
             ))}
           </ul>
           {s.machines.length > 4 && (
-            <button className="mt-1 text-xs font-medium text-blue-600 hover:underline" onClick={() => setAll((a) => !a)}>
+            <button className="mt-1 text-xs font-medium text-blue-600 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']" onClick={() => setAll((a) => !a)}>
               {all ? 'Daha az göster' : `Tümünü göster (${s.machines.length})`}
             </button>
           )}

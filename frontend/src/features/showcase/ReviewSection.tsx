@@ -231,7 +231,7 @@ function ReviewItem({ r, as }: { r: PublicReview; as: ReviewAs | null }) {
         </div>
       )}
       {as && !reporting && (
-        <button className="mt-1 text-xs text-slate-500 underline hover:text-slate-800" onClick={() => setReporting(true)}>
+        <button className="mt-1 text-xs text-slate-500 underline hover:text-slate-800 relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']" onClick={() => setReporting(true)}>
           Şikâyet et
         </button>
       )}

@@ -65,7 +65,7 @@ export function BulkBar({
     >
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">{title}</p>
-        <button type="button" className="ml-auto text-xs text-slate-500 underline" onClick={onClear}>
+        <button type="button" className="ml-auto text-xs text-slate-500 underline relative before:absolute before:-inset-2 before:content-['']" onClick={onClear}>
           Seçimi temizle
         </button>
       </div>

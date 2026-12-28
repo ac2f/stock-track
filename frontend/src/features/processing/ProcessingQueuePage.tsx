@@ -497,7 +497,7 @@ function ProcessingHistory() {
                 <Can module="processing" level="write">
                   <button
                     type="button"
-                    className="text-xs font-medium text-blue-700 underline dark:text-blue-300"
+                    className="text-xs font-medium text-blue-700 underline dark:text-blue-300 relative before:absolute before:-inset-2 before:content-['']"
                     onClick={() =>
                       setMany(
                         jobs.map((j) => j.id),

@@ -395,7 +395,7 @@ export function PaymentsPage() {
               {form.direction === 'incoming' && displayBalance != null && fullDebtAmount != null && displayBalance > 0 && (
                 <button
                   type="button"
-                  className="mt-1 text-xs font-medium text-blue-600 hover:underline"
+                  className="mt-1 text-xs font-medium text-blue-600 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']"
                   onClick={() => setForm({ ...form, amount: fullDebtAmount })}
                 >
                   Borcun tamamı: {formatMoney(fullDebtAmount)}
@@ -1250,7 +1250,7 @@ function BankAccountManager() {
     <div className="rounded-xl bg-slate-50 p-2 text-sm dark:bg-slate-900/40">
       <button
         type="button"
-        className="text-xs font-medium text-blue-600 hover:underline"
+        className="text-xs font-medium text-blue-600 hover:underline relative before:absolute before:-inset-2 before:content-['']"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >

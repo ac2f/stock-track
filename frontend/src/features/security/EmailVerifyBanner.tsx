@@ -21,7 +21,7 @@ export function EmailVerifyBanner() {
       <button className="font-medium underline disabled:opacity-60" disabled={resend.isPending} onClick={() => resend.mutate()}>
         Yeniden gönder
       </button>
-      <button className="ml-auto text-xs text-amber-800/70 hover:underline dark:text-amber-200/70" onClick={() => setHidden(true)} aria-label="Bandı kapat">
+      <button className="ml-auto text-xs text-amber-800/70 hover:underline dark:text-amber-200/70 relative before:absolute before:-inset-2 before:content-['']" onClick={() => setHidden(true)} aria-label="Bandı kapat">
         Sonra
       </button>
     </div>

@@ -100,7 +100,7 @@ function OutboxRow({ o }: { o: OutboxItem }) {
         </span>
       </div>
       {o.error && <p className="rounded-lg bg-red-50 px-2 py-1 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">{o.error}</p>}
-      <button type="button" className="text-xs text-slate-500 underline" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="text-xs text-slate-500 underline relative before:absolute before:-inset-2 before:content-['']" onClick={() => setOpen((v) => !v)}>
         {open ? 'Ayrıntıyı gizle' : 'Ayrıntı'}
       </button>
       {open && (
