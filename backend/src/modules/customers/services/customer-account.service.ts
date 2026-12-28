@@ -151,6 +151,18 @@ export class CustomerAccountService {
   }
 
   /**
+   * Defter satırlarına dokunmadan ÖNCE müşterileri kilitler (kimlik sırasıyla). Satır önce silinip müşteri sonra
+   * kilitlenince, aynı müşterinin iki kaydını aynı anda silen işlemler birbirini bekliyor ve biri düşüyordu:
+   * recomputeBalances öbür işlemin sildiği satırı da güncellemek ister.
+   */
+  private async lockCustomersOf(manager: EntityManager, sourceType: LedgerSourceType, sourceId: string): Promise<void> {
+    const entries = await manager.getRepository(CustomerLedgerEntry).find({ where: { sourceType, sourceId }, select: { id: true, customerId: true } });
+    for (const id of [...new Set(entries.map((e) => e.customerId))].sort()) {
+      await manager.findOne(Customer, { where: { id }, withDeleted: true, lock: { mode: 'for_no_key_update' } });
+    }
+  }
+
+  /**
    * Bir kaynağa (örn. işleme/satış) bağlı defter hareketlerini siler.
    * Silinen hareket sayısını döner. Çağıran, ardından recomputeBalances
    * çağırmalıdır.
@@ -160,6 +172,7 @@ export class CustomerAccountService {
     sourceType: LedgerSourceType,
     sourceId: string,
   ): Promise<number> {
+    await this.lockCustomersOf(manager, sourceType, sourceId);
     const result = await manager
       .getRepository(CustomerLedgerEntry)
       .delete({ sourceType, sourceId });
@@ -176,6 +189,7 @@ export class CustomerAccountService {
     sourceId: string,
     patch: { occurredAt?: Date; description?: string; amount?: number },
   ): Promise<void> {
+    await this.lockCustomersOf(manager, sourceType, sourceId);
     const repo = manager.getRepository(CustomerLedgerEntry);
     const entries = await repo.find({ where: { sourceType, sourceId } });
     for (const entry of entries) {

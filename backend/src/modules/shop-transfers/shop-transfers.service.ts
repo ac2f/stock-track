@@ -1326,7 +1326,7 @@ export class ShopTransfersService {
     const prefix = `DA-${trDay(ShopContext.now()).slice(0, 4)}-`;
     const rows: { transfer_no: string }[] = await manager.query(
       `SELECT transfer_no FROM shop_transfers WHERE transfer_no LIKE $1
-        ORDER BY transfer_no DESC LIMIT 1`,
+        ORDER BY length(transfer_no) DESC, transfer_no DESC LIMIT 1`,
       [`${prefix}%`],
     );
     const last = rows[0] ? parseInt(rows[0].transfer_no.slice(prefix.length), 10) : 0;

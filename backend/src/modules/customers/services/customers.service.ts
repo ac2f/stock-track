@@ -474,6 +474,7 @@ export class CustomersService {
 
     // Serbest hareket (indirim / manuel / eski borç kapatma) → yalnızca bu satır.
     const currentBalance = await this.dataSource.transaction(async (manager) => {
+      await this.accountService.lockBalance(manager, customerId);
       await manager.delete(CustomerLedgerEntry, { id: entry.id });
       // Kapatma farkı elle geri alındı → ödeme artık borç kapatma değildir; tutarı sonradan
       // düzeltilince fark yeniden "indirim/fazla ödeme" ile yutulmaz, cariye yansır.

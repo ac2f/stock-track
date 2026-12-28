@@ -148,3 +148,33 @@ describe('CustomerAccountService.recomputeBalances', () => {
     expect(manager.save).toHaveBeenCalledTimes(1);
   });
 });
+
+/** Aynı müşterinin iki işi aynı anda silinince satır önce silinip müşteri sonra kilitleniyor, işlemlerden biri düşüyordu. */
+describe('CustomerAccountService — kilit sırası', () => {
+  const build = () => {
+    const log: string[] = [];
+    const repo = {
+      find: async () => ['c2', 'c1', 'c2'].map((customerId, i) => ({ id: `e${i}`, customerId, amount: 1 })),
+      delete: async () => (log.push('sil'), { affected: 3 }),
+      save: async () => void log.push('yaz'),
+    };
+    const manager = {
+      getRepository: () => repo,
+      findOne: async (_e: unknown, o: { where: { id: string }; lock?: { mode: string } }) => void log.push(`${o.lock?.mode} ${o.where.id}`),
+    };
+    return { log, manager: manager as never, service: new CustomerAccountService({} as never) };
+  };
+  const locks = ['for_no_key_update c1', 'for_no_key_update c2'];
+
+  it('silmeden önce müşteriler kimlik sırasıyla kilitlenir', async () => {
+    const { log, manager, service } = build();
+    await service.removeBySource(manager, LedgerSourceType.PROCESSING, 's1');
+    expect(log).toEqual([...locks, 'sil']);
+  });
+
+  it('düzeltmeden önce de kilitlenir', async () => {
+    const { log, manager, service } = build();
+    await service.updateBySource(manager, LedgerSourceType.PROCESSING, 's1', { amount: 2 });
+    expect(log).toEqual([...locks, 'yaz', 'yaz', 'yaz']);
+  });
+});

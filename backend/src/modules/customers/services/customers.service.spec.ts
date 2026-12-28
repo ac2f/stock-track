@@ -26,6 +26,10 @@ describe('CustomersService — cari hareketi geri alma', () => {
     };
 
     const accountService = {
+      lockBalance: jest.fn(() => {
+        deleted.push('müşteri kilidi');
+        return Promise.resolve(0);
+      }),
       recomputeBalances: jest.fn(() => Promise.resolve(120)),
     };
     const paymentsService = {
@@ -67,9 +71,8 @@ describe('CustomersService — cari hareketi geri alma', () => {
 
     const result = await service.removeLedgerEntry(CUSTOMER, 'e1', UserRole.OWNER);
 
-    expect(deleted).toEqual([
-      { entity: CustomerLedgerEntry, criteria: { id: 'e1' } },
-    ]);
+    // Müşteri, satır silinmeden önce kilitlenir (aynı anda iki geri alma birbirini düşürmesin).
+    expect(deleted).toEqual(['müşteri kilidi', { entity: CustomerLedgerEntry, criteria: { id: 'e1' } }]);
     expect(accountService.recomputeBalances).toHaveBeenCalled();
     expect(result.currentBalance).toBe(120);
   });
