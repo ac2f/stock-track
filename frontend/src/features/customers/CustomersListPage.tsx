@@ -58,6 +58,7 @@ import {
   usePhoneLookup,
 } from '../../components/network/PhoneNetwork';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 const EMPTY: CreateCustomerInput = { name: '' };
 
@@ -593,13 +594,14 @@ function EditCustomerForm({
     notifyEmail: customer.notifyEmail ?? true,
     notifyWhatsapp: customer.notifyWhatsapp ?? true,
   });
+  const [opened] = useState(form);
   // Telefon değişirse (ya da kayıtlı numara için) diğer işletmelerdeki borç uyarısı ve
   // aynı kişi önerisi görünür; düzenleme formunda bilgiler elle yüklenir.
   const lookup = usePhoneLookup(form.phone ?? undefined);
   const [applied, setApplied] = useState(false);
   const [before, setBefore] = useState<UpdateCustomerInput | null>(null);
   const mut = useMutation({
-    mutationFn: () => updateCustomer(customer.id, form),
+    mutationFn: () => updateCustomer(customer.id, changedFields(opened, form)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customers'] });
       qc.invalidateQueries({ queryKey: ['customer-network'] });

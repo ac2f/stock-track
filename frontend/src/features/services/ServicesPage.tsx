@@ -27,6 +27,7 @@ import { formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { MeasurementType } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 const UNITS: { value: MeasurementType; label: string }[] = [
   { value: 'length', label: 'Metre' },
@@ -410,25 +411,24 @@ function TypeForm({
   });
   const valid = f.name.trim() && f.groupId && tiers.length > 0 && tierErrors.every((e) => !e);
 
+  const toInput = (): ServiceTypeInput => ({
+    ...f,
+    name: f.name.trim(),
+    measureLabel: f.measureLabel?.trim() || null,
+    note: f.note?.trim() || null,
+    tiers: tiers.map((t) => ({
+      id: t.id,
+      name: t.name.trim(),
+      minMeasure: hasMeasure ? num(t.min) : null,
+      maxMeasure: hasMeasure ? num(t.max) : null,
+      unit: t.unit,
+      price: num(t.price) ?? 0,
+      currency: t.currency,
+    })),
+  });
+  const [opened] = useState(toInput);
   const save = useMutation({
-    mutationFn: () => {
-      const input: ServiceTypeInput = {
-        ...f,
-        name: f.name.trim(),
-        measureLabel: f.measureLabel?.trim() || null,
-        note: f.note?.trim() || null,
-        tiers: tiers.map((t) => ({
-          id: t.id,
-          name: t.name.trim(),
-          minMeasure: hasMeasure ? num(t.min) : null,
-          maxMeasure: hasMeasure ? num(t.max) : null,
-          unit: t.unit,
-          price: num(t.price) ?? 0,
-          currency: t.currency,
-        })),
-      };
-      return editingId ? updateServiceType(editingId, input) : createServiceType(input);
-    },
+    mutationFn: () => (editingId ? updateServiceType(editingId, changedFields(opened, toInput())) : createServiceType(toInput())),
     onSuccess: onSaved,
     onError: (e) => toast.error(apiErrorMessage(e, 'Kaydedilemedi.')),
   });
@@ -592,7 +592,7 @@ function BundleForm({
   const save = useMutation({
     mutationFn: () => {
       const input = { ...f, name: f.name.trim(), discountValue: v ?? 0 };
-      return editingId ? updateServiceBundle(editingId, input) : createServiceBundle(input);
+      return editingId ? updateServiceBundle(editingId, changedFields({ ...initial, discountValue: Number(initial.discountValue) }, input, [['discountKind', 'discountValue']])) : createServiceBundle(input);
     },
     onSuccess: onSaved,
     onError: (e) => toast.error(apiErrorMessage(e, 'Kaydedilemedi.')),

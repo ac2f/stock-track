@@ -201,7 +201,7 @@ export class FieldAppointmentsService {
       if (dto.jobId !== undefined) patch.jobId = dto.jobId;
       if (dto.quoteId !== undefined) patch.quoteId = dto.quoteId;
     }
-    await repo.update({ id }, patch);
+    if (Object.keys(patch).length) await repo.update({ id }, patch);
     const merged = { ...cur, ...patch } as FieldAppointment;
     // Müşteri bildirimi: iptal / tamamlandı (teslim) / zaman-adres değişti.
     if (patch.status && patch.status !== cur.status) {

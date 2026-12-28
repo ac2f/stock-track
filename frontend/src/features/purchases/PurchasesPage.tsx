@@ -43,6 +43,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import type { Plate } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 function Field({
   label,
@@ -492,6 +493,7 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
   const [accountFor, setAccountFor] = useState<string | null>(null);
   const [form, setForm] = useState<SupplierInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<SupplierInput>({ name: '' });
   const sectionRef = useRef<HTMLDivElement>(null);
 
   const { data: suppliers, isLoading } = useSuppliers();
@@ -602,7 +604,7 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
                   ? updateMut.mutate({
                       id: editingId,
                       // Boşaltılan alan boş metin gider; gönderilmezse eski değer kalırdı.
-                      input: { ...form, contactName: form.contactName ?? '', phone: form.phone ?? '', notes: form.notes ?? '' },
+                      input: changedFields(opened, { ...form, contactName: form.contactName ?? '', phone: form.phone ?? '', notes: form.notes ?? '' }),
                     })
                   : createMut.mutate(form)
               }
@@ -654,12 +656,9 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
                 className="btn-secondary btn-sm"
                 onClick={() => {
                   setEditingId(s.id);
-                  setForm({
-                    name: s.name,
-                    contactName: s.contactName,
-                    phone: s.phone,
-                    notes: s.notes,
-                  });
+                  const now = { name: s.name, contactName: s.contactName, phone: s.phone, notes: s.notes };
+                  setOpened(now);
+                  setForm(now);
                   sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >

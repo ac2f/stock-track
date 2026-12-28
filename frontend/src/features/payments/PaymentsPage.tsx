@@ -13,7 +13,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { changedDay, formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { type StaffMember } from '../../api/shops.api';
 import { createBankAccount, deleteBankAccount } from '../../api/bank-accounts.api';
@@ -39,6 +39,7 @@ import type { BankAccount, Payment, PaymentMethod } from '../../types';
 import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from './VatIncludedField';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 /**
  * Bir ödeme, kaydından sonra en fazla bu kadar gün düzenlenebilir/silinebilir.
@@ -778,11 +779,12 @@ function PaymentRow({
   const { hasRole } = useAuth();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<UpdatePaymentInput>({});
+  const [opened, setOpened] = useState<UpdatePaymentInput>({});
   const editable = isEditable(p, hasRole('owner'));
   const incoming = p.direction === 'incoming';
 
   const startEdit = () => {
-    setForm({
+    const now: UpdatePaymentInput = {
       amount: Number(p.amount),
       vatRate: p.vatRate != null && Number(p.vatRate) > 0 ? Number(p.vatRate) : undefined,
       method: p.method,
@@ -791,9 +793,20 @@ function PaymentRow({
       bankAccountId: p.bankAccount?.id,
       cardBusinessName: p.cardBusinessName,
       note: p.note,
-    });
+    };
+    setOpened(now);
+    setForm(now);
     setEditing(true);
   };
+
+  const toBody = (f: UpdatePaymentInput): UpdatePaymentInput => ({
+    ...f,
+    // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı.
+    note: f.note ?? null,
+    cardBusinessName: f.method === 'card' ? f.cardBusinessName ?? null : undefined,
+    // İşaret kaldırıldıysa sunucuya 0 gider (KDV'siz yapar); para çıkışında KDV seçeneği yoktur.
+    vatRate: incoming ? f.vatRate ?? 0 : undefined,
+  });
 
   const invalidate = (balance: number) => {
     onChanged(balance);
@@ -808,13 +821,12 @@ function PaymentRow({
   const updateMut = useMutation({
     mutationFn: () => 
       updatePayment(customerId, p.id, {
-        ...form,
-        paymentDate: changedDay(p.paymentDate, form.paymentDate),
-        // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı.
-        note: form.note ?? null,
-        cardBusinessName: form.method === 'card' ? form.cardBusinessName ?? null : undefined,
-        // İşaret kaldırıldıysa sunucuya 0 gider (KDV'siz yapar); para çıkışında KDV seçeneği yoktur.
-        vatRate: incoming ? form.vatRate ?? 0 : undefined,
+        // Yalnız değişen gider; tutar KDV oranıyla, yöntem de alıcısıyla (çalışan, banka, kart) birlikte.
+        ...changedFields(toBody(opened), toBody(form), [
+          ['amount', 'vatRate'],
+          ['method', 'receivedById', 'bankAccountId', 'cardBusinessName'],
+        ]),
+        paymentDate: form.paymentDate && form.paymentDate !== opened.paymentDate ? form.paymentDate : undefined,
       }),
     onSuccess: (res) => {
       invalidate(res.currentBalance);

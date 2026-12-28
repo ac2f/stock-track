@@ -44,6 +44,7 @@ import { formatMoney, formatNumber, relativeDay } from '../../lib/format';
 import { matchesSearch } from '../../lib/search';
 import type { MeasurementType } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 function errMessage(error: unknown, fallback: string): string {
   return (
@@ -485,7 +486,8 @@ function RuleForm({
         variant: form.variant?.trim() || null,
         markupPercent: markup.trim() === '' ? null : Number(markup.replace(',', '.')),
       };
-      return editingId ? updatePriceRule(editingId, input) : createPriceRule(input);
+      if (!editingId) return createPriceRule(input);
+      return updatePriceRule(editingId, input.categoryId === initial.categoryId ? changedFields({ ...initial, markupPercent: initial.markupPercent == null ? null : Number(initial.markupPercent) }, input) : input);
     },
     onSuccess: onSaved,
   });

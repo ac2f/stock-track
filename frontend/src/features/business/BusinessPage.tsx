@@ -470,23 +470,25 @@ function MachineForm({
   const type = types.find((t) => t.id === f.machineTypeId);
   const set = <K extends keyof MachineInput>(k: K, v: MachineInput[K]) => setF((x) => ({ ...x, [k]: v }));
 
+  const toBody = (): MachineInput => ({
+    name: f.name.trim(),
+    code: f.code.trim(),
+    machineTypeId: f.machineTypeId || null,
+    sizeId: f.machineTypeId ? f.sizeId || null : null,
+    workWidthMm: f.workWidthMm ? Number(f.workWidthMm) : null,
+    workHeightMm: f.workHeightMm ? Number(f.workHeightMm) : null,
+    brand: f.brand?.trim() || null,
+    model: f.model?.trim() || null,
+    quantity: Number(f.quantity) || 1,
+    isPublic: !!f.isPublic,
+    notes: f.notes?.trim() || null,
+  });
+  const [opened] = useState(toBody);
   const save = useMutation({
-    mutationFn: () => {
-      const body: MachineInput = {
-        name: f.name.trim(),
-        code: f.code.trim(),
-        machineTypeId: f.machineTypeId || null,
-        sizeId: f.machineTypeId ? f.sizeId || null : null,
-        workWidthMm: f.workWidthMm ? Number(f.workWidthMm) : null,
-        workHeightMm: f.workHeightMm ? Number(f.workHeightMm) : null,
-        brand: f.brand?.trim() || null,
-        model: f.model?.trim() || null,
-        quantity: Number(f.quantity) || 1,
-        isPublic: !!f.isPublic,
-        notes: f.notes?.trim() || null,
-      };
-      return initial ? updateMachine(initial.id, body) : createMachine(body);
-    },
+    mutationFn: () =>
+      initial
+        ? updateMachine(initial.id, changedFields(opened, toBody(), [['machineTypeId', 'sizeId', 'workWidthMm', 'workHeightMm']]))
+        : createMachine(toBody()),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['machines'] });
       toast.success(initial ? 'Makine güncellendi' : 'Makine eklendi');

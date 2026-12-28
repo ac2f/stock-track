@@ -77,6 +77,7 @@ import {
 } from '../../context/DensityContext';
 import type { MaterialTemplate, Plate } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 function areaM2(widthMm?: number, heightMm?: number): number | null {
   if (!widthMm || !heightMm) return null;
@@ -1324,6 +1325,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
     addedAt: plate.addedAt,
     processedAt: plate.processedAt,
   });
+  // Form açıkken yapılan kesim kalan ebadı değiştirir: dokunulmayan ebat gönderilirse kesilen alan geri gelirdi.
+  const [opened] = useState(form);
 
   const { data: templates } = useMaterialTemplates();
   const { data: levels } = useQuery({
@@ -1571,8 +1574,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
           onClick={() =>
             // Ad gönderilmez: kalemin alanlarından üretilir.
             // Boşaltılan alan null gider; gönderilmezse eski değer kalırdı (stok kodu boşaltılamaz).
-            updateMut.mutate({ ...form, variant: form.variant ?? null, addedAt: form.addedAt ?? null, processedAt: form.processedAt ?? null,
-              ...(plate.measurementType === 'length' ? { heightMm: form.heightMm ?? null } : {}) })
+            updateMut.mutate(changedFields(opened, { ...form, variant: form.variant ?? null, addedAt: form.addedAt ?? null, processedAt: form.processedAt ?? null,
+              ...(plate.measurementType === 'length' ? { heightMm: form.heightMm ?? null } : {}) }))
           }
         >
           {updateMut.isPending ? 'Kaydediliyor…' : 'Kaydet'}

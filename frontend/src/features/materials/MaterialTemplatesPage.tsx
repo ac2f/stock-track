@@ -52,6 +52,7 @@ import type {
 } from '../../types';
 import { useMaterialCategories, useMaterialTemplates } from '../../hooks/useReferenceData';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { changedFields } from '../../lib/changedFields';
 
 const MEASUREMENT_LABELS: Record<MaterialMeasurementType, string> = {
   area: 'Alan (m²)',
@@ -330,6 +331,12 @@ export function MaterialTemplatesPage({
     },
   });
 
+  const [opened, setOpened] = useState<MaterialTemplateInput | null>(null);
+  const openEdit = (now: MaterialTemplateInput) => {
+    setOpened(now);
+    setForm(now);
+  };
+
   const openCreate = () => {
     // Soldaki panelden bir malzeme türü seçiliyse form o türle hazır açılır.
     if (categoryFilter) return openCreateFor(categoryFilter);
@@ -479,7 +486,9 @@ export function MaterialTemplatesPage({
   const submit = () => {
     if (!form) return;
     if (editingId) {
-      updateMut.mutate({ id: editingId, input: form });
+      // Tür değiştiyse kataloğu da birlikte gider (sunucu eksik kalanı boşaltır).
+      const moved = !opened || opened.categoryId !== form.categoryId;
+      updateMut.mutate({ id: editingId, input: moved ? form : changedFields(opened, form) });
     } else {
       createMut.mutate(form);
     }
@@ -1038,7 +1047,7 @@ export function MaterialTemplatesPage({
                 onClick={() => {
                   const t = duplicateOf;
                   setEditingId(t.id);
-                  setForm({
+                  openEdit({
                     name: t.name,
                     categoryId: t.categoryId,
                     measurementType: t.measurementType,
@@ -1308,7 +1317,7 @@ export function MaterialTemplatesPage({
                         aria-label={`${title} düzenle`}
                         onClick={() => {
                           setEditingId(t.id);
-                          setForm({
+                          openEdit({
                             name: t.name,
                             categoryId: t.categoryId,
                             measurementType: t.measurementType,

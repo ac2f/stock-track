@@ -39,7 +39,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
-import { changedDay, formatDate, formatMoney, isoDay, relativeDay, todayIso, daysAgoIso } from '../../lib/format';
+import { formatDate, formatMoney, isoDay, relativeDay, todayIso, daysAgoIso } from '../../lib/format';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useMaterialCategories } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -705,13 +705,24 @@ function HistoryJobCard({
   const [processedAt, setProcessedAt] = useState(isoDay(job.processedAt) ?? '');
   const [completedAt, setCompletedAt] = useState(isoDay(job.completedAt) ?? '');
   const [note, setNote] = useState(job.note ?? '');
+  const [opened, setOpened] = useState({ processedAt, completedAt, note });
+  // Kart listede dururken kayıt değişmiş olabilir: form her açılışta güncel değerlerle başlar.
+  const startEdit = () => {
+    const now = { processedAt: isoDay(job.processedAt) ?? '', completedAt: isoDay(job.completedAt) ?? '', note: job.note ?? '' };
+    setOpened(now);
+    setProcessedAt(now.processedAt);
+    setCompletedAt(now.completedAt);
+    setNote(now.note);
+    setEditing(true);
+  };
 
   const mut = useMutation({
     mutationFn: () =>
       updateProcessingJob(job.id, {
-        processedAt: changedDay(job.processedAt, processedAt),
-        completedAt: changedDay(job.completedAt, completedAt),
-        note,
+        // Yalnız değişen: form açıkken başkasının yazdığı tarih ve not geri alınmasın.
+        processedAt: processedAt && processedAt !== opened.processedAt ? processedAt : undefined,
+        completedAt: completedAt && completedAt !== opened.completedAt ? completedAt : undefined,
+        note: note !== opened.note ? note : undefined,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['processing-history'] });
@@ -793,7 +804,7 @@ function HistoryJobCard({
         <button
           className={editing ? 'btn-ghost btn-sm' : 'btn-secondary btn-sm'}
           aria-expanded={editing}
-          onClick={() => setEditing((v) => !v)}
+          onClick={() => (editing ? setEditing(false) : startEdit())}
         >
           {editing ? 'Kapat' : 'Düzenle'}
         </button>

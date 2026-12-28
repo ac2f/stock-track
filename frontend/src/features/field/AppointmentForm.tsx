@@ -4,6 +4,7 @@ import { APPOINTMENT_STATUS_LABEL, field, KIND_LABEL, type Appointment, type App
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { isoToLocalInput, localInputToIso, nextHourLocalInput } from './fieldHelpers';
+import { changedFields } from '../../lib/changedFields';
 
 /**
  * Randevu ekleme/düzenleme. Yönetici her alanı değiştirir; atanan çalışan yalnız zaman, not ve durumu
@@ -36,22 +37,27 @@ export function AppointmentForm({
   const [conflicts, setConflicts] = useState<AppointmentConflict[]>([]);
   const managerOnly = !!initial && !isShopAdmin; // çalışan atamayı/türü/başlığı değiştirmez
 
+  const toBody = (iso: string) => ({
+    kind,
+    title: title.trim() || KIND_LABEL[kind],
+    startsAt: iso,
+    durationMinutes: Number(duration) || 60,
+    // Düzenlemede boş metin de gönderilir; gönderilmezse silinen adres/not eski haliyle kalırdı.
+    address: address.trim() || (initial ? '' : undefined),
+    note: note.trim() || (initial ? '' : undefined),
+    status,
+    ...(managerOnly ? {} : { assigneeIds: assignees }),
+  });
+  const [opened] = useState(() => toBody(localInputToIso(startsAt) ?? ''));
+
   const save = useMutation({
     mutationFn: async () => {
       const iso = localInputToIso(startsAt);
       if (!iso) throw new Error('Tarih ve saat seçin.');
-      const body = {
-        kind,
-        title: title.trim() || KIND_LABEL[kind],
-        startsAt: iso,
-        durationMinutes: Number(duration) || 60,
-        // Düzenlemede boş metin de gönderilir; gönderilmezse silinen adres/not eski haliyle kalırdı.
-        address: address.trim() || (initial ? '' : undefined),
-        note: note.trim() || (initial ? '' : undefined),
-        status,
-        ...(managerOnly ? {} : { assigneeIds: assignees }),
-      };
-      return initial ? field.updateAppointment(initial.id, managerOnly ? { startsAt: body.startsAt, durationMinutes: body.durationMinutes, note: body.note, status } : body) : field.createAppointment({ ...body, jobId, quoteId });
+      const body = toBody(iso);
+      const editable = (b: typeof body) => (managerOnly ? { startsAt: b.startsAt, durationMinutes: b.durationMinutes, note: b.note, status: b.status } : b);
+      // Yalnız değişen: başkasının bu arada değiştirdiği saat, durum ya da atama geri alınmasın.
+      return initial ? field.updateAppointment(initial.id, changedFields(editable(opened), editable(body))) : field.createAppointment({ ...body, jobId, quoteId });
     },
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['field'] });
