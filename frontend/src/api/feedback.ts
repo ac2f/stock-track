@@ -44,11 +44,13 @@ const SPECIAL: [RegExp, string][] = [
   [/\/price-rules\/[^/]+\/reference$/, 'Çatı fiyatı seçildi'],
   [/\/plates\/[^/]+\/retail-price$/, 'Kalem fiyatı güncellendi'],
   [/\/material-templates\/[^/]+\/merge$/, 'Ürün türleri birleştirildi'],
+  [/\/price-strategies\/[^/]+\/share$/, 'Paylaşım ayarı değişti'],
+  [/\/price-strategies\/shared\/copy$/, 'Kopyanız oluşturuldu'],
   [/\/request-folders$/, 'Klasörler dükkân bilgisayarından istendi'],
 ];
 
-/** Bildirim gösterilmeyen istekler (oturum işlemleri). */
-const QUIET = [/^\/auth\//];
+/** Bildirim gösterilmeyen istekler: oturum işlemleri ve yalnız hesap yapanlar (sonuç zaten ekranda). */
+const QUIET = [/^\/auth\//, /^\/price-strategies\/(test|shared\/preview|[^/]+\/calculate)$/];
 
 function pathOf(config: InternalAxiosRequestConfig): string {
   const url = config.url ?? '';

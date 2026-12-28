@@ -6,7 +6,7 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { constantRow, draftToBody, draftToDefinition, emptyStrategy, insertAt, moveRow, newConstant, newInput, newStep, optionList, strategyToDraft, type StrategyDraft } from '../../lib/strategyDraft';
-import { apiErrorMessage, toast } from '../../lib/toast';
+import { apiErrorMessage } from '../../lib/toast';
 import { AskField } from './AskField';
 
 const FUNCTIONS: { text: string; caret: number; title: string }[] = [
@@ -64,12 +64,10 @@ export function StrategyEditor({ strategy, canWrite, onClose }: { strategy?: Pri
 
   const save = useMutation({
     mutationFn: () => savePriceStrategy(draftToBody(d), strategy),
-    onSuccess: (s) => {
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['price-strategies'] });
-      toast.success('Strateji kaydedildi', `${s.name} · ${s.code}`);
       onClose();
     },
-    onError: (e) => toast.error('Kaydedilmedi', apiErrorMessage(e)),
   });
 
   const row = <K extends 'constants' | 'inputs' | 'steps'>(k: K, i: number, p: Partial<StrategyDraft[K][number]>) => setD((x) => ({ ...x, [k]: x[k].map((r, n) => (n === i ? { ...r, ...p } : r)) }));
@@ -208,15 +206,15 @@ export function StrategyEditor({ strategy, canWrite, onClose }: { strategy?: Pri
           <p className="text-xs text-slate-500">Yukarıdan aşağı hesaplanır; bir adım öncekileri adıyla kullanır. Son adım kalemin toplam fiyatını (TL) verir. Ondalık virgülle, işlev içindeki ayırıcı noktalı virgülle yazılır.</p>
           {d.steps.map((s, i) => (
             <div key={s.id} className={`rounded-lg border p-2 ${i === d.steps.length - 1 ? 'border-blue-300 dark:border-blue-800' : 'border-slate-200 dark:border-slate-700'}`}>
-              <div className="flex items-start gap-2">
-                <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              {/* Telefonda formül tam genişlikte alta iner. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
                   <input className="input" maxLength={40} placeholder={`${i + 1}. adımın adı`} aria-label={`${i + 1}. adımın adı`} value={s.name} onChange={(e) => row('steps', i, { name: e.target.value })} />
                   <textarea
                     ref={(el) => {
                       if (el) formulaRefs.current.set(s.id, el);
                       else formulaRefs.current.delete(s.id);
                     }}
-                    className="input font-mono text-sm"
+                    className="input order-3 col-span-2 font-mono text-sm sm:order-2 sm:col-span-1"
                     rows={Math.min(4, 1 + Math.floor(s.formula.length / 60))}
                     maxLength={500}
                     spellCheck={false}
@@ -226,8 +224,7 @@ export function StrategyEditor({ strategy, canWrite, onClose }: { strategy?: Pri
                     onFocus={() => setLastStep(s.id)}
                     onChange={(e) => row('steps', i, { formula: e.target.value })}
                   />
-                </div>
-                <div className="flex shrink-0">
+                <div className="order-2 flex shrink-0 sm:order-3">
                   <button type="button" className="h-9 w-7 disabled:opacity-30" disabled={i === 0} aria-label={`${i + 1}. adımı yukarı taşı`} onClick={() => setD({ ...d, steps: moveRow(d.steps, i, -1) })}>
                     ↑
                   </button>

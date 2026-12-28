@@ -280,7 +280,8 @@ görünür, **tutar asla görünmez** ([Müşteri ağı](#musteri-agi)).
    gösterir ([Telegram](#telegram)).
 
 İzin alanları: Stok ve depo · Katalog, tarifeler, makineler · Satın alma ve tedarikçiler · İş kuyruğu · Teklifler ·
-Satışlar · Müşteriler · Ödemeler ve cari · Giderler · Banka ve mutabakat · Raporlar · Dükkân ayarları.
+Satışlar · Müşteriler · Ödemeler ve cari · Giderler · Banka ve mutabakat · Raporlar · Fiyat stratejileri ·
+Dükkân ayarları.
 
 > Okuma ve yazma ayrıdır: yalnız yazma izni olan kayıt ekler ama listeyi göremez. Depo, banka hesabı, makine gibi
 > formlarda seçilen kısa listeler dükkânın her üyesine açıktır.
@@ -301,6 +302,53 @@ Depo ve ilk malzemeler (Excel ile aktarma ya da tek tek) → Ekip → Bitti*. He
 sunucuda saklanır, başka cihazdan da kaldığınız yerden devam edersiniz. **Şimdilik kapat** derseniz kendiliğinden
 bir daha açılmaz; **Ayarlar › Kurulum sihirbazı › Sihirbazı aç** ile istediğiniz zaman yeniden açarsınız.
 Zaten stoğu ya da müşterisi olan işletmelerde sihirbaz kendiliğinden gösterilmez.
+
+<a id="fiyat-stratejileri"></a>
+### 3.11 Fiyat stratejileri (kendi fiyat hesabınız)
+
+**Fiyat Stratejileri** ekranında (Yönetim) işleme işlerinizin fiyatını hesaplayan kendi kuralınızı kurarsınız. Her
+stratejiye sistem değişmeyen bir **kimlik numarası** (FS-XXXXXXXX) verir.
+
+1. **+ Yeni strateji** ile ad ve isterseniz açıklama yazın; **Müşteri geçmişi** kaç günlük iş ve ciroya bakılacağıdır.
+2. **Sabitler:** saat ücreti, açılış ücreti, katsayılar. Formülde adıyla geçer; sonradan yalnız değerini değiştirirsiniz.
+3. **Teklifte sorulacak girdiler:** sistemin bilmediği, o işe özel bilgiler (sayı, seçenek listesi ya da evet/hayır). Birim,
+   varsayılan değer ve zorunlu olup olmadığı seçilir. Zorunlu olmayanın varsayılanı olmalıdır.
+4. **Hesap adımları:** sırayla hesaplanır, her adım öncekileri adıyla kullanır, **son adım kalemin toplam fiyatıdır**.
+5. **Örnek değerlerle dene:** yazdıkça her adımın sonucu görünür. Hatalı formül hangi satırda olduğu yazılarak uyarır ve
+   kaydedilmez.
+
+**Sistemden gelenler:** m² (adet dahil toplam), en, boy (mm), adet, kalınlık (mm), malzeme (türün adı), metre (kesim metresi),
+dakika (makine süresi), iş sayısı ve ciro. İş sayısı ve ciro, müşterinin son X günde **tamamlanmış** işleme işlerinden gelir.
+Metre, kalem metreyle; dakika, kalem süreyle ücretlenince kendiliğinden dolar, yoksa teklifte elle sorulur. Bulunamayan değer
+0 sayılmaz.
+
+**Formül yazımı:** ondalık virgülle, işlev içindeki ayırıcı noktalı virgülle yazılır.
+
+| Yazılışı | Ne yapar |
+|---|---|
+| `+ − × ÷ ( )` | dört işlem ve parantez (`*` ve `/` da olur) |
+| `Yük^3`, `Yük³` | üs |
+| `karekök(x)`, `küpkök(x)`, `kök(x; n)` | kök |
+| `ln(x)` | doğal logaritma |
+| `enküçük(a; b)`, `enbüyük(a; b)` | en küçük, en büyük |
+| `eğer(Yük > 30; a; b)` | koşul doğruysa a, değilse b (`ve`, `veya`, `değil(…)` de kullanılır) |
+| `eğer(malzeme = "Pleksi"; a; b)` | yazı ya da seçenek karşılaştırma |
+| `yuvarla(x; 2)` | yuvarlama (basamak sayısı) |
+| `yukarıyuvarla(x; 10)` | 10'un katına yukarı yuvarlama |
+
+**Teklifte:** işleme kaleminde **🧮 Fiyat stratejisi** listesinden seçin, sorulanları doldurup **Fiyatı hesapla** deyin; fiyat
+kaleme yazılır, **Hesabın dökümü** adımları gösterir. Birim ücreti yine elle değiştirebilirsiniz, "elle değiştirildi" yazar.
+Hesaptan sonra ölçü ya da müşteri değişirse yeniden hesaplamanız istenir. Teklif kartındaki **🧮 FS-…** rozeti hesabı açar.
+Müşterinin gördüğü teklifte yalnız kimlik numarası yazar. Teklif, hesabın o anki hâlini saklar: strateji sonradan değişse ya da
+silinse de eski teklifin fiyatı değişmez. Teklif şablonu fiyatı taşır, stratejiyi taşımaz.
+
+**Paylaşma:** strateji yalnız sizin işletmenizde görünür. **Başka işletmelerle paylaş** işaretlenince kimlik numarasını ya da
+bağlantıyı bilen işletme **Paylaşılanı al** ile kendi kopyasını oluşturur (kendi hakkından bir yer kullanır). Karşı taraf
+formülleri ve sabitleri görür; müşteri, ciro ve teklif bilgisi gitmez. Kopya sizin stratejinizi etkilemez. İşareti
+kaldırınca yeni kopya alınamaz, alınmış kopyalar kalır. Numara tekliflerinizde de yazdığından paylaşımı işiniz bitince kapatın.
+
+**Kim yapar:** oluşturma, düzenleme ve paylaşma yöneticide ya da *Fiyat stratejileri* **Yazma** izni verilen kişide;
+uygulama, teklif yazabilen herkestedir. Kaç strateji tutabileceğiniz [paketinize](#yeni-paketler) bağlıdır (öntanımlı 1).
 
 ---
 
@@ -616,7 +664,8 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   **Zarar**) yazar; teklif kartında toplam kâr görünür. Alış kaydı olmayan malzemede ve müşteri malında kâr
   gösterilmez.
 - **İşleme kalemi:** **Faturalama birimi** (m² / süre / metre / adet) seçilince *Ayarlar › Fiyatlandırma*'daki
-  ücret **Birim işleme ücreti**ne gelir.
+  ücret **Birim işleme ücreti**ne gelir. Kendi hesabınız varsa **🧮 Fiyat stratejisi** seçin
+  ([Fiyat stratejileri](#fiyat-stratejileri)).
 - **Hizmet kalemi:** fiyat seçilen kademeden gelir.
 - **Tüm kalemlere toplu uygula:** *Ortak birim fiyat/ücret*, *Ortak not*, *Ortak tamamlanma tarihi* yazıp
   **Tüm kalemlere uygula** — boş bırakılan alan değişmez.
@@ -1199,6 +1248,8 @@ Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı 
   sebep ve çözüm yazar (kalemi silin, teklifi sonuçlandırın, cariyi silin ya da paket yükseltin).
 - **Vitrinde öne çıkarma** hakkı **şube başınadır** (öntanımlı 1): her şube kendi hakkını kullanır, toplamı paylaşmaz.
   Kalan hakkınız *İşletme Profili › Profil ve vitrin* sekmesinde görünür (bkz. 8.4).
+- **Fiyat stratejisi** hakkı (öntanımlı 1) ana dükkân ve şubelerin toplamıdır; başka işletmeden aldığınız kopya da sayılır.
+  Hak sonradan düşerse fazlası silinmez, yalnız yenisi oluşturulamaz.
 - Bu hakları yalnız **sistem sahibi** değiştirir (Platform › Lisans); işletme yöneticisi de değiştiremez.
 - Hak dolunca yeni çalışan/şube eklenmez ve sistem sebebini yazar. **Var olan kayıtlar silinmez ya da pasifleşmez**;
   yalnız yeni ekleme engellenir.

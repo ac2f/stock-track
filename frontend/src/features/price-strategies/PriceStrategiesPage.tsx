@@ -24,8 +24,8 @@ export function PriceStrategiesPage() {
   const [importCode, setImportCode] = useState<string | null>(null);
   useUrlParam('al', (code) => setImportCode(code));
 
-  const remove = useMutation({ mutationFn: deletePriceStrategy, onSuccess: () => { refresh(); toast.success('Strateji silindi'); }, onError: (e) => toast.error('Silinemedi', apiErrorMessage(e)) });
-  const share = useMutation({ mutationFn: (v: { id: string; on: boolean }) => setStrategyShared(v.id, v.on), onSuccess: refresh, onError: (e) => toast.error('Paylaşım değişmedi', apiErrorMessage(e)) });
+  const remove = useMutation({ mutationFn: deletePriceStrategy, onSuccess: refresh });
+  const share = useMutation({ mutationFn: (v: { id: string; on: boolean }) => setStrategyShared(v.id, v.on), onSuccess: refresh });
 
   if (editing)
     return (
@@ -138,10 +138,7 @@ function ImportPanel({ initial, onDone, onClose }: { initial: string; onDone: ()
   const preview = useMutation({ mutationFn: previewSharedStrategy });
   const copy = useMutation({
     mutationFn: copySharedStrategy,
-    onSuccess: (s) => {
-      toast.success('Kopya oluşturuldu', `${s.name} · yeni kimlik no ${s.code}`);
-      onDone();
-    },
+    onSuccess: onDone,
   });
   const p = preview.data;
   const error = copy.error ?? preview.error;
