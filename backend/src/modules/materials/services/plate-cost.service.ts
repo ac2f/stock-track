@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -46,6 +45,12 @@ interface TypePurchaseRow extends PurchaseRow {
   thickness_mm: string | null;
 }
 
+/** Maliyeti sorulan kalem (sayılar veritabanından metin gelir). */
+type PlateRow = Pick<MaterialPlate, 'id' | 'templateId' | 'measurementType' | 'widthMm' | 'heightMm' | 'brand' | 'color' | 'variant' | 'thicknessMm'> & {
+  defaultWidthMm: string | null;
+  defaultHeightMm: string | null;
+};
+
 /** Alış satırının ortak sütunları (poi: alış kalemi, po: alış, pl: alınan kalem, sz: ebadı, s: tedarikçi). */
 const ROW = `poi.unit_price, po.currency, po.purchase_date, s.name AS supplier, pl.width_mm, pl.height_mm,
               COALESCE(poi.width_mm, sz.width_mm) AS sheet_width_mm, COALESCE(poi.height_mm, sz.height_mm) AS sheet_height_mm`;
@@ -77,8 +82,6 @@ export function closestPurchase<T extends Pick<TypePurchaseRow, 'brand' | 'color
 @Injectable()
 export class PlateCostService {
   constructor(
-    @InjectRepository(MaterialPlate)
-    private readonly platesRepo: Repository<MaterialPlate>,
     private readonly dataSource: DataSource,
     private readonly currency: CurrencyService,
   ) {}
@@ -86,13 +89,19 @@ export class PlateCostService {
   async forPlates(plateIds: string[]): Promise<Record<string, PlateCost>> {
     const ids = [...new Set(plateIds.filter(Boolean))];
     if (!ids.length) return {};
-    // Satılıp tükenen (silinmiş) kalemlerin maliyeti de bilinsin.
-    const plates = await this.platesRepo.find({
-      where: { id: In(ids) },
-      relations: { template: { defaultSize: true } },
-      withDeleted: true,
-    });
     const shopId = ShopContext.requireShopId();
+    // Satılıp tükenen (silinmiş) kalemlerin maliyeti de bilinsin. Raporlar on binlerce kalem sorar: yalnız gereken
+    // sütunlar okunur (varlık olarak yüklemek, bağlı türleriyle birlikte sürenin çoğunu alıyordu).
+    const plates: PlateRow[] = await this.dataSource.query(
+      `SELECT p.id, p.template_id AS "templateId", p.measurement_type AS "measurementType", p.width_mm AS "widthMm",
+              p.height_mm AS "heightMm", p.brand, p.color, p.variant, p.thickness_mm AS "thicknessMm",
+              ds.width_mm AS "defaultWidthMm", ds.height_mm AS "defaultHeightMm"
+         FROM material_plates p
+         LEFT JOIN material_templates t ON t.id = p.template_id
+         LEFT JOIN material_sizes ds ON ds.id = t.default_size_id
+        WHERE p.id = ANY($1) AND p.shop_id = $2`,
+      [ids, shopId],
+    );
     const byPlate = await this.ownPurchases(ids, shopId);
     // Toplu tabaka alışında alış satırı yalnız ilk tabakaya bağlıdır; ötekiler giriş hareketinden bulunur.
     const rest = plates.filter((p) => !byPlate.has(p.id)).map((p) => p.id);
@@ -114,8 +123,8 @@ export class PlateCostService {
       let unitCost: number | null = base;
       if (base != null && unit === MeasurementType.AREA) {
         // Alınan tabakanın alanı: alındığı ebat, bilinmiyorsa ürün türünün standart tabakası, o da yoksa bugünkü ölçü.
-        const w = Number(row.sheet_width_mm ?? p.template?.defaultSize?.widthMm ?? row.width_mm ?? p.widthMm);
-        const h = Number(row.sheet_height_mm ?? p.template?.defaultSize?.heightMm ?? row.height_mm ?? p.heightMm);
+        const w = Number(row.sheet_width_mm ?? p.defaultWidthMm ?? row.width_mm ?? p.widthMm);
+        const h = Number(row.sheet_height_mm ?? p.defaultHeightMm ?? row.height_mm ?? p.heightMm);
         const area = w > 0 && h > 0 ? (w / 1000) * (h / 1000) : 0;
         unitCost = area > 0 ? roundMoney(base / area) : null;
       }

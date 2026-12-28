@@ -52,10 +52,6 @@ export class StockLedgerService {
     const qb = this.repo
       .createQueryBuilder('m')
       .withDeleted()
-      .leftJoinAndSelect('m.plate', 'plate')
-      .leftJoinAndSelect('plate.template', 'template')
-      .leftJoinAndSelect('template.category', 'category')
-      .leftJoinAndSelect('template.defaultSize', 'defaultSize')
       .where('m.deleted_at IS NULL');
     if (q.plateId) qb.andWhere('m.plate_id = :plateId', { plateId: q.plateId });
     if (q.warehouseId) qb.andWhere('m.warehouse_id = :warehouseId', { warehouseId: q.warehouseId });
@@ -68,17 +64,34 @@ export class StockLedgerService {
     return qb.orderBy('m.createdAt', 'DESC').addOrderBy('m.id', 'DESC');
   }
 
+  /** Kalem adı ürün türünden kurulur; süzgeçler bunlara bakmaz, yalnız gösterilecek satırlar için bağlanır. */
+  private withPlate(qb: SelectQueryBuilder<StockMovement>): SelectQueryBuilder<StockMovement> {
+    return qb
+      .leftJoinAndSelect('m.plate', 'plate')
+      .leftJoinAndSelect('plate.template', 'template')
+      .leftJoinAndSelect('template.category', 'category')
+      .leftJoinAndSelect('template.defaultSize', 'defaultSize');
+  }
+
   async list(q: QueryMovementsDto): Promise<PaginatedResult<Record<string, unknown>>> {
-    const [rows, total] = await this.filtered(q)
+    // Yüz binlerce harekette sayım ve sıralama yalnız hareket tablosunda yapılır.
+    const [page, total] = await this.filtered(q)
+      .select('m.id')
+      .addSelect('m.createdAt')
       .skip((q.page - 1) * q.limit)
       .take(q.limit)
       .getManyAndCount();
+    const rows = page.length
+      ? await this.withPlate(this.filtered(q))
+          .andWhere('m.id IN (:...ids)', { ids: page.map((m) => m.id) })
+          .getMany()
+      : [];
     return buildPaginatedResult(rows.map((r) => this.view(r)), total, q.page, q.limit);
   }
 
   /** Filtreli hareketleri CSV olarak verir (en çok 50 000 satır; hücreler formül enjeksiyonuna karşı kaçışlıdır). */
   async csv(q: QueryMovementsDto): Promise<string> {
-    const rows = await this.filtered(q).take(CSV_MAX_ROWS).getMany();
+    const rows = await this.withPlate(this.filtered(q)).take(CSV_MAX_ROWS).getMany();
     const head = ['Tarih', 'Kalem', 'Stok kodu', 'Tür', 'Miktar', 'Birim', 'Bakiye', 'Kaynak', 'Not'];
     const body = rows.map((r) => [
       `${trClockOf(r.createdAt).day} ${trClockOf(r.createdAt).time}`, // Türkiye saati (ekrandaki gibi)

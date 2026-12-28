@@ -426,7 +426,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Sıkıştırılmış gece yedeği ve iki biçimi de tanıyan geri yükleme
-- [ ] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
+- [x] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
 - [ ] 3: Yerel sunucu yokken eşitleme günlüğünün yazılmaması
 - [ ] 4: Eski denetim kayıtlarının arşivi
 - [ ] 5: Görsel ve eklerin ayrı klasöre taşınması

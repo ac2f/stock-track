@@ -9,14 +9,14 @@ const row = (key: string, price: number, x = {}) => ({
   item_width_mm: null, item_height_mm: null, thickness_mm: '3', brand: null, color: null, variant: null, ...x,
 });
 
-/** Üç alış sorgusunu ayırır: kalemin kendi satırı, toplu alışın öteki tabakaları, aynı türün alışları. */
+/** Kalem sorgusunu ve üç alış sorgusunu ayırır: kalemin kendi satırı, toplu alışın öteki tabakaları, aynı türün alışları. */
 function costs(plates: unknown[], db: { own?: unknown[]; batch?: unknown[]; type?: unknown[] }) {
   const ds = {
     query: jest.fn(async (sql: string) =>
-      /stock_movements/.test(sql) ? db.batch ?? [] : /template_id = ANY/.test(sql) ? db.type ?? [] : db.own ?? [],
+      /default_size_id/.test(sql) ? plates : /stock_movements/.test(sql) ? db.batch ?? [] : /template_id = ANY/.test(sql) ? db.type ?? [] : db.own ?? [],
     ),
   };
-  const svc = new PlateCostService({ find: async () => plates } as never, ds as never, { baseCurrency: 'TRY' } as never);
+  const svc = new PlateCostService(ds as never, { baseCurrency: 'TRY' } as never);
   return ShopContext.forShop(SHOP, () => svc.forPlates(plates.map((p) => (p as { id: string }).id)));
 }
 
@@ -27,7 +27,7 @@ describe('tabakanın m² maliyeti', () => {
   });
 
   it('standarttan farklı ebatta alınan tabaka kendi ebadına bölünür', async () => {
-    const p = plate('a', { template: { defaultSize: { widthMm: 2000, heightMm: 1000 } } });
+    const p = plate('a', { defaultWidthMm: '2000', defaultHeightMm: '1000' });
     const r = await costs([p], { own: [row('a', 3000, { sheet_width_mm: '3000', sheet_height_mm: '2000' })] });
     expect(r.a.unitCost).toBe(500);
   });

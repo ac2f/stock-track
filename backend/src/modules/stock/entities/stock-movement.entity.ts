@@ -27,6 +27,7 @@ export type MovementType = (typeof MOVEMENT_TYPES)[number];
 @Index(['plateId', 'createdAt'])
 @Index(['refType', 'refId'])
 @Index(['type'])
+@Index(['shopId', 'createdAt', 'id']) // hareket listesi: dükkânın en yenileri
 export class StockMovement extends ShopScopedEntity {
   @ManyToOne(() => MaterialPlate, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'plate_id' })
