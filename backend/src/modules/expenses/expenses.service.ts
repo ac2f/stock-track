@@ -2,6 +2,7 @@ import { createOrRevive, releaseDeletedKey } from '../../common/utils/create-or-
 import { definedFields } from '../../common/utils/defined-fields.util';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -108,7 +109,28 @@ export class ExpensesService {
       expenseDate: dto.expenseDate ?? trDay(ShopContext.now()),
       description: dto.description,
     });
-    return this.expensesRepo.save(expense);
+    if (!dto.onlyIfPending) return this.expensesRepo.save(expense);
+    // "Ödendi" başka cihazda ya da eski ekranda ikinci kez basılmış olabilir: tür satırı sıraya sokar, ay yeniden sayılır.
+    return this.expensesRepo.manager.transaction(async (manager) => {
+      await manager.findOne(ExpenseCategory, { where: { id: category.id }, lock: { mode: 'pessimistic_write' } });
+      if (await this.paidInMonth(manager.getRepository(Expense), category.id, expense.expenseDate)) {
+        throw new ConflictException(`"${category.name}" bu ay için zaten ödenmiş görünüyor; ikinci gider yazılmadı.`);
+      }
+      return manager.save(expense);
+    });
+  }
+
+  /** Türe, verilen günün ayında gider girilmiş mi? */
+  private async paidInMonth(repo: Repository<Expense>, categoryId: string, day: string): Promise<boolean> {
+    const [year, month] = [Number(day.slice(0, 4)), Number(day.slice(5, 7))];
+    const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const n = await repo
+      .createQueryBuilder('e')
+      .where('e.category_id = :id', { id: categoryId })
+      .andWhere('e.expense_date >= :s', { s: `${day.slice(0, 7)}-01` })
+      .andWhere('e.expense_date < :n', { n: next })
+      .getCount();
+    return n > 0;
   }
 
   async updateExpense(id: string, dto: UpdateExpenseDto): Promise<Expense> {
@@ -183,9 +205,6 @@ export class ExpensesService {
     const today = todayIn('Europe/Istanbul', asOf);
     const year = Number(today.slice(0, 4));
     const month = Number(today.slice(5, 7)) - 1; // 0-index
-    const monthStart = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    const next = new Date(year, month + 1, 1);
-    const nextMonthStart = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
 
     const pending: {
       categoryId: string;
@@ -197,13 +216,7 @@ export class ExpensesService {
     for (const c of recurring) {
       if (c.recurringAmount == null || Number(c.recurringAmount) <= 0) continue;
       // Bu ay bu tür için gider girilmiş mi?
-      const paid = await this.expensesRepo
-        .createQueryBuilder('e')
-        .where('e.category_id = :id', { id: c.id })
-        .andWhere('e.expense_date >= :s', { s: monthStart })
-        .andWhere('e.expense_date < :n', { n: nextMonthStart })
-        .getCount();
-      if (paid > 0) continue;
+      if (await this.paidInMonth(this.expensesRepo, c.id, today)) continue;
       // 29–31: ayda o gün yoksa ayın son günü.
       const day = Math.min(c.recurringDayOfMonth ?? 1, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
       const dueDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;

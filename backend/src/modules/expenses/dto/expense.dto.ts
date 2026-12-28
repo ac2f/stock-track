@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/swagger';
+import { OmitType, PartialType } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDateString,
@@ -82,8 +82,13 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  /** Sürekli giderin "Ödendi" düğmesi: o ay bu türe gider girilmişse ikincisi yazılmaz (409). */
+  @IsOptional()
+  @IsBoolean()
+  onlyIfPending?: boolean;
 }
-export class UpdateExpenseDto extends PartialType(CreateExpenseDto) {}
+export class UpdateExpenseDto extends PartialType(OmitType(CreateExpenseDto, ['onlyIfPending'] as const)) {}
 
 export class QueryExpenseDto extends PaginationDto {
   @IsOptional()

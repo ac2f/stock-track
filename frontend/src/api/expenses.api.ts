@@ -87,6 +87,8 @@ export interface ExpenseInput {
   currency?: string;
   expenseDate?: string;
   description?: string;
+  /** Sürekli gider: bu ay bu türe gider girilmişse yazılmaz (409). */
+  onlyIfPending?: boolean;
 }
 export async function fetchExpenses(
   filters: ExpenseFilters,

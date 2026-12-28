@@ -533,10 +533,15 @@ function PendingRecurring() {
         amount: p.amount,
         expenseDate: todayISO(),
         description: 'Sürekli gider (ödendi)',
+        onlyIfPending: true,
       }),
     // Liste yenilenene dek düğme kapalı kalır: ikinci dokunuş aynı gideri bir daha yazmasın.
     onSuccess: () => refreshExpenses(qc),
-    onError: (e) => toast.error('Gider yazılamadı', apiErrorMessage(e)),
+    onError: (e) => {
+      toast.error('Gider yazılamadı', apiErrorMessage(e));
+      // Başka cihazda ödenmiş olabilir: satır ekrandan düşsün.
+      return refreshExpenses(qc);
+    },
   });
 
   if (!pending?.length) return null;
