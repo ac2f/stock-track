@@ -1,3 +1,4 @@
+import { utf8Name } from '../../../common/files/upload-check.util';
 import {
   BadRequestException,
   ConflictException,
@@ -130,7 +131,7 @@ export class ShopCustomerRequestsService {
       ...view,
       attachments: attachments.map((a) => ({
         id: String(a.id),
-        fileName: String(a.file_name),
+        fileName: utf8Name(String(a.file_name)),
         mimeType: String(a.mime_type),
         size: Number(a.size_bytes),
         createdAt: a.created_at as Date,
@@ -148,7 +149,7 @@ export class ShopCustomerRequestsService {
       [attachmentId, requestId, shopId],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
+    return { fileName: utf8Name(rows[0].file_name), mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   async decline(id: string, reason: string | null | undefined) {

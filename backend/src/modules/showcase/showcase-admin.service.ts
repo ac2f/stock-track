@@ -1,3 +1,4 @@
+import { utf8Name } from '../../common/files/upload-check.util';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -199,7 +200,7 @@ export class ShowcaseAdminService {
       `SELECT id, file_name FROM shop_profile_photos WHERE shop_id = $1 AND deleted_at IS NULL ORDER BY sort_order, created_at`,
       [shopId],
     );
-    return rows.map((r) => ({ id: r.id, fileName: r.file_name }));
+    return rows.map((r) => ({ id: r.id, fileName: utf8Name(r.file_name) }));
   }
 
   async photo(photoId: string): Promise<{ mime: string; data: Buffer }> {

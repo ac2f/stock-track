@@ -1,3 +1,4 @@
+import { fileNameColumn } from '../../../common/files/upload-check.util';
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../common/entities/base.entity';
 
@@ -18,7 +19,7 @@ export class QuoteRequestAttachment extends BaseEntity {
   @Column({ name: 'account_id', type: 'uuid' })
   accountId: string;
 
-  @Column({ name: 'file_name', type: 'varchar', length: 160 })
+  @Column({ name: 'file_name', type: 'varchar', length: 160, transformer: fileNameColumn })
   fileName: string;
 
   @Column({ name: 'mime_type', type: 'varchar', length: 40 })

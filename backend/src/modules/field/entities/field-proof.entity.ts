@@ -1,3 +1,4 @@
+import { fileNameColumn } from '../../../common/files/upload-check.util';
 import { Column, Entity, Index } from 'typeorm';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 
@@ -33,7 +34,7 @@ export class FieldProof extends ShopScopedEntity {
   @Column({ type: 'varchar', length: 20, default: 'pending' })
   status: ProofStatus;
 
-  @Column({ name: 'file_name', type: 'varchar', length: 160 })
+  @Column({ name: 'file_name', type: 'varchar', length: 160, transformer: fileNameColumn })
   fileName: string;
 
   @Column({ name: 'mime_type', type: 'varchar', length: 40 })

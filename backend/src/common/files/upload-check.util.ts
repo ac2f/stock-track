@@ -31,11 +31,25 @@ export function sniffAttachment(buf: Buffer): AttachmentMime | null {
 }
 
 /**
+ * Yükleme kitaplığı (multer) dosya adındaki UTF-8 baytlarını latin1 sayar: "çizim.pdf" → "Ã§izim.pdf". Baytlar geçerli
+ * UTF-8 ise ad geri çevrilir; doğru gelen adlara (ör. "ş" içeren ya da tek "é") dokunulmaz.
+ */
+export function utf8Name(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (!/[\u0080-\u00ff]/.test(name) || /[^\u0000-\u00ff]/.test(name)) return name;
+  const decoded = Buffer.from(name, 'latin1').toString('utf8');
+  return decoded.includes('\ufffd') ? name : decoded;
+}
+
+/** Dosya adı sütunu: bu düzeltmeden önce bozuk kaydedilen adlar okunurken düzelir. */
+export const fileNameColumn = { to: (v: unknown) => v, from: (v: unknown) => (typeof v === 'string' ? utf8Name(v) : v) };
+
+/**
  * Dosya adını güvenli bir biçime indirir: yol parçaları, denetim karakterleri, tırnak ve noktalı virgül
  * atılır (Content-Disposition başlığına yazılır); uzantı içerikten gelen türe göre yeniden yazılır.
  */
 export function safeFileName(original: string | undefined, mime: AttachmentMime): string {
-  const base = String(original ?? '')
+  const base = utf8Name(String(original ?? ''))
     .split(/[\\/]/)
     .pop()!
     // eslint-disable-next-line no-control-regex

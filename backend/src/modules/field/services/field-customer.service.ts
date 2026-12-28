@@ -1,3 +1,4 @@
+import { utf8Name } from '../../../common/files/upload-check.util';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -100,7 +101,7 @@ export class FieldCustomerService {
       title: (r.title as string) ?? null,
       note: (r.note as string) ?? null,
       status: r.status as string,
-      fileName: String(r.file_name),
+      fileName: utf8Name(String(r.file_name)),
       mimeType: String(r.mime_type),
       size: Number(r.size_bytes),
       createdAt: r.created_at as Date,
@@ -155,7 +156,7 @@ export class FieldCustomerService {
       [...v.params, id],
     );
     if (!rows.length) throw new NotFoundException('Prova bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
+    return { fileName: utf8Name(rows[0].file_name), mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   async respond(
@@ -231,7 +232,7 @@ export class FieldCustomerService {
       id: String(r.id),
       jobId: String(r.job_id),
       jobName: String(r.job_name),
-      fileName: String(r.file_name),
+      fileName: utf8Name(String(r.file_name)),
       mimeType: String(r.mime_type),
       size: Number(r.size_bytes),
       createdAt: r.created_at as Date,
@@ -246,6 +247,6 @@ export class FieldCustomerService {
       [...v.params, id],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
+    return { fileName: utf8Name(rows[0].file_name), mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 }

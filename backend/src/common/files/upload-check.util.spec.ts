@@ -1,4 +1,4 @@
-import { ATTACHMENT_MAX_BYTES, checkAttachment, contentDisposition, downloadHeaders, safeFileName, sniffAttachment } from './upload-check.util';
+import { ATTACHMENT_MAX_BYTES, checkAttachment, contentDisposition, downloadHeaders, safeFileName, sniffAttachment, utf8Name } from './upload-check.util';
 
 const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 const pdf = () => Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(32)]);
@@ -45,5 +45,17 @@ describe('indirme başlıkları', () => {
     expect(h['Content-Disposition']).toMatch(/^attachment;/);
     expect(h['X-Content-Type-Options']).toBe('nosniff');
     expect(h['Content-Security-Policy']).toContain('sandbox');
+  });
+});
+
+/** "çizim.pdf" müşteride ve işletmede "Ã§izim.pdf" görünüyordu. */
+describe('Türkçe dosya adı', () => {
+  const asMulter = (s: string) => Buffer.from(s, 'utf8').toString('latin1');
+  it('yükleme kitaplığının bozduğu ad geri çevrilir', () => {
+    expect(safeFileName(asMulter('çizim ŞIĞ 😀.pdf'), 'application/pdf')).toBe('çizim ŞIĞ 😀.pdf');
+    expect(utf8Name(asMulter('İş föyü.png'))).toBe('İş föyü.png');
+  });
+  it('doğru gelen ada dokunulmaz', () => {
+    for (const n of ['plan.pdf', 'çizim.pdf', 'şema.png', 'é.png', '']) expect(utf8Name(n)).toBe(n);
   });
 });

@@ -23,7 +23,7 @@ import { FieldCustomerService } from '../../field/services/field-customer.servic
 import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } from '../../quotes/quote-measure';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
 import { QuotesService } from '../../quotes/services/quotes.service';
-import { ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
+import { utf8Name, ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
 import { CreateQuoteRequestDto, RequestLinkDto } from '../dto/customer-account.dto';
 import { CustomerAccountLink } from '../entities/customer-account-link.entity';
 import { CustomerAccount } from '../entities/customer-account.entity';
@@ -324,7 +324,7 @@ export class CustomerPanelService {
       [attachmentId, requestId, acc.id],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
+    return { fileName: utf8Name(rows[0].file_name), mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   // ── Teklifler ──────────────────────────────────────────────────────
@@ -825,7 +825,7 @@ export class CustomerPanelService {
   private attachmentView(a: Record<string, unknown>) {
     return {
       id: String(a.id),
-      fileName: String(a.file_name),
+      fileName: utf8Name(String(a.file_name)),
       mimeType: String(a.mime_type),
       size: Number(a.size_bytes),
       createdAt: a.created_at as Date,

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
-import { checkAttachment } from '../../common/files/upload-check.util';
+import { utf8Name, checkAttachment } from '../../common/files/upload-check.util';
 import { normalizePhone } from '../../common/utils/phone.util';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
 import { LimitsService } from '../licensing/limits.service';
@@ -160,7 +160,7 @@ export class ShowcaseService {
       shop: { province: s?.province ?? null, district: s?.district ?? null, phone: s?.phone ?? null, website: s?.website ?? null },
       labels,
       hasLogo: logo.length > 0,
-      photos: photos.map((x) => ({ id: x.id, fileName: x.file_name, size: x.size })),
+      photos: photos.map((x) => ({ id: x.id, fileName: utf8Name(x.file_name), size: x.size })),
       photoLimit: { max: PHOTO_MAX_COUNT, maxBytes: PHOTO_MAX_BYTES },
       rating: { average: Number(rating[0]?.avg ?? 0), count: Number(rating[0]?.n ?? 0) },
       featured,
