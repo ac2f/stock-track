@@ -166,10 +166,14 @@ export class SupplierAccountsService {
   }
 
   async removePayment(supplierId: string, id: string): Promise<void> {
-    const repo = this.ds.getRepository(SupplierPayment);
-    const row = await repo.findOne({ where: { id, supplierId } });
-    if (!row) throw new NotFoundException('Kayıt bulunamadı.');
-    await repo.softRemove(row);
+    await this.ds.transaction(async (manager) => {
+      // Tedarikçi bu sırada siliniyorsa sıra beklenir; hesabı yeniden açılırsa listeye geri gelir (borç sahipsiz kalmasın).
+      await manager.findOne(Supplier, { where: { id: supplierId }, withDeleted: true, lock: { mode: 'pessimistic_write' } });
+      const row = await manager.findOne(SupplierPayment, { where: { id, supplierId } });
+      if (!row) throw new NotFoundException('Kayıt bulunamadı.');
+      await manager.softRemove(row);
+      await reopenUnsettled(manager, [supplierId]);
+    });
   }
 
   private async supplier(id: string): Promise<void> {

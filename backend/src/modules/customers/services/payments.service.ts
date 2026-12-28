@@ -1,3 +1,5 @@
+import { toKurus } from '../../../common/money/vat-calc';
+import { adjustInstallment } from '../../fiscal/installment-link';
 import {
   BadRequestException,
   ConflictException,
@@ -127,7 +129,11 @@ export class PaymentsService {
   async create(
     customerId: string,
     dto: CreatePaymentDto,
-    opts: { requireDebt?: boolean } = {},
+    opts: {
+      requireDebt?: boolean;
+      /** Tahsilatın bağlandığı kayıt (ör. taksit): müşteri kilitliyken, AYNI işlemde denetlenir ve yazılır. */
+      link?: { check: (m: EntityManager) => Promise<void>; attach: (m: EntityManager, p: Payment) => Promise<void> };
+    } = {},
   ): Promise<PaymentResult> {
     await this.validateMethod(dto);
     const direction = dto.direction ?? PaymentDirection.INCOMING;
@@ -149,6 +155,10 @@ export class PaymentsService {
     const result = await this.dataSource.transaction(async (manager) => {
       if (opts.requireDebt && (await this.accountService.lockBalance(manager, customerId)) <= 0) {
         throw new BadRequestException(NO_DEBT_MSG);
+      }
+      if (opts.link) {
+        await this.accountService.lockBalance(manager, customerId);
+        await opts.link.check(manager);
       }
       const payment = manager.create(Payment, {
         customerId,
@@ -221,6 +231,7 @@ export class PaymentsService {
 
       saved.balanceAfter = balanceAfter;
       await manager.save(saved);
+      await opts.link?.attach(manager, saved);
 
       return { payment: saved, currentBalance: balanceAfter };
     });
@@ -311,13 +322,25 @@ export class PaymentsService {
     seen?: { count: number; total: number },
   ): Promise<{ settledCount: number; settledTotal: number }> {
     await this.assertShopStaff(receivedById);
-    const pending = await this.paymentsRepo.find({
+    // Satırlar kilitlenerek okunur: iki kez basılınca aynı para iki kez "teslim alındı" deniyordu.
+    return this.dataSource.transaction((manager) => this.settlePending(manager, receivedById, seen));
+  }
+
+  private async settlePending(
+    manager: EntityManager,
+    receivedById: string,
+    seen?: { count: number; total: number },
+  ): Promise<{ settledCount: number; settledTotal: number }> {
+    const pending = await manager.find(Payment, {
       where: {
         receivedById,
         method: PaymentMethod.CASH,
         direction: PaymentDirection.INCOMING,
         settledAt: IsNull(),
       },
+      order: { id: 'ASC' },
+      lock: { mode: 'for_no_key_update' },
+      loadEagerRelations: false,
     });
     const settledTotal = roundMoney(pending.reduce((s, p) => s + Number(p.amount), 0));
     if (seen && (seen.count !== pending.length || roundMoney(seen.total) !== settledTotal)) {
@@ -327,7 +350,7 @@ export class PaymentsService {
     }
     const now = new Date();
     for (const p of pending) p.settledAt = now;
-    if (pending.length) await this.paymentsRepo.save(pending);
+    if (pending.length) await manager.save(pending);
     return { settledCount: pending.length, settledTotal };
   }
 
@@ -514,6 +537,10 @@ export class PaymentsService {
       // Önceki tutar, müşteri kilitliyken DEFTERDEN okunur: ödeme yukarıda kilitsiz okundu, bu arada
       // başka bir düzeltme yazılmış olabilir; eski tutara göre dengelemek bakiyeyi kaydırırdı.
       await this.accountService.lockBalance(manager, customerId);
+      // Bu arada silindiyse `save` onu yeniden yazar, cari hareketi olmayan bir tahsilat doğardı.
+      const stored = await manager.findOne(Payment, { where: { id: payment.id }, loadEagerRelations: false });
+      if (!stored) throw new NotFoundException('Ödeme bulunamadı.');
+      const previousBase = Number(stored.baseAmount);
       const [entry] = await manager.getRepository(CustomerLedgerEntry).find({
         where: { sourceType: LedgerSourceType.PAYMENT, sourceId: payment.id },
       });
@@ -564,6 +591,7 @@ export class PaymentsService {
         );
       }
 
+      if (toKurus(baseAmount) !== toKurus(previousBase)) await adjustInstallment(manager, payment.id, baseAmount - previousBase, false);
       return this.accountService.recomputeBalances(manager, customerId);
     });
 
@@ -593,6 +621,10 @@ export class PaymentsService {
     this.assertEditable(payment, actorRole);
 
     const currentBalance = await this.dataSource.transaction(async (manager) => {
+      await this.accountService.lockBalance(manager, customerId);
+      // Tutar kilit altında okunur (bu arada düzeltilmiş ya da silinmiş olabilir).
+      const stored = await manager.findOne(Payment, { where: { id: payment.id }, loadEagerRelations: false });
+      if (stored) await adjustInstallment(manager, payment.id, -Number(stored.baseAmount), true);
       await this.accountService.removeBySource(
         manager,
         LedgerSourceType.PAYMENT,
@@ -784,6 +816,11 @@ export class PaymentsService {
     const amount = Number(entry.amount);
 
     return this.dataSource.transaction(async (manager) => {
+      // Kilit altında yeniden bakılır: çift basış aynı hareketten iki tahsilat açıyordu.
+      await this.accountService.lockBalance(manager, entry.customerId);
+      if (!(await manager.countBy(CustomerLedgerEntry, { id: entry.id, sourceId: IsNull() }))) {
+        throw new ConflictException('Bu borç kapatma az önce tahsilata çevrildi.');
+      }
       const payment = manager.create(Payment, {
         customerId: entry.customerId,
         direction: PaymentDirection.INCOMING,

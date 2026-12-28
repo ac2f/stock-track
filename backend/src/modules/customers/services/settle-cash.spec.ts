@@ -12,7 +12,9 @@ describe('PaymentsService — çalışan kasası', () => {
     const service = Object.create(PaymentsService.prototype) as PaymentsService;
     Object.assign(service, {
       assertShopStaff: jest.fn(),
-      paymentsRepo: { find: jest.fn().mockResolvedValue(pending), save },
+      dataSource: {
+        transaction: (cb: (m: unknown) => unknown) => cb({ find: jest.fn().mockResolvedValue(pending), save }),
+      },
     });
     return { service, save, pending };
   };

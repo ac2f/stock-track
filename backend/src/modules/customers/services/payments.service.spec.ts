@@ -119,6 +119,8 @@ describe('PaymentsService — ödeme geri alma', () => {
         return Promise.resolve({ affected: 1 });
       },
       getRepository: () => ledgerRepo,
+      // Kilit altında yeniden okunan ödeme; taksite bağlı değildir.
+      findOne: jest.fn((entity: unknown): Promise<unknown> => (entity === Payment ? paymentsRepo.findOne() : Promise.resolve(null))),
       update: jest.fn(() => Promise.resolve({ affected: 1 })),
     };
 
@@ -190,6 +192,14 @@ describe('PaymentsService — ödeme geri alma', () => {
     expect(discount.amount).toBe(40);
     // Kritik: indirim, ödemenin id'sine bağlı olmalı.
     expect(discount.sourceId).toBe(credits[0].sourceId);
+  });
+
+  it('bu arada silinmiş ödeme düzeltilirse yeniden yazılmaz', async () => {
+    const { service, paymentsRepo, manager, accountService } = buildService();
+    paymentsRepo.findOne.mockResolvedValueOnce(payment(0)).mockResolvedValue(null);
+    await expect(service.update(CUSTOMER, PAYMENT_ID, { amount: 5 } as never)).rejects.toThrow('Ödeme bulunamadı');
+    expect(manager.findOne).toHaveBeenCalled();
+    expect(accountService.updateBySource).not.toHaveBeenCalled();
   });
 
   it('ödemeyi silerken bağlı borç kapatma indirimini de geri alır', async () => {

@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
 import { ShopContext } from '../../common/shop/shop-context';
 import { roundMoney } from '../../common/utils/area.util';
@@ -8,6 +8,7 @@ import { toKurus } from '../../common/money/vat-calc';
 import { CustomersService } from '../customers/services/customers.service';
 import { PaymentsService } from '../customers/services/payments.service';
 import { Installment, InstallmentPlan } from './entities/installment.entity';
+import { saveInstallmentPaid } from './installment-link';
 import { buildSchedule } from './installment-schedule';
 import {
   CreateInstallmentPlanDto,
@@ -31,7 +32,6 @@ export class InstallmentsService {
     private readonly plans: Repository<InstallmentPlan>,
     @InjectRepository(Installment)
     private readonly rows: Repository<Installment>,
-    private readonly dataSource: DataSource,
     private readonly customers: CustomersService,
     private readonly payments: PaymentsService,
   ) {}
@@ -117,38 +117,47 @@ export class InstallmentsService {
     if (toKurus(amount) > toKurus(remaining)) {
       throw new BadRequestException(`Tutar taksitin kalanını (${remaining.toFixed(2)}) aşamaz.`);
     }
-    const { payment } = await this.payments.create(plan.customerId, {
-      amount,
-      method: dto.method,
-      paymentDate: dto.paymentDate,
-      receivedById: dto.receivedById,
-      bankAccountId: dto.bankAccountId,
-      note: dto.note ?? `Taksit ${inst.seq}/${plan.installments.length}`,
-    });
-    await this.dataSource.transaction(async (manager) => {
-      const row = await manager.findOneOrFail(Installment, {
-        where: { id: inst.id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      row.paidAmount = roundMoney(Number(row.paidAmount) + amount);
-      row.paymentId = payment.id;
-      if (toKurus(Number(row.paidAmount)) >= toKurus(Number(row.amount))) row.paidAt = ShopContext.now();
-      await manager.save(row);
-      const left = await manager
-        .createQueryBuilder(Installment, 'i')
-        .where('i.plan_id = :id', { id: planId })
-        .andWhere('i.paid_amount < i.amount')
-        .getCount();
-      if (left === 0) await manager.update(InstallmentPlan, { id: planId }, { status: 'completed' });
-    });
+    // Kalan, müşteri kilitliyken yeniden okunur: çift basış aynı taksite iki tahsilat yazıyordu.
+    let row: Installment;
+    await this.payments.create(
+      plan.customerId,
+      {
+        amount,
+        method: dto.method,
+        paymentDate: dto.paymentDate,
+        receivedById: dto.receivedById,
+        bankAccountId: dto.bankAccountId,
+        note: dto.note ?? `Taksit ${inst.seq}/${plan.installments.length}`,
+      },
+      {
+        link: {
+          check: async (manager) => {
+            const active = await manager.findOne(InstallmentPlan, {
+              where: { id: planId, status: 'active' },
+              loadEagerRelations: false,
+              lock: { mode: 'for_no_key_update' },
+            });
+            row = await manager.findOneOrFail(Installment, { where: { id: inst.id }, lock: { mode: 'for_no_key_update' } });
+            const left = roundMoney(Number(row.amount) - Number(row.paidAmount));
+            if (!active || toKurus(amount) > toKurus(left)) {
+              throw new ConflictException('Bu taksit az önce ödendi ya da değişti. Sayfayı yenileyin.');
+            }
+          },
+          attach: async (manager, payment) => {
+            row.paymentId = payment.id;
+            await saveInstallmentPaid(manager, row, Number(row.paidAmount) + amount);
+          },
+        },
+      },
+    );
     return this.findOne(planId);
   }
 
   async cancel(id: string): Promise<InstallmentPlan> {
     const plan = await this.findOne(id);
-    if (plan.status === 'completed') throw new BadRequestException('Tamamlanmış plan iptal edilemez.');
-    plan.status = 'cancelled';
-    await this.plans.save(plan);
+    // Koşullu yazılır: plan bu arada tamamlandıysa ya da taksiti ödendiyse eski okunan hali üstüne yazılmaz.
+    const done = plan.status === 'completed' || !(await this.plans.update({ id, status: Not('completed') }, { status: 'cancelled' })).affected;
+    if (done) throw new BadRequestException('Tamamlanmış plan iptal edilemez.');
     return this.findOne(id);
   }
 }
