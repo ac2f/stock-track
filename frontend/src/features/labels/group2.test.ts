@@ -14,6 +14,14 @@ describe('QR etiket / iş föyü yardımcıları', () => {
     expect(inAppPath('/plates', 'https://app.example.com')).toBe('/plates');
   });
 
+  it('merkezde basılan etiket yerel sunucuda da açılır; barkod gibi düz metin adres sayılmaz', () => {
+    const local = 'http://192.168.1.10:8080';
+    expect(inAppPath(`https://app.example.com/is/${ID}`, local)).toBe(`/is/${ID}`);
+    expect(inAppPath('https://app.example.com/plates?search=PLK-1', local)).toBe('/plates?search=PLK-1');
+    expect(inAppPath('https://app.example.com/settings', local)).toBeNull();
+    for (const raw of ['8690526085241', 'WIFI:S:dukkan;;', 'javascript:alert(1)', 'plates']) expect(inAppPath(raw, local)).toBeNull();
+  });
+
   it('etiket QR yolu stok kodunu (yoksa adı) arar', () => {
     expect(plateLabelPath({ sku: 'PLK-000012', name: 'x' })).toBe('/plates?search=PLK-000012');
     expect(plateLabelPath({ sku: undefined, name: 'Pleksi 3 mm' })).toBe('/plates?search=Pleksi%203%20mm');

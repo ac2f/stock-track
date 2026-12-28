@@ -43,7 +43,7 @@ import {
   useSuppliers,
   useWarehouses,
 } from '../../hooks/useReferenceData';
-import { useDebounced } from '../../hooks/useDebounced';
+import { useSearchBox } from '../../hooks/useSearchBox';
 import { bulkReport, runBulk } from '../../lib/bulk';
 import { parseAmount, planPriceChange, type PriceAction, type PriceMode } from '../../lib/priceChange';
 import { useSelection, type Selection } from '../../lib/selection';
@@ -2536,12 +2536,7 @@ export function PlatesListPage() {
 
   // Arama kutusu: her harfte istek gitmesin diye yazma bitince (~300 ms)
   // filtreye yazılır.
-  const [searchText, setSearchText] = useState(filters.search ?? '');
-  const debouncedSearch = useDebounced(searchText.trim());
-  useEffect(() => {
-    const next = debouncedSearch || undefined;
-    setFilters((f) => (f.search === next ? f : { ...f, search: next, page: 1 }));
-  }, [debouncedSearch, setFilters]);
+  const [searchText, setSearchText] = useSearchBox(filters.search, (search) => set({ search }));
 
   // Hızlı aramadan gelen bağlantılar: ?new=1 formu açar (yazma izni varsa),
   // ?q=metin arama kutusunu doldurur ve listeyi süzer (beklemeden).

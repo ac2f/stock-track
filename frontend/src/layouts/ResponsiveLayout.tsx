@@ -1,7 +1,7 @@
 import { QuickAdd } from '../components/motion/QuickAdd';
 import { BurgerIcon } from '../components/motion/SlideIn';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { customerRequests } from '../api/customerRequests.api';
 import { readSaidAt, showcaseNotice, writeSaidAt } from '../lib/showcaseNotice';
 import { linkToast } from '../lib/toast';
@@ -21,6 +21,7 @@ import { getBrand, setBrand } from '../lib/brand';
 import { CurrencyTicker } from '../components/CurrencyTicker';
 import { LockProvider, useLock } from '../context/LockContext';
 import { ShopChip, ShopColorBar, ShopSwitcher, useShopShortcuts } from '../components/ShopSwitcher';
+import { loginPath } from '../lib/returnPath';
 import { LoadFailedBar } from '../components/LoadFailedBar';
 import { OfflineBar } from '../components/OfflineBar';
 import { SetupGate } from '../features/setup/SetupGate';
@@ -728,6 +729,8 @@ function MobileMenu({
 
 export function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const entered = useRef(false);
+  if (user) entered.current = true;
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center text-slate-400">
@@ -736,7 +739,8 @@ export function Protected({ children }: { children: ReactNode }) {
     );
   }
   if (!user) {
-    window.location.href = '/login';
+    // Kendi isteğiyle çıkanın yerine giren kişi onun sayfasında başlamasın.
+    window.location.href = entered.current ? '/login' : loginPath(window.location.pathname + window.location.search);
     return null;
   }
   return <>{children}</>;

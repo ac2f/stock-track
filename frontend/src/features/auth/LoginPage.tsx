@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useState } from 'react';
 import { PRODUCT_TAGLINE } from '../../lib/disclaimer';
 import { Link, useNavigate } from 'react-router-dom';
+import { safeNext } from '../../lib/returnPath';
 import { useAuth } from '../../context/AuthContext';
 import { getBrand } from '../../lib/brand';
 import { Spinner } from '../../components/ui/Loading';
@@ -68,7 +69,7 @@ export function LoginPage() {
           return;
         }
       }
-      navigate('/plates');
+      navigate(safeNext(new URLSearchParams(window.location.search).get('next')) ?? '/plates');
     } catch (err) {
       const e = err as { response?: { status?: number; data?: { code?: string; message?: string; details?: { sessions?: SessionView[] } } } };
       if (e.response?.status === 409 && e.response.data?.code === 'DEVICE_LIMIT') {

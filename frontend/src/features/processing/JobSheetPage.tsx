@@ -2,6 +2,8 @@ import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { fetchProcessingJob, setProcessingStatus } from '../../api/processing.api';
 import { appUrl, QrCode } from '../../components/QrCode';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { useAuth } from '../../context/AuthContext';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
@@ -75,6 +77,7 @@ function SheetBody({ job, showPrice }: { job: SheetJob; showPrice: boolean }) {
 export function JobSheetPage() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
+  const { shop, shops, setShop } = useAuth();
   const [result] = useQueries({ queries: [{ queryKey: ['processing-job', id], queryFn: () => fetchProcessingJob(id) }] });
   const job = result.data;
   const mut = useMutation({
@@ -99,12 +102,32 @@ export function JobSheetPage() {
   };
 
   if (result.isLoading) return <p className="p-6 text-sm text-slate-500">Yükleniyor…</p>;
-  if (!job)
+  if (!job) {
+    const absent = (result.error as { response?: { status?: number } } | null)?.response?.status === 404;
+    const others = shops.filter((s) => s.id !== shop?.id && s.isActive);
     return (
-      <div className="p-6 text-sm">
-        İş bulunamadı. <Link to="/queue" className="text-indigo-600 underline">Kuyruğa dön</Link>
+      <div className="mx-auto max-w-md p-4">
+        <EmptyState
+          always={absent}
+          title={absent ? 'İş bulunamadı' : 'Yüklenemedi'}
+          hint={absent && others.length ? `${shop?.name ?? 'Seçili işletme'} içinde bu iş yok. Başka işletmenizin işi olabilir:` : undefined}
+          action={
+            <>
+              {absent &&
+                others.slice(0, 6).map((s) => (
+                  <button key={s.id} type="button" className="btn-secondary btn-sm" onClick={() => setShop(s.id)}>
+                    {s.name} içinde ara
+                  </button>
+                ))}
+              <Link to="/queue" className="btn-secondary btn-sm">
+                Kuyruğa dön
+              </Link>
+            </>
+          }
+        />
       </div>
     );
+  }
   const acts = sheetActions(job.status);
   return (
     <div className="mx-auto min-h-screen max-w-xl space-y-4 bg-white p-4 text-slate-900">

@@ -15,15 +15,20 @@ function detectorCtor(): BarcodeDetectorCtor | null {
   return w.BarcodeDetector ?? null;
 }
 
+/** Kendi bastığımız QR'lar: stok etiketi ve iş föyü. */
+const PRINTED = /^\/(plates\?search=[^&]+|is\/[0-9a-f-]{36})$/i;
+
 /**
  * Okunan değer bu uygulamanın adresiyse içindeki yolu döndürür (aynı sekmede
- * açılır); değilse null.
+ * açılır); değilse null. Merkezde basılmış etiket yerel sunucuda da (ve tersi) açılır.
  */
 export function inAppPath(raw: string, origin = window.location.origin): string | null {
+  // Ürün barkodu gibi düz metin adres sayılmaz.
+  if (!/^(https?:\/\/|\/)/i.test(raw)) return null;
   try {
     const u = new URL(raw, origin);
-    if (u.origin !== origin) return null;
-    return `${u.pathname}${u.search}${u.hash}`;
+    const path = `${u.pathname}${u.search}${u.hash}`;
+    return u.origin === origin || PRINTED.test(path) ? path : null;
   } catch {
     return null;
   }
@@ -45,7 +50,10 @@ export function QrScanButton({ className = 'btn-secondary btn-sm' }: { className
 function ScanDialog({ onClose }: { onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const navigate = useNavigate();
-  const Ctor = detectorCtor();
+  const [Ctor] = useState(() => detectorCtor());
+  // (arkadaki liste tazelenince kamera yeniden başlamasın)
+  const close = useRef(onClose);
+  close.current = onClose;
   const [error, setError] = useState<string | null>(
     Ctor ? null : 'Bu tarayıcı QR okutmayı desteklemiyor. Telefonun kamera uygulamasıyla okutabilirsiniz.',
   );
@@ -59,7 +67,11 @@ function ScanDialog({ onClose }: { onClose: () => void }) {
     (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (stopped) return;
+        if (stopped) {
+          // İzin beklenirken kapatıldı: kamera açık kalmasın.
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         const v = videoRef.current;
         if (!v) return;
         v.srcObject = stream;
@@ -68,10 +80,11 @@ function ScanDialog({ onClose }: { onClose: () => void }) {
           if (stopped) return;
           try {
             const codes = await detector.detect(v);
+            if (stopped) return;
             const raw = codes[0]?.rawValue;
             if (raw) {
               const path = inAppPath(raw);
-              onClose();
+              close.current();
               if (path) navigate(path);
               else toast.info(`Okunan: ${raw}`);
               return;
@@ -83,7 +96,7 @@ function ScanDialog({ onClose }: { onClose: () => void }) {
         };
         tick();
       } catch {
-        setError('Kameraya erişilemedi. Tarayıcı izinlerini kontrol edin.');
+        if (!stopped) setError('Kameraya erişilemedi. Tarayıcı izinlerini kontrol edin.');
       }
     })();
     return () => {
@@ -91,7 +104,7 @@ function ScanDialog({ onClose }: { onClose: () => void }) {
       if (timer) window.clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [Ctor, navigate, onClose]);
+  }, [Ctor, navigate]);
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="QR okut">

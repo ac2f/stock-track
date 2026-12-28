@@ -84,6 +84,7 @@ import {
 } from '../../components/RunnerStatus';
 import { useCutPricing, useMaterialCategories, useMaterialTemplates } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
+import { useSearchBox } from '../../hooks/useSearchBox';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
@@ -696,14 +697,7 @@ export function QuotesPage() {
 
   // Serbest arama (teklif no / müşteri adı): her harfte istek gitmesin diye
   // yazma bitince (~300 ms) filtreye yazılır.
-  const [searchText, setSearchText] = useState(filters.search ?? '');
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      const next = searchText.trim() || undefined;
-      setFilters((f) => (f.search === next ? f : { ...f, search: next, page: 1 }));
-    }, 300);
-    return () => window.clearTimeout(t);
-  }, [searchText, setFilters]);
+  const [searchText, setSearchText] = useSearchBox(filters.search, (search) => setFilters((f) => ({ ...f, search, page: 1 })));
 
   // Hızlı arama (Ctrl+K) bağlantıları: ?new=1 yeni teklif formunu açar (yazma
   // izni varsa), ?q=… aramayı doldurur (beklemeden uygulanır).

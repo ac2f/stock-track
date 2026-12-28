@@ -1,3 +1,4 @@
+import { loginPath } from '../lib/returnPath';
 import axios, {
   AxiosError,
   AxiosResponse,
@@ -293,7 +294,7 @@ async function refreshAccessToken(): Promise<string | null> {
     // Sunucu yoksa oturum düşmez: bağlantı gelince yeniden denenir.
     if (isOfflineError(err)) return null;
     tokenStore.clear();
-    window.location.href = '/login';
+    window.location.href = loginPath(window.location.pathname + window.location.search);
     return null;
   }
 }
