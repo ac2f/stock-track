@@ -1,5 +1,5 @@
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
-import { itemState, splitAmount } from './shop-transfers.service';
+import { itemState, ShopTransfersService, splitAmount } from './shop-transfers.service';
 
 describe('Dükkânlar arası satış yardımcıları', () => {
   describe('splitAmount', () => {
@@ -73,6 +73,27 @@ describe('Dükkânlar arası satış yardımcıları', () => {
 
     it('kullanım kaydı varsa ölçü değişmese de stokta sayılmaz', () => {
       expect(itemState(sheet, plate(1220, 500), 1, false).state).toBe('partial');
+    });
+
+    it('ölçüsü duran ama işletmede kalmayan tabaka (müşteriye devredildi) stokta sayılmaz', () => {
+      expect(itemState(sheet, plate(1220, 500, 0), 0, false)).toEqual({ state: 'removed', remainingRatio: 0 });
+    });
+
+    it('geri alma, müşteriye devredilen ya da belgeden fazla duran stoğu silmez', async () => {
+      const blocker = (own: string, customer: string) => {
+        const answers = [
+          [{ sales: '0', jobs: '0', quotes: '0' }],
+          [{ plate_id: 'p1', own, owned_by_customer: customer }],
+          [{ ...plate(1220, 500), quantity_in_stock: own }],
+        ];
+        const service = Object.create(ShopTransfersService.prototype) as {
+          cancelBlocker: (m: unknown, items: unknown[], ids: string[]) => Promise<string | null>;
+        };
+        return service.cancelBlocker({ query: async () => answers.shift() }, [{ ...sheet, plateName: 'Pleksi' }], ['p1']);
+      };
+      expect(await blocker('1.00', '0')).toBeNull();
+      expect(await blocker('0.00', '1.00')).toContain('müşteriye devredilmiş');
+      expect(await blocker('3.00', '0')).toContain('belgedekinden fazla');
     });
 
     it('iptal edilen belgenin kalemleri iptaldir', () => {

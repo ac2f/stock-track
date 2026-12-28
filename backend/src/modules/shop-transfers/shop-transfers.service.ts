@@ -220,7 +220,8 @@ export function itemState(
     if (item.measurementType === MeasurementType.AREA) {
       const original = (Number(item.widthMm) || 0) * (Number(item.heightMm) || 0);
       const now = (Number(plate.width_mm) || 0) * (Number(plate.height_mm) || 0);
-      ratio = original > 0 ? now / original : 0;
+      // Ölçüsü durur ama işletmede değilse (müşteriye devredildi, sayımda çıkmadı) parça artık alanın stoğunda değildir.
+      ratio = original > 0 && Number(plate.quantity_in_stock) > 0 ? now / original : 0;
     } else {
       const original = Number(item.quantity) || 0;
       const now = Math.max(0, Number(plate.quantity_in_stock) || 0);
@@ -1372,9 +1373,24 @@ export class ShopTransfersService {
     if (Number(used.quotes) > 0) {
       return 'Malzeme alan dükkânda bir teklife eklenmiş; önce tekliften çıkarın.';
     }
+    // Geri alma alan dükkândaki kalemi bütün stoğuyla siler: müşteriye devredilen ya da belgeden fazlası duran silinmesin.
+    const levels: { plate_id: string; own: string; owned_by_customer: string }[] = await manager.query(
+      `SELECT plate_id, COALESCE(SUM(quantity) FILTER (WHERE owner_customer_id IS NULL), 0) AS own,
+              COALESCE(SUM(quantity) FILTER (WHERE owner_customer_id IS NOT NULL), 0) AS owned_by_customer
+         FROM stock_levels WHERE plate_id = ANY($1) AND deleted_at IS NULL GROUP BY plate_id`,
+      [plateIds],
+    );
+    const levelOf = new Map(levels.map((l) => [l.plate_id, l]));
     const states = await this.plateStates(manager, plateIds);
     for (const it of items) {
       if (!it.targetPlateId) continue;
+      const level = levelOf.get(it.targetPlateId);
+      if (Number(level?.owned_by_customer ?? 0) > 0) {
+        return `"${it.plateName}" alan dükkânda müşteriye devredilmiş; önce sahipliği işletmeye geri alın.`;
+      }
+      if (Number(level?.own ?? 0) > Number(it.quantity) + 0.001) {
+        return `"${it.plateName}" alan dükkânda belgedekinden fazla (${Number(level!.own)}); fazlası silinmesin diye belge geri alınamaz.`;
+      }
       const { state } = itemState(it, states.get(it.targetPlateId), 0, false);
       if (state !== 'in_stock') {
         return `"${it.plateName}" alan dükkânda kesilmiş/stoktan düşülmüş; belge geri alınamaz.`;
