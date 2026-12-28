@@ -35,7 +35,7 @@ import {
   type UpdatePaymentInput,
 } from '../../api/payments.api';
 import { useAuth } from '../../context/AuthContext';
-import type { BankAccount, Payment, PaymentMethod } from '../../types';
+import type { BankAccount, Customer, Payment, PaymentMethod } from '../../types';
 import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from './VatIncludedField';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -170,7 +170,8 @@ export function PaymentsPage() {
   const { can, isShopAdmin } = useAuth();
   const [customerId, setCustomerId] = useState('');
   const [form, setForm] = useState<CreatePaymentInput>(() => ({ ...EMPTY, paymentDate: todayISO() }));
-  const [lastBalance, setLastBalance] = useState<number | null>(null);
+  // Bakiyesi bu ekrandaki kayıtla yenilenen müşteri ("son kayıttan sonra" işareti).
+  const [savedFor, setSavedFor] = useState('');
   // Bağlantıyla seçilen müşteri seçicide adıyla görünsün diye seçici yeniden
   // kurulur (key) ve adı initialName olarak verilir.
   const [picker, setPicker] = useState<{ key: number; name?: string }>({ key: 0 });
@@ -216,14 +217,21 @@ export function PaymentsPage() {
     queryFn: () => fetchCustomer(customerId),
     enabled: !!customerId,
   });
-  // #6 Anlık bakiye: son ödemenin döndürdüğü bakiye varsa onu göster.
-  const displayBalance =
-    lastBalance ?? (selectedCustomer ? Number(selectedCustomer.currentBalance) : null);
+  const displayBalance = selectedCustomer ? Number(selectedCustomer.currentBalance) : null;
+  // #6 Anlık bakiye: kaydın döndürdüğü bakiye o müşterinin kendi kaydına yazılır. Ayrı tutulsaydı kayıt sürerken
+  // seçilen başka müşterinin altında görünür, sonraki değişiklikleri de örterdi.
+  const applyBalance = (id: string, balance?: number) => {
+    if (typeof balance !== 'number') return;
+    qc.setQueryData<Customer>(['customers', 'one', id], (c) => c && { ...c, currentBalance: balance });
+    setSavedFor(id);
+  };
 
   // Seçicide müşteri seçildiğinde (ya da seçim kaldırıldığında) izlenen yol.
   const pickCustomer = (id: string) => {
     setCustomerId(id);
-    setLastBalance(null);
+    setSavedFor('');
+    // Önceki müşterinin hata yazısı yenisinin altında kalmasın.
+    if (!createMut.isPending) createMut.reset();
   };
 
   // Hızlı aramadan (Ctrl+K › Tahsilat) gelen ?customer=<id>: müşteriyi çekip
@@ -238,16 +246,17 @@ export function PaymentsPage() {
   });
 
   const createMut = useMutation({
-    mutationFn: (input: CreatePaymentInput) => createPayment(customerId, input),
-    onSuccess: (res) => {
-      setLastBalance(res.currentBalance);
-      qc.invalidateQueries({ queryKey: ['payments', customerId] });
+    mutationFn: ({ customerId: id, input }: { customerId: string; input: CreatePaymentInput }) => createPayment(id, input),
+    onSuccess: (res, { customerId: id }) => {
+      applyBalance(id, res.currentBalance);
+      qc.invalidateQueries({ queryKey: ['payments', id] });
       qc.invalidateQueries({ queryKey: ['customers'] });
       // Aynı sayfadaki çalışan kasası ve müşterinin ekstresi de bu tahsilatı içerir.
       qc.invalidateQueries({ queryKey: ['cash-collections'] });
       qc.invalidateQueries({ queryKey: ['payments-detail'] });
-      qc.invalidateQueries({ queryKey: ['ledger', customerId] });
-      setForm({ ...EMPTY, paymentDate: todayISO() });
+      qc.invalidateQueries({ queryKey: ['ledger', id] });
+      // Kayıt sürerken başka müşteri seçildiyse onun için yazılanlar silinmez.
+      if (id === customerId) setForm({ ...EMPTY, paymentDate: todayISO() });
     },
   });
 
@@ -311,7 +320,7 @@ export function PaymentsPage() {
             <div className="min-w-0">
               <div className="text-xs text-slate-500">
                 Güncel bakiye
-                {lastBalance != null && (
+                {savedFor === customerId && (
                   <span className="badge ml-2 bg-emerald-100 text-emerald-800">✓ son kayıttan sonra</span>
                 )}
               </div>
@@ -351,7 +360,7 @@ export function PaymentsPage() {
       {customerId ? (
         <section className="card space-y-4">
           <StepTitle n={2} title="Tutar, yöntem ve çalışan" />
-          {createMut.error && (
+          {createMut.error && createMut.variables?.customerId === customerId && (
             <p className="rounded-lg bg-red-50 p-2 text-sm text-red-700">
               {(createMut.error as { response?: { data?: { message?: string } } })?.response?.data
                 ?.message ?? 'Ödeme kaydedilemedi.'}
@@ -554,7 +563,7 @@ export function PaymentsPage() {
             <button
               className="btn-primary w-full sm:w-auto sm:px-6"
               disabled={!canSubmit}
-              onClick={() => createMut.mutate(form)}
+              onClick={() => createMut.mutate({ customerId, input: form })}
             >
               {form.closeDebt ? 'Tahsil Et ve Borcu Kapat' : 'Ödemeyi Kaydet'}
             </button>
@@ -619,7 +628,7 @@ export function PaymentsPage() {
                   payment={p}
                   employees={employees}
                   banks={banks}
-                  onChanged={(bal) => setLastBalance(bal)}
+                  onChanged={(bal) => applyBalance(p.customerId, bal)}
                 />
               ))}
               {!filteredPayments.length && (
