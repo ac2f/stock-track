@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
 import { In, Repository } from 'typeorm';
@@ -35,17 +35,27 @@ export class SyncReplicasService {
       if (found !== shopIds.length) throw new NotFoundException('Seçilen dükkânlardan biri bulunamadı.');
     }
     const token = REPLICA_TOKEN_PREFIX + randomBytes(24).toString('base64url');
-    const saved = await this.repo.save(
-      this.repo.create({
-        name: input.name.trim(),
-        tokenHash: hashToken(token),
-        tokenPrefix: token.slice(0, 10),
-        shopIds,
-        isActive: true,
-        createdById,
-      }),
-    );
-    return { replica: saved, token };
+    const draft = this.repo.create({
+      name: input.name.trim(),
+      tokenHash: hashToken(token),
+      tokenPrefix: token.slice(0, 10),
+      shopIds,
+      isActive: true,
+      createdById,
+    });
+    // Yerel sunucu yokken değişiklikler günlüğe yazılmaz. Kilit, "yerel sunucu yok" diye başlamış yazmaların bitmesini
+    // bekler: hepsi ilk yüklemede görünür, sonrakiler günlüğe düşer (bkz. sync-capture.ts).
+    try {
+      const saved = await this.repo.manager.transaction(async (m) => {
+        await m.query(`SET LOCAL lock_timeout = '5s'`);
+        await m.query(`LOCK TABLE sync_replicas IN ACCESS EXCLUSIVE MODE`);
+        return m.save(draft);
+      });
+      return { replica: saved, token };
+    } catch (err) {
+      if ((err as { code?: string }).code !== '55P03') throw err;
+      throw new ConflictException('Şu anda uzun süren bir işlem ya da yedekleme var. Birkaç dakika sonra yeniden deneyin.');
+    }
   }
 
   async update(id: string, input: { name?: string; isActive?: boolean }): Promise<SyncReplica> {

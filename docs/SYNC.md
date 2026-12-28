@@ -69,6 +69,10 @@ kaçmaz.
 | `changed_at` | `clock_timestamp()` — satırın yazıldığı an |
 
 - İçeriği değişmeyen UPDATE yazılmaz.
+- Merkezde kayıtlı yerel sunucu **yokken hiç yazılmaz** (okuyacak kimse yoktur). İlk yerel sunucu eklenince
+  kendiliğinden başlar: ekleme, süren yazmaların bitmesini `sync_replicas` kilidiyle bekler (en çok 5 sn; olmazsa
+  409), böylece ilk yükleme ile günlük arasında değişiklik kaçmaz. Kapatılmış (`is_active = false`) yerel sunucu
+  kayıtlı sayılır; silinen sayılmaz. Yerel sunucunun kendi günlüğü her zaman yazılır.
 - `SET LOCAL stocktrack.sync_origin = 'upstream'` ayarlı transaction'daki
   değişiklikler **hiç yazılmaz**. Ajan, merkezden gelen veriyi yerele bu
   ayarla yazar; böylece yerel günlükte yalnız **yerelde yapılan**

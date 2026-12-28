@@ -110,8 +110,12 @@ export class SyncFeedService {
     return { instanceId: rows[0].instance_id, prunedSeq: BigInt(rows[0].sync_pruned_seq ?? 0) };
   }
 
+  /** Günlüğün son sırası. Günlük boşalmış olsa da silinen sıranın altına inmez; inseydi yeni yerel sunucu hep 410 alırdı. */
   async currentSeq(): Promise<string> {
-    const [row] = await this.dataSource.query(`SELECT COALESCE(MAX(seq), 0)::text AS seq FROM sync_changes`);
+    const [row] = await this.dataSource.query(
+      `SELECT GREATEST((SELECT COALESCE(MAX(seq), 0) FROM sync_changes),
+                       (SELECT COALESCE(MAX(sync_pruned_seq), 0) FROM system_settings WHERE deleted_at IS NULL))::text AS seq`,
+    );
     return row.seq;
   }
 

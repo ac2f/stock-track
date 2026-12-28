@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { isReplicaRole } from './sync-role';
 import { capturedTables } from './sync-tables';
 
 const TRIGGER = 'st_sync_capture';
@@ -10,16 +11,20 @@ const TRIGGER = 'st_sync_capture';
  *    gelen veriyi yazıyor) YAZMAZ — yerel değişiklik sayılmasın,
  *  - içeriği değişmeyen güncellemeyi yazmaz,
  *  - zaman olarak clock_timestamp() (satırın yazıldığı an) kullanır; açık
- *    kalan transaction'ları beklemek için gereklidir (bkz. SyncFeedService).
+ *    kalan transaction'ları beklemek için gereklidir (bkz. SyncFeedService),
+ *  - merkezde kayıtlı yerel sunucu yokken YAZMAZ (günlüğü okuyacak kimse yok). Bu bakış `sync_replicas`'ı
+ *    işlem sonuna dek paylaşımlı kilitler; ilk yerel sunucuyu ekleyen işlem tabloyu tek başına kilitleyip
+ *    süren yazmaların bitmesini bekler, böylece arada hiçbir değişiklik kaçmaz (SyncReplicasService.create).
+ *    Yerel sunucu kendi günlüğünü her zaman yazar.
  */
-const FUNCTION_SQL = `
+export const captureFunctionSql = (replica: boolean) => `
 CREATE OR REPLACE FUNCTION ${TRIGGER}() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   origin text := current_setting('stocktrack.sync_origin', true);
   rec jsonb;
 BEGIN
   IF origin = 'upstream' THEN RETURN NULL; END IF;
-  IF TG_OP = 'DELETE' THEN rec := to_jsonb(OLD); ELSE rec := to_jsonb(NEW); END IF;
+${replica ? '' : '  IF NOT EXISTS (SELECT 1 FROM sync_replicas WHERE deleted_at IS NULL) THEN RETURN NULL; END IF;\n'}  IF TG_OP = 'DELETE' THEN rec := to_jsonb(OLD); ELSE rec := to_jsonb(NEW); END IF;
   IF (rec->>'id') IS NULL THEN RETURN NULL; END IF;
   IF TG_OP = 'UPDATE' AND to_jsonb(OLD) = rec THEN RETURN NULL; END IF;
   INSERT INTO sync_changes (table_name, row_id, shop_id, op, origin, changed_at)
@@ -42,7 +47,7 @@ export async function installSyncCapture(
   await runner.connect();
   try {
     await runner.query(`SELECT pg_advisory_lock(hashtext('stocktrack.sync_capture'))`);
-    await runner.query(FUNCTION_SQL);
+    await runner.query(captureFunctionSql(isReplicaRole()));
     const existing: { table_name: string }[] = await runner.query(
       `SELECT c.relname AS table_name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
         WHERE t.tgname = $1 AND NOT t.tgisinternal`,
