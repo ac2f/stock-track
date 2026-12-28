@@ -54,6 +54,16 @@ export interface RouteAudit {
 }
 
 /**
+ * Çalışan uçları (`/shops/:id/members...`) dükkân bağlamı dışındadır; işletme rotadan okunur ki yönetici kendi
+ * geçmişinde görsün. İşletmenin kendisini değiştiren uç (sistem sahibinin gizli notu, paket) bilerek dışarıda.
+ */
+export function memberRouteShopId(r: RouteAudit): string | undefined {
+  if (r.parent?.entity === 'shops' && r.entity === 'members') return r.parent.id;
+  if (r.entity === 'shops' && r.action === 'members') return r.entityId ?? undefined;
+  return undefined;
+}
+
+/**
  * @param routePath Express rota kalıbı (`/api/v1/customers/:id`); önek ve sürüm atılır.
  * @param params   Rota parametreleri.
  */

@@ -10,6 +10,8 @@ import type { NextFunction, Request, Response } from 'express';
 export interface AuditRequestStore {
   req: Request;
   explicit: boolean;
+  /** Genel kaydın açıklaması (ör. çıkarılan çalışanın adı; yalnız kimlik kimin olduğunu söylemez). */
+  summary?: string;
 }
 
 const storage = new AsyncLocalStorage<AuditRequestStore>();
@@ -21,6 +23,11 @@ export function auditRequestMiddleware(req: Request, _res: Response, next: NextF
 export const AuditRequest = {
   current(): AuditRequestStore | undefined {
     return storage.getStore();
+  },
+  /** Bu isteğin genel kaydına açıklama ekler. */
+  describe(summary: string | null | undefined): void {
+    const store = storage.getStore();
+    if (store && summary) store.summary = summary;
   },
   /** İstek dışında (zamanlanmış görev, test) çalıştırır. */
   run<T>(store: AuditRequestStore, fn: () => T): T {

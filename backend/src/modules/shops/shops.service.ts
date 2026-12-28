@@ -18,6 +18,7 @@ import {
   ShopPermissions,
 } from '../../common/shop/shop-permissions';
 import { seedShopDefaults } from '../../database/seed';
+import { AuditRequest } from '../audit/audit-request';
 import { SettingsService } from '../settings/settings.service';
 import { User } from '../users/entities/user.entity';
 import { normalizeEmail, releaseDeletedAccount, voidResetLinks } from '../users/users.service';
@@ -340,6 +341,7 @@ export class ShopsService {
       return repo.save(repo.create({ shopId, userId: user!.id, isAdmin: !!dto.isAdmin, permissions }));
     });
     if (!user) throw new NotFoundException('Kullanıcı bulunamadı.');
+    AuditRequest.describe(user.fullName);
     member.user = user;
     const others = await this.otherShopCounts([user.id], shopId);
     return this.view(member, others.get(user.id) ?? 0, true);
@@ -354,6 +356,7 @@ export class ShopsService {
     const mine = await this.requireManager(actor, shopId);
     const member = await this.memberIn(shopId, memberId);
     this.assertCanEdit(actor, mine, member);
+    AuditRequest.describe(member.user?.fullName);
     if (dto.permissions !== undefined) {
       const permissions = normalizePermissions(dto.permissions);
       this.assertCanGrant(mine, permissions);
@@ -369,6 +372,7 @@ export class ShopsService {
     const mine = await this.requireManager(actor, shopId);
     const member = await this.memberIn(shopId, memberId);
     this.assertCanEdit(actor, mine, member);
+    AuditRequest.describe(member.user?.fullName);
     await this.members.delete({ id: member.id });
   }
 
@@ -386,6 +390,7 @@ export class ShopsService {
     const mine = await this.requireManager(actor, shopId);
     const member = await this.memberIn(shopId, memberId);
     this.assertCanEdit(actor, mine, member);
+    AuditRequest.describe(member.user?.fullName);
     if (!mine.isOwner) {
       const theirShops = await this.members.find({ where: { userId: member.userId } });
       const managed = new Set((await this.adminShops(actor)).map((s) => s.id));

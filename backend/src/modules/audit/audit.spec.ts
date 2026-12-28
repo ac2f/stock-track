@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { of, lastValueFrom } from 'rxjs';
 import { AuditRequest } from './audit-request';
-import { auditFromRoute } from './audit-route';
+import { auditFromRoute, memberRouteShopId } from './audit-route';
 import { AuditInterceptor } from './audit.interceptor';
 import { AuditQueryService } from './audit-query.service';
 import { AuditService } from './audit.service';
@@ -90,6 +90,17 @@ describe('AuditInterceptor', () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ entity: 'customers', action: 'create', entityId: 'yeni-1' }));
   });
 
+  it('çıkarılan çalışan kaydında işletme ve servisin yazdığı ad bulunur', async () => {
+    const record = jest.fn(() => Promise.resolve());
+    const it = new AuditInterceptor({ record } as never);
+    const req = { ...(fakeReq() as object), route: { path: '/api/v1/shops/:id/members/:memberId' }, params: { id: 'S', memberId: 'M' }, body: {} };
+    await AuditRequest.run({ req: req as never, explicit: false }, () => {
+      AuditRequest.describe('Ayşe Usta');
+      return lastValueFrom(it.intercept(ctx(req), { handle: () => of(undefined) }));
+    });
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ entity: 'members', entityId: 'M', shopId: 'S', action: 'delete', summary: 'Ayşe Usta' }));
+  });
+
   it('servis açık kayıt yazdıysa genel kayıt tekrarlanmaz', async () => {
     const record = jest.fn(() => Promise.resolve());
     const it = new AuditInterceptor({ record } as never);
@@ -136,6 +147,16 @@ describe('AuditQueryService (yetki)', () => {
 });
 
 describe('rota ve fark yardımcıları', () => {
+  it('çalışan ekleme, yetki değiştirme ve çıkarma o işletmenin geçmişine yazılır; işletme kaydını değiştirme yazılmaz', () => {
+    const shop = (method: string, path: string, p: Record<string, string>) => memberRouteShopId(auditFromRoute(method, `/api/v1/shops/${path}`, p));
+    expect(shop('POST', ':id/members', { id: 'S' })).toBe('S');
+    expect(shop('PATCH', ':id/members/:memberId', { id: 'S', memberId: 'M' })).toBe('S');
+    expect(shop('PATCH', ':id/members/:memberId/account', { id: 'S', memberId: 'M' })).toBe('S');
+    expect(shop('DELETE', ':id/members/:memberId', { id: 'S', memberId: 'M' })).toBe('S');
+    // Gövdesinde sistem sahibinin gizli notu olabilir.
+    expect(shop('PATCH', ':id', { id: 'S' })).toBeUndefined();
+  });
+
   it('iç içe rotadan varlık, kimlik ve üst kaydı çıkarır', () => {
     expect(auditFromRoute('DELETE', '/api/v1/customers/:cid/payments/:pid', { cid: 'c', pid: 'p' })).toEqual({
       entity: 'payments', entityId: 'p', action: 'delete', parent: { entity: 'customers', id: 'c' },

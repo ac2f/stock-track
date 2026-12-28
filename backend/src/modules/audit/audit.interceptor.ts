@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { AuditRequest } from './audit-request';
-import { auditFromRoute } from './audit-route';
+import { auditFromRoute, memberRouteShopId } from './audit-route';
 import { AuditService } from './audit.service';
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -42,6 +42,8 @@ export class AuditInterceptor implements NestInterceptor {
           // Oluşturma isteğinde kimlik rotada yoktur; yanıttaki yeni kaydın kimliği kullanılır.
           entityId: r.entityId ?? createdId(body),
           changes: r.parent ? { parent: r.parent, body: req.body as unknown } : (req.body as unknown),
+          shopId: memberRouteShopId(r),
+          summary: store?.summary,
           http: { method: req.method, path: req.originalUrl.split('?')[0], status },
           explicit: false,
         });
