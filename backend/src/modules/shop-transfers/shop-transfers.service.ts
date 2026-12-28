@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../common/shop/stock-transaction';
 import { LimitsService } from '../licensing/limits.service';
 import {
   BadRequestException,
@@ -511,7 +512,7 @@ export class ShopTransfersService {
       return { supplier: await this.linkedSupplier(fromShopId, a.fromName), templateIds };
     });
 
-    const { transferId, saleEvent } = await this.dataSource.transaction(async (manager) => {
+    const { transferId, saleEvent } = await stockTransaction(this.dataSource, async (manager) => {
       let existing: ShopTransfer | null = null;
       if (a.existingId) {
         // Aynı belgenin iki kez onaylanmasına karşı satır kilidi.
@@ -604,7 +605,7 @@ export class ShopTransfersService {
       );
       await this.linkTransferMovements(manager, { transferId: transfer.id, saleId: result.sale.id, fromShopId, toShopId, inIds: inMovementIds });
       return { transferId: transfer.id, saleEvent: event };
-    });
+    }, fromShopId, toShopId);
 
     // Satış bildirimi satan işletmenin bağlamında çalışsın (onaylayan alıcı olabilir).
     inFrom(() => this.eventEmitter.emit('sale.created', saleEvent));
@@ -905,7 +906,7 @@ export class ShopTransfersService {
 
   private async cancelInTransaction(transfer: ShopTransfer, actor: ShopActor): Promise<void> {
     const id = transfer.id;
-    await this.dataSource.transaction(async (manager) => {
+    await stockTransaction(this.dataSource, async (manager) => {
       const locked = await manager.findOne(ShopTransfer, {
         where: { id },
         lock: { mode: 'for_no_key_update' },
@@ -953,7 +954,7 @@ export class ShopTransfersService {
           cancelNote: null,
         },
       );
-    });
+    }, transfer.fromShopId, transfer.toShopId);
   }
 
   // ── Yardımcılar ─────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { definedFields } from "../../../common/utils/defined-fields.util";
 import {
   BadRequestException,
@@ -245,7 +246,7 @@ export class PlatesService {
           if (!warehouseId) {
             warehouseId = (
               dto.warehouseId
-                ? await this.warehousesService.findOne(dto.warehouseId)
+                ? await this.warehousesService.findOne(dto.warehouseId, manager)
                 : await this.warehousesService.resolveDefault(
                     this.defaultWarehouseCode,
                     manager,
@@ -265,7 +266,7 @@ export class PlatesService {
       }
       return ids;
     };
-    return outer ? run(outer) : this.dataSource.transaction(run);
+    return outer ? run(outer) : stockTransaction(this.dataSource, run);
   }
 
   /**
@@ -1183,9 +1184,9 @@ export class PlatesService {
     if (fromOwner) await this.customersService.findOne(fromOwner);
     if (toOwner) await this.customersService.findOne(toOwner);
 
-    return this.dataSource.transaction(async (manager) => {
+    return stockTransaction(this.dataSource, async (manager) => {
       const warehouse = dto.warehouseId
-        ? await this.warehousesService.findOne(dto.warehouseId)
+        ? await this.warehousesService.findOne(dto.warehouseId, manager)
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
@@ -1221,7 +1222,7 @@ export class PlatesService {
    * ve plakayı (soft-delete) listeden kaldırır. Kalan m² tükendiğinde de çağrılır.
    */
   async deplete(plateId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await stockTransaction(this.dataSource, async (manager) => {
       const plate = await manager.findOne(MaterialPlate, {
         where: { id: plateId },
       });

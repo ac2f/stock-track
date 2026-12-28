@@ -34,6 +34,7 @@ function setup(opts: { count?: Partial<StockCount>; lines?: Partial<StockCountLi
       return opts.deletedPlates?.includes(o.where.id) ? null : { id: o.where.id };
     }),
     find: jest.fn(async () => lines),
+    query: jest.fn(async () => []),
     update: jest.fn(async (entity: unknown, where: unknown, patch: unknown) => {
       updates.push({ entity, where, patch });
     }),

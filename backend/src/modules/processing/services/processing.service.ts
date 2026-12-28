@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { UsedSize } from "../../materials/plate-name.util";
 import {
   BadRequestException,
@@ -117,7 +118,7 @@ export class ProcessingService {
     dto: CreateProcessingJobDto,
     processedById: string,
   ): Promise<ProcessingJob> {
-    const job = await this.dataSource.transaction((manager) =>
+    const job = await stockTransaction(this.dataSource, (manager) =>
       this.persist(manager, dto, processedById),
     );
     // Müşteri bildirimi: iş kuyruğa alındı (commit sonrası).
@@ -218,7 +219,7 @@ export class ProcessingService {
     const stockOwner = consumeIntent && plate ? await this.stockOwnerFor(manager, plate, dto.customerId) : null;
     const warehouse = consumeIntent
       ? dto.warehouseId
-        ? await this.warehousesService.findOne(dto.warehouseId)
+        ? await this.warehousesService.findOne(dto.warehouseId, manager)
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
@@ -352,7 +353,7 @@ export class ProcessingService {
     } = { value: null };
     const alreadyDone = { value: false };
 
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await stockTransaction(this.dataSource, async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
         where: { id },
         lock: { mode: "for_no_key_update" },
@@ -867,7 +868,7 @@ export class ProcessingService {
     id: string,
     dto: { processedAt?: string; completedAt?: string; promisedDate?: string | null; note?: string },
   ): Promise<ProcessingJob> {
-    return this.dataSource.transaction(async (manager) => {
+    return stockTransaction(this.dataSource, async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
         where: { id },
         withDeleted: true,
@@ -958,7 +959,7 @@ export class ProcessingService {
    *  - işi fiziksel olarak siler (hard delete) — geçmişte de görünmez.
    */
   async remove(id: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await stockTransaction(this.dataSource, async (manager) => {
       const job = await manager.findOne(ProcessingJob, {
         where: { id },
         withDeleted: true,

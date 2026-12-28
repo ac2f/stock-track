@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -81,7 +82,7 @@ export class RecurringJobsService {
     if (r.customer?.anonymizedAt) throw new ConflictException('Müşterinin bilgileri silinmiş; bu tekrarlayan iş çalıştırılamaz.');
     // Erken çalıştırmada da planlı günden ilerler: ayın 1'indeki iş 27'sine kaymaz.
     const nextRunOn = nextAfter(r.nextRunOn, today, r.period, r.every);
-    return this.dataSource.transaction(async (manager) => {
+    return stockTransaction(this.dataSource, async (manager) => {
       // Önce gün ileri alınır: aynı anda ikinci basış (ya da sabah görevi) aynı dönem için ikinci iş açamaz.
       const claimed = await manager.update(RecurringJob, { id: r.id, nextRunOn: r.nextRunOn }, { lastRunOn: today, nextRunOn });
       if (!claimed.affected) throw new ConflictException('Bu iş az önce kuyruğa eklendi.');

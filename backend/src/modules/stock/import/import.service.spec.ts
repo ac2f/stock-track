@@ -9,6 +9,7 @@ const file = (text: string) => ({ buffer: Buffer.from(text, 'utf8'), originalnam
 function setup(existing: Partial<Customer>[] = [], limits?: { assertCanAdd: jest.Mock }) {
   const written: { op: string; entity: unknown; data: unknown }[] = [];
   const manager = {
+    query: jest.fn(async () => []),
     find: jest.fn(async () => existing),
     create: (_e: unknown, x: unknown) => ({ ...(x as object) }),
     save: jest.fn(async (x: unknown) => {
@@ -81,6 +82,7 @@ describe('toplu içe aktarma (cari)', () => {
     const { service, dataSource } = setup();
     dataSource.transaction.mockImplementationOnce(async (cb: (m: unknown) => unknown) => {
       const m = {
+        query: async () => [],
         create: (_e: unknown, x: unknown) => x,
         save: jest.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('db')),
       };

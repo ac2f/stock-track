@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../common/shop/stock-transaction';
 import { linkMovements } from '../stock/stock-ledger';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
@@ -68,10 +69,10 @@ export class PurchasesService {
     dto: CreatePurchaseDto,
     purchasedById: string,
   ): Promise<PurchaseOrder> {
-    return this.dataSource.transaction(async (manager) => {
+    return stockTransaction(this.dataSource, async (manager) => {
       await requireSupplier(manager, dto.supplierId);
       const warehouse = dto.warehouseId
-        ? await this.warehousesService.findOne(dto.warehouseId)
+        ? await this.warehousesService.findOne(dto.warehouseId, manager)
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,
@@ -204,7 +205,7 @@ export class PurchasesService {
    * için kendiliğinden yeni fiyata döner. Eski ve yeni değerler hareket geçmişine yazılır.
    */
   async update(id: string, dto: UpdatePurchaseDto): Promise<PurchaseOrder> {
-    const changes = await this.dataSource.transaction((manager) => this.applyUpdate(manager, id, dto));
+    const changes = await stockTransaction(this.dataSource, (manager) => this.applyUpdate(manager, id, dto));
     if (changes.length) {
       await this.audit.record({
         action: 'update',

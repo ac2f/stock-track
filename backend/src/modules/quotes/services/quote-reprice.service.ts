@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
@@ -139,7 +140,7 @@ export class QuoteRepriceService {
       prices.set(l.itemId, roundMoney(Number(l.unitPrice) * 10000) / 10000);
     }
 
-    const plan = await this.dataSource.transaction(async (manager) => {
+    const plan = await stockTransaction(this.dataSource, async (manager) => {
       const before = snapshotQuote(quote);
       const result = await this.compute(manager, quote, prices, apply);
       if (apply) await keepVersion(manager, quote.id, before, userId);

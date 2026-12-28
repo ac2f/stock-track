@@ -1,3 +1,5 @@
+import { atMost } from '../../../common/utils/in-order';
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { Customer } from '../../customers/entities/customer.entity';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import {
@@ -130,8 +132,15 @@ export class QuotesService {
    * kez birden dönüştürülürse (çift tıklama, çevrimdışı kuyruğun yeniden göndermesi, iki kişi) iki satış açılıyor,
    * stok ve cari iki kez düşüyordu. Kilit veritabanının danışma kilididir (PM2 kümesindeki süreçler arasında da
    * geçerli); beklemez: teklif başka bir işlemdeyse 409 döner.
+   * Kilit bir bağlantı tutar, iş ayrıca bağlantı ister: aynı anda çok teklif işlenirse kilitler havuzu tüketip herkesi
+   * bekletiyordu. Bu yüzden havuzun en çok dörtte biri kilit tutar.
    */
-  async withQuoteLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  withQuoteLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const pool = Number(this.dataSource.options?.poolSize) || 20;
+    return atMost('quote-lock', Math.max(1, Math.floor(pool / 4)), () => this.lockedQuote(id, fn));
+  }
+
+  private async lockedQuote<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
     const key = `quote:${id}`;
@@ -608,7 +617,7 @@ export class QuotesService {
 
     const events: { name: string; payload: unknown }[] = [];
 
-    const outcome = await this.dataSource.transaction(async (manager) => {
+    const outcome = await stockTransaction(this.dataSource, async (manager) => {
       // Tabakanın kesimden önceki ölçüsü ve sahibi: satış/işleme aşağıda
       // plakanın kalan ölçüsünü ve stoğunu düşürür, runner klasör adına tam
       // ölçüyü ve malzemenin kimin olduğunu yazar.
@@ -855,7 +864,7 @@ export class QuotesService {
 
   private async removeLocked(id: string): Promise<void> {
     const quote = await this.findOne(id);
-    await this.dataSource.transaction(async (manager) => {
+    await stockTransaction(this.dataSource, async (manager) => {
       // Teklife ait kuyruk işleri (stok + cari geri alınır, bakiye yeniden hesaplanır).
       await this.processingService.removeByQuote(manager, quote.id);
 

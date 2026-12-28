@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, IsNull, Not } from 'typeorm';
@@ -124,7 +125,7 @@ export class ImportService {
     // İşlemden önce erken ret; asıl denetim yazma işleminin içinde (kilitli, güncel sayıyla).
     if (this.limits && count) await this.limits.assertCanAdd(shopId, KIND_TO_LIMIT[kind], count);
 
-    const result = await this.dataSource.transaction(async (manager) => {
+    const result = await stockTransaction(this.dataSource, async (manager) => {
       if (this.limits && count) await this.limits.assertCanAdd(shopId, KIND_TO_LIMIT[kind], count, manager);
       let created = 0;
       let updated = 0;

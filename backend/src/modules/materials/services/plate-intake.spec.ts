@@ -63,20 +63,19 @@ describe('Aynı anda aynı yeni türde ürün girişi', () => {
 describe('Toplu stok girişi tek işlemdir', () => {
   const build = (failAt?: number) => {
     const written: { sku?: string; manager: unknown }[] = [];
-    const manager = { tx: true };
+    const manager = { tx: true, query: async () => [] };
     const rolledBack = jest.fn();
-    const repo = {
-      manager: {
-        transaction: async (cb: (m: unknown) => Promise<void>) => {
-          try {
-            await cb(manager);
-          } catch (e) {
-            rolledBack();
-            throw e;
-          }
-        },
+    const connection = {
+      transaction: async (cb: (m: unknown) => Promise<void>) => {
+        try {
+          await cb(manager);
+        } catch (e) {
+          rolledBack();
+          throw e;
+        }
       },
     };
+    const repo = { manager: { connection } };
     const plates = {
       createSheets: async (dto: { sku?: string }, m: unknown) => {
         if (written.length === failAt) throw new Error('kod dolu');

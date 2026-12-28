@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../common/shop/stock-transaction';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
@@ -77,7 +78,7 @@ export class PurchaseUndoService {
 
   /** `expected`: ekranda görülen geri alınabilir miktar; arada satış ya da kesim olduysa hiçbir şey yapılmaz. */
   async undo(id: string, expected: number): Promise<{ removed: boolean }> {
-    const { summary, removed } = await this.dataSource.transaction(async (manager) => {
+    const { summary, removed } = await stockTransaction(this.dataSource, async (manager) => {
       const order = await manager.findOne(PurchaseOrder, {
         where: { id },
         loadEagerRelations: false,

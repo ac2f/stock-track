@@ -94,6 +94,8 @@ export class CustomersService {
    * hareketi olarak işlenir → current_balance tutarlı başlar.
    */
   async create(dto: CreateCustomerDto): Promise<Customer> {
+    // İşlemden önce okunur: içeride ikinci bağlantı istenirse, limit kilidini bekleyenler havuzu doldurunca herkes takılıyordu.
+    const creditLimitAllowed = await this.creditLimitAllowed();
     return this.dataSource.transaction(async (manager) => {
       // Cari müşteri limiti (ana dükkân kilitlenir, sayım bu işlemde).
       await this.limits?.assertCanAdd(ShopContext.requireShopId(), 'customer', 1, manager);
@@ -107,7 +109,7 @@ export class CustomersService {
         paymentTermDays: dto.paymentTermDays ?? null,
         notifyEmail: dto.notifyEmail ?? true,
         notifyWhatsapp: dto.notifyWhatsapp ?? true,
-        creditLimit: (await this.creditLimitAllowed()) ? (dto.creditLimit ?? null) : null,
+        creditLimit: creditLimitAllowed ? (dto.creditLimit ?? null) : null,
         telegramChatId: dto.telegramChatId,
         segment: dto.segment ?? null,
         discountPercent: dto.discountPercent ?? null,

@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { inOrder } from '../../../common/utils/in-order';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { LimitsService } from '../../licensing/limits.service';
@@ -134,7 +135,7 @@ export class PlateIntakeService {
         }
       }
     };
-    await (outer ? write(outer) : this.templatesRepo.manager.transaction(write));
+    await (outer ? write(outer) : stockTransaction(this.templatesRepo.manager.connection, write));
 
     this.logger.log(
       `Toplu stok girişi: ${plateIds.length} kalem, ` +

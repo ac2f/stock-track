@@ -29,8 +29,9 @@ export class WarehousesService {
     return this.warehousesRepo.find({ order: { name: 'ASC' } });
   }
 
-  async findOne(id: string): Promise<Warehouse> {
-    const warehouse = await this.warehousesRepo.findOne({ where: { id } });
+  async findOne(id: string, manager?: EntityManager): Promise<Warehouse> {
+    const repo = manager ? manager.getRepository(Warehouse) : this.warehousesRepo;
+    const warehouse = await repo.findOne({ where: { id } });
     if (!warehouse) {
       throw new NotFoundException('Depo bulunamadı.');
     }

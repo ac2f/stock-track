@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../common/shop/stock-transaction';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -99,7 +100,7 @@ export class SalesService {
     soldById: string,
     opts: { canOverrideCredit?: boolean } = {},
   ): Promise<SaleResult> {
-    const { result, event } = await this.dataSource.transaction((manager) =>
+    const { result, event } = await stockTransaction(this.dataSource, (manager) =>
       this.persist(manager, dto, soldById, {
         credit: { canOverride: !!opts.canOverrideCredit },
       }),
@@ -227,7 +228,7 @@ export class SalesService {
 
     const warehouse = needsWarehouse
       ? dto.warehouseId
-        ? await this.warehousesService.findOne(dto.warehouseId)
+        ? await this.warehousesService.findOne(dto.warehouseId, manager)
         : await this.warehousesService.resolveDefault(
             this.defaultWarehouseCode,
             manager,

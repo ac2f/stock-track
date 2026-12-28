@@ -1,3 +1,4 @@
+import { stockTransaction } from '../../common/shop/stock-transaction';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -231,7 +232,7 @@ export class StockCountsService {
       const plate = await manager.findOne(MaterialPlate, { where: { id: dto.plateId }, loadEagerRelations: false });
       if (!plate) throw new NotFoundException('Stok kalemi bulunamadı.');
       const warehouseId = dto.warehouseId
-        ? (await this.warehouses.findOne(dto.warehouseId)).id
+        ? (await this.warehouses.findOne(dto.warehouseId, manager)).id
         : (await this.warehouses.resolveDefault(this.config.get<string>('business.defaultWarehouseCode') ?? 'MERKEZ', manager)).id;
       assertSheetCount(plate, dto.countedQty, await this.levelOf(manager, dto.plateId, warehouseId));
       const repo = manager.getRepository(StockCountLine);
@@ -268,7 +269,7 @@ export class StockCountsService {
    */
   async approve(id: string, actor: CountActor): Promise<{ applied: number; unchanged: number; skipped: number }> {
     if (!actor.isAdmin) throw new ForbiddenException('Sayımı yalnızca işletme yöneticisi onaylayabilir.');
-    const result = await this.dataSource.transaction(async (manager) => {
+    const result = await stockTransaction(this.dataSource, async (manager) => {
       const count = await this.openCount(manager, id, true);
       const lines = await manager.find(StockCountLine, { where: { countId: id }, order: { id: 'ASC' } });
       let applied = 0;
