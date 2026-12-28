@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cacheSearch } from './cache';
 import { enqueue, flush, listOps, removeOp, type OutboxOp } from './outbox';
-import { queueRule, stampMoment } from './policy';
+import { queueRule, dropStaleSeen, stampMoment } from './policy';
 import { rememberTempId, resolveBody, resolveTempIds } from './tempIds';
 
 const T = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -54,6 +54,16 @@ describe('çevrimdışı kuyruk', () => {
     // Borç kapatma: para alınmıştır, bakiye bu arada değişse de sunucu geri çevirmesin.
     expect(stampMoment(pay, { amount: 1, expectedBalance: 5, paymentDate: '2026-12-20' }, now)).toEqual({ amount: 1, expectedBalance: 5, paymentDate: '2026-12-20', collectedOffline: true });
     expect(queueRule('patch', `/processing/${T}`)?.moment).toBeUndefined();
+  });
+
+  it('aynı teklife ikinci çevrimdışı işlem "gördüğüm kalem" izini taşımaz', () => {
+    const url = `/quotes/${T}`;
+    const body = { status: 'accepted', seenItemId: 'k' };
+    const other = url.replace(/.$/, (c) => (c === '0' ? '1' : '0'));
+    expect(dropStaleSeen(`${url}/status`, body, [])).toEqual(body);
+    expect(dropStaleSeen(`${url}/status`, body, [{ method: 'patch', url: other }])).toEqual(body);
+    expect(dropStaleSeen(`${url}/status`, body, [{ method: 'patch', url }])).toEqual({ status: 'accepted' });
+    expect(dropStaleSeen(url, body, [{ method: 'patch', url }])).toEqual({ status: 'accepted' });
   });
 
   it('hiç liste görülmemişken çevrimdışı açılan müşteri aranınca bulunur', async () => {

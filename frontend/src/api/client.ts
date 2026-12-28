@@ -16,7 +16,7 @@ import {
 } from '../offline/cache';
 import { getNetState, patchNetState } from '../offline/network';
 import { enqueue, listOps, type OutboxOp } from '../offline/outbox';
-import { cachePolicy, pathOf, queueRule, stampMoment } from '../offline/policy';
+import { cachePolicy, pathOf, dropStaleSeen, queueRule, stampMoment } from '../offline/policy';
 import { getSessionUser } from '../offline/session';
 import { resolveBody, resolveTempIds } from '../offline/tempIds';
 import { announceFailure, announceSuccess } from './feedback';
@@ -215,7 +215,7 @@ async function offlineFallback(config: StConfig): Promise<AxiosResponse | null> 
     method,
     url: path,
     params: config.params,
-    body: stampMoment(rule, body),
+    body: dropStaleSeen(path, stampMoment(rule, body), await listOps(user)),
     label: rule.label,
     tempId,
     createdAt: Date.now(),

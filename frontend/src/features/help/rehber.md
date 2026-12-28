@@ -693,6 +693,8 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
 
 - **Taslak, gönderilmiş ve reddedilmiş** teklif kartındaki **Düzenle** ile tümüyle değiştirilir (müşteri, kalemler,
   fiyatlar, notlar) → **Teklifi Güncelle**. Teklif numarası aynı kalır.
+- Aynı teklifi siz bakarken **başka biri düzenlediyse** kaydetme, kabul ve dönüştürme durur; düzenlemede
+  "Benimkini kaydet" ile yine kendi hâlinizi yazabilirsiniz.
 - **Teklif geçmişi:** müşteriye gönderdiğiniz teklifi değiştirince eski hâli kendiliğinden saklanır ve kartta
   **🕘 2. hali · geçmiş** yazar. Dokununca bütün hâller çıkar: tutarı, kalemleri, ne zaman kimin değiştirdiği ve
   müşterinin o hâle yazdıkları. **Bu hali kopyala** ile eski bir hâlden yeni teklif açılır.

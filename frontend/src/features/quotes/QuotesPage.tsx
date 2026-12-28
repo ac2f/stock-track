@@ -784,9 +784,10 @@ export function QuotesPage() {
   };
 
   const statusMut = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: QuoteStatus }) =>
-      setQuoteStatus(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['quotes'] }),
+    mutationFn: ({ id, status, seenItemId }: { id: string; status: QuoteStatus; seenItemId?: string }) =>
+      setQuoteStatus(id, status, seenItemId),
+    // Reddedilince de: teklif bu arada değiştiyse yeni hâli görünsün.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['quotes'] }),
   });
   const deleteMut = useMutation({
     mutationFn: (id: string) => deleteQuote(id),
@@ -835,14 +836,17 @@ export function QuotesPage() {
       id,
       completeProcessing,
       creditOverride,
+      seenItemId,
     }: {
       id: string;
+      seenItemId?: string;
       completeProcessing: boolean;
       creditOverride?: boolean;
-    }) => convertQuote(id, { completeProcessing, creditOverride }),
+    }) => convertQuote(id, { completeProcessing, creditOverride, seenItemId }),
     // Kredi limiti aşılıyorsa: yönetici onaylarsa aynı dönüşüm izinle yeniden gönderilir (başkası mesajı görür).
     onError: async (err, vars) => {
       const body = (err as { response?: { data?: { code?: string; message?: string } } })?.response?.data;
+      if (body?.code === 'QUOTE_CHANGED') void qc.invalidateQueries({ queryKey: ['quotes'] });
       if (body?.code !== 'CREDIT_LIMIT_EXCEEDED' || !isShopAdmin || vars.creditOverride) return;
       const ok = await confirmDialog({
         title: 'Kredi limiti aşılıyor',
@@ -1374,7 +1378,7 @@ export function QuotesPage() {
                       <button
                         className="btn-success btn-sm"
                         disabled={statusMut.isPending}
-                        onClick={() => statusMut.mutate({ id: q.id, status: 'accepted' })}
+                        onClick={() => statusMut.mutate({ id: q.id, status: 'accepted', seenItemId: q.items[0]?.id })}
                       >
                         Kabul
                       </button>
@@ -1411,6 +1415,7 @@ export function QuotesPage() {
                         onClick={() =>
                           convertMut.mutate({
                             id: q.id,
+                            seenItemId: q.items[0]?.id,
                             completeProcessing: !!completeOnConvert[q.id],
                           })
                         }
@@ -2173,9 +2178,24 @@ function NewQuoteForm({
     });
 
   const createMut = useMutation({
-    mutationFn: (input: CreateQuoteInput) =>
-      editQuote ? updateQuote(editQuote.id, input) : createQuote(input),
+    mutationFn: ({ overwrite, ...input }: CreateQuoteInput & { overwrite?: boolean }) =>
+      editQuote
+        ? updateQuote(editQuote.id, { ...input, seenItemId: overwrite ? undefined : editQuote.items[0]?.id })
+        : createQuote(input),
     onSuccess: (res) => onDone(res),
+    // Form açıkken başka biri aynı teklifi düzenlediyse onun yazdıkları sessizce silinmez; bu formdaki de kaybolmaz.
+    onError: async (err, input) => {
+      const body = (err as { response?: { data?: { code?: string } } })?.response?.data;
+      if (body?.code !== 'QUOTE_CHANGED') return;
+      const ok = await confirmDialog({
+        title: 'Teklif bu arada değişti',
+        message:
+          'Siz düzenlerken başka biri bu teklifi kaydetti. Sizinkini kaydederseniz onun yaptığı değişiklikler silinir. Vazgeçerseniz form açık kalır; yeni hâline listeden bakabilirsiniz.',
+        confirmText: 'Benimkini kaydet',
+        danger: true,
+      });
+      if (ok) createMut.mutate({ ...input, overwrite: true });
+    },
   });
 
 

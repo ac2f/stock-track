@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 
 export class ConvertQuoteDto {
   /**
@@ -17,4 +17,12 @@ export class ConvertQuoteDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   creditOverride?: boolean;
+
+  /**
+   * Ekranda görülen teklifin bir kaleminin kimliği. Teklif düzenlenince kalemler yeniden yazılır: kimlik artık teklifte
+   * yoksa teklif bu arada değişmiştir ve işlem yapılmaz (409).
+   */
+  @IsOptional()
+  @IsUUID()
+  seenItemId?: string;
 }

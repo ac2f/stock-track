@@ -43,3 +43,15 @@ export function assertSeenRevision(seen: string | null | undefined, current: str
     throw new ConflictException('İşletme bu teklifi siz bakarken güncelledi. Yeni hâlini inceleyip yeniden yanıtlayın.');
   }
 }
+
+/**
+ * İşletme ekranı: teklif, ekranda görüldüğünden beri düzenlendi mi? Düzenleme bütün kalemleri yeniden yazdığı için
+ * görülen kalemin kimliği yeter (`updated_at` görüntülenme ve hatırlatmada da değişir). Verilmezse denetlenmez.
+ */
+export function assertSeenItem(quote: { items?: { id: string }[] }, seenItemId?: string): void {
+  if (!seenItemId || (quote.items ?? []).some((i) => i.id === seenItemId)) return;
+  throw new ConflictException({
+    code: 'QUOTE_CHANGED',
+    message: 'Bu teklif siz bakarken başka biri tarafından düzenlendi. Hiçbir şey kaydedilmedi; yeni hâlini inceleyin.',
+  });
+}

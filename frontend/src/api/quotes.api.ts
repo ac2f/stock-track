@@ -95,7 +95,7 @@ export async function createQuote(input: CreateQuoteInput): Promise<Quote> {
 /** #8 Onaylanmamış (taslak/gönderildi/red) teklifi tümüyle yeniden yazar. */
 export async function updateQuote(
   id: string,
-  input: CreateQuoteInput,
+  input: CreateQuoteInput & { seenItemId?: string },
 ): Promise<Quote> {
   const { data } = await api.patch<Quote>(`/quotes/${id}`, input);
   return data;
@@ -113,14 +113,16 @@ export async function setQuoteMachine(
 export async function setQuoteStatus(
   id: string,
   status: QuoteStatus,
+  /** Ekranda görülen bir kalemin kimliği: teklif bu arada düzenlendiyse sunucu işlemi yapmaz (409). */
+  seenItemId?: string,
 ): Promise<Quote> {
-  const { data } = await api.patch<Quote>(`/quotes/${id}/status`, { status });
+  const { data } = await api.patch<Quote>(`/quotes/${id}/status`, { status, seenItemId });
   return data;
 }
 
 export async function convertQuote(
   id: string,
-  opts: { completeProcessing?: boolean; creditOverride?: boolean } = {},
+  opts: { completeProcessing?: boolean; creditOverride?: boolean; seenItemId?: string } = {},
 ): Promise<{ saleId?: string; processingJobIds: string[] }> {
   const { data } = await api.post<{
     saleId?: string;
@@ -128,6 +130,7 @@ export async function convertQuote(
   }>(`/quotes/${id}/convert`, {
     completeProcessing: opts.completeProcessing ?? false,
     creditOverride: opts.creditOverride || undefined,
+    seenItemId: opts.seenItemId,
   });
   return data;
 }

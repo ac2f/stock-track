@@ -251,6 +251,14 @@ export class CreateQuoteDto {
   @IsIn(['convert', 'complete'])
   finalize?: 'convert' | 'complete';
 
+  /**
+   * Ekranda görülen teklifin bir kaleminin kimliği. Teklif düzenlenince kalemler yeniden yazılır: kimlik artık teklifte
+   * yoksa teklif bu arada değişmiştir ve işlem yapılmaz (409). Yalnız düzenlemede.
+   */
+  @IsOptional()
+  @IsUUID()
+  seenItemId?: string;
+
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın (kendiliğinden eklenen satır kaldırıldı). */
   @IsOptional()
   @IsBoolean()

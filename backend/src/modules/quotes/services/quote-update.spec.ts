@@ -24,6 +24,31 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
     expect(save.mock.calls[0][0]).toMatchObject({ buyerCustomerId: 'yeni', buyerCustomer: { id: 'yeni' } });
   });
 
+  it('ekranda görülenden beri düzenlenen teklif kaydedilmez, kabul edilmez, dönüştürülmez', async () => {
+    const quote = { id: 'q', status: 'draft', items: [{ id: 'yeni-kalem' }] };
+    const save = jest.fn(async (q: unknown) => q);
+    const buildQuoteData = jest.fn(async () => ({ fields: {}, items: [], buyer: {} }));
+    const service = Object.assign(Object.create(QuotesService.prototype), {
+      withQuoteLock: (_id: string, fn: () => unknown) => fn(),
+      findOne: async () => quote,
+      buildQuoteData,
+      materializePending: jest.fn(),
+      quotesRepo: { save },
+      eventEmitter: { emit: jest.fn() },
+    }) as QuotesService;
+    const eski = { seenItemId: 'eski-kalem' };
+    await expect(service.update('q', eski as never)).rejects.toMatchObject({ status: 409, response: { code: 'QUOTE_CHANGED' } });
+    await expect(service.setStatus('q', 'accepted' as never, undefined, undefined, 'eski-kalem')).rejects.toMatchObject({ status: 409 });
+    expect(quote.status).toBe('draft');
+    quote.status = 'accepted';
+    await expect(service.convert('q', 'u', eski)).rejects.toMatchObject({ status: 409 });
+    expect(buildQuoteData).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    quote.status = 'draft';
+    await service.setStatus('q', 'accepted' as never, undefined, undefined, 'yeni-kalem');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('giderin türü ve projesi sütun olarak yazılır; verilmeyen alan yazılmaz', async () => {
     const update = jest.fn(async () => undefined);
     const service = Object.create(ExpensesService.prototype) as ExpensesService;

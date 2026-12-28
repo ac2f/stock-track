@@ -175,7 +175,7 @@ export class QuotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateQuoteStatusDto,
   ) {
-    return this.quotesService.setStatus(id, dto.status, { lostReason: dto.lostReason, lostNote: dto.lostNote });
+    return this.quotesService.setStatus(id, dto.status, { lostReason: dto.lostReason, lostNote: dto.lostNote }, undefined, dto.seenItemId);
   }
 
   // ACCEPTED teklifi satış + işleme kayıtlarına dönüştürür (satışı yapan token'dan).
@@ -188,6 +188,7 @@ export class QuotesController {
   ) {
     return this.quotesService.convert(id, userId, {
       completeProcessing: dto.completeProcessing ?? false,
+      seenItemId: dto.seenItemId,
       credit: { canOverride: shop.isOwner || shop.isAdmin, override: dto.creditOverride },
     });
   }

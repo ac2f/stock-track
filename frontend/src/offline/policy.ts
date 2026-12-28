@@ -63,6 +63,18 @@ export function stampMoment(rule: QueueRule, body: unknown, now = new Date()): u
 }
 
 /**
+ * Aynı teklife sırada bekleyen bir düzenleme varsa sonraki işlem "gördüğüm kalem" izini taşımaz: ilki gönderilince
+ * kalemler yeniden yazılır, kişinin kendi ikinci işlemi "başkası değiştirdi" diye geri çevrilirdi.
+ */
+export function dropStaleSeen(path: string, body: unknown, queued: { method: string; url: string }[]): unknown {
+  if (!body || typeof body !== 'object' || !('seenItemId' in body)) return body;
+  const quote = path.match(/^\/quotes\/[0-9a-f-]{36}/)?.[0];
+  if (!quote || !queued.some((o) => o.method === 'patch' && o.url === quote)) return body;
+  const { seenItemId: _seen, ...rest } = body as Record<string, unknown>;
+  return rest;
+}
+
+/**
  * Hangi GET yanıtları cihazda saklanır? Çevrimdışı ekranların okuduğu
  * listeler ve kartlar saklanır. Saklanmayanlar: çevrimdışıyken anlamsız ya
  * da çok sık gelen yanıtlar (fiyat/maliyet hesapları, kuyruk sayacı,

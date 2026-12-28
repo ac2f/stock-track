@@ -52,6 +52,7 @@ import { CreateProcessingJobDto } from '../../processing/dto/create-processing-j
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { QuoteAnswer, QuoteVersion } from '../entities/quote-version.entity';
+import { assertSeenItem } from '../quote-revision';
 import { keepVersion, snapshotQuote } from '../quote-version';
 import { CreateQuoteDto, QuoteItemDto } from '../dto/create-quote.dto';
 import { QuoteMachineDto } from '../dto/quote-machine.dto';
@@ -200,6 +201,7 @@ export class QuotesService {
           'Kabul edilmiş veya dönüştürülmüş teklif düzenlenemez.',
         );
       }
+      assertSeenItem(quote, dto.seenItemId);
       const built = await this.buildQuoteData(dto, quote.items);
       const before = snapshotQuote(quote);
       return this.dataSource.transaction(async (manager) => {
@@ -480,8 +482,9 @@ export class QuotesService {
     status: QuoteStatus,
     lost?: { lostReason?: string; lostNote?: string },
     answer?: CustomerAnswer,
+    seenItemId?: string,
   ): Promise<Quote> {
-    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost, answer));
+    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost, answer, seenItemId));
   }
 
   private async setStatusLocked(
@@ -489,8 +492,10 @@ export class QuotesService {
     status: QuoteStatus,
     lost?: { lostReason?: string; lostNote?: string },
     answer?: CustomerAnswer,
+    seenItemId?: string,
   ): Promise<Quote> {
     const quote = await this.findOne(id);
+    assertSeenItem(quote, seenItemId);
     if (answer) {
       // Müşteri yanıtı: durum ve içerik kilit altında yeniden bakılır (aynı anda iki yanıt, bakarken değişen fiyat).
       if (quote.status !== QuoteStatus.SENT) {
@@ -568,7 +573,7 @@ export class QuotesService {
   convert(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean; quiet?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
+    opts: { completeProcessing?: boolean; quiet?: boolean; seenItemId?: string; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     // (durum kilit alındıktan sonra okunur: ikinci istek "zaten dönüştürülmüş" görür)
     return this.withQuoteLock(id, () => this.convertLocked(id, soldById, opts));
@@ -577,12 +582,13 @@ export class QuotesService {
   private async convertLocked(
     id: string,
     soldById: string,
-    opts: { completeProcessing?: boolean; quiet?: boolean; credit?: { canOverride: boolean; override?: boolean } } = {},
+    opts: { completeProcessing?: boolean; quiet?: boolean; seenItemId?: string; credit?: { canOverride: boolean; override?: boolean } } = {},
   ): Promise<QuoteConversionResult> {
     const quote = await this.findOne(id);
     if (quote.status === QuoteStatus.CONVERTED) {
       throw new BadRequestException('Teklif zaten dönüştürülmüş.');
     }
+    assertSeenItem(quote, opts.seenItemId);
     if (quote.status !== QuoteStatus.ACCEPTED) {
       throw new BadRequestException(
         'Yalnızca ACCEPTED (kabul edilmiş) teklif dönüştürülebilir.',
