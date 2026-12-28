@@ -13,6 +13,8 @@ import { MaterialPlate } from '../entities/material-plate.entity';
 import { CreateMaterialSizeDto } from '../dto/create-material-size.dto';
 import { UpdateMaterialSizeDto } from '../dto/update-material-size.dto';
 import { catalogInOrder } from '../catalog-order';
+import { assertNotInPriceRule, refreshExclusions } from '../price-rule-links';
+import { sizeRef } from '../price-rule-match.util';
 
 @Injectable()
 export class MaterialSizesService {
@@ -68,6 +70,7 @@ export class MaterialSizesService {
     const size = await this.findOne(id);
     Object.assign(size, dto);
     const saved = await this.sizesRepo.save(size);
+    await refreshExclusions(this.sizesRepo.manager, 'sizes', sizeRef(saved));
     await refreshTemplateNames(this.sizesRepo.manager, { defaultSizeId: id });
     return saved;
   }
@@ -83,6 +86,7 @@ export class MaterialSizesService {
         'Bu ebadı kullanan şablon veya stok kalemi var; önce onları taşıyın veya silin.',
       );
     }
+    await assertNotInPriceRule(this.sizesRepo.manager, 'sizes', id);
     await this.sizesRepo.softRemove(size);
   }
 }

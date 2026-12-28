@@ -182,6 +182,8 @@ seçili türün **ürün türleri**.
   birleştirmek için önce adlarını aynı yapın, sonra **Ayarlar › Katalog sağlığı** ile birleştirin.
 - Stok kalemi olan ya da açık bir teklifte stoğa eklenmeyi bekleyen ürün türü silinmez. Kullanmayacaksanız türü
   düzenleyip **pasif** yapın ya da başka bir türle birleştirin.
+- Marka, renk, kalınlık ya da ebat düzeltilince ona bağlı ürün türlerinin adı da değişir; marka, renk ve kalınlık
+  stok kalemlerinde de düzelir. Bir [fiyat çatısında](#fiyat-catilari) geçen kayıt, çatı düzenlenmeden silinmez.
 - Arama sonucunda ürün türü yoksa sistem aradığınız sözcüklerden **dolu bir "yeni ürün türü" formu** açar
   (tür, marka, renk, kalınlık, ebat çıkarılır); kaydedince kaldığınız yerden (stok girişi ya da teklif) devam
   edersiniz.

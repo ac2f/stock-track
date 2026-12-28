@@ -12,7 +12,7 @@ import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 import { CurrencyService } from '../../currency/currency.service';
 import { SuppliersService } from '../../suppliers/suppliers.service';
-import { cleanName, normalizeName, normalizeNumber, sizeKey } from '../catalog-key.util';
+import { cleanName } from '../catalog-key.util';
 import {
   CreatePriceRuleDto,
   PreviewPriceRuleDto,
@@ -24,7 +24,8 @@ import { MaterialPlate } from '../entities/material-plate.entity';
 import { PriceRule } from '../entities/price-rule.entity';
 import { PriceRuleEntry } from '../entities/price-rule-entry.entity';
 import {
-  colorText,
+  brandRef,
+  colorRef,
   ExcludedRef,
   exclusionCount,
   pickRule,
@@ -34,6 +35,8 @@ import {
   ruleMatches,
   RuleExclusions,
   sameScope,
+  sizeRef,
+  thicknessRef,
 } from '../price-rule-match.util';
 import { MaterialBrandsService } from './material-brands.service';
 import { MaterialCategoriesService } from './material-categories.service';
@@ -429,24 +432,20 @@ export class PriceRulesService {
         if (id === chosen) {
           throw new BadRequestException(`Kapsamdaki ${label} aynı zamanda hariç tutulamaz.`);
         }
-        const row = await check(id, fetch, label);
+        // Eskiden silinmiş kayıt listeden düşer: ekranda görünmediğinden çıkarılamıyor, çatı kaydedilemiyordu.
+        const row = await check(id, fetch, label).catch((e) => {
+          if (e instanceof NotFoundException) return null;
+          throw e;
+        });
         if (row) out.push(ref(row));
       }
       return out;
     };
     const exclusions: RuleExclusions = {
-      brands: await many(dto.excludedBrandIds, (id) => this.brands.findOne(id), 'marka', dto.brandId, (b) => ({
-        id: b.id, key: normalizeName(b.name), label: b.name,
-      })),
-      colors: await many(dto.excludedColorIds, (id) => this.colors.findOne(id), 'renk', dto.colorId, (c) => ({
-        id: c.id, key: colorText(c.name, c.code), label: c.code ? `${c.name} ${c.code}` : c.name,
-      })),
-      thicknesses: await many(dto.excludedThicknessIds, (id) => this.thicknesses.findOne(id), 'kalınlık', dto.thicknessId, (t) => ({
-        id: t.id, key: normalizeNumber(t.valueMm), label: `${Number(t.valueMm)} mm`,
-      })),
-      sizes: await many(dto.excludedSizeIds, (id) => this.sizes.findOne(id), 'ebat', dto.sizeId, (z) => ({
-        id: z.id, key: sizeKey(z.widthMm, z.heightMm), label: `${Number(z.widthMm)}×${Number(z.heightMm)}`,
-      })),
+      brands: await many(dto.excludedBrandIds, (id) => this.brands.findOne(id), 'marka', dto.brandId, (row) => brandRef(row)),
+      colors: await many(dto.excludedColorIds, (id) => this.colors.findOne(id), 'renk', dto.colorId, (row) => colorRef(row)),
+      thicknesses: await many(dto.excludedThicknessIds, (id) => this.thicknesses.findOne(id), 'kalınlık', dto.thicknessId, (row) => thicknessRef(row)),
+      sizes: await many(dto.excludedSizeIds, (id) => this.sizes.findOne(id), 'ebat', dto.sizeId, (row) => sizeRef(row)),
     };
     return this.rulesRepo.create({
       exclusions: exclusionCount(exclusions) ? exclusions : null,

@@ -15,6 +15,8 @@ import { MaterialBrand } from '../entities/material-brand.entity';
 import { CreateMaterialColorDto } from '../dto/create-material-color.dto';
 import { UpdateMaterialColorDto } from '../dto/update-material-color.dto';
 import { catalogInOrder } from '../catalog-order';
+import { assertNotInPriceRule, refreshExclusions } from '../price-rule-links';
+import { colorRef } from '../price-rule-match.util';
 
 @Injectable()
 export class MaterialColorsService {
@@ -146,6 +148,7 @@ export class MaterialColorsService {
     });
     // Kalemlerdeki ad/kod kopyası da güncellensin (listede ve aramada eski görünmesin).
     await this.platesRepo.update({ colorId: id }, { color: next.name, colorCode: (next.code ?? null) as string | undefined });
+    await refreshExclusions(this.colorsRepo.manager, 'colors', colorRef({ id, name: next.name, code: next.code }));
     // Renk adı/kodu ürün türlerinin adına girer.
     await refreshTemplateNames(this.colorsRepo.manager, { defaultColorId: id });
     return this.findOne(id);
@@ -162,6 +165,7 @@ export class MaterialColorsService {
         'Bu rengi kullanan şablon veya stok kalemi var; önce onları taşıyın veya silin.',
       );
     }
+    await assertNotInPriceRule(this.colorsRepo.manager, 'colors', id);
     await this.colorsRepo.softRemove(color);
   }
 

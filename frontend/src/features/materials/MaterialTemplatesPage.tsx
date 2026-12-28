@@ -192,7 +192,7 @@ export function MaterialTemplatesPage({
     setForm((f) => (f ? { ...f, ...patch } : f));
   };
 
-  // Stok listesi ve seçiciler kalemin ürün türünü (ad/tür/ebat) gösterir.
+  // Stok listesi ve seçiciler kalemin ürün türünü (ad/tür/ebat) gösterir. Marka/renk/ebat/kalınlık değişince de bu adlar değişir.
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['material-templates'] });
     qc.invalidateQueries({ queryKey: ['plates'] });
@@ -262,6 +262,7 @@ export function MaterialTemplatesPage({
       updateMaterialBrand(id, { name }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['material-brands', categoryId] });
+      invalidate();
       setEditingBrandId(null);
       setNewBrandName('');
     },
@@ -287,6 +288,7 @@ export function MaterialTemplatesPage({
     }) => updateMaterialColor(id, { name, code, brandId }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['material-colors', categoryId] });
+      invalidate();
       setEditingColorId(null);
       setNewColorName('');
       setNewColorCode('');
@@ -304,6 +306,7 @@ export function MaterialTemplatesPage({
       updateMaterialSize(id, { widthMm, heightMm }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['material-sizes', categoryId] });
+      invalidate();
       setEditingSizeId(null);
       setNewSizeWidth('');
       setNewSizeHeight('');
@@ -321,6 +324,7 @@ export function MaterialTemplatesPage({
       updateMaterialThickness(id, { valueMm }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['material-thicknesses', categoryId] });
+      invalidate();
       setEditingThicknessId(null);
       setNewThicknessValue('');
     },

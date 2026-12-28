@@ -13,6 +13,8 @@ import { MaterialPlate } from '../entities/material-plate.entity';
 import { CreateMaterialThicknessDto } from '../dto/create-material-thickness.dto';
 import { UpdateMaterialThicknessDto } from '../dto/update-material-thickness.dto';
 import { catalogInOrder } from '../catalog-order';
+import { assertNotInPriceRule, refreshExclusions } from '../price-rule-links';
+import { thicknessRef } from '../price-rule-match.util';
 
 @Injectable()
 export class MaterialThicknessesService {
@@ -64,13 +66,15 @@ export class MaterialThicknessesService {
     return thickness;
   }
 
-  async update(
-    id: string,
-    dto: UpdateMaterialThicknessDto,
-  ): Promise<MaterialThickness> {
+  async update(id: string, dto: UpdateMaterialThicknessDto): Promise<MaterialThickness> {
     const thickness = await this.findOne(id);
     Object.assign(thickness, dto);
     const saved = await this.thicknessesRepo.save(thickness);
+    if (dto.valueMm !== undefined) {
+      // Kalemlerdeki kopya da güncellensin (listede ve belgelerde eski kalınlık kalıyordu).
+      await this.platesRepo.update({ thicknessId: id }, { thicknessMm: saved.valueMm });
+      await refreshExclusions(this.thicknessesRepo.manager, 'thicknesses', thicknessRef(saved));
+    }
     await refreshTemplateNames(this.thicknessesRepo.manager, { defaultThicknessId: id });
     return saved;
   }
@@ -86,6 +90,7 @@ export class MaterialThicknessesService {
         'Bu kalınlığı kullanan şablon veya stok kalemi var; önce onları taşıyın veya silin.',
       );
     }
+    await assertNotInPriceRule(this.thicknessesRepo.manager, 'thicknesses', id);
     await this.thicknessesRepo.softRemove(thickness);
   }
 }

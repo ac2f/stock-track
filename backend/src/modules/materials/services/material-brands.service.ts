@@ -15,6 +15,8 @@ import { MaterialColor } from '../entities/material-color.entity';
 import { CreateMaterialBrandDto } from '../dto/create-material-brand.dto';
 import { UpdateMaterialBrandDto } from '../dto/update-material-brand.dto';
 import { catalogInOrder } from '../catalog-order';
+import { assertNotInPriceRule, refreshExclusions } from '../price-rule-links';
+import { brandRef } from '../price-rule-match.util';
 
 @Injectable()
 export class MaterialBrandsService {
@@ -76,10 +78,20 @@ export class MaterialBrandsService {
     return brand;
   }
 
+  /** Başka bir markayla aynı ad verilebilir: kopyalar böyle eşitlenip Katalog sağlığı ile birleştirilir. */
   async update(id: string, dto: UpdateMaterialBrandDto): Promise<MaterialBrand> {
     const brand = await this.findOne(id);
     Object.assign(brand, dto);
+    if (dto.name !== undefined) {
+      brand.name = cleanName(dto.name);
+      if (!brand.name) throw new BadRequestException('Marka adı boş olamaz.');
+    }
     const saved = await this.brandsRepo.save(brand);
+    if (dto.name !== undefined) {
+      // Kalemlerdeki ad kopyası da güncellensin (listede ve belgelerde eski ad kalıyordu).
+      await this.platesRepo.update({ brandId: id }, { brand: saved.name });
+      await refreshExclusions(this.brandsRepo.manager, 'brands', brandRef(saved));
+    }
     // Marka adı ürün türlerinin adına girer.
     await refreshTemplateNames(this.brandsRepo.manager, { defaultBrandId: id });
     return saved;
@@ -96,6 +108,7 @@ export class MaterialBrandsService {
         'Bu markayı kullanan şablon veya stok kalemi var; önce onları taşıyın veya silin.',
       );
     }
+    await assertNotInPriceRule(this.brandsRepo.manager, 'brands', id);
     // Bu markaya bağlı renkler genel renk olur (kodları korunur).
     await this.colorsRepo.update({ brandId: id }, { brandId: null });
     await this.brandsRepo.softRemove(brand);

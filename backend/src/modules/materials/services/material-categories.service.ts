@@ -14,6 +14,7 @@ import { MaterialTemplate } from '../entities/material-template.entity';
 import { CreateMaterialCategoryDto } from '../dto/create-material-category.dto';
 import { UpdateMaterialCategoryDto } from '../dto/update-material-category.dto';
 import { catalogInOrder } from '../catalog-order';
+import { assertNotInPriceRule } from '../price-rule-links';
 
 @Injectable()
 export class MaterialCategoriesService {
@@ -101,12 +102,14 @@ export class MaterialCategoriesService {
     return category;
   }
 
-  async update(
-    id: string,
-    dto: UpdateMaterialCategoryDto,
-  ): Promise<MaterialCategoryEntity> {
+  /** Başka bir türle aynı ad verilebilir: kopyalar böyle eşitlenip Katalog sağlığı ile birleştirilir. */
+  async update(id: string, dto: UpdateMaterialCategoryDto): Promise<MaterialCategoryEntity> {
     const category = await this.findOne(id);
     Object.assign(category, dto);
+    if (dto.name !== undefined) {
+      category.name = cleanName(dto.name);
+      if (!category.name) throw new BadRequestException('Malzeme türü adı boş olamaz.');
+    }
     const saved = await this.categoriesRepo.save(category);
     // Tür adı ürün türlerinin adına girer.
     await refreshTemplateNames(this.categoriesRepo.manager, { categoryId: id });
@@ -129,6 +132,7 @@ export class MaterialCategoriesService {
         'Bu malzeme türünü kullanan şablonlar var; önce onları taşıyın veya silin.',
       );
     }
+    await assertNotInPriceRule(this.categoriesRepo.manager, 'category', id);
     return category;
   }
 }

@@ -35,6 +35,17 @@ export interface RuleExclusions {
   sizes?: ExcludedRef[];
 }
 
+export const brandRef = (b: { id: string; name: string }): ExcludedRef => ({ id: b.id, key: normalizeName(b.name), label: b.name });
+export const colorRef = (c: { id: string; name: string; code?: string | null }): ExcludedRef => ({
+  id: c.id, key: colorText(c.name, c.code), label: c.code ? `${c.name} ${c.code}` : c.name,
+});
+export const thicknessRef = (t: { id: string; valueMm: number | string }): ExcludedRef => ({
+  id: t.id, key: normalizeNumber(t.valueMm), label: `${Number(t.valueMm)} mm`,
+});
+export const sizeRef = (z: { id: string; widthMm: number | string; heightMm: number | string }): ExcludedRef => ({
+  id: z.id, key: sizeKey(z.widthMm, z.heightMm), label: `${Number(z.widthMm)}×${Number(z.heightMm)}`,
+});
+
 /** Hariç tutulan kayıt sayısı (özgüllük ve etiket için). */
 export function exclusionCount(ex: RuleExclusions | null | undefined): number {
   return ex ? (ex.brands?.length ?? 0) + (ex.colors?.length ?? 0) + (ex.thicknesses?.length ?? 0) + (ex.sizes?.length ?? 0) : 0;
