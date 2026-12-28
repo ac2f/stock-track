@@ -1,3 +1,4 @@
+import { writeChanged } from '../../common/utils/update-columns.util';
 import {
   ConflictException,
   Injectable,
@@ -123,6 +124,7 @@ export class UsersService {
 
   async update(id: string, dto: UpdateUserDto): Promise<User> {
     const user = await this.findOne(id);
+    const before = { ...user };
     const { password, ...rest } = dto;
     if (rest.email !== undefined) {
       rest.email = normalizeEmail(rest.email);
@@ -136,7 +138,8 @@ export class UsersService {
       user.passwordChangedAt = new Date();
     }
     if (password || emailChanged) await voidResetLinks(this.usersRepo.manager, id);
-    return this.usersRepo.save(user);
+    await writeChanged(this.usersRepo, before, user);
+    return user;
   }
 
   /** Kullanıcıyı siler; dükkân üyelikleri de kalkar (erişimi hemen biter). */

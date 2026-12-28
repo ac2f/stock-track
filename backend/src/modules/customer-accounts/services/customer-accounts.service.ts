@@ -1,3 +1,4 @@
+import { writeChanged } from '../../../common/utils/update-columns.util';
 import { LegalService } from '../../legal/legal.service';
 import {
   BadRequestException,
@@ -312,12 +313,13 @@ export class CustomerAccountsService {
   async adminUpdate(id: string, dto: UpdateCustomerAccountAdminDto): Promise<{ id: string; status: CustomerAccountStatus }> {
     const acc = await this.repo.findOne({ where: { id } });
     if (!acc) throw new NotFoundException('Müşteri hesabı bulunamadı.');
+    const before = { ...acc };
     if (dto.adminNote !== undefined) acc.adminNote = dto.adminNote;
     if (dto.status && dto.status !== acc.status) {
       acc.status = dto.status;
       acc.statusChangedAt = new Date();
     }
-    await this.repo.save(acc);
+    await writeChanged(this.repo, before, acc);
     return { id: acc.id, status: acc.status };
   }
 

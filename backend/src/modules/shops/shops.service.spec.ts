@@ -49,6 +49,7 @@ function build(opts: { memberRows?: unknown[]; userByEmail?: unknown; allowedTel
       return null;
     }),
     save: jest.fn(async (u: unknown) => u),
+    update: jest.fn(async () => undefined),
   };
   const manager = {
     query: jest.fn(async () => []),
@@ -220,14 +221,14 @@ describe('ShopsService — hesap düzenleme', () => {
     await expect(
       service.updateMemberAccount(adminUser, SHOP_A, 'u1', { telegramUserId: '111222333' }),
     ).rejects.toThrow('başka bir hesaba bağlı');
-    expect(users.save).not.toHaveBeenCalled();
+    expect(users.update).not.toHaveBeenCalled();
   });
 
   it('yönetici parolayı değiştirince kişinin açık oturumları düşer (parola değişme zamanı yazılır)', async () => {
     const target = { id: 'u1', shopId: SHOP_A, userId: 'u1', user: { id: 'u1', fullName: 'Ali' } };
     const { service, members, users } = build();
     members.findOne.mockResolvedValue(target as never);
-    users.findOne.mockResolvedValue({ id: 'u1', fullName: 'Ali', passwordChangedAt: null } as never);
+    users.findOne.mockResolvedValue({ id: 'u1', fullName: 'Ali', isActive: true, passwordChangedAt: null } as never);
     members.find.mockImplementation((async (q: { where: { isAdmin?: boolean } }) =>
       q.where.isAdmin
         ? [{ shopId: SHOP_A, userId: 'admin-a', isAdmin: true, shop: shop(SHOP_A, 'Atölye A') }]
@@ -236,8 +237,10 @@ describe('ShopsService — hesap düzenleme', () => {
 
     await service.updateMemberAccount(adminUser, SHOP_A, 'u1', { password: 'YeniParola1!' });
 
-    const saved = (users.save as jest.Mock).mock.calls[0][0] as { passwordChangedAt?: Date };
+    const saved = (users.update as jest.Mock).mock.calls[0][1] as { passwordChangedAt?: Date };
     expect(saved.passwordChangedAt).toBeInstanceOf(Date);
+    // Yalnız parola yazılır: özet hesaplanırken kapatılan hesap "açık" diye geri yazılmasın.
+    expect(Object.keys(saved).sort()).toEqual(['passwordChangedAt', 'passwordHash']);
     expect(saved.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(before);
   });
 
@@ -251,6 +254,6 @@ describe('ShopsService — hesap düzenleme', () => {
         ? [{ shopId: SHOP_A, userId: 'admin-a', isAdmin: true, shop: shop(SHOP_A, 'Atölye A') }]
         : [{ shopId: SHOP_A, userId: 'u1' }]) as never);
     await service.updateMemberAccount(adminUser, SHOP_A, 'u1', { phone: '' });
-    expect((users.save as jest.Mock).mock.calls[0][0]).toMatchObject({ phone: null });
+    expect((users.update as jest.Mock).mock.calls[0][1]).toMatchObject({ phone: null });
   });
 });

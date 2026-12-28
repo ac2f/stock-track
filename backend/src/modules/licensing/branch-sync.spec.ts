@@ -7,6 +7,7 @@ function setup(shop: Record<string, unknown>) {
   const calls: { sql: string; params: unknown[] }[] = [];
   const m = {
     save: jest.fn(async (x: unknown) => x),
+    getRepository: () => ({ update: jest.fn(async () => undefined) }),
     query: jest.fn(async (sql: string, params: unknown[]) => {
       calls.push({ sql: sql.replace(/\s+/g, ' ').trim(), params });
       return [];

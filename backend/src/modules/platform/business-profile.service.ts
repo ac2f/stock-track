@@ -1,3 +1,4 @@
+import { writeChanged } from '../../common/utils/update-columns.util';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CatalogMode, normalizeCatalogMode } from '../../common/shop/catalog-mode';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -168,6 +169,7 @@ export class BusinessProfileService {
       throw new ForbiddenException('Katalog kipini yalnız işletme yöneticisi değiştirebilir.');
     }
 
+    const before = { ...shop };
     const { province, district } = this.resolveLocation(shop, dto);
 
     if (dto.name !== undefined) shop.name = dto.name;
@@ -200,7 +202,7 @@ export class BusinessProfileService {
     }
 
     await this.dataSource.transaction(async (m) => {
-      await m.save(shop);
+      await writeChanged(m.getRepository(Shop), before, shop);
       if (labelIds) {
         await m.delete(ShopLabel, { shopId });
         for (const labelId of labelIds) await m.save(m.create(ShopLabel, { shopId, labelId }));

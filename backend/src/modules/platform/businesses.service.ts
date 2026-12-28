@@ -1,3 +1,4 @@
+import { writeChanged } from '../../common/utils/update-columns.util';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -68,6 +69,7 @@ export class BusinessesService {
   async approve(id: string): Promise<BusinessRow> {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
+    const before = { ...shop };
     const branch: BranchPatch = { status: { from: shop.status, to: 'active' } };
     shop.status = 'active';
     shop.isActive = true;
@@ -80,7 +82,7 @@ export class BusinessesService {
         branch.plan = shop.plan;
       }
     }
-    await this.saveWithBranches(shop, branch);
+    await this.saveWithBranches(before, shop, branch);
     return this.get(id);
   }
 
@@ -160,6 +162,7 @@ export class BusinessesService {
   async update(id: string, dto: UpdateBusinessAdminDto): Promise<BusinessRow> {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('İşletme bulunamadı.');
+    const before = { ...shop };
     const branch: BranchPatch = {};
     if (dto.status !== undefined) {
       branch.status = { from: shop.status, to: dto.status };
@@ -203,14 +206,14 @@ export class BusinessesService {
     if (planChanged?.durationDays || dto.subscriptionUntil !== undefined || dto.extendDays !== undefined) {
       branch.subscriptionUntil = shop.subscriptionUntil ?? null;
     }
-    await this.saveWithBranches(shop, branch);
+    await this.saveWithBranches(before, shop, branch);
     return this.get(id);
   }
 
   /** İşletmeyi kaydeder; kiralama değişikliği aynı işlemde şubelerine de yazılır (şubenin şubesi olmaz). */
-  private async saveWithBranches(shop: Shop, branch: BranchPatch): Promise<void> {
+  private async saveWithBranches(before: Partial<Shop>, shop: Shop, branch: BranchPatch): Promise<void> {
     await this.dataSource.transaction(async (m) => {
-      await m.save(shop);
+      await writeChanged(m.getRepository(Shop), before, shop);
       await syncBranches(m, shop.id, branch);
     });
   }

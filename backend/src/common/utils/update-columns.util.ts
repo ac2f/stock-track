@@ -12,6 +12,15 @@ export async function updateColumns<T extends ObjectLiteral & { id: string }>(
 ): Promise<void> {
   const before = { ...row };
   edit(row);
-  const patch = Object.fromEntries(Object.entries(row).filter(([k, v]) => v !== undefined && v !== (before as Record<string, unknown>)[k]));
+  await writeChanged(repo, before, row);
+}
+
+/** `updateColumns` gibi; düzenleme uzun sürüp başka işlerle iç içeyse satırın okunduğu andaki kopyası (`before`) verilir. */
+export async function writeChanged<T extends ObjectLiteral & { id: string }>(
+  repo: Pick<Repository<T>, 'update'>,
+  before: Partial<T>,
+  row: T,
+): Promise<void> {
+  const patch = Object.fromEntries(Object.entries(row).filter(([k, v]) => v !== undefined && v !== before[k]));
   if (Object.keys(patch).length) await repo.update(row.id, patch as never);
 }

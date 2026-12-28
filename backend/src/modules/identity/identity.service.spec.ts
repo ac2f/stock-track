@@ -253,7 +253,7 @@ describe('parola ya da e-posta değişince bekleyen sıfırlama bağlantısı', 
     const repo = {
       manager: { query },
       findOne: jest.fn(async () => ({ id: 'u1', email: 'eski@x.local', fullName: 'A' })),
-      save: jest.fn(async (u: unknown) => u),
+      update: jest.fn(async () => undefined),
       createQueryBuilder: () => ({ addSelect: () => ({ where: () => ({ getOne: async () => null }) }) }),
     };
     const users = new UsersService(repo as never);

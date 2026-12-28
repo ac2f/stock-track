@@ -1,3 +1,4 @@
+import { writeChanged } from '../../common/utils/update-columns.util';
 import {
   BadRequestException,
   ConflictException,
@@ -240,6 +241,7 @@ export class ShopsService {
   async update(id: string, dto: UpdateShopDto): Promise<Shop> {
     const shop = await this.shops.findOne({ where: { id } });
     if (!shop) throw new NotFoundException('Dükkân bulunamadı.');
+    const before = { ...shop };
     if (dto.name !== undefined) shop.name = dto.name.trim();
     if (dto.isActive !== undefined) {
       if (!dto.isActive) {
@@ -250,7 +252,8 @@ export class ShopsService {
       }
       shop.isActive = dto.isActive;
     }
-    return this.shops.save(shop);
+    await writeChanged(this.shops, before, shop);
+    return shop;
   }
 
   // ── Ekip ────────────────────────────────────────────────────────────
@@ -402,6 +405,7 @@ export class ShopsService {
     }
     const user = await this.users.findOne({ where: { id: member.userId } });
     if (!user) throw new NotFoundException('Kullanıcı bulunamadı.');
+    const before = { ...user };
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone.trim() || null;
     // Pasif hesabı yeniden açmak çalışan hakkı harcar (pasif hesap sayılmaz); sistem sahibi muaf.
@@ -437,10 +441,10 @@ export class ShopsService {
           await this.limits.lockRoot(m, root.id);
           await this.limits.assertEmployeeSlot(m, root.id, { userId: user.id });
         }
-        await m.getRepository(User).save(user);
+        await writeChanged(m.getRepository(User), before, user);
       });
     } else {
-      await this.users.save(user);
+      await writeChanged(this.users, before, user);
     }
     member.user = user;
     const others = await this.otherShopCounts([user.id], shopId);

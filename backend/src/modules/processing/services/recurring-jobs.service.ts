@@ -1,3 +1,4 @@
+import { writeChanged } from '../../../common/utils/update-columns.util';
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -61,10 +62,11 @@ export class RecurringJobsService {
 
   async update(id: string, dto: UpdateRecurringJobDto): Promise<RecurringJob> {
     const r = await this.get(id);
+    const before = { ...r };
     if (dto.customerId && dto.customerId !== r.customerId) await this.assertCustomer(dto.customerId);
     Object.assign(r, { ...dto, ...(dto.nextRunOn ? { nextRunOn: dto.nextRunOn.slice(0, 10) } : {}), ...(dto.title ? { title: dto.title.trim() } : {}) });
-    if (dto.customerId) r.customer = undefined;
-    await this.repo.save(r);
+    // Yalnız değişen sütunlar: iş o sırada açılıyorsa ilerleyen sıradaki tarih geri yazılıp aynı iş ikinci kez açılmasın.
+    await writeChanged(this.repo, before, r);
     return this.get(id);
   }
 
