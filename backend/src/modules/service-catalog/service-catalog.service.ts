@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { ShopContext } from '../../common/shop/shop-context';
 import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { ServiceGroup } from './entities/service-group.entity';
 import { ServiceType } from './entities/service-type.entity';
@@ -91,11 +92,16 @@ export class ServiceCatalogService {
     await this.mustGroup(dto.groupId);
     this.checkTiers(dto.tiers);
     return this.dataSource.transaction(async (m) => {
-      const { tiers, ...fields } = dto;
-      const t = await m.save(m.create(ServiceType, { ...fields, name: dto.name.trim(), measureLabel: dto.measureLabel?.trim() || null }));
-      await m.save(tiers.map((x, i) => m.create(ServiceTier, { ...x, id: undefined, typeId: t.id, sortOrder: i, currency: (x.currency ?? 'TRY').toUpperCase() })));
+      const t = await this.insertType(m, dto);
       return this.getType(t.id, m.getRepository(ServiceType));
     });
+  }
+
+  private async insertType(m: EntityManager, dto: CreateServiceTypeDto): Promise<ServiceType> {
+    const { tiers, ...fields } = dto;
+    const t = await m.save(m.create(ServiceType, { ...fields, name: dto.name.trim(), measureLabel: dto.measureLabel?.trim() || null }));
+    await m.save(tiers.map((x, i) => m.create(ServiceTier, { ...x, id: undefined, typeId: t.id, sortOrder: i, currency: (x.currency ?? 'TRY').toUpperCase() })));
+    return t;
   }
 
   async updateType(id: string, dto: UpdateServiceTypeDto): Promise<ServiceType> {
@@ -212,17 +218,28 @@ export class ServiceCatalogService {
     if (found !== uniq.length) throw new BadRequestException('Seçilen hizmetlerden biri bulunamadı.');
   }
 
-  /** Dükkânın ilk açılışında örnek katalog (yalnız katalog boşsa): düzenlenebilir, silinebilir. */
+  /**
+   * Dükkânın ilk açılışında örnek katalog (yalnız katalog boşsa): düzenlenebilir, silinebilir.
+   * Ekranlar kataloğu aynı anda ister: kilitle ve tek işlemde yazılır; ikinci istek hata ya da yarım katalog görmez.
+   */
   async seedDefaults(): Promise<void> {
     if (await this.groups.count({ withDeleted: true })) return;
-    const harf = await this.groups.save(this.groups.create({ name: 'Harf İşleri', sortOrder: 0 }));
-    const montaj = await this.groups.save(this.groups.create({ name: 'Montaj', sortOrder: 1 }));
-    const baski = await this.groups.save(this.groups.create({ name: 'Baskı & Uygulama', sortOrder: 2 }));
-    const bukum = await this.createType({
+    await this.dataSource.transaction(async (m) => {
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`service_catalog:${ShopContext.requireShopId()}`]);
+      if (await m.count(ServiceGroup, { withDeleted: true })) return;
+      await this.writeDefaults(m);
+    });
+  }
+
+  private async writeDefaults(m: EntityManager): Promise<void> {
+    const harf = await m.save(m.create(ServiceGroup, { name: 'Harf İşleri', sortOrder: 0 }));
+    const montaj = await m.save(m.create(ServiceGroup, { name: 'Montaj', sortOrder: 1 }));
+    const baski = await m.save(m.create(ServiceGroup, { name: 'Baskı & Uygulama', sortOrder: 2 }));
+    const bukum = await this.insertType(m, {
       groupId: harf.id, name: 'Harf büküm', unit: MeasurementType.LENGTH, measureLabel: null,
       tiers: [{ name: 'Standart', price: 120 }],
     });
-    const yapistirma = await this.createType({
+    const yapistirma = await this.insertType(m, {
       groupId: harf.id, name: 'Harf yapıştırma', unit: MeasurementType.PIECE, measureLabel: 'Harf boyu (cm)',
       tiers: [
         { name: '10 cm altı', maxMeasure: 10, price: 15 },
@@ -230,16 +247,16 @@ export class ServiceCatalogService {
         { name: '30 cm ve üstü (metre)', minMeasure: 30, unit: MeasurementType.LENGTH, price: 90 },
       ],
     });
-    await this.createType({
+    await this.insertType(m, {
       groupId: montaj.id, name: 'Tabela montajı', unit: MeasurementType.AREA, measureLabel: null,
       tiers: [{ name: 'Zemin kat', price: 400 }],
     });
-    await this.createType({
+    await this.insertType(m, {
       groupId: baski.id, name: 'Folyo uygulama', unit: MeasurementType.AREA, measureLabel: null,
       tiers: [{ name: 'Standart', price: 180 }],
     });
-    await this.bundles.save(
-      this.bundles.create({ name: 'Büküm + yapıştırma', serviceTypeIds: [bukum.id, yapistirma.id], discountKind: 'percent', discountValue: 10 }),
+    await m.save(
+      m.create(ServiceBundle, { name: 'Büküm + yapıştırma', serviceTypeIds: [bukum.id, yapistirma.id], discountKind: 'percent', discountValue: 10 }),
     );
   }
 }

@@ -57,6 +57,8 @@ export function ServiceLineCard({
     });
   };
 
+  const listed = !!type?.isActive && !!catalog?.groups.some((g) => g.types.includes(type));
+
   const noTier = !!type && !!type.measureLabel && item.measureValue != null && !tier;
 
   return (
@@ -96,6 +98,8 @@ export function ServiceLineCard({
             onChange={(e) => apply(types.find((t) => t.id === e.target.value), item.measureValue)}
           >
             <option value="">{catalog ? 'Hizmet seçin…' : 'Yükleniyor…'}</option>
+            {/* Teklifte duran ama silinmiş ya da kapatılmış hizmet: kalem kendi adıyla görünür. */}
+            {catalog && item.serviceTypeId && !listed && <option value={item.serviceTypeId}>{type?.name ?? item.itemName ?? 'Silinmiş hizmet'}</option>}
             {catalog?.groups
               .filter((g) => g.types.some((t) => t.isActive))
               .map((g) => (
@@ -144,7 +148,7 @@ export function ServiceLineCard({
         </p>
       )}
 
-      {type && (
+      {item.serviceTypeId && (type || catalog) && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label className="block min-w-0">
             <span className="label">Miktar ({UNIT_SHORT[unit]})</span>

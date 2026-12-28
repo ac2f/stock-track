@@ -937,16 +937,25 @@ export class QuotesService {
         if (!itemDto.serviceTypeId) {
           throw new BadRequestException('Hizmet kaleminde hizmet seçilmelidir.');
         }
-        const { type, tier } = await this.services.resolveLine(
-          itemDto.serviceTypeId,
-          itemDto.serviceTierId,
-          itemDto.measureValue,
+        // Düzenlenen teklifte zaten duran kalemin hizmeti ya da kademesi katalogdan silinmiş olabilir: kalem kendi
+        // adı ve birimiyle kalır, teklif yine kaydedilir (tükenen tabakadaki kural). Yeni kalemde silinmiş seçilemez.
+        const kept = previous.find(
+          (p) => p.serviceTypeId === itemDto.serviceTypeId && (p.serviceTierId ?? null) === (itemDto.serviceTierId ?? null),
         );
+        const { type, tier } = await this.services
+          .resolveLine(itemDto.serviceTypeId, itemDto.serviceTierId, itemDto.measureValue)
+          .catch((err) => {
+            if (!kept || !(err instanceof NotFoundException || err instanceof BadRequestException)) throw err;
+            return {
+              type: { id: kept.serviceTypeId!, name: kept.itemName ?? 'Hizmet', unit: kept.billingUnit ?? MeasurementType.PIECE },
+              tier: kept.serviceTierId ? { id: kept.serviceTierId, name: null, unit: null } : null,
+            };
+          });
         items.push(
           this.itemsRepo.create({
             lineKind: QuoteLineKind.SERVICE,
             plateId: null,
-            itemName: itemDto.itemName?.trim() || (tier ? `${type.name} — ${tier.name}` : type.name),
+            itemName: itemDto.itemName?.trim() || (tier?.name ? `${type.name} — ${tier.name}` : type.name),
             description: itemDto.description,
             quantity: itemDto.quantity,
             unitPrice: itemDto.unitPrice,

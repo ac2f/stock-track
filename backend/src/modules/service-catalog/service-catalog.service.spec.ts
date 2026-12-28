@@ -1,3 +1,4 @@
+import { ShopContext } from '../../common/shop/shop-context';
 import { ServiceCatalogService } from './service-catalog.service';
 
 describe('ServiceCatalogService.updateType', () => {
@@ -16,5 +17,29 @@ describe('ServiceCatalogService.updateType', () => {
     await service.updateType('t1', { groupId: 'g2' });
     expect(saved[0].groupId).toBe('g2');
     expect(saved[0].group).toBeUndefined();
+  });
+});
+
+describe('ServiceCatalogService.seedDefaults', () => {
+  const run = async (countInLock: number) => {
+    const log: string[] = [];
+    const m = {
+      query: async () => log.push('kilit'),
+      count: async () => (log.push('sayım'), countInLock),
+      create: (_: unknown, x: object) => ({ ...x }),
+      save: async (x: unknown) => (log.push('yaz'), Array.isArray(x) ? x : Object.assign(x as object, { id: 'x' })),
+    };
+    const service = new ServiceCatalogService(
+      { count: async () => 0 } as never, {} as never, {} as never, {} as never,
+      { transaction: (fn: (x: unknown) => unknown) => fn(m) } as never,
+    );
+    await ShopContext.forShop('cfb551da-5b7d-46cc-8276-6299624dd0a7', () => service.seedDefaults());
+    return log;
+  };
+
+  it('ilk açılışta aynı anda gelen ikinci istek örnek kataloğu yeniden yazmaz', async () => {
+    expect(await run(3)).toEqual(['kilit', 'sayım']);
+    const first = await run(0);
+    expect(first.slice(0, 3)).toEqual(['kilit', 'sayım', 'yaz']);
   });
 });

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { QuotesService } from './quotes.service';
 import { ExpensesService } from '../../expenses/expenses.service';
 
@@ -55,5 +56,25 @@ describe('düzenlemede değiştirilen ilişki kaydedilir', () => {
     expect((await build(dto, old)).items[0]).toMatchObject({ lineTotal: 30, widthMm: 500 });
     await expect(build(dto)).rejects.toThrow('Stok kalemi bulunamadı.');
     await expect(build(dto, [{ ...old[0], plateId: 'baska' }])).rejects.toThrow('Stok kalemi bulunamadı.');
+  });
+
+  it('hizmeti ya da kademesi katalogdan silinmiş kalem teklifte kendi adı ve birimiyle kalır; yeni kalemde seçilemez', async () => {
+    const service = Object.assign(Object.create(QuotesService.prototype), {
+      defaultCurrency: 'TRY',
+      customersService: { findOne: async () => ({ id: 'c' }) },
+      settings: { getCutPricing: async () => ({}) },
+      itemsRepo: { create: (x: unknown) => x },
+      services: { activeBundles: async () => [], resolveLine: async () => { throw new NotFoundException('Hizmet bulunamadı.'); } },
+      fiscal: { computeVat: async () => null, resolveTermDays: async () => null },
+      currencyService: { baseCurrency: 'TRY', convert: async (a: number) => ({ amount: a, rate: 1 }) },
+    });
+    const build = (service as unknown as { buildQuoteData: (d: unknown, old?: unknown[]) => Promise<{ items: unknown[] }> }).buildQuoteData.bind(service);
+    const dto = { buyerCustomerId: 'c', items: [{ lineKind: 'service', serviceTypeId: 't', serviceTierId: 'k', quantity: 2, unitPrice: 50 }] };
+    const old = [{ serviceTypeId: 't', serviceTierId: 'k', itemName: 'Büküm — Standart', billingUnit: 'length' }];
+    expect((await build(dto, old)).items[0]).toMatchObject({
+      serviceTypeId: 't', serviceTierId: 'k', itemName: 'Büküm — Standart', billingUnit: 'length', lineTotal: 100,
+    });
+    await expect(build(dto)).rejects.toThrow('Hizmet bulunamadı.');
+    await expect(build(dto, [{ ...old[0], serviceTierId: 'baska' }])).rejects.toThrow('Hizmet bulunamadı.');
   });
 });
