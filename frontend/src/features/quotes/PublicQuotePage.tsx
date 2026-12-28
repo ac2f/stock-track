@@ -86,6 +86,7 @@ export function PublicQuotePage() {
                   {perUnitText(it)}
                 </div>
                 {it.description && <div className="text-xs italic text-slate-500">{it.description}</div>}
+                {it.strategyCode && <div className="text-xs text-slate-500">Fiyat stratejisi: {it.strategyCode}</div>}
                 {it.sheetWidthMm && it.sheetHeightMm && (
                   <SheetDiagram
                     className="mt-2"

@@ -1,10 +1,10 @@
 import { api } from './client';
 
 /** Limit anahtarları (backend common/licensing/limits.ts). null = sınırsız. */
-export type LimitKey = 'branches' | 'employees' | 'devices' | 'stockItems' | 'pendingQuotes' | 'customers' | 'showcaseFeatured' | 'notificationsPerDay';
+export type LimitKey = 'branches' | 'employees' | 'devices' | 'stockItems' | 'pendingQuotes' | 'customers' | 'showcaseFeatured' | 'notificationsPerDay' | 'priceStrategies';
 export type LimitValues = Record<LimitKey, number | null>;
 
-export const LIMIT_KEYS: LimitKey[] = ['branches', 'employees', 'devices', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay'];
+export const LIMIT_KEYS: LimitKey[] = ['branches', 'employees', 'devices', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay', 'priceStrategies'];
 
 export const LIMIT_LABELS: Record<LimitKey, string> = {
   branches: 'Şube',
@@ -15,6 +15,7 @@ export const LIMIT_LABELS: Record<LimitKey, string> = {
   customers: 'Cari',
   showcaseFeatured: 'Vitrin öne çıkarma',
   notificationsPerDay: 'Günlük bildirim',
+  priceStrategies: 'Fiyat stratejisi',
 };
 
 /** Dolunca yalnız yeni ekleme engellenen kullanım limitleri (backend common/licensing/limits.ts USAGE_KINDS). */
@@ -95,6 +96,7 @@ export interface PlanInput {
   maxPendingQuotes?: number | null;
   maxCustomers?: number | null;
   maxShowcaseFeatured?: number | null;
+  maxPriceStrategies?: number | null;
   features?: Record<string, boolean>;
   durationDays?: number | null;
   priceText?: string | null;

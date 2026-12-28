@@ -36,6 +36,7 @@ export const SHOP_MODULES: { key: ShopModule; label: string; hint: string }[] = 
   { key: 'expenses', label: 'Giderler', hint: 'Gider kayıtları ve projeler' },
   { key: 'banking', label: 'Banka ve mutabakat', hint: 'Banka hesapları, ekstre eşleştirme' },
   { key: 'reports', label: 'Raporlar', hint: 'Kâr-zarar, yaşlandırma, stok değeri' },
+  { key: 'strategies', label: 'Fiyat stratejileri', hint: 'Strateji oluşturma, düzenleme, paylaşma (uygulamak için Teklifler izni yeter)' },
   { key: 'settings', label: 'Dükkân ayarları', hint: 'İşletme bilgileri, fiyatlar, Telegram sohbeti' },
 ];
 

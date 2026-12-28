@@ -25,7 +25,7 @@ export function LimitBadges({ row, onEdit }: { row: BusinessLimitRow | undefined
   if (!row) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay'] as LimitKey[]).map((k) => {
+      {(['employees', 'devices', 'branches', 'stockItems', 'pendingQuotes', 'customers', 'showcaseFeatured', 'notificationsPerDay', 'priceStrategies'] as LimitKey[]).map((k) => {
         const custom = row.override[k] !== undefined;
         const tone = row.over.includes(k)
           ? 'bg-red-100 text-red-800'

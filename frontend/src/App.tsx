@@ -15,6 +15,7 @@ import { VerifyEmailPage } from './features/security/VerifyEmailPage';
 
 const PlatesListPage = lazyPage(() => import('./features/materials/PlatesListPage'), 'PlatesListPage');
 const CatalogPage = lazyPage(() => import('./features/materials/CatalogPage'), 'CatalogPage');
+const PriceStrategiesPage = lazyPage(() => import('./features/price-strategies/PriceStrategiesPage'), 'PriceStrategiesPage');
 const PriceRulesPage = lazyPage(() => import('./features/materials/PriceRulesPage'), 'PriceRulesPage');
 const ServicesPage = lazyPage(() => import('./features/services/ServicesPage'), 'ServicesPage');
 const CustomersListPage = lazyPage(() => import('./features/customers/CustomersListPage'), 'CustomersListPage');
@@ -284,6 +285,14 @@ export default function App() {
         />
         <Route path="/material-templates" element={<CatalogRedirect />} />
         <Route path="/material-categories" element={<CatalogRedirect categories />} />
+        <Route
+          path="/price-strategies"
+          element={
+            <Can module="strategies" fallback={<NoAccess what="Fiyat stratejileri" />}>
+              <PriceStrategiesPage />
+            </Can>
+          }
+        />
         <Route
           path="/price-rules"
           element={

@@ -100,6 +100,8 @@ const ENTITIES: Record<string, string> = {
   'plates/ensure-template': 'Stok girişi için malzeme',
   'price-edit': 'Fiyat düzeltme süresi',
   'price-rules': 'Fiyat kuralı',
+  'price-strategies': 'Fiyat stratejisi',
+  'price-strategies/shared/copy': 'Paylaşılan stratejinin kopyası',
   prices: 'Fiyat',
   processing: 'İş kuyruğu',
   processing_jobs: 'İş kaydı',

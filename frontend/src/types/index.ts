@@ -124,6 +124,7 @@ export type ShopModule =
   | 'payments'
   | 'expenses'
   | 'banking'
+  | 'strategies'
   | 'reports'
   | 'settings';
 
@@ -420,6 +421,38 @@ export interface NewMaterialInput {
   warehouseId?: string;
 }
 
+/** Fiyat hesabında kullanılan girdi. */
+export interface StrategyUsedInput {
+  key: string;
+  name: string;
+  unit: string | null;
+  value: number | string | boolean;
+  source: 'system' | 'manual' | 'default';
+}
+
+/** Kaydedilen kalemde fiyat stratejisi: yeni hesap (`strategyId`) ya da değişmeden taşınan eski hesap (`keepItemId`). */
+export interface QuoteStrategyInput {
+  strategyId?: string;
+  values?: Record<string, string | number | boolean | null>;
+  price?: number;
+  keepItemId?: string;
+  code?: string;
+}
+
+/** Teklifte saklanan hesap (formül ve sabitler gelmez). */
+export interface QuoteStrategy {
+  strategyId: string;
+  code: string;
+  name: string;
+  revision: number;
+  inputs: StrategyUsedInput[];
+  steps: { name: string; value: number }[];
+  price: number;
+  calculatedAt: string;
+  /** Kalemin tutarı hesaplanandan farklı: fiyat elle değiştirildi. */
+  edited: boolean;
+}
+
 export interface QuoteItemInput {
   /** Stoksuz kalemde ad ürün türünden üretilsin (kategori seçildi, ad elle değiştirilmedi). */
   nameAuto?: boolean;
@@ -465,10 +498,13 @@ export interface QuoteItemInput {
   ownerSettlement?: 'manual_amount' | 'commission_percent';
   ownerAmount?: number;
   commissionPercent?: number;
+  /** Fiyat stratejisiyle hesaplanan işleme kalemi. */
+  strategy?: QuoteStrategyInput;
 }
 
-export interface QuoteItem extends Omit<QuoteItemInput, 'newMaterial' | 'minimumMode' | 'consumeWhole'> {
+export interface QuoteItem extends Omit<QuoteItemInput, 'strategy' | 'newMaterial' | 'minimumMode' | 'consumeWhole'> {
   id: string;
+  strategy?: QuoteStrategy | null;
   lineTotal: number;
   minimumMode?: 'apply' | 'skip' | null;
   consumeWhole?: boolean | null;

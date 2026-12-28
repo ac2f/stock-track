@@ -77,7 +77,7 @@ export interface PanelQuote extends PanelQuoteSummary {
   discountAmount: number;
   discountLabel: string | null;
   note: string | null;
-  items: { name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure; widthMm?: number | null; heightMm?: number | null; unitPrice: number; lineTotal: number }[];
+  items: { strategyCode?: string | null; name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure; widthMm?: number | null; heightMm?: number | null; unitPrice: number; lineTotal: number }[];
   /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
   revision?: string;
   history: { action: 'accepted' | 'rejected' | 'revision'; note: string | null; at: string }[];

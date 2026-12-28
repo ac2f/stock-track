@@ -481,6 +481,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
                 <td className="py-1 pr-2">
                   {i.name}
                   {i.description && <span className="block text-xs text-slate-500">{i.description}</span>}
+                  {i.strategyCode && <span className="block text-xs text-slate-500">Fiyat stratejisi: {i.strategyCode}</span>}
                 </td>
                 <td className="py-1 pr-2 text-right">{quoteLineMeasureText(i)}</td>
                 <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency, 4)}{perUnitText(i)}</td>

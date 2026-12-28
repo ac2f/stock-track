@@ -73,6 +73,9 @@ import { usePageSize } from '../../hooks/usePageSize';
 import { useListDensity, DensityToggle } from '../../context/DensityContext';
 import { requestQuoteFolders, updateQuote, type QuoteVersion } from '../../api/quotes.api';
 import { fetchCustomer } from '../../api/customers.api';
+import { QuoteStrategyBadges, QuoteStrategyDialog } from '../price-strategies/StrategyBreakdown';
+import { storedStrategy, strategyBlock, strategyInput, type LineStrategy } from '../../lib/lineStrategy';
+import { LineStrategyPanel } from './LineStrategyPanel';
 import { QuoteHistoryBadge, QuoteHistoryDialog } from './QuoteHistory';
 import {
   QuoteCutReport,
@@ -147,6 +150,8 @@ type FormItem = QuoteItemInput & {
   priceLocked?: boolean;
   /** Kopyalanan tekliften gelen kalem (yalnız arayüz durumu). */
   copied?: CopiedLine;
+  /** Seçilen fiyat stratejisi ve hesabı (gönderilen hâli: strategy). */
+  pricing?: LineStrategy;
 };
 
 /** Kopyadan açılan yeni teklif: eski teklif, hazır kalemler ve bugünkü malzemeler. */
@@ -710,6 +715,7 @@ export function QuotesPage() {
   const [rejecting, setRejecting] = useState<Quote | null>(null);
   // 🕘 Geçmişi açık olan teklif.
   const [historyOf, setHistoryOf] = useState<Quote | null>(null);
+  const [strategyOf, setStrategyOf] = useState<Quote | null>(null);
   // 🛠️ Makineye bağlanan teklif (yalnız rapor/kuyruk).
   const [machineFor, setMachineFor] = useState<Quote | null>(null);
   const { data: machines } = useMachines();
@@ -1051,6 +1057,7 @@ export function QuotesPage() {
       <PriceEditBanner />
       <QuoteStatsPanel />
       {rejecting && <RejectQuoteDialog q={rejecting} onClose={() => setRejecting(null)} />}
+      {strategyOf && <QuoteStrategyDialog q={strategyOf} onClose={() => setStrategyOf(null)} />}
       {historyOf && (
         <QuoteHistoryDialog
           q={historyOf}
@@ -1283,6 +1290,7 @@ export function QuotesPage() {
                       <span className={`badge ${st.cls}`}>{st.label}</span>
                       <QuoteFollowBadges q={q} />
                       <QuoteHistoryBadge q={q} onOpen={() => setHistoryOf(q)} />
+                      <QuoteStrategyBadges q={q} onOpen={() => setStrategyOf(q)} />
                       {q.priceEditedAt && (
                         <span className="badge bg-amber-100 text-amber-800" title={`Onaydan sonra fiyat düzeltildi: ${formatDate(q.priceEditedAt)}`}>
                           💲 fiyat düzeltildi
@@ -1904,7 +1912,7 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     it.lineKind === 'sale' && it.stockSource && it.stockSource !== 'business';
   // Stoğa onayda girecek malzemenin tarifi (taslak teklif): yeniden "yeni malzeme" taslağı olur.
   const nm = it.newMaterial ?? null;
-  return {
+  const form: FormItem = {
     lineKind: it.lineKind,
     plateId: it.plateId ?? undefined,
     material: nm
@@ -1955,6 +1963,8 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     ownerFilterId: consignment ? quote.ownerCustomerId ?? undefined : undefined,
     ownerMode: consignment ? 'customer' : 'auto',
   };
+  form.pricing = storedStrategy(it, form, quote.buyerCustomerId);
+  return form;
 }
 
 function NewQuoteForm({
@@ -2456,6 +2466,7 @@ function NewQuoteForm({
     buyerCustomerId &&
     items.length > 0 &&
     items.every(lineReady) &&
+    items.every((it) => strategyBlock(it, buyerCustomerId) === 'none') &&
     !ownerConflict;
 
   // Hizmet kataloğu (hizmet kalemleri ve kombinasyon indirimi).
@@ -2607,6 +2618,13 @@ function NewQuoteForm({
   const hasSale = items.some((it) => it.lineKind === 'sale');
 
   // Gönder düğmesi neden pasif? Kullanıcıya eksik olanı söyle.
+  const strategyLineNo = items.findIndex((it) => strategyBlock(it, buyerCustomerId) !== 'none');
+  const strategyHint =
+    strategyLineNo < 0
+      ? null
+      : strategyBlock(items[strategyLineNo], buyerCustomerId) === 'stale'
+        ? `${strategyLineNo + 1}. kalemde hesaptan sonra bir şey değişti: fiyat stratejisini yeniden hesaplayın ya da kaldırın.`
+        : `${strategyLineNo + 1}. kalemde fiyat stratejisi seçili ama hesaplanmadı: fiyatı hesaplayın ya da stratejiyi kaldırın.`;
   const submitHint = !buyerCustomerId
     ? 'Önce alıcı müşteriyi seçin.'
     : items.length === 0
@@ -2615,7 +2633,7 @@ function NewQuoteForm({
         ? 'Her kalemde malzeme seçin ya da yeni malzeme ekleyin (serbest kalemde malzeme adını yazın).'
         : ownerConflict
           ? 'Farklı sahiplerin malzemeleri aynı teklifte olamaz.'
-          : null;
+          : strategyHint;
 
   const submit = async () => {
     // Birim fiyatı 0 olan kalem(ler) varsa (ücretsiz) kullanıcıdan onay al.
@@ -2647,12 +2665,14 @@ function NewQuoteForm({
         linkedProcessing: _linked,
         priceLocked: _locked,
         copied: _copied,
+        pricing,
         freeWork: _free,
         material,
         ...rest
       } = it;
       const base: QuoteItemInput = {
         ...rest,
+        strategy: it.lineKind === 'processing' ? strategyInput(pricing) : undefined,
         plateId: it.plateId || undefined,
         machineId: machinePerLine ? it.machineId || undefined : undefined,
         // Yeni malzeme: tarifi teklifte durur, teklif ONAYLANINCA stoğa eklenir (geliş tarihiyle);
@@ -3643,6 +3663,9 @@ function NewQuoteForm({
                 </>
               )}
             </div>
+          )}
+          {item.lineKind === 'processing' && (
+            <LineStrategyPanel item={item} preview={preview} customerId={buyerCustomerId} onChange={(p) => patch(i, p)} />
           )}
           {item.lineKind === 'processing' && item.billingUnit === 'time' && (
             <p className="text-xs text-slate-500">
