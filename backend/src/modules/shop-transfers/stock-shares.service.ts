@@ -3,7 +3,8 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
 import { ShopContext } from '../../common/shop/shop-context';
-import { foldedWords, sqlFold } from '../../common/utils/search.util';
+import { foldedWords, foldTr, sqlFold } from '../../common/utils/search.util';
+import { searchTokens } from '../materials/services/plates.service';
 import { MaterialCategoryEntity } from '../materials/entities/material-category.entity';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { MaterialTemplate } from '../materials/entities/material-template.entity';
@@ -150,18 +151,23 @@ export class StockSharesService {
     const where = [listedToViewerSql('$1')];
     if (q.shopId) where.push(`p.shop_id = ${add(q.shopId)}::uuid`);
     if (q.category?.trim()) where.push(`${sqlFold('c.name')} = ${add(foldedWords(q.category).join(' '))}`);
-    for (const w of foldedWords(q.search)) {
+    // Stok aramasıyla aynı sözcükler: adda görünen kalınlık ve ebat da ("3mm", "1500x3000") aranır.
+    for (const w of searchTokens(q.search).map(foldTr)) {
       const p = add(`%${w}%`);
+      const num = /\d/.test(w)
+        ? ['p.thickness_mm', 'p.width_mm', 'p.height_mm', 'sz.width_mm', 'sz.height_mm', 'p.color_code'].map((c) => ` OR ${c}::text LIKE ${p}`).join('')
+        : '';
       where.push(
         `(${sqlFold('p.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('t.name')} LIKE ${p} ESCAPE '\\'
           OR ${sqlFold('c.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('p.brand')} LIKE ${p} ESCAPE '\\'
-          OR ${sqlFold('p.color')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.name')} LIKE ${p} ESCAPE '\\')`,
+          OR ${sqlFold('p.color')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.name')} LIKE ${p} ESCAPE '\\'${num})`,
       );
     }
     const from = `material_plates p
       JOIN shops s ON s.id = p.shop_id
       JOIN material_templates t ON t.id = p.template_id AND t.deleted_at IS NULL
-      JOIN material_categories c ON c.id = t.category_id`;
+      JOIN material_categories c ON c.id = t.category_id
+      LEFT JOIN material_sizes sz ON sz.id = t.default_size_id`;
     const cond = where.join(' AND ');
     const [{ n }]: { n: string }[] = await this.dataSource.query(`SELECT COUNT(*) AS n FROM ${from} WHERE ${cond}`, params);
     const rows: Record<string, unknown>[] = await this.dataSource.query(
@@ -171,7 +177,7 @@ export class StockSharesService {
               t.name AS template_name, t.default_size_id, sz.width_mm AS std_width, sz.height_mm AS std_height,
               c.name AS category_name,
               s.id AS shop_id, s.name AS shop_name, s.province, s.district
-         FROM ${from} LEFT JOIN material_sizes sz ON sz.id = t.default_size_id WHERE ${cond}
+         FROM ${from} WHERE ${cond}
         ORDER BY s.name, c.name, p.brand, p.color, p.thickness_mm, p.name, p.id
         LIMIT ${add(q.limit)} OFFSET ${add(q.skip)}`,
       params,

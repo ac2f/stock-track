@@ -89,4 +89,28 @@ describe('İşletmeler arası işlem', () => {
     expect(() => svc.assertAvailable([line(20), line(20)])).not.toThrow();
     expect(() => svc.assertAvailable([line(30), line(30)])).toThrow('yeterli miktar yok');
   });
+
+  it('geri alma talebinden vazgeçildiyse karşı tarafın onayı belgeyi geri almaz', async () => {
+    const reversed = jest.fn();
+    const manager = {
+      query: async () => [],
+      // Onay okunduktan sonra talep geri çekilmiş: kilit altında talep yok.
+      findOne: async () => ({ id: 't', status: 'completed', cancelRequestedByShopId: null }),
+      find: async () => [],
+      update: reversed,
+    };
+    const svc = build({
+      dataSource: { transaction: async (fn: (m: object) => Promise<unknown>) => fn(manager) },
+      salesService: { reverseSale: reversed },
+    }) as unknown as { reverse(t: object, a: object, by?: string): Promise<void> };
+    await expect(svc.reverse({ id: 't', fromShopId: A, toShopId: B, saleId: 's' }, { id: 'u' }, B)).rejects.toThrow('vazgeçildi');
+    expect(reversed).not.toHaveBeenCalled();
+  });
+
+  it('karşı taraf aynı anda onayladıysa "vazgeçildi" denmez', async () => {
+    const update = jest.fn(async () => ({ affected: 0 }));
+    const svc = build({ transfersRepo: { update } }) as unknown as { clearCancelRequest(id: string, by: string): Promise<void> };
+    await expect(svc.clearCancelRequest('t', B)).rejects.toThrow('karara bağlandı');
+    expect(update).toHaveBeenCalledWith({ id: 't', status: 'completed', cancelRequestedByShopId: B }, expect.anything());
+  });
 });

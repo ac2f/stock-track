@@ -10,7 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, EntityManager, In, QueryFailedError, Repository } from 'typeorm';
+import { Brackets, DataSource, EntityManager, In, IsNull, QueryFailedError, Repository } from 'typeorm';
 import {
   buildPaginatedResult,
   PaginatedResult,
@@ -787,7 +787,7 @@ export class ShopTransfersService {
       if (t.cancelRequestedByShopId === info.shopId) {
         throw new ForbiddenException('Kendi geri alma talebinizi kendiniz onaylayamazsınız.');
       }
-      await this.reverse(t, actor);
+      await this.reverse(t, actor, t.cancelRequestedByShopId);
       this.notifyOther(t.cancelRequestedByShopId, info.shopName, 'Geri alma talebiniz onaylandı', t.id, (no) => `${info.shopName}, ${no} numaralı belgenin geri alınmasını onayladı.`);
       return this.findOne(t.id, actor, info);
     }
@@ -818,10 +818,7 @@ export class ShopTransfersService {
         throw new ForbiddenException('Kendi geri alma talebinizi reddedemezsiniz; vazgeçin.');
       }
       const starter = t.cancelRequestedByShopId;
-      await this.transfersRepo.update(
-        { id: t.id },
-        { cancelRequestedByShopId: null, cancelRequestedById: null, cancelRequestedAt: null, cancelNote: null },
-      );
+      await this.clearCancelRequest(t.id, starter);
       this.notifyOther(starter, info.shopName, 'Geri alma talebiniz reddedildi', t.id, (no) => `${info.shopName}, ${no} numaralı belgenin geri alınmasını reddetti.${note?.trim() ? ` Not: ${note.trim()}` : ''}`);
       return this.findOne(t.id, actor, info);
     }
@@ -860,10 +857,7 @@ export class ShopTransfersService {
 
     // Kendi başlattığı geri alma talebinden vazgeçme.
     if (t.cancelRequestedByShopId === info.shopId) {
-      await this.transfersRepo.update(
-        { id: t.id },
-        { cancelRequestedByShopId: null, cancelRequestedById: null, cancelRequestedAt: null, cancelNote: null },
-      );
+      await this.clearCancelRequest(t.id, info.shopId);
       return this.findOne(t.id, actor, info);
     }
     if (t.cancelRequestedByShopId) {
@@ -875,8 +869,8 @@ export class ShopTransfersService {
       await this.reverse(t, actor);
       return this.findOne(t.id, actor, info);
     }
-    await this.transfersRepo.update(
-      { id: t.id },
+    const asked = await this.transfersRepo.update(
+      { id: t.id, status: ShopTransferStatus.COMPLETED, cancelRequestedByShopId: IsNull() },
       {
         cancelRequestedByShopId: info.shopId,
         cancelRequestedById: actor.id,
@@ -884,14 +878,32 @@ export class ShopTransfersService {
         cancelNote: note?.trim() || null,
       },
     );
+    if (!asked.affected) throw new BadRequestException('Belge bu arada değişti; sayfayı yenileyin.');
     this.notifyOther(other, info.shopName, 'Geri alma talebi — onayınız bekleniyor', t.id, (no) => `${info.shopName}, ${no} numaralı belgenin geri alınmasını istiyor. İşletmeler Arası ekranından onaylayın ya da reddedin.`);
     return this.findOne(t.id, actor, info);
   }
 
-  /** Tamamlanmış belgeyi geri alır (yetki ve karşı taraf onayı çağıranda denetlenmiştir). */
-  private async reverse(transfer: ShopTransfer, actor: ShopActor): Promise<void> {
+  /**
+   * Geri alma talebini kaldırır (vazgeçme ya da ret). Koşullu: karşı taraf aynı anda onayladıysa belge geri
+   * alınmıştır; "vazgeçildi" denmez.
+   */
+  private async clearCancelRequest(id: string, requestedBy: string): Promise<void> {
+    const res = await this.transfersRepo.update(
+      { id, status: ShopTransferStatus.COMPLETED, cancelRequestedByShopId: requestedBy },
+      { cancelRequestedByShopId: null, cancelRequestedById: null, cancelRequestedAt: null, cancelNote: null },
+    );
+    if (!res.affected) {
+      throw new BadRequestException('Geri alma talebi az önce karara bağlandı; sayfayı yenileyin.');
+    }
+  }
+
+  /**
+   * Tamamlanmış belgeyi geri alır (yetki ve karşı taraf onayı çağıranda denetlenmiştir). `requestedBy` verilirse
+   * o işletmenin geri alma talebi kilit altında hâlâ açık olmalıdır.
+   */
+  private async reverse(transfer: ShopTransfer, actor: ShopActor, requestedBy?: string): Promise<void> {
     try {
-      await this.cancelInTransaction(transfer, actor);
+      await this.cancelInTransaction(transfer, actor, requestedBy);
     } catch (err) {
       // Alan dükkânda kaleme sonradan bağlanan bir kayıt (ör. aynı kaleme girilen ayrı bir alış)
       // silmeyi engellerse anlaşılır bir ileti ver; transaction geri alındığından hiçbir şey değişmez.
@@ -904,7 +916,7 @@ export class ShopTransfersService {
     }
   }
 
-  private async cancelInTransaction(transfer: ShopTransfer, actor: ShopActor): Promise<void> {
+  private async cancelInTransaction(transfer: ShopTransfer, actor: ShopActor, requestedBy?: string): Promise<void> {
     const id = transfer.id;
     await stockTransaction(this.dataSource, async (manager) => {
       const locked = await manager.findOne(ShopTransfer, {
@@ -913,6 +925,9 @@ export class ShopTransfersService {
       });
       if (!locked || locked.status !== ShopTransferStatus.COMPLETED) {
         throw new BadRequestException('Bu belge zaten iptal edilmiş.');
+      }
+      if (requestedBy && locked.cancelRequestedByShopId !== requestedBy) {
+        throw new BadRequestException('Geri alma talebinden az önce vazgeçildi; belge geri alınmadı.');
       }
       const items = await manager.find(ShopTransferItem, { where: { transferId: id } });
       const plateIds = items.map((i) => i.targetPlateId).filter((v): v is string => !!v);
