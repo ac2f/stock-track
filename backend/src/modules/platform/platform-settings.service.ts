@@ -1,3 +1,4 @@
+import { updateColumns } from '../../common/utils/update-columns.util';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -49,15 +50,15 @@ export class PlatformSettingsService {
   }
 
   async update(dto: UpdatePlatformSettingsDto): Promise<PlatformSettingsView> {
-    const s = await this.row();
-    if (dto.registrationOpen !== undefined) s.registrationOpen = dto.registrationOpen;
-    if (dto.registrationAutoApprove !== undefined) s.registrationAutoApprove = dto.registrationAutoApprove;
-    if (dto.trialDays !== undefined) s.trialDays = dto.trialDays;
-    if (dto.customerRegistration !== undefined) s.customerRegistration = dto.customerRegistration;
-    if (dto.advancedFinance !== undefined) s.advancedFinance = dto.advancedFinance;
-    if (dto.showcaseEnabled !== undefined) s.showcaseEnabled = dto.showcaseEnabled;
-    if (dto.reviewsEnabled !== undefined) s.reviewsEnabled = dto.reviewsEnabled;
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.row(), (s) => {
+      if (dto.registrationOpen !== undefined) s.registrationOpen = dto.registrationOpen;
+      if (dto.registrationAutoApprove !== undefined) s.registrationAutoApprove = dto.registrationAutoApprove;
+      if (dto.trialDays !== undefined) s.trialDays = dto.trialDays;
+      if (dto.customerRegistration !== undefined) s.customerRegistration = dto.customerRegistration;
+      if (dto.advancedFinance !== undefined) s.advancedFinance = dto.advancedFinance;
+      if (dto.showcaseEnabled !== undefined) s.showcaseEnabled = dto.showcaseEnabled;
+      if (dto.reviewsEnabled !== undefined) s.reviewsEnabled = dto.reviewsEnabled;
+    });
     return this.get();
   }
 }

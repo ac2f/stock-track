@@ -73,6 +73,7 @@ describe('SettingsService — Telegram ayarları', () => {
       findOne: jest.fn(() => Promise.resolve(stored)),
       create: jest.fn((d: Partial<AppSetting>) => d as AppSetting),
       save: jest.fn((e: AppSetting) => Promise.resolve(e)),
+      update: jest.fn(() => Promise.resolve()),
       // Varsayılan: test dükkânı sistem sahibinin kendi (ilk) dükkânı.
       query: fakeQuery({ homeShopId: opts.homeShopId ?? SHOP, firstChat: '555' }),
     };
@@ -80,6 +81,7 @@ describe('SettingsService — Telegram ayarları', () => {
       findOne: jest.fn(() => Promise.resolve(system)),
       create: jest.fn((d: Partial<SystemSetting>) => d as SystemSetting),
       save: jest.fn((e: SystemSetting) => Promise.resolve(e)),
+      update: jest.fn(() => Promise.resolve()),
     };
     const config = {
       get: jest.fn((key: string) => ENV[key as keyof typeof ENV]),
@@ -325,6 +327,7 @@ describe('SettingsService — Telegram konuları ve klasör oluşturucu', () => 
     const repo = {
       findOne: jest.fn(() => Promise.resolve(stored)),
       save: jest.fn((e: AppSetting) => Promise.resolve(e)),
+      update: jest.fn(() => Promise.resolve()),
       query: fakeQuery({ homeShopId: SHOP, otherShops: shops }),
     };
     const systemRepo = {
@@ -414,6 +417,7 @@ describe('SettingsService — işletme bilgileri (portal adresi, logo yolu)', ()
     const repo = {
       findOne: jest.fn(() => Promise.resolve(stored)),
       save: jest.fn((e: AppSetting) => Promise.resolve(e)),
+      update: jest.fn(() => Promise.resolve()),
       query: fakeQuery({ homeShopId: SHOP }),
     };
     const config = {

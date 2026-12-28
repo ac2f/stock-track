@@ -258,9 +258,8 @@ export class LicenseService implements OnModuleInit, OnModuleDestroy {
     }
     const repo = this.dataSource.getRepository(SystemSetting);
     const [row] = await repo.find({ order: { createdAt: 'ASC' }, take: 1 });
-    const target = row ?? repo.create({});
-    target.licenseKey = key;
-    await repo.save(target);
+    if (row) await repo.update(row.id, { licenseKey: key });
+    else await repo.save(repo.create({ licenseKey: key }));
     await this.reload();
     return this.status();
   }

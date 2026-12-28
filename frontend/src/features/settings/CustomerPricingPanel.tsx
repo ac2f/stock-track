@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { SEGMENT_LABELS, type LoyaltyTier } from '../../api/customers.api';
-import { fetchCustomerPricing, updateCustomerPricing } from '../../api/settings.api';
+import { fetchCustomerPricing, updateCustomerPricing, type CustomerPricingSettings } from '../../api/settings.api';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { changedFields } from '../../lib/changedFields';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { CustomerSegment } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -25,17 +26,22 @@ export function CustomerPricingPanel({ active }: { active: boolean }) {
   const { data, isError } = useQuery({ queryKey: ['settings', 'customer-pricing'], queryFn: fetchCustomerPricing, enabled: active });
   const [seg, setSeg] = useState<Record<string, string>>({});
   const [tiers, setTiers] = useState<TierDraft[]>([]);
+  // Formun geldiği hâl: indirimler ve kademeler ayrı ayrı, yalnız değişen bölüm gider.
+  const [opened, setOpened] = useState<CustomerPricingSettings>();
   useEffect(() => {
     if (!data) return;
+    setOpened(data);
     setSeg(Object.fromEntries(Object.entries(data.segmentDiscounts).map(([k, v]) => [k, String(v)])));
     setTiers(data.loyaltyTiers.map((t) => ({ name: t.name, minTurnover: String(t.minTurnover), discountPercent: String(t.discountPercent) })));
   }, [data]);
   const mut = useMutation({
     mutationFn: () =>
-      updateCustomerPricing({
-        segmentDiscounts: Object.fromEntries(Object.entries(seg).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)])),
-        loyaltyTiers: tiersFromDraft(tiers),
-      }),
+      updateCustomerPricing(
+        changedFields<Partial<CustomerPricingSettings>>(opened!, {
+          segmentDiscounts: Object.fromEntries(Object.entries(seg).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)])),
+          loyaltyTiers: tiersFromDraft(tiers),
+        }),
+      ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings', 'customer-pricing'] });
       qc.invalidateQueries({ queryKey: ['pricing-profile'] });

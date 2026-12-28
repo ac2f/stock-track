@@ -1,3 +1,4 @@
+import { updateColumns } from '../../common/utils/update-columns.util';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -54,13 +55,13 @@ export class BrandingService implements OnModuleInit {
   }
 
   async update(dto: UpdateBrandingDto): Promise<BrandingView> {
-    const s = await this.row();
-    if (dto.productName !== undefined) s.productName = dto.productName.trim() || DEFAULT_PRODUCT_NAME;
-    if (dto.logoUrl !== undefined) s.productLogoUrl = dto.logoUrl.trim();
-    if (dto.supportEmail !== undefined) s.supportEmail = dto.supportEmail.trim();
-    if (dto.supportPhone !== undefined) s.supportPhone = dto.supportPhone.trim();
-    if (dto.supportUrl !== undefined) s.supportUrl = dto.supportUrl.trim();
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.row(), (s) => {
+      if (dto.productName !== undefined) s.productName = dto.productName.trim() || DEFAULT_PRODUCT_NAME;
+      if (dto.logoUrl !== undefined) s.productLogoUrl = dto.logoUrl.trim();
+      if (dto.supportEmail !== undefined) s.supportEmail = dto.supportEmail.trim();
+      if (dto.supportPhone !== undefined) s.supportPhone = dto.supportPhone.trim();
+      if (dto.supportUrl !== undefined) s.supportUrl = dto.supportUrl.trim();
+    });
     return this.get();
   }
 }

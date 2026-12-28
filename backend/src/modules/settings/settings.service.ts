@@ -13,6 +13,7 @@ import {
   BusinessConfig,
   NotificationsConfig,
 } from '../../config/configuration';
+import { updateColumns } from '../../common/utils/update-columns.util';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ShopFeatures } from '../../common/shop/shop-features';
 import { AppSetting } from './entities/app-setting.entity';
@@ -345,9 +346,9 @@ export class SettingsService {
     if (patch.portalBaseUrl !== undefined) {
       patch.portalBaseUrl = patch.portalBaseUrl.trim().replace(/\/+$/, '');
     }
-    const s = await this.getOrCreate();
-    Object.assign(s, patch);
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      Object.assign(s, patch);
+    });
     return businessView(await this.getBusiness(), isOwner);
   }
 
@@ -360,11 +361,11 @@ export class SettingsService {
   }
 
   async updateDisplay(dto: Partial<DisplaySettings>): Promise<DisplaySettings> {
-    const s = await this.getOrCreate();
-    if (dto.showLedgerUndo !== undefined) {
-      s.showLedgerUndo = dto.showLedgerUndo;
-    }
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.showLedgerUndo !== undefined) {
+        s.showLedgerUndo = dto.showLedgerUndo;
+      }
+    });
     return this.getDisplay();
   }
 
@@ -380,14 +381,14 @@ export class SettingsService {
   }
 
   async updatePricing(dto: Partial<PricingSettings>): Promise<PricingSettings> {
-    const s = await this.getOrCreate();
-    if (dto.saleMarkupPercent !== undefined) {
-      s.saleMarkupPercent = dto.saleMarkupPercent;
-    }
-    if (dto.consignmentCommissionPercent !== undefined) {
-      s.consignmentCommissionPercent = dto.consignmentCommissionPercent;
-    }
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.saleMarkupPercent !== undefined) {
+        s.saleMarkupPercent = dto.saleMarkupPercent;
+      }
+      if (dto.consignmentCommissionPercent !== undefined) {
+        s.consignmentCommissionPercent = dto.consignmentCommissionPercent;
+      }
+    });
     return this.getPricing();
   }
 
@@ -404,12 +405,12 @@ export class SettingsService {
   }
 
   async updateFinance(dto: Partial<FinanceSettings>): Promise<FinanceSettings> {
-    const s = await this.getOrCreate();
-    if (dto.vatEnabled !== undefined) s.vatEnabled = dto.vatEnabled;
-    if (dto.vatDefaultRate !== undefined) s.vatDefaultRate = dto.vatDefaultRate;
-    if (dto.vatPriceMode !== undefined) s.vatPriceMode = dto.vatPriceMode;
-    if (dto.defaultPaymentTermDays !== undefined) s.defaultPaymentTermDays = dto.defaultPaymentTermDays;
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.vatEnabled !== undefined) s.vatEnabled = dto.vatEnabled;
+      if (dto.vatDefaultRate !== undefined) s.vatDefaultRate = dto.vatDefaultRate;
+      if (dto.vatPriceMode !== undefined) s.vatPriceMode = dto.vatPriceMode;
+      if (dto.defaultPaymentTermDays !== undefined) s.defaultPaymentTermDays = dto.defaultPaymentTermDays;
+    });
     return this.getFinance();
   }
 
@@ -437,27 +438,27 @@ export class SettingsService {
   async updateCutPricing(
     dto: Partial<Omit<CutPricingSettings, 'currency'>>,
   ): Promise<CutPricingSettings> {
-    const s = await this.getOrCreate();
-    const map: [keyof typeof dto, keyof AppSetting][] = [
-      ['hourlyRate', 'cutHourlyRate'],
-      ['minMinutes', 'cutMinMinutes'],
-      ['areaRate', 'cutAreaRate'],
-      ['meterRate', 'cutMeterRate'],
-      ['pieceRate', 'cutPieceRate'],
-      ['minArea', 'cutMinArea'],
-      ['minMeters', 'cutMinMeters'],
-      ['minPieces', 'cutMinPieces'],
-      ['feedMmS', 'cutFeedMmS'],
-      ['rapidMmS', 'cutRapidMmS'],
-      ['plungeSec', 'cutPlungeSec'],
-      ['passDepthMm', 'cutPassDepthMm'],
-    ];
-    for (const [from, to] of map) {
-      if (dto[from] !== undefined) {
-        (s as unknown as Record<string, number>)[to] = Number(dto[from]);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      const map: [keyof typeof dto, keyof AppSetting][] = [
+        ['hourlyRate', 'cutHourlyRate'],
+        ['minMinutes', 'cutMinMinutes'],
+        ['areaRate', 'cutAreaRate'],
+        ['meterRate', 'cutMeterRate'],
+        ['pieceRate', 'cutPieceRate'],
+        ['minArea', 'cutMinArea'],
+        ['minMeters', 'cutMinMeters'],
+        ['minPieces', 'cutMinPieces'],
+        ['feedMmS', 'cutFeedMmS'],
+        ['rapidMmS', 'cutRapidMmS'],
+        ['plungeSec', 'cutPlungeSec'],
+        ['passDepthMm', 'cutPassDepthMm'],
+      ];
+      for (const [from, to] of map) {
+        if (dto[from] !== undefined) {
+          (s as unknown as Record<string, number>)[to] = Number(dto[from]);
+        }
       }
-    }
-    await this.repo.save(s);
+    });
     return this.getCutPricing();
   }
 
@@ -474,10 +475,10 @@ export class SettingsService {
   }
 
   async updateCustomerPricing(dto: Partial<CustomerPricingSettings>): Promise<CustomerPricingSettings> {
-    const s = await this.getOrCreate();
-    if (dto.segmentDiscounts !== undefined) s.segmentDiscounts = normalizeSegmentDiscounts(dto.segmentDiscounts);
-    if (dto.loyaltyTiers !== undefined) s.loyaltyTiers = normalizeTiers(dto.loyaltyTiers);
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.segmentDiscounts !== undefined) s.segmentDiscounts = normalizeSegmentDiscounts(dto.segmentDiscounts);
+      if (dto.loyaltyTiers !== undefined) s.loyaltyTiers = normalizeTiers(dto.loyaltyTiers);
+    });
     return this.getCustomerPricing();
   }
 
@@ -489,10 +490,11 @@ export class SettingsService {
   /** Pencereyi {@link PRICE_EDIT_MINUTES} dakikalığına açar (açıksa süreyi baştan başlatır) ya da kapatır. */
   async setPriceEditWindow(open: boolean, openedBy?: string): Promise<PriceEditWindow> {
     const s = await this.getOrCreate();
-    s.priceEditUntil = open ? new Date(ShopContext.now().getTime() + PRICE_EDIT_MINUTES * 60_000) : null;
-    s.priceEditOpenedBy = open ? openedBy?.slice(0, 120) ?? null : null;
-    await this.repo.save(s);
-    return priceEditView(s.priceEditUntil, s.priceEditOpenedBy ?? null, ShopContext.now().getTime());
+    await updateColumns(this.repo, s, () => {
+      s.priceEditUntil = open ? new Date(ShopContext.now().getTime() + PRICE_EDIT_MINUTES * 60_000) : null;
+      s.priceEditOpenedBy = open ? openedBy?.slice(0, 120) ?? null : null;
+    });
+    return priceEditView(s.priceEditUntil ?? null, s.priceEditOpenedBy ?? null, ShopContext.now().getTime());
   }
 
   async getMorningSummary(): Promise<MorningSummarySettings> {
@@ -504,9 +506,9 @@ export class SettingsService {
   }
 
   async updateMorningSummary(enabled: boolean): Promise<MorningSummarySettings> {
-    const s = await this.getOrCreate();
-    s.morningSummaryEnabled = enabled;
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      s.morningSummaryEnabled = enabled;
+    });
     return this.getMorningSummary();
   }
 
@@ -520,17 +522,17 @@ export class SettingsService {
 
   /** Yeni anahtar üretir; eskisi o anda geçersiz olur. */
   async rotateCorelKey(): Promise<CorelIntegrationStatus> {
-    const s = await this.getOrCreate();
-    s.corelApiKey = randomBytes(20).toString('hex');
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      s.corelApiKey = randomBytes(20).toString('hex');
+    });
     return this.getCorelStatus();
   }
 
   /** Anahtarı siler → entegrasyon kapanır. */
   async disableCorelKey(): Promise<CorelIntegrationStatus> {
-    const s = await this.getOrCreate();
-    s.corelApiKey = '';
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      s.corelApiKey = '';
+    });
     return this.getCorelStatus();
   }
 
@@ -584,13 +586,13 @@ export class SettingsService {
   }
 
   async updateFolderSettings(dto: UpdateFolderSettingsDto): Promise<FolderSettings> {
-    const s = await this.getOrCreate();
-    if (dto.enabled !== undefined) s.foldersEnabled = dto.enabled;
-    if (dto.materialSaleFolders !== undefined) s.materialSaleFolders = dto.materialSaleFolders;
-    // Kod klasör adına girer: ASCII, küçük harf, tireli (boş = dükkân adından).
-    if (dto.code !== undefined) s.folderCode = nameToken(dto.code).slice(0, 20).replace(/-+$/, '');
-    if (dto.dayRoot !== undefined) s.folderDayRoot = dto.dayRoot.trim();
-    await this.repo.save(s);
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.enabled !== undefined) s.foldersEnabled = dto.enabled;
+      if (dto.materialSaleFolders !== undefined) s.materialSaleFolders = dto.materialSaleFolders;
+      // Kod klasör adına girer: ASCII, küçük harf, tireli (boş = dükkân adından).
+      if (dto.code !== undefined) s.folderCode = nameToken(dto.code).slice(0, 20).replace(/-+$/, '');
+      if (dto.dayRoot !== undefined) s.folderDayRoot = dto.dayRoot.trim();
+    });
     return this.getFolderSettings();
   }
 
@@ -870,40 +872,42 @@ export class SettingsService {
         }
       }
 
-      if (nextChat !== undefined) s.telegramChatId = nextChat;
-      if (nextRoutes !== undefined) {
-        // Corel özelliği kapalı işletme Corel konusunun hedefini yazamaz/değiştiremez.
-        if (!isOwner && !features?.corel) {
-          const keep = (s.telegramRoutes ?? {}).corel;
-          delete nextRoutes.corel;
-          if (keep) nextRoutes.corel = keep;
+      await updateColumns(this.repo, s, () => {
+        if (nextChat !== undefined) s.telegramChatId = nextChat;
+        if (nextRoutes !== undefined) {
+          // Corel özelliği kapalı işletme Corel konusunun hedefini yazamaz/değiştiremez.
+          if (!isOwner && !features?.corel) {
+            const keep = (s.telegramRoutes ?? {}).corel;
+            delete nextRoutes.corel;
+            if (keep) nextRoutes.corel = keep;
+          }
+          s.telegramRoutes = nextRoutes;
         }
-        s.telegramRoutes = nextRoutes;
-      }
-      await this.repo.save(s);
+      });
     }
     if (touchesSystem) {
       const sys = await this.getSystem();
-      if (dto.telegramBotToken !== undefined) {
-        sys.telegramBotToken = dto.telegramBotToken.trim();
-        this.botName = null;
-      }
-      if (dto.backupTelegramChatId !== undefined) {
-        sys.backupTelegramChatId = dto.backupTelegramChatId.trim();
-      }
-      if (dto.telegramAllowedUserIds !== undefined) {
-        // Serbest girilen listeyi tekilleştirip normalize et.
-        const ids = [
-          ...new Set(
-            dto.telegramAllowedUserIds
-              .split(/[,\s;]+/)
-              .map((x) => x.trim())
-              .filter(Boolean),
-          ),
-        ];
-        sys.telegramAllowedUserIds = ids.join(',');
-      }
-      await this.systemRepo.save(sys);
+      await updateColumns(this.systemRepo, sys, () => {
+        if (dto.telegramBotToken !== undefined) {
+          sys.telegramBotToken = dto.telegramBotToken.trim();
+          this.botName = null;
+        }
+        if (dto.backupTelegramChatId !== undefined) {
+          sys.backupTelegramChatId = dto.backupTelegramChatId.trim();
+        }
+        if (dto.telegramAllowedUserIds !== undefined) {
+          // Serbest girilen listeyi tekilleştirip normalize et.
+          const ids = [
+            ...new Set(
+              dto.telegramAllowedUserIds
+                .split(/[,\s;]+/)
+                .map((x) => x.trim())
+                .filter(Boolean),
+            ),
+          ];
+          sys.telegramAllowedUserIds = ids.join(',');
+        }
+      });
     }
     return this.getTelegramStatus(isOwner, features);
   }

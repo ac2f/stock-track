@@ -33,6 +33,7 @@ import {
   updateDisplaySettings,
   updatePricingSettings,
   updateTelegramSettings,
+  type UpdateTelegramInput,
   fetchCorelIntegration,
   rotateCorelKey,
   disableCorelIntegration,
@@ -820,10 +821,12 @@ function PricingCard() {
   const cut = useQuery({ queryKey: ['settings', 'cut-pricing'], queryFn: fetchCutPricing, enabled: active });
   const sale = useQuery({ queryKey: ['settings', 'pricing'], queryFn: fetchPricingSettings, enabled: active });
   const [f, setF] = useState<PriceForm | null>(null);
+  // Formun geldiği hâl: yalnız değişen fiyat gider, ekran açıkken başkasının değiştirdiği fiyat geri alınmaz.
+  const [opened, setOpened] = useState<PriceForm | null>(null);
   useEffect(() => {
     if (cut.data && sale.data) {
       const c = cut.data;
-      setF({
+      const next: PriceForm = {
         meterRate: String(c.meterRate ?? 0),
         areaRate: String(c.areaRate ?? 0),
         hourlyRate: String(c.hourlyRate ?? 0),
@@ -838,38 +841,28 @@ function PricingCard() {
         rapidMmS: String(c.rapidMmS ?? 100),
         plungeSec: String(c.plungeSec ?? 1),
         passDepthMm: String(c.passDepthMm ?? 0),
-      });
+      };
+      setF(next);
+      setOpened(next);
     }
   }, [cut.data, sale.data]);
 
   const mut = useMutation({
     mutationFn: async () => {
+      const { markup, commission, ...cuts } = changedFields(opened!, f!);
       const n = (v: string) => Number(v) || 0;
-      const x = f!;
+      // Corel'e özgü alanlar yalnız Corel özelliği açık işletmeden gider.
+      const corelOnly = ['feedMmS', 'rapidMmS', 'plungeSec', 'passDepthMm'];
+      const cutPatch = Object.fromEntries(
+        Object.entries(cuts).filter(([k]) => corel || !corelOnly.includes(k)).map(([k, v]) => [k, n(v)]),
+      );
+      const salePatch = {
+        ...(markup !== undefined && { saleMarkupPercent: n(markup) }),
+        ...(commission !== undefined && { consignmentCommissionPercent: n(commission) }),
+      };
       await Promise.all([
-        updateCutPricing({
-          meterRate: n(x.meterRate),
-          areaRate: n(x.areaRate),
-          hourlyRate: n(x.hourlyRate),
-          minMinutes: n(x.minMinutes),
-          pieceRate: n(x.pieceRate),
-          minArea: n(x.minArea),
-          minMeters: n(x.minMeters),
-          minPieces: n(x.minPieces),
-          // Corel'e özgü alanlar yalnız Corel özelliği açık işletmeden gider.
-          ...(corel
-            ? {
-                feedMmS: n(x.feedMmS),
-                rapidMmS: n(x.rapidMmS),
-                plungeSec: n(x.plungeSec),
-                passDepthMm: n(x.passDepthMm),
-              }
-            : {}),
-        }),
-        updatePricingSettings({
-          saleMarkupPercent: n(x.markup),
-          consignmentCommissionPercent: n(x.commission),
-        }),
+        Object.keys(cutPatch).length ? updateCutPricing(cutPatch) : null,
+        Object.keys(salePatch).length ? updatePricingSettings(salePatch) : null,
       ]);
     },
     onSuccess: () => {
@@ -1419,19 +1412,23 @@ function FolderCreatorPanel({ active }: { active: boolean }) {
   const { can } = useAuth();
   const canWrite = can('settings', 'write');
   const { data } = useQuery({ queryKey: ['settings', 'folders'], queryFn: fetchFolderSettings, enabled: active });
-  const [form, setForm] = useState<{ enabled: boolean; code: string; materialSaleFolders: boolean; dayRoot: string } | null>(null);
+  type FolderForm = { enabled: boolean; code: string; materialSaleFolders: boolean; dayRoot: string };
+  const [form, setForm] = useState<FolderForm | null>(null);
+  const [opened, setOpened] = useState<FolderForm | null>(null);
   useEffect(() => {
     if (data) {
-      setForm({
+      const next = {
         enabled: data.enabled,
         code: data.customCode,
         materialSaleFolders: data.materialSaleFolders,
         dayRoot: data.dayRoot,
-      });
+      };
+      setForm(next);
+      setOpened(next);
     }
   }, [data]);
   const save = useMutation({
-    mutationFn: () => updateFolderSettings(form!),
+    mutationFn: () => updateFolderSettings(changedFields(opened!, form!)),
     onSuccess: (next: FolderSettings) => {
       qc.setQueryData(['settings', 'folders'], next);
       toast.success('Klasör ayarları kaydedildi', `Belirteç kodu: ${next.code}`);
@@ -1872,11 +1869,13 @@ function TelegramSettings() {
       setBackupChatId(s.backupChatId);
       setAllowedIds(s.allowedIds);
       setRoutes(s.routes);
+      setOpened(s);
     },
   );
-  const routePayload = () =>
+  const [opened, setOpened] = useState<{ chatId: string; backupChatId: string; allowedIds: string; routes: typeof routes }>();
+  const routePayload = (from: typeof routes) =>
     Object.fromEntries(
-      Object.entries(routes)
+      Object.entries(from)
         .filter(([, r]) => r && (r.mode === 'off' || (r.mode === 'chat' && r.chatId.trim())))
         .map(([k, r]) => [k, r!.mode === 'off' ? { off: true } : { chatId: r!.chatId.trim() }]),
     );
@@ -1887,18 +1886,23 @@ function TelegramSettings() {
 
   const saveMut = useMutation({
     mutationFn: () =>
-      updateTelegramSettings(
-        owner
-          ? {
-              // Boş jeton "değiştirme" demek; temizlemek için ayrı düğme var.
-              ...(token.trim() ? { telegramBotToken: token.trim() } : {}),
-              telegramChatId: chatId.trim(),
-              telegramRoutes: routePayload(),
-              backupTelegramChatId: backupChatId.trim(),
-              telegramAllowedUserIds: allowedIds,
-            }
-          : { telegramChatId: chatId.trim(), telegramRoutes: routePayload() },
-      ),
+      updateTelegramSettings({
+        // Boş jeton "değiştirme" demek; temizlemek için ayrı düğme var.
+        ...(owner && token.trim() ? { telegramBotToken: token.trim() } : {}),
+        // Yalnız değişen alanlar: ekran açıkken başkasının yaptığı değişiklik geri alınmasın.
+        ...changedFields<UpdateTelegramInput>(
+          {
+            telegramChatId: opened?.chatId,
+            telegramRoutes: routePayload(opened?.routes ?? {}),
+            ...(owner ? { backupTelegramChatId: opened?.backupChatId, telegramAllowedUserIds: opened?.allowedIds } : {}),
+          },
+          {
+            telegramChatId: chatId.trim(),
+            telegramRoutes: routePayload(routes),
+            ...(owner ? { backupTelegramChatId: backupChatId.trim(), telegramAllowedUserIds: allowedIds } : {}),
+          },
+        ),
+      }),
     onSuccess: () => {
       setToken('');
       invalidate();
