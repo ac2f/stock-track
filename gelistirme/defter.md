@@ -437,7 +437,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** 1, 2 ve 3 birlikte orta; 4 orta; 5 büyük
 
 ## 14. Bu iş ne zaman biter?
-**Durum:** Onaylandı, yapılıyor · 28.12.2026 · Seçimler: 1b (m² başına dakika), 2a (pazartesi–cumartesi), 3b (bir gün pay)
+**Durum:** Bitti · 28.12.2026 · Seçimler: 1b (m² başına dakika), 2a (pazartesi–cumartesi), 3b (bir gün pay)
 
 **Tek cümleyle:** Müşteri "ne zamana olur?" diye sorunca program, makinenin önündeki işlere bakıp size bir gün önerir ve yetişmeyecek işi günü geçmeden söyler.
 
@@ -458,11 +458,40 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 3. Önerilen güne pay eklensin mi? a) Hayır. b) Evet, bir gün. Önerim: b, çünkü malzeme takma, temizlik ve bekleme kesim süresinin içinde yok.
 
 **Parçalar:**
-- [ ] 1: Makinenin günlük saati, işin tahmini süresi ve kuyrukta "şu kadar iş var, şu gün biter"
-- [ ] 2: iyiCAM'den gelen sürenin işlere kendiliğinden geçmesi
-- [ ] 3: Teklifte önerilen gün
-- [ ] 4: "Yetişmeyebilir" uyarısı, kuyrukta ve sabah özetinde
+- [x] 1: Makinenin günlük saati, işin tahmini süresi ve kuyrukta "şu kadar iş var, şu gün biter"
+- [x] 2: iyiCAM'den gelen sürenin işlere kendiliğinden geçmesi
+- [x] 3: Teklifte önerilen gün
+- [x] 4: "Yetişmeyebilir" uyarısı, kuyrukta ve sabah özetinde
 
 **Değişmeyecekler:** Günü yine siz seçersiniz, program kendiliğinden gün yazmaz. Kuyruğun sırası, fiyat, stok ve borç hesabı değişmez. Saat yazmadığınız makine bugünkü gibi görünür. Müşteri bu bilgileri görmez.
 **Zor yanı:** Sonuç bir tahmindir; süreler eksikse öneri iyimser çıkar. Makinesi seçilmemiş işler hesaba girmez. iyiCAM süreyi işe değil teklifin bütününe gönderiyor; teklifte birden çok iş varsa süreyi bölüştürmek gerekir. Gerçek işlerinizdeki sürelerin ne kadar tuttuğunu ölçemedim. Kayıtlara yeni alanlar eklenmesi gerekir.
+**Büyüklük:** orta
+
+## 15. Stok geçmişi: ne girdim, ne kestim, ne zaman?
+**Durum:** Karar bekliyor · 28.12.2026 · Sizin isteğiniz
+
+**Tek cümleyle:** Hangi malzemenin ne zaman girdiğini, hangi gün kimin işi için kesildiğini ya da satıldığını tek ekranda görürsünüz ve yanlış girdiğiniz malzemeyi oradan silersiniz.
+
+**Bugün nasıl:** Menüde *Sayım / Geçmiş › Hareketler* listesi var, ama kimin işi olduğunu, hangi teklif olduğunu, kimin girdiğini yazmıyor, malzeme adıyla aranamıyor ve silme yok. Kesimde yalnız "en 1000 mm düştü" yazıyor.
+
+**Nasıl çalışacak:**
+1. Menüde *Stok geçmişi* adıyla açılır; Stok ekranında da düğmesi olur.
+2. Üstte dört düğme: Hepsi, Girenler, Kesilenler, Satılanlar. Yanında tarih ve arama (malzeme, müşteri ya da teklif numarası).
+3. Satırlar gün gün dizilir. Kesimde malzeme, kesilen ölçü ve adet, müşteri, teklif numarası; girişte miktar, varsa tedarikçi ve giren kişi yazar.
+4. Satıra dokununca ilgili teklif, iş ya da alım açılır.
+5. Giriş satırında *Girişi sil* olur. Program önce neyin sileceğini gösterir, onaylayınca mal stoktan çıkar. Alımla girdiyse alım ve tedarikçi borcu da düzelir.
+
+**Örnek:** 28 Aralık: "Dekota 5 mm Beyaz 2050×3050, 12 tabaka girdi, Ayşe". Altında "Pleksi 3 mm, 1000×600 mm 2 adet kesildi, Örnek Tabela, TKF-2026-0041". 12 yerine 2 girecektiniz: *Girişi sil* dersiniz, kesilmemiş tabakalar çıkar, doğrusunu yeniden girersiniz.
+
+**Sizden beklenen kararlar:**
+1. Girişi kim silebilsin? a) Yalnız işletme yöneticisi. b) Stok yazma yetkisi olan herkes. Önerim: a, çünkü alımı geri almak da bugün yalnız yöneticide.
+2. Girilen malın bir kısmı kesildi ya da satıldıysa? a) Hiç silinmez. b) Yalnız kullanılmamış kısmı çıkar, kaç tane olduğu önce gösterilir. Önerim: b.
+3. Silinen giriş listede ne olsun? a) Üstü çizili kalır, kimin ne zaman sildiği yazar. b) Listeden kalkar. Önerim: a, çünkü stok neden azaldı sorusunun yanıtı kaybolmaz.
+
+**Parçalar:**
+- [ ] 1: Geçmiş ekranı: düğmeler, arama, müşteri, teklif ve kesilen ölçü
+- [ ] 2: Girişi silme
+
+**Değişmeyecekler:** Kesim ve satış buradan silinmez; onlar bugünkü gibi işin ya da satışın kendisinden iptal edilir. Eski kayıtlar da listede görünür.
+**Zor yanı:** Hareket defterinden önceki eski kayıtlarda müşteri ya da kesilen ölçü eksik olabilir.
 **Büyüklük:** orta

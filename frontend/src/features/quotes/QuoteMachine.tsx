@@ -75,7 +75,7 @@ export function QuoteMachineField({
   }
   return (
     <div className="space-y-1">
-      <span className="label">🛠️ Makine (yalnız rapor için; müşteri görmez)</span>
+      <span className="label">🛠️ Makine (kuyruk, rapor ve önerilen gün için; müşteri görmez)</span>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <MachineSelect
           className="input !w-full sm:!w-72"

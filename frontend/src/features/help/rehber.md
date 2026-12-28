@@ -538,7 +538,9 @@ Ekstreyi **📄 PDF** ile müşteriye verebilir ya da **🔗 Portal** bağlantı
   seçilirse teklif **geriye dönük kayıt** olur ([Geriye dönük kayıt](#geriye-donuk)).
 - **📅 Söz verilen gün:** işi müşteriye ne gün teslim edeceğinizi seçin; boş da bırakabilirsiniz. Teklif işe
   dönünce bütün işlerine geçer, kuyrukta iş iş değiştirebilirsiniz. Müşteri bu günü teklif belgesinde, bağlantıda
-  ve panelinde görmez.
+  ve panelinde görmez. Teklifin makinesinin günlük saati yazılıysa ve teklifte işleme ya da hizmet kalemi varsa altında
+  **💡 Önerilen: perşembe** çıkar: kuyruktaki işlerin ardından bu işin biteceği güne bir gün pay eklenmiştir.
+  Dokununca yazılır; kendi gününüzü de seçebilirsiniz.
 - Müşteri seçilince formda **📦 Stoktan işleme ekle — parça + tam** kutusu çıkar: müşterinin malzemeleri ya da
   işletme stoğu listelenir, işaretleyip **Seçilenleri işleme kalemi ekle** (ya da **⚡ Tümünü işleme ekle**)
   dersiniz. Müşterinin getirdiği malları tek seferde işleme kalemi yapmak için idealdir.
@@ -656,8 +658,8 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
 **Kesim raporu ve klasörler (Corel özelliği açık işletmelerde):** teklif işe dönüştürülünce dükkân bilgisayarındaki
 klasör oluşturucu gün › müşteri › iş klasörlerini açar; teklif kartında "📁 Klasörler açıldı" ya da açılmama nedeni
 yazar, **Klasörleri yeniden iste** ile tekrar istenir. Kesim programından kesim raporu geldiyse kartta
-"✂ Kesim raporu: …" görünür; bu yalnız bilgidir, fiyatı değiştirmez, kuyrukta tamamlama alanlarını önceden
-doldurur. Ayarlar: *Ayarlar › Corel entegrasyonu*.
+"✂ Kesim raporu: …" görünür; fiyatı değiştirmez, kuyrukta tamamlama alanlarını önceden
+doldurur, süresi işlerin tahmini süresi olur. Ayarlar: *Ayarlar › Corel entegrasyonu*.
 <!-- /göster -->
 
 <a id="teklif-notlar"></a>
@@ -776,6 +778,14 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
   İşte "Bugün", "Yarın", "2 gün gecikti" ya da gün yazar. Üstte **Geciken 2 · Bugün 3** görünür; dokununca yalnız o
   işler kalır (yeniden dokununca ya da *Tüm işler* ile hepsi). Bu günü yalnız siz görürsünüz, müşteri görmez. İş
   bitince uyarı kalkar. Günü teklife yazdıysanız o tekliften çıkan işlerde hazır gelir.
+- **⏱ Bu iş ne zaman biter:** **İşletme Profili › Makineler**'de makineye *Günde kaç saat çalışır?* yazarsanız kuyrukta
+  (makineye göre gruplanmışken) makinenin altında "11 saat iş var, perşembe biter" görünür. Süresi bulunamayan işler
+  "3 işin süresi yok" diye ayrıca yazar. Makine adedi 2 ise iki makinenin saati toplanır.
+  - İşin süresi sırayla şuradan alınır: **⏱**'e dokunup sizin yazdığınız dakika, iyiCAM kesim raporu (teklifte birden çok
+    iş varsa alanlarıyla orantılı bölünür), süreyle ücretlenen işin süresi, makinedeki *m² başına kaç dakika?*
+  - Söz verdiğiniz güne sıraya göre yetişmeyecek işte gün geçmeden **⚠️ yetişmeyebilir** çıkar; sabah özetinde de yazar.
+  - Pazartesi–cumartesi çalışılır sayılır, resmî tatiller bilinmez. Bugünün saat 9–18 arasında kalan kısmı hesaba girer.
+    Sonuç tahmindir; fiyatı, sırayı ve stoğu değiştirmez, müşteri görmez. Saat yazmadığınız makinede hiçbiri görünmez.
 - **Güne göre sırala:** en yakın günlü iş, dolayısıyla geciken iş en üste gelir; gruplar da en acil işine göre dizilir.
   Günü yazılmamış işler sondadır. Elle dizdiğiniz sıra kaybolmaz: **Elle dizilen sıraya dön** ile geri gelir. Güne göre
   diziliyken elle sıralama kapalıdır. Düğme, kuyrukta gün yazılmış iş varsa görünür.
