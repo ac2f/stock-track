@@ -1244,7 +1244,8 @@ sistem sahibine sorun.
 
 - **Hareket geçmişi** (menü, yönetici): giriş, silme, ayar, yetki ve tahsilat gibi kritik işlemlerin kimin tarafından
   ne zaman yapıldığını gösterir. *Kayıt türü* kutusuna "Müşteri", "Teklif" gibi yazıp süzebilirsiniz. Kayıtlar
-  değiştirilemez, iki yıl saklanır.
+  değiştirilemez, iki yıl saklanır. Bir yıldan eskiler sıkıştırılmış arşive geçer: aramada çıkmaz, sayfanın altındaki
+  *Bir yıldan eski kayıtlar* bölümünden ay ay indirip Excel'de açarsınız.
 - **Veri ve Gizlilik** (menü): kendi hesap verinizi dışa aktarırsınız; yöneticiler işletmenin tüm verisini JSON olarak
   (ya da tablo tablo CSV) indirir. Düzenli yedek için bunu kullanın.
 - **Müşteri anonimleştirme** (*Cari › müşteri › Sil*): hareketi olmayan müşteri silinir; satış, tahsilat ya da teklifi

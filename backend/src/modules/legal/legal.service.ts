@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { unpackRows } from '../audit/audit-archive';
 import { AuditRequest, clientIp } from '../audit/audit-request';
 import { AuditService } from '../audit/audit.service';
 import { isReplicaRole } from '../sync/sync-role';
@@ -13,6 +14,9 @@ import {
   legalAppliesTo,
 } from './entities/legal-document.entity';
 import { LEGAL_TEMPLATES } from './legal-templates';
+
+/** Kullanıcının kendi verisinde en çok bu kadar son işlem. */
+const ACTIVITY_LIMIT = 2000;
 
 export interface LegalDocView {
   id: string;
@@ -304,11 +308,24 @@ export class LegalService implements OnModuleInit {
       [userId],
     );
     const acceptances = await this.accepts.find({ where: { userId }, order: { acceptedAt: 'ASC' } });
-    const activity = await this.ds.query(
+    const activity: Record<string, unknown>[] = await this.ds.query(
       `SELECT created_at, shop_id, action, entity, entity_id, summary, ip
-         FROM audit_logs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 2000`,
+         FROM audit_logs WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${ACTIVITY_LIMIT}`,
       [userId],
     );
+    // Bir yıldan eski işlemler arşivdedir; sınır (2.000) ikisi için birdir.
+    const chunks: { id: string }[] = activity.length < ACTIVITY_LIMIT
+      ? await this.ds.query(`SELECT id FROM audit_archives WHERE user_ids @> ARRAY[$1::uuid] ORDER BY day DESC, id`, [userId])
+      : [];
+    for (const { id } of chunks) {
+      if (activity.length >= ACTIVITY_LIMIT) break;
+      const [c]: { data: Buffer }[] = await this.ds.query(`SELECT data FROM audit_archives WHERE id = $1`, [id]);
+      if (!c) continue;
+      const mine = (await unpackRows(c.data)).filter((r) => r.user_id === userId).reverse();
+      for (const { created_at, shop_id, action, entity, entity_id, summary, ip } of mine.slice(0, ACTIVITY_LIMIT - activity.length)) {
+        activity.push({ created_at, shop_id, action, entity, entity_id, summary, ip });
+      }
+    }
     await this.audit.record({ action: 'export', entity: 'users', entityId: userId, shopId: null, summary: 'Kullanıcı kendi verisini dışa aktardı' });
     return { exportedAt: new Date().toISOString(), kind: 'user-data-export', user, memberships, acceptances, activity };
   }

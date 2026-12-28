@@ -1164,6 +1164,7 @@ Hepsi yalnız merkezde (`@PrimaryOnly`). Müşteri jetonu işletme uçlarına gi
 | Yöntem ve yol | Kim | Açıklama |
 | ------------- | --- | -------- |
 | `GET /audit-logs?entity=&entityId=&userId=&action=&from=&to=&page=&limit=` | işletme yöneticisi (kendi dükkânı) · sistem sahibi (hepsi; `shopId=` ile süzer) | Hareket geçmişi, yeniden eskiye. Çalışana 403. |
+| `GET /audit-logs/archives` · `GET /audit-logs/archives/:ay` | aynı | Bir yıldan eski kayıtların ayları; bir ayın kayıtları (`YYYY-MM`, satır başına JSON). |
 | `GET /legal/current` | herkese açık | Her türün yayımlanmış güncel metni (kayıt formu). |
 | `GET /legal/me/status` | oturum | `{ pending: [...zorunlu bekleyen], optional: [...isteğe bağlı + granted] }`. |
 | `POST /legal/me/accept` `{ documentIds }` | oturum | Güncel metinleri kabul (kullanıcı, sürüm, zaman, IP kaydolur). |

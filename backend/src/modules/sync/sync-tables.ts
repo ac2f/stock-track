@@ -26,6 +26,7 @@ export const NO_CAPTURE_TABLES = new Set([
   // Denetim kaydı yalnız eklenir (güncellemeyi veritabanı reddeder), kayıt yazıldığı sunucuda kalır; rıza kayıtları kişisel
   // veridir, başka işletmelerin yerel sunucularına dağıtılmaz.
   'audit_logs',
+  'audit_archives',
   'legal_acceptances',
   // Kimlik güvenliği: sıfırlama/doğrulama belirteçleri (özet) ve 2FA gizli anahtarları merkezde kalır (docs/GUVENLIK.md).
   'auth_tokens',

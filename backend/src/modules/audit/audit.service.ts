@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { rewriteArchives } from './audit-archive';
 import { AUDIT_MAINTENANCE_SETTING } from './audit-immutability';
 import { ShopContext } from '../../common/shop/shop-context';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
@@ -52,18 +53,35 @@ export class AuditService {
               AND (changes IS NOT NULL OR summary IS NOT NULL)`,
           [entity, entityId, shopId],
         );
+        // Arşive taşınmış eski kayıtlar da aynı kuralla karartılır (canlı tablodan SONRA: bkz. rewriteArchives).
+        const visits = new Set<string>();
         if (entity === 'customers') {
+          const rows: { id: string }[] = await m.query(
+            `SELECT a.id::text AS id FROM field_appointments a
+              WHERE a.job_id IN (SELECT id FROM processing_jobs WHERE customer_id = $1::uuid)
+                 OR a.quote_id IN (SELECT id FROM quotes WHERE buyer_customer_id = $1::uuid)`,
+            [entityId],
+          );
+          for (const r of rows) visits.add(r.id);
           // Carinin randevularının denetim izinde adres durur.
           await m.query(
             `UPDATE audit_logs SET changes = changes - 'address'
               WHERE entity = 'field_appointments' AND shop_id IS NOT DISTINCT FROM $2::uuid
                 AND jsonb_typeof(changes) = 'object' AND changes ? 'address'
-                AND entity_id IN (SELECT a.id::text FROM field_appointments a
-                                   WHERE a.job_id IN (SELECT id FROM processing_jobs WHERE customer_id = $1::uuid)
-                                      OR a.quote_id IN (SELECT id FROM quotes WHERE buyer_customer_id = $1::uuid))`,
-            [entityId, shopId],
+                AND entity_id = ANY($1::text[])`,
+            [[...visits], shopId],
           );
         }
+        await rewriteArchives(m, shopId, [entityId, ...visits], (r) => {
+          if (r.entity === entity && r.entity_id === entityId && (r.changes != null || r.summary != null)) {
+            return { ...r, changes: null, summary: '[kişisel veri silindi]' };
+          }
+          const c = r.changes;
+          if (r.entity === 'field_appointments' && visits.has(r.entity_id ?? '') && c && typeof c === 'object' && 'address' in c) {
+            return { ...r, changes: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'address')) };
+          }
+          return null;
+        });
       });
     } catch (err) {
       this.logger.error(`Denetim izi karartılamadı (${entity}/${entityId}): ${(err as Error).message}`);

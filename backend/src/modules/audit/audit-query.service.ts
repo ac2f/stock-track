@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { filterFrom, filterTo } from '../../common/utils/tr-day.util';
 import { buildPaginatedResult } from '../../common/dto/paginated-result';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
+import { ArchivedRow, unpackRows } from './audit-archive';
 import { AuditLog } from './audit-log.entity';
 import { QueryAuditDto } from './audit.dto';
 
@@ -18,14 +19,39 @@ export interface AuditViewer {
 export class AuditQueryService {
   constructor(@InjectRepository(AuditLog) private readonly repo: Repository<AuditLog>) {}
 
-  async list(viewer: AuditViewer, q: QueryAuditDto) {
-    let shopId: string | undefined;
-    if (viewer.isOwner) {
-      shopId = q.shopId;
-    } else {
-      if (!viewer.access?.isAdmin) throw new ForbiddenException('Hareket geçmişini yalnız işletme yöneticisi görür.');
-      shopId = viewer.access.shopId;
+  /** Bakanın görebileceği dükkân; sistem sahibinde istenen dükkân, yoksa hepsi (undefined). */
+  private shopOf(viewer: AuditViewer, requested?: string): string | undefined {
+    if (viewer.isOwner) return requested;
+    if (!viewer.access?.isAdmin) throw new ForbiddenException('Hareket geçmişini yalnız işletme yöneticisi görür.');
+    return viewer.access.shopId;
+  }
+
+  /** Arşivdeki aylar (yeniden eskiye) ve kayıt sayıları. */
+  async archiveMonths(viewer: AuditViewer, shopId?: string): Promise<{ month: string; rows: number }[]> {
+    const shop = this.shopOf(viewer, shopId) ?? null;
+    return this.repo.query(
+      `SELECT to_char(day, 'YYYY-MM') AS month, SUM(row_count)::int AS rows FROM audit_archives
+        WHERE ($1::uuid IS NULL OR shop_id = $1) GROUP BY 1 ORDER BY 1 DESC`,
+      [shop],
+    );
+  }
+
+  /** Bir ayın arşivlenmiş kayıtları, eskiden yeniye, gün gün (bellekte ayın tamamı tutulmaz). */
+  async *archiveRows(viewer: AuditViewer, month: string, shopId?: string): AsyncGenerator<ArchivedRow[]> {
+    const shop = this.shopOf(viewer, shopId) ?? null;
+    const chunks: { id: string }[] = await this.repo.query(
+      `SELECT id FROM audit_archives
+        WHERE ($1::uuid IS NULL OR shop_id = $1) AND day >= $2::date AND day < $2::date + interval '1 month' ORDER BY day, shop_id, id`,
+      [shop, `${month}-01`],
+    );
+    for (const { id } of chunks) {
+      const [c]: { data: Buffer }[] = await this.repo.query(`SELECT data FROM audit_archives WHERE id = $1`, [id]);
+      if (c) yield await unpackRows(c.data);
     }
+  }
+
+  async list(viewer: AuditViewer, q: QueryAuditDto) {
+    const shopId = this.shopOf(viewer, q.shopId);
     const page = q.page ?? 1;
     const limit = q.limit ?? 50;
     const qb = this.repo.createQueryBuilder('a');

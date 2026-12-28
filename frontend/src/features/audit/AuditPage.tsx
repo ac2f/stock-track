@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchAuditLogs, type AuditEntry } from '../../api/audit.api';
+import { fetchArchiveMonths, fetchArchiveRows, fetchAuditLogs, type AuditEntry } from '../../api/audit.api';
+import { saveBlob } from '../../api/documents.api';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { toast } from '../../lib/toast';
+import { archiveCsv, monthLabel, ROLES } from './archiveCsv';
 import { actionLabel, entityCode, entityLabel, ENTITY_LABELS, FILTER_ACTIONS } from './auditLabels';
-
-const ROLES: Record<string, string> = { owner: 'Sistem sahibi', admin: 'Yönetici', member: 'Çalışan', system: 'Sistem', corel: 'Corel', anonymous: 'Oturumsuz' };
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('tr-TR');
 
@@ -31,6 +32,42 @@ function Row({ e }: { e: AuditEntry }) {
       </td>
       <td className="whitespace-nowrap px-2 py-2 text-xs text-slate-500">{e.ip ?? ''}</td>
     </tr>
+  );
+}
+
+/** Bir yıldan eski kayıtlar: ekranda aranmaz, ay ay Excel'de açılan dosya olarak indirilir. */
+function ArchiveBox() {
+  const months = useQuery({ queryKey: ['audit', 'archives'], queryFn: fetchArchiveMonths });
+  const [busy, setBusy] = useState('');
+  if (!months.data?.length) return null;
+  const download = async (month: string) => {
+    setBusy(month);
+    try {
+      const csv = archiveCsv(await fetchArchiveRows(month));
+      saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `hareket-gecmisi-${month}.csv`);
+    } catch {
+      toast.error('Arşiv indirilemedi', 'Bağlantınızı kontrol edip yeniden deneyin.');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <details className="card mt-3">
+      <summary className="cursor-pointer text-sm font-medium">Bir yıldan eski kayıtlar (arşiv)</summary>
+      <p className="mt-1 text-xs text-slate-500">Bu kayıtlar yukarıdaki aramada çıkmaz. İstediğiniz ayı indirip Excel&apos;de açabilirsiniz.</p>
+      <ul className="mt-2 divide-y divide-slate-100">
+        {months.data.map((m) => (
+          <li key={m.month} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+            <span>
+              {monthLabel(m.month)} <span className="text-xs text-slate-500">({m.rows.toLocaleString('tr-TR')} kayıt)</span>
+            </span>
+            <button className="btn-secondary btn-sm" disabled={!!busy} onClick={() => void download(m.month)}>
+              {busy === m.month ? 'Hazırlanıyor…' : '⬇️ İndir'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -63,7 +100,7 @@ export function AuditPage() {
 
   return (
     <div>
-      <PageHeader icon="🧾" title="Hareket geçmişi" subtitle="Kritik işlemlerin kaydı (giriş, silme, ayar, yetki, tahsilat ...). Kayıtlar değiştirilemez ve iki yıl saklanır." />
+      <PageHeader icon="🧾" title="Hareket geçmişi" subtitle="Kritik işlemlerin kaydı (giriş, silme, ayar, yetki, tahsilat ...). Kayıtlar değiştirilemez ve iki yıl saklanır; bir yıldan eskiler arşivdedir." />
       <div className="card mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <label className="block">
           <span className="label">Kayıt türü</span>
@@ -125,6 +162,7 @@ export function AuditPage() {
           <button className="btn-secondary btn-sm" disabled={page >= meta.pageCount} onClick={() => setPage(page + 1)}>Sonraki ›</button>
         </div>
       )}
+      <ArchiveBox />
     </div>
   );
 }

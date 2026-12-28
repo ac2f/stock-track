@@ -428,7 +428,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 - [x] 1: Sıkıştırılmış gece yedeği ve iki biçimi de tanıyan geri yükleme
 - [x] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
 - [x] 3: Yerel sunucu yokken eşitleme günlüğünün yazılmaması
-- [ ] 4: Eski denetim kayıtlarının arşivi
+- [x] 4: Eski denetim kayıtlarının arşivi
 - [ ] 5: Görsel ve eklerin ayrı klasöre taşınması
 
 **Değişmeyecekler:** Hiçbir iş kaydı silinmez. Rakamlar, raporların sonuçları ve saklanan gece sayısı aynı kalır.

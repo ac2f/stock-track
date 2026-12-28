@@ -532,6 +532,8 @@ export class ShopsService {
         WHERE (user_id = $1 AND status < 300 AND shop_id = ANY($2::uuid[]))
            OR (entity = 'shops' AND action = 'members' AND status < 300 AND entity_id = ANY($2::text[])
                AND lower(changes -> 'newUser' ->> 'email') = $3)
+       UNION ALL
+       SELECT 1 FROM audit_archives WHERE shop_id = ANY($2::uuid[]) AND worker_ids @> ARRAY[$1::uuid]
         LIMIT 1`,
       [user.id, managed, normalizeEmail(user.email)],
     );
