@@ -45,7 +45,7 @@ Bu belge hukuki danışmanlık değildir; teknik davranışı anlatır. Metinler
 
 ## 5. İşletme verisinin dışa aktarımı
 
-`GET /compliance/shop-export` (yönetici/sistem sahibi): işletmenin tüm tabloları tek JSON'da, **akışla** (1000'er satır, anahtar sıralı; bellekte tutulmaz). Tablolar kod listesi değil `ShopScopedEntity`'den türeyen varlıklardan bulunur (yeni dükkân tablosu kendiliğinden dahil); her sorguda `shop_id = $1`. Parola, jeton, anahtar gibi sütunlar dışarıda kalır. `?format=csv&table=<ad>` ile Excel'de açılan tek tablo CSV (formül enjeksiyonuna karşı önekli). Arayüz: Veri ve gizlilik.
+`GET /compliance/shop-export` (yönetici/sistem sahibi): işletmenin tüm tabloları tek JSON'da, **akışla** (1000'er, dosya tutan tabloda 4'er satır, anahtar sıralı; bellekte tutulmaz). Tablolar kod listesi değil `ShopScopedEntity`'den türeyen varlıklardan bulunur (yeni dükkân tablosu kendiliğinden dahil); bu sınıftan türemeyenler (işletmeler arası satışlar, vitrin, yorumlar, talepler) `EXTRA_TABLES`'ta sütun sütun sayılır; her sorguda işletme koşulu. Fotoğraf ve dosyalar JSON'da base64 metindir, CSV'de yalnız boyutları yazar. Sistem sahibinin işletme notu verilmez. Parola, jeton, anahtar gibi sütunlar dışarıda kalır. `?format=csv&table=<ad>` ile Excel'de açılan tek tablo CSV (formül enjeksiyonuna karşı önekli). Arayüz: Veri ve gizlilik.
 
 ## Bilinen sınırlar
 
