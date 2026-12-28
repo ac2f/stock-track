@@ -1,9 +1,19 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 
 /** Üretilen stok kodlarının eşitlemede taşındığı ad (ShopContext.noteKept / takeKept). */
 const SKU_KEY = 'material_plates';
+
+/** Bir girişte en çok kaç tabaka: her tabaka ayrı kayıttır; adet yerine okutulan bir barkod belleği tüketip sunucuyu kapatıyordu. */
+export const MAX_SHEETS_PER_ENTRY = 5000;
+
+export function assertSheetCount(count: number): void {
+  if (count <= MAX_SHEETS_PER_ENTRY) return;
+  throw new BadRequestException(
+    `Bir girişte en çok ${MAX_SHEETS_PER_ENTRY.toLocaleString('tr-TR')} tabaka eklenebilir (yazılan: ${count.toLocaleString('tr-TR')}). Adedi kontrol edin.`,
+  );
+}
 
 /** Stok kodu öneki: tür kodundan (büyük harf/rakam, en çok 10 karakter); yoksa "STK". */
 export function skuPrefix(categoryCode?: string | null): string {

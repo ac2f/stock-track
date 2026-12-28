@@ -43,7 +43,7 @@ import { CustomersService } from "../../customers/services/customers.service";
 import { TransferOwnershipDto } from "../dto/transfer-ownership.dto";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { foldTr, sqlFold } from "../../../common/utils/search.util";
-import { allocatePlateSkus } from "../plate-sku.util";
+import { allocatePlateSkus, assertSheetCount } from "../plate-sku.util";
 import { LimitsService } from "../../licensing/limits.service";
 import { trDay } from '../../../common/utils/tr-day.util';
 
@@ -184,6 +184,7 @@ export class PlatesService {
       measurementType === MeasurementType.AREA && initialQty > 1
         ? Math.floor(initialQty)
         : 1;
+    assertSheetCount(sheets);
 
     // `outer`: çağıranın transaction'ı (ör. satın alma) — kayıtlar onunla birlikte
     // yazılır ya da geri alınır.

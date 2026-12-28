@@ -20,8 +20,20 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   '23503': 'Kayıt, bağlı olduğu ya da ona bağlı başka bir kayıt yüzünden işlenemedi.',
 };
 
-/** Veritabanının yazamadığı metin (NUL, geçersiz karakter): istemcinin düzeltebileceği girdi, 400. */
-const BAD_TEXT_CODES = new Set(['22P05', '22021', '22P02']);
+/**
+ * Veritabanının yazamadığı değer: istemcinin düzeltebileceği girdi, 400. 500 dönseydi çevrimdışı kuyruk kaydı
+ * sonsuza dek yeniden denerdi ve kullanıcı neyi düzelteceğini bilemezdi.
+ */
+const BAD_TEXT = 'Girilen metin kaydedilemiyor (geçersiz karakter ya da biçim).';
+const BAD_VALUE_MESSAGES: Record<string, string> = {
+  '22P05': BAD_TEXT,
+  '22021': BAD_TEXT,
+  '22P02': BAD_TEXT,
+  '22001': 'Girilen metin çok uzun; kısaltıp yeniden deneyin.',
+  '22003': 'Girilen sayı çok büyük. Tutarı ve miktarı kontrol edin.',
+  '22007': 'Girilen tarih geçersiz.',
+  '22008': 'Girilen tarih geçersiz.',
+};
 
 /**
  * Veritabanına ulaşılamıyor (kapalı, yeniden başlıyor, bağlantı koptu). 503
@@ -58,10 +70,10 @@ function isTooLarge(exception: unknown): boolean {
   return (exception as { type?: string } | null)?.type === 'entity.too.large';
 }
 
-function constraintMessage(exception: unknown): string | null {
+function queryMessage(exception: unknown, messages: Record<string, string>): string | null {
   if (!(exception instanceof QueryFailedError)) return null;
   const code = (exception as QueryFailedError & { driverError?: { code?: string } }).driverError?.code;
-  return code ? CONSTRAINT_MESSAGES[code] ?? null : null;
+  return code ? messages[code] ?? null : null;
 }
 
 /**
@@ -75,10 +87,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const constraint = constraintMessage(exception);
-    const badText =
-      exception instanceof QueryFailedError &&
-      BAD_TEXT_CODES.has((exception as QueryFailedError & { driverError?: { code?: string } }).driverError?.code ?? '');
+    const constraint = queryMessage(exception, CONSTRAINT_MESSAGES);
+    const badValue = queryMessage(exception, BAD_VALUE_MESSAGES);
     const dbDown = !(exception instanceof HttpException) && isDatabaseDown(exception);
     const tooLarge = isTooLarge(exception);
     const status =
@@ -86,7 +96,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : constraint
           ? HttpStatus.CONFLICT
-          : badText
+          : badValue
             ? HttpStatus.BAD_REQUEST
           : tooLarge
             ? HttpStatus.PAYLOAD_TOO_LARGE
@@ -96,9 +106,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     let message: string | string[] =
       constraint ??
-      (badText
-        ? 'Girilen metin kaydedilemiyor (geçersiz karakter ya da biçim).'
-        : tooLarge
+      badValue ??
+      (tooLarge
           ? 'Gönderilen veri çok büyük. Dosyayı ya da listeyi bölüp yeniden deneyin.'
         : dbDown
           ? 'Veritabanına şu an ulaşılamıyor.'

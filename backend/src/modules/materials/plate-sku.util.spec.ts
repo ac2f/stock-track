@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
-import { allocatePlateSkus, formatSku, skuPrefix } from './plate-sku.util';
+import { allocatePlateSkus, formatSku, skuPrefix, assertSheetCount, MAX_SHEETS_PER_ENTRY } from './plate-sku.util';
 
 const SHOP = '00000000-0000-4000-8000-000000000001';
 
@@ -130,5 +130,14 @@ describe('stok kodu', () => {
     expect(query.mock.calls[0][1][0]).toBe(SHOP);
     expect(query.mock.calls[1][0]).toContain('shop_id = $1');
     expect(query.mock.calls[1][1][0]).toBe(SHOP);
+  });
+});
+
+/** Adet kutusuna okutulan barkod (13 hane) belleği tüketip sunucuyu kapatıyordu. */
+describe('assertSheetCount', () => {
+  it('sınıra kadar geçer, üstünü anlaşılır sözle reddeder', () => {
+    expect(() => assertSheetCount(MAX_SHEETS_PER_ENTRY)).not.toThrow();
+    expect(() => assertSheetCount(MAX_SHEETS_PER_ENTRY + 1)).toThrow('en çok 5.000 tabaka');
+    expect(() => assertSheetCount(8690123456789)).toThrow('Adedi kontrol edin');
   });
 });

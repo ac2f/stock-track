@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { errorReporter } from '../errors/error-reporter';
 
@@ -32,5 +33,20 @@ describe('Genel hata filtresi: hata raporlama', () => {
     const { h } = host('/api/v1/sales');
     new AllExceptionsFilter().catch(new HttpException('yok', 404), h);
     expect(errorReporter.list()).toHaveLength(0);
+  });
+});
+
+/** 500 dönünce çevrimdışı kuyruk kaydı sonsuza dek deniyor, kullanıcı neyi düzelteceğini bilmiyordu. */
+describe('veritabanının yazamadığı değer 400 ve anlaşılır sözle döner', () => {
+  it.each([
+    ['22003', /sayı çok büyük/],
+    ['22001', /çok uzun/],
+    ['22008', /tarih geçersiz/],
+    ['22021', /metin kaydedilemiyor/],
+  ])('%s', (code, message) => {
+    const { res, h } = host('/api/v1/sales');
+    new AllExceptionsFilter().catch(new QueryFailedError('INSERT', [], Object.assign(new Error('x'), { code })), h);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json.mock.calls[0][0].message).toMatch(message);
   });
 });

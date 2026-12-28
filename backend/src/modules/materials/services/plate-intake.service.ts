@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { MovementMeta } from '../../stock/stock-ledger';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { assertSheetCount } from '../plate-sku.util';
 import { normalizeName } from '../catalog-key.util';
 import {
   BatchCreatePlatesDto,
@@ -99,13 +100,16 @@ export class PlateIntakeService {
       }
     }
 
+    const entries = dto.items.reduce((n, it) => n + Math.max(1, Math.floor(it.copies ?? 1)), 0);
+    assertSheetCount(entries);
+
     // Stok limiti ÖN kontrolü (kilitsiz, alt sınır tahmini): kalemler tek tek ayrı işlemlerde yazıldığından limit
     // ortada dolarsa yarım giriş kalmasın diye aşırı toplu giriş hiçbir şey yazılmadan reddedilir. Kesin ve
     // eşzamanlılığa dayanıklı kontrol her kalem yazılırken PlatesService.createSheets içindedir.
     await this.limits.assertCanAdd(
       ShopContext.requireShopId(),
       'stock',
-      dto.items.reduce((n, it) => n + Math.max(1, Math.floor(it.copies ?? 1)), 0),
+      entries,
     );
 
     const templateIds: string[] = [];
@@ -126,6 +130,7 @@ export class PlateIntakeService {
               meta,
             )),
           );
+          assertSheetCount(plateIds.length);
         }
       }
     };
