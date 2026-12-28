@@ -95,6 +95,8 @@ services:
       # anahtarı burada durur. Volume olmazsa konteyner yeniden oluşturulunca (güncelleme) hepsi
       # silinirdi — şifreli yedeklerin anahtarı dahil.
       - api_backups:/app/backups
+      # Görseller ve ekler (teklif/iş dosyaları, provalar, vitrin fotoğrafları). Bağlanmazsa veritabanında tutulurlar.
+      - api_files:/app/files
     ports:
       - '3000:3000'
 
@@ -124,3 +126,4 @@ services:
 volumes:
   pgdata:
   api_backups:
+  api_files:

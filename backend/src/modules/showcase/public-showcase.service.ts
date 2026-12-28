@@ -9,6 +9,7 @@ import { PageDto, QueryPublicShopsDto } from './dto/showcase.dto';
 import { ShowcaseFlagsService } from './showcase-flags.service';
 import { ACTIVE_ITEM_SQL, BAYES_SQL, PUBLIC_SHOP_SQL, RATING_JOIN_SQL } from './showcase.sql';
 import { bayesScore } from './showcase.util';
+import { openFile } from '../../common/files/file-store';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -370,7 +371,7 @@ export class PublicShowcaseService {
       [photoId, String(s.id)],
     );
     if (!rows[0]) throw new NotFoundException('Fotoğraf bulunamadı.');
-    return { mime: rows[0].mime_type, data: rows[0].data };
+    return { mime: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   async itemImage(itemId: string): Promise<{ mime: string; data: Buffer }> {
@@ -382,6 +383,6 @@ export class PublicShowcaseService {
       [itemId],
     );
     if (!rows[0]) throw new NotFoundException('Görsel bulunamadı.');
-    return { mime: rows[0].image_mime, data: rows[0].image };
+    return { mime: rows[0].image_mime, data: await openFile(rows[0].image) };
   }
 }

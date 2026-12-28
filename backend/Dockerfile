@@ -39,7 +39,7 @@ COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # "node" kullanıcısıyla çalışır. Giriş betiği, eski kurulumlardan kalma root sahipli birimi de düzeltir.
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
  && chmod +x /usr/local/bin/docker-entrypoint.sh \
- && mkdir -p /app/backups && chown -R node:node /app/backups
+ && mkdir -p /app/backups /app/files && chown -R node:node /app/backups /app/files
 
 # Stateless: her replika bağımsız çalışır.
 EXPOSE 3000

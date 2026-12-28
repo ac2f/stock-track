@@ -5,6 +5,7 @@ import { buildPaginatedResult } from '../../common/dto/paginated-result';
 import { foldedWords, sqlFold } from '../../common/utils/search.util';
 import { QueryAdminReviewsDto } from './dto/showcase.dto';
 import { ACTIVE_ITEM_SQL, updateReturning } from './showcase.sql';
+import { openFile } from '../../common/files/file-store';
 
 /** Sistem sahibinin vitrin moderasyonu: yorum kuyruğu, öne çıkarılanlar ve profil yayından kaldırma. */
 @Injectable()
@@ -204,6 +205,6 @@ export class ShowcaseAdminService {
   async photo(photoId: string): Promise<{ mime: string; data: Buffer }> {
     const rows: { mime_type: string; data: Buffer }[] = await this.ds.query(`SELECT mime_type, data FROM shop_profile_photos WHERE id = $1 AND deleted_at IS NULL`, [photoId]);
     if (!rows[0]) throw new NotFoundException('Fotoğraf bulunamadı.');
-    return { mime: rows[0].mime_type, data: rows[0].data };
+    return { mime: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 }

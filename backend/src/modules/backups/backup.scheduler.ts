@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { NotificationType } from '../notifications/enums/notification.enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileKeeperService } from './file-keeper.service';
 import { BackupsService } from './backups.service';
 
 /**
@@ -19,6 +20,7 @@ export class BackupScheduler {
   constructor(
     private readonly backups: BackupsService,
     private readonly notifications: NotificationsService,
+    private readonly files: FileKeeperService,
     configService: ConfigService,
   ) {
     this.enabled = configService.get<boolean>('scheduler.enabled') ?? true;
@@ -40,10 +42,12 @@ export class BackupScheduler {
         subject: 'Veritabanı yedeği alındı',
         body:
           `Otomatik veritabanı yedeği başarıyla alındı: ${created.fileName} ` +
-          `(${kb} KB).`,
+          `(${kb} KB).` +
+          (created.missingFiles ? ` ${created.missingFiles} görselin ya da ekin dosyası bulunamadı; bunlar yedekte yok.` : ''),
         telegramChatId: this.ownerChatId || undefined,
         relatedType: 'backup',
       });
+      await this.tidyFiles();
     } catch (err) {
       const message = (err as Error).message;
       this.logger.error(`Otomatik yedek başarısız: ${message}`);
@@ -54,6 +58,16 @@ export class BackupScheduler {
         telegramChatId: this.ownerChatId || undefined,
         relatedType: 'backup',
       });
+    }
+  }
+
+  /** Yedek alındıktan sonra: veritabanında kalan görseller klasöre taşınır, gereksiz dosyalar silinir. Yedeği etkilemez. */
+  private async tidyFiles(): Promise<void> {
+    try {
+      await this.files.moveOut();
+      await this.files.clean();
+    } catch (err) {
+      this.logger.error(`Dosya klasörü bakımı yapılamadı: ${(err as Error).message}`);
     }
   }
 }

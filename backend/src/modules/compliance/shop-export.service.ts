@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityMetadata } from 'typeorm';
 import { ShopScopedEntity } from '../../common/shop/shop-scoped.entity';
 import { isSensitiveKey } from '../audit/audit.sanitize';
+import { FILE_COLUMNS, openFile } from '../../common/files/file-store';
 
 /** Bir seferde okunan satır sayısı (bellek sınırı: büyük işletme de akışla verilir). */
 export const EXPORT_BATCH = 1000;
@@ -49,6 +50,10 @@ export class ShopExportService {
         [shopId, after],
       );
       if (!batch.length) return;
+      // Klasörde duran görselin göstergesi değil kendisi verilir.
+      for (const { column } of FILE_COLUMNS.filter((c) => c.table === table.name)) {
+        for (const row of batch) if (Buffer.isBuffer(row[column])) row[column] = await openFile(row[column]).catch(() => null);
+      }
       yield batch;
       if (batch.length < EXPORT_BATCH) return;
       after = String(batch[batch.length - 1].id);

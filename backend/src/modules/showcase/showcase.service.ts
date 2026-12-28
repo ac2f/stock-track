@@ -19,6 +19,7 @@ import {
   slugCandidate,
   slugProblem,
 } from './showcase.util';
+import { keepFile, openFile } from '../../common/files/file-store';
 
 /** Postgres benzersizlik ihlali. */
 const isUniqueViolation = (e: unknown): boolean => (e as { code?: string })?.code === '23505';
@@ -226,6 +227,7 @@ export class ShowcaseService {
     if (!check.ok) throw new BadRequestException(check.reason);
     if (check.mime === 'application/pdf') throw new BadRequestException('Yalnız fotoğraf (JPG, PNG, WebP) yüklenebilir.');
     if (check.size > PHOTO_MAX_BYTES) throw new BadRequestException(`Fotoğraf en çok ${PHOTO_MAX_BYTES / 1024 / 1024} MB olabilir.`);
+    const data = await keepFile(file!.buffer!);
     return this.ds.transaction(async (m) => {
       // Sayı denetimi dükkân profil satırı kilitliyken: aynı anda iki yükleme sınırı aşamaz.
       await m.query(`SELECT id FROM shop_profiles WHERE shop_id = $1 FOR UPDATE`, [shopId]);
@@ -236,7 +238,7 @@ export class ShowcaseService {
       if (Number(n) >= PHOTO_MAX_COUNT) throw new ConflictException(`En çok ${PHOTO_MAX_COUNT} fotoğraf yüklenebilir; önce birini silin.`);
       const rows: { id: string }[] = await m.query(
         `INSERT INTO shop_profile_photos (shop_id, mime_type, file_name, size, data, sort_order) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [shopId, check.mime, check.fileName, check.size, file!.buffer, (max ?? 0) + 1],
+        [shopId, check.mime, check.fileName, check.size, data, (max ?? 0) + 1],
       );
       return { id: rows[0].id, fileName: check.fileName, size: check.size };
     });
@@ -257,7 +259,7 @@ export class ShowcaseService {
       [photoId, shopId],
     );
     if (!rows[0]) throw new NotFoundException('Fotoğraf bulunamadı.');
-    return { mime: rows[0].mime_type, data: rows[0].data };
+    return { mime: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   // ── Öne çıkarma ────────────────────────────────────────────────────
@@ -362,7 +364,7 @@ export class ShowcaseService {
     const rows: { kind: string }[] = await updateReturning(this.ds,
       `UPDATE shop_showcase_items SET image = $3, image_mime = $4, updated_at = now()
         WHERE id = $1 AND shop_id = $2 AND deleted_at IS NULL AND kind = 'card' RETURNING kind`,
-      [itemId, shopId, file!.buffer, check.mime],
+      [itemId, shopId, await keepFile(file!.buffer!), check.mime],
     );
     if (!rows.length) throw new NotFoundException('Kart bulunamadı (görsel yalnız kart türünde olur).');
   }

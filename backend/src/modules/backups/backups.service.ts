@@ -16,6 +16,9 @@ import { gunzip } from 'node:zlib';
 import { CacheService } from '../../common/cache/cache.service';
 import { trClockOf } from '../../common/utils/tr-day.util';
 import { BackupConfig, DatabaseConfig } from '../../config/configuration';
+import { fileStore, findFile, putFile } from '../../common/files/file-store';
+import { appendFiles, shasInDump, splitDump } from './dump-files';
+import { FileKeeperService } from './file-keeper.service';
 import { CLEAR_SCHEMA_SQL, inspectDump } from './restore-plan.util';
 
 export interface BackupFileInfo {
@@ -28,6 +31,8 @@ export interface CreatedBackup {
   filePath: string;
   fileName: string;
   size: number;
+  /** Kaydı olup dosyası bulunamayan görsel/ek sayısı (yedekte eksik kalır). */
+  missingFiles: number;
 }
 
 /**
@@ -44,6 +49,7 @@ export class BackupsService {
   constructor(
     configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
+    @Optional() private readonly files?: FileKeeperService,
   ) {
     this.db = configService.get<DatabaseConfig>('database')!;
     this.cfg = configService.get<BackupConfig>('backup')!;
@@ -79,6 +85,7 @@ export class BackupsService {
    *              false → geçici dizine (düz .sql).
    */
   async createBackup(toDir = true): Promise<CreatedBackup> {
+    let missingFiles = 0;
     const dir = toDir ? await this.ensureDir() : os.tmpdir();
     const fileName = this.stampedName(toDir);
     // Bitene dek başka adla yazılır: disk dolar ya da süreç kesilirse yarım dosya yedek sanılmasın.
@@ -108,17 +115,22 @@ export class BackupsService {
         '-f',
         partial,
       ]);
+      // İndirilen yedek tek başına yeter: klasördeki görseller de içine konur.
+      if (!toDir) missingFiles = await appendFiles(partial, await shasInDump(partial), findFile);
       await fs.rename(partial, filePath);
     } catch (err) {
       await fs.unlink(partial).catch(() => undefined);
       throw err;
     }
 
+    // Gece yedeğinin görselleri yanındaki `dosyalar` klasörüne kopyalanır; değişmeyen dosya yeniden kopyalanmaz.
+    if (toDir && this.files) missingFiles = await this.files.attachToBackup(filePath);
+    if (missingFiles) this.logger.warn(`Yedekte ${missingFiles} görselin dosyası eksik.`);
     const stat = await fs.stat(filePath);
     if (toDir && this.cfg.keep > 0) {
       await this.pruneOld(dir);
     }
-    return { filePath, fileName, size: stat.size };
+    return { filePath, fileName, size: stat.size, missingFiles };
   }
 
   /** İndirilebilir yedek: geçici dosya üretir, akış + temizlik için yol döner. */
@@ -149,11 +161,12 @@ export class BackupsService {
    * Tek işlemdir: ilk hatada durur ve hiçbir şey uygulanmamış olur.
    * Yedek eski bir sürümdense `restartNeeded` döner (yeni sütunlar açılışta eklenir).
    */
-  async restore(file: Buffer): Promise<{ restartNeeded: boolean }> {
+  async restore(file: Buffer): Promise<{ restartNeeded: boolean; missingFiles: number }> {
     if (!file?.length) {
       throw new BadRequestException('Boş yedek dosyası.');
     }
-    const buffer = await this.unpack(file);
+    const dump = splitDump(await this.unpack(file));
+    const buffer = dump.sql;
     // Basit içerik doğrulaması — düz metin SQL beklenir.
     const head = buffer.subarray(0, 4096).toString('utf8');
     if (!/(CREATE|INSERT|COPY|SET|--|ALTER|DROP)/i.test(head)) {
@@ -162,7 +175,7 @@ export class BackupsService {
       );
     }
     const { truncated, full } = inspectDump(buffer);
-    if (truncated) {
+    if (truncated || dump.truncated) {
       throw new BadRequestException(
         'Yedek dosyası eksik: yarıda kesilmiş (indirme ya da kopyalama tamamlanmamış). Veritabanı değişmedi; dosyayı yeniden indirip deneyin.',
       );
@@ -172,6 +185,9 @@ export class BackupsService {
     const tmp = path.join(tmpDir, 'yedek.sql');
     const clear = path.join(tmpDir, 'temizle.sql');
     try {
+      // Dosyalar önce yazılır: geri yükleme olmazsa fazladan dosya zararsızdır.
+      const store = fileStore();
+      if (store) for (const f of dump.files()) await putFile(store.dir, f.sha, f.data);
       await fs.writeFile(tmp, buffer);
       await fs.writeFile(clear, full ? CLEAR_SCHEMA_SQL : '');
       await this.run(this.bin('psql'), [
@@ -201,7 +217,21 @@ export class BackupsService {
     // Önbellekte geri yüklemeden önceki yanıtlar kalmasın.
     await this.cache?.flushAll().catch(() => undefined);
     const after = new Set(await this.columns());
-    return { restartNeeded: before.some((c) => !after.has(c)) };
+    return { restartNeeded: before.some((c) => !after.has(c)), missingFiles: await this.settleFiles() };
+  }
+
+  /** Geri yüklenen kayıtların görselleri yerinde mi? Bulunamayanların sayısını döner. */
+  private async settleFiles(): Promise<number> {
+    if (!this.files) return 0;
+    try {
+      if (!fileStore()?.writable) await this.files.moveIn();
+      let missing = 0;
+      for (const sha of await this.files.liveShas()) if (!(await findFile(sha))) missing++;
+      return missing;
+    } catch (err) {
+      this.logger.error(`Geri yüklenen görseller denetlenemedi: ${(err as Error).message}`);
+      return 0;
+    }
   }
 
   /** Sıkıştırılmış (.gz) yedeği açar; düz dosyayı olduğu gibi döner. Biçim adından değil içeriğinden anlaşılır. */
@@ -261,6 +291,7 @@ export class BackupsService {
       try {
         const stat = await fs.stat(file);
         await fs.unlink(file);
+        await FileKeeperService.forget(file);
         freedBytes += stat.size;
         deleted += 1;
       } catch {
@@ -286,7 +317,7 @@ export class BackupsService {
       .sort();
     const excess = names.length - this.cfg.keep;
     for (let i = 0; i < excess; i++) {
-      await fs.unlink(path.join(dir, names[i])).catch(() => undefined);
+      await fs.unlink(path.join(dir, names[i])).then(() => FileKeeperService.forget(path.join(dir, names[i])), () => undefined);
     }
   }
 

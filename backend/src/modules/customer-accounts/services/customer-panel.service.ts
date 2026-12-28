@@ -36,6 +36,7 @@ import {
   shopOpenSql,
   visibleQuoteSql,
 } from './customer-access.sql';
+import { keepFile, openFile } from '../../../common/files/file-store';
 
 /** Bir müşterinin bir işletmede aynı anda açık tutabileceği talep sayısı (kötüye kullanım sınırı). */
 export const MAX_OPEN_REQUESTS_PER_SHOP = 5;
@@ -282,6 +283,7 @@ export class CustomerPanelService {
     const check = checkAttachment(file);
     if (!check.ok) throw new BadRequestException(check.reason);
     // Sayı sınırı: talep satırı kilitlenerek sayılır (eşzamanlı yüklemede sınır aşılmasın).
+    const data = await keepFile(file!.buffer!);
     return ShopContext.forShop(req.shop.id, () => this.dataSource.transaction(async (m) => {
       const [row] = await m.query(
         `SELECT attachment_count FROM quote_requests WHERE id = $1 AND account_id = $2 FOR UPDATE`,
@@ -298,7 +300,7 @@ export class CustomerPanelService {
           fileName: check.fileName,
           mimeType: check.mime,
           sizeBytes: check.size,
-          data: file!.buffer!,
+          data,
         }),
       );
       await m.query(`UPDATE quote_requests SET attachment_count = attachment_count + 1, updated_at = now() WHERE id = $1`, [
@@ -322,7 +324,7 @@ export class CustomerPanelService {
       [attachmentId, requestId, acc.id],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: rows[0].data };
+    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   // ── Teklifler ──────────────────────────────────────────────────────

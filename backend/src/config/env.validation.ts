@@ -123,6 +123,7 @@ export const envValidationSchema = Joi.object({
   LICENSE_SIGNING_KEY: Joi.string().allow('').optional(),
 
   // Veritabanı yedekleme
+  FILES_DIR: Joi.string().allow('').default('files'),
   BACKUP_DIR: Joi.string().default('backups'),
   BACKUP_CRON: Joi.string().default('0 3 * * *'),
   BACKUP_PG_BIN_DIR: Joi.string().allow('').optional(),

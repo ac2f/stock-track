@@ -48,6 +48,8 @@ docker/data/
 # Yalnızca çalışma-zamanı yedek dizinleri; kaynak modül dizini (src/modules/backups) DEĞİL.
 /backups/
 /backend/backups/
+/files/
+/backend/files/
 
 # Lisans özel anahtarı (lisans veren) — ASLA commit edilmez
 license-keys/

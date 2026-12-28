@@ -12,6 +12,7 @@ import { FieldAttachment } from '../entities/field-attachment.entity';
 import { FieldProof } from '../entities/field-proof.entity';
 import { PARENT_MODULE, ParentKind, requireAccess } from '../field-access';
 import { MAX_ATTACHMENTS_PER_PARENT, MAX_PROOFS_PER_PARENT } from '../field.util';
+import { keepFile, openFile } from '../../../common/files/file-store';
 
 /** Bir teklif/işe eklenebilecek toplam dosya boyutu (ek + prova ayrı ayrı). */
 export const MAX_PARENT_BYTES = 40 * 1024 * 1024;
@@ -137,7 +138,7 @@ export class FieldFilesService {
         sizeBytes: chk.size,
         customerVisible,
         createdById: userId,
-        data: file.buffer,
+        data: await keepFile(file.buffer!),
       }),
     );
     await this.audit.record({
@@ -171,7 +172,7 @@ export class FieldFilesService {
   async attachmentFile(shop: ShopAccessInfo, id: string) {
     const a = await this.attachmentRow(id, true);
     requireAccess(shop, PARENT_MODULE[kindOf(a)], 'read');
-    return { fileName: a.fileName, mimeType: a.mimeType, data: a.data };
+    return { fileName: a.fileName, mimeType: a.mimeType, data: await openFile(a.data) };
   }
 
   async setVisibility(shop: ShopAccessInfo, id: string, customerVisible: boolean) {
@@ -239,6 +240,7 @@ export class FieldFilesService {
     if (total + chk.size > MAX_PARENT_BYTES) {
       throw new ConflictException(`Bir kaydın provalarının toplamı ${MAX_PARENT_BYTES / 1024 / 1024} MB'ı aşamaz.`);
     }
+    const data = await keepFile(file.buffer!);
     const saved = await this.ds.transaction(async (m) => {
       await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`proof:${parentId}`]);
       const repo = m.getRepository(FieldProof);
@@ -260,7 +262,7 @@ export class FieldFilesService {
           mimeType: chk.mime,
           sizeBytes: chk.size,
           createdById: userId,
-          data: file.buffer,
+          data,
         }),
       );
     });
@@ -285,7 +287,7 @@ export class FieldFilesService {
   async proofFile(shop: ShopAccessInfo, id: string) {
     const p = await this.proofRow(id, true);
     requireAccess(shop, PARENT_MODULE[kindOf(p)], 'read');
-    return { fileName: p.fileName, mimeType: p.mimeType, data: p.data };
+    return { fileName: p.fileName, mimeType: p.mimeType, data: await openFile(p.data) };
   }
 
   /** Bekleyen provayı geri çek (yanlış dosya yüklendi). Yanıtlanmış prova değiştirilmez. */

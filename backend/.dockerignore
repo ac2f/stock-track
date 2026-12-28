@@ -8,3 +8,4 @@ coverage
 test-e2e
 *.md
 Dockerfile
+/files

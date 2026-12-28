@@ -121,7 +121,7 @@ export class BackupsController {
   async restore(
     @UploadedFile() file?: UploadedBackupFile,
     @Body('privateKeyPem') privateKeyPem?: string,
-  ): Promise<{ restored: true; decrypted: boolean; restartNeeded: boolean }> {
+  ): Promise<{ restored: true; decrypted: boolean; restartNeeded: boolean; missingFiles: number }> {
     if (!file?.buffer?.length) {
       throw new BadRequestException('Yedek dosyası (file) gerekli.');
     }
@@ -142,7 +142,7 @@ export class BackupsController {
       }
     }
 
-    const { restartNeeded } = await this.backups.restore(payload);
-    return { restored: true, decrypted: encrypted, restartNeeded };
+    const { restartNeeded, missingFiles } = await this.backups.restore(payload);
+    return { restored: true, decrypted: encrypted, restartNeeded, missingFiles };
   }
 }

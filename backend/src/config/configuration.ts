@@ -147,6 +147,7 @@ export interface RootConfig {
   business: BusinessConfig;
   currency: CurrencyConfig;
   scheduler: SchedulerConfig;
+  files: { dir: string };
   backup: BackupConfig;
   notifications: NotificationsConfig;
   sync: SyncConfig;
@@ -214,6 +215,8 @@ export default (): RootConfig => ({
       (process.env.SCHEDULER_ENABLED ?? 'true') === 'true' &&
       (process.env.NODE_APP_INSTANCE ?? '0') === '0',
   },
+  // Görsel ve eklerin klasörü; boş verilirse veritabanında tutulur (docs/DEPLOYMENT.md).
+  files: { dir: process.env.FILES_DIR ?? 'files' },
   backup: {
     dir: process.env.BACKUP_DIR ?? 'backups',
     cron: process.env.BACKUP_CRON ?? '0 3 * * *',

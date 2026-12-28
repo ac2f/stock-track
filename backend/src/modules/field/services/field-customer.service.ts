@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { linkedRecordSql, requestQuoteSql, shopOpenSql, visibleQuoteSql } from '../../customer-accounts/services/customer-access.sql';
 import { JOB_NAME_COLS, withJobNames } from '../../materials/line-name.loader';
+import { openFile } from '../../../common/files/file-store';
 
 /**
  * Kimin adına bakılıyor: müşteri paneli hesabı ya da portal bağlantısındaki müşteri kaydı.
@@ -154,7 +155,7 @@ export class FieldCustomerService {
       [...v.params, id],
     );
     if (!rows.length) throw new NotFoundException('Prova bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: rows[0].data };
+    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   async respond(
@@ -245,6 +246,6 @@ export class FieldCustomerService {
       [...v.params, id],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: rows[0].data };
+    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 }

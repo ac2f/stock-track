@@ -23,6 +23,7 @@ import { QueryShopRequestsDto } from '../dto/customer-account.dto';
 import { CustomerAccountLink } from '../entities/customer-account-link.entity';
 import { OPEN_REQUEST_STATUSES, QuoteRequest } from '../entities/quote-request.entity';
 import { affectedRows, hashInviteCode } from './customer-panel.service';
+import { openFile } from '../../../common/files/file-store';
 
 /** Davet kodu: karışmayan 31 harf/rakam, 8 hane (~40 bit); kod denemesi ayrıca hız sınırlıdır. */
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -147,7 +148,7 @@ export class ShopCustomerRequestsService {
       [attachmentId, requestId, shopId],
     );
     if (!rows.length) throw new NotFoundException('Dosya bulunamadı.');
-    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: rows[0].data };
+    return { fileName: rows[0].file_name, mimeType: rows[0].mime_type, data: await openFile(rows[0].data) };
   }
 
   async decline(id: string, reason: string | null | undefined) {

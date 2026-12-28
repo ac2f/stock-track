@@ -3,6 +3,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { SettingsModule } from '../settings/settings.module';
 import { BackupsController } from './backups.controller';
 import { BackupsService } from './backups.service';
+import { FileKeeperService } from './file-keeper.service';
 import { BackupScheduler } from './backup.scheduler';
 import { BackupCryptoService } from './backup-crypto.service';
 import { TelegramBackupService } from './telegram-backup.service';
@@ -18,6 +19,7 @@ import { TelegramBackupScheduler } from './telegram-backup.scheduler';
   imports: [NotificationsModule, SettingsModule],
   controllers: [BackupsController],
   providers: [
+    FileKeeperService,
     BackupsService,
     BackupScheduler,
     BackupCryptoService,

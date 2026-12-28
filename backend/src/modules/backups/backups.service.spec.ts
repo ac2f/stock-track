@@ -160,7 +160,7 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
   it('yedekte olmayan sütun varsa yeniden başlatma gerektiğini söyler', async () => {
     const say = path.join(dir, 'say');
     await tool('psql', `case "$*" in *information_schema*) if [ -f ${say} ]; then echo users.id; else touch ${say}; printf 'users.id\\nusers.yeni\\n'; fi;; esac`);
-    await expect(service.restore(Buffer.from('INSERT INTO customers VALUES (1);'))).resolves.toEqual({ restartNeeded: true });
+    await expect(service.restore(Buffer.from('INSERT INTO customers VALUES (1);'))).resolves.toEqual({ restartNeeded: true, missingFiles: 0 });
   });
 
   it('gece yedeği sıkıştırılır; eski sıkıştırılmamış gece yedekleri de sayılır, listelenir ve ayıklanır', async () => {
