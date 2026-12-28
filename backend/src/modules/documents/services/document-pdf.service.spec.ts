@@ -103,6 +103,10 @@ describe('DocumentPdfService', () => {
     expect(plain.toString('latin1')).not.toContain('/Subtype /Image');
     const broken = await svc.render({ ...model(3), business: { ...business, logoPng: Buffer.from('bozuk') } });
     expect(broken.subarray(0, 5).toString()).toBe('%PDF-');
+    // Yapısı doğru, görüntü verisi bozuk: hata arka planda fırlayıp sunucuyu kapatıyordu.
+    const damaged = Buffer.concat([logoPng.subarray(0, 33), chunk('IDAT', Buffer.from('bozuk veri')), chunk('IEND', Buffer.alloc(0))]);
+    const survived = await svc.render({ ...model(3), business: { ...business, logoPng: damaged } });
+    expect(survived.toString('latin1')).not.toContain('/Subtype /Image');
   });
 
   it('uzun tablo birden çok sayfaya bölünür', async () => {

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { inflateSync } from 'node:zlib';
 
 /** Logo standardı: istemci 512×512 şeffaf PNG üretir, sunucu aynısını katı doğrular. */
 export const LOGO_SIZE = 512;
@@ -72,5 +73,53 @@ export function assertValidLogoPng(buf: Buffer | undefined | null): Buffer {
     pos = next;
   }
   if (!sawIdat || !sawIend) return fail('Bozuk PNG: görüntü verisi ya da bitiş parçası eksik.');
+  if (!isReadablePng(buf)) return fail('Bozuk PNG: görüntü verisi okunamıyor.');
   return buf;
+}
+
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+const DEPTHS: Record<number, number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+/** Geçişli taramanın (Adam7) yedi geçişi: başlangıç x, y ve adım x, y. */
+const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
+
+/**
+ * PNG'nin görüntü verisi baştan sona açılabiliyor mu? PDF üreticisi veriyi arka planda açar ve bozuksa hatayı kimsenin
+ * yakalayamayacağı yerde fırlatır: bütün sunucu kapanır. Belgeye konmadan önce burada açılıp denetlenir.
+ */
+export function isReadablePng(buf: Buffer): boolean {
+  if (buf.length < 57 || !buf.subarray(0, 8).equals(PNG_SIGNATURE) || buf.toString('latin1', 12, 16) !== 'IHDR') return false;
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const [depth, color, , , interlace] = buf.subarray(24, 29);
+  if (!width || !height || width > 8192 || height > 8192 || !DEPTHS[color]?.includes(depth) || interlace > 1) return false;
+
+  const data: Buffer[] = [];
+  let palette = false;
+  for (let pos = 33; pos + 12 <= buf.length; ) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('latin1', pos + 4, pos + 8);
+    if (pos + 12 + len > buf.length) return false;
+    if (type === 'IDAT') data.push(buf.subarray(pos + 8, pos + 8 + len));
+    if (type === 'PLTE') palette = len > 0 && len % 3 === 0;
+    if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  if (color === 3 && !palette) return false;
+
+  // Her satır: bir süzgeç baytı (0-4) + pikseller.
+  const passes = (interlace ? ADAM7 : [[0, 0, 1, 1]])
+    .map(([x, y, dx, dy]) => ({ w: Math.ceil((width - x) / dx), h: Math.ceil((height - y) / dy) }))
+    .filter((p) => p.w > 0 && p.h > 0)
+    .map((p) => ({ row: 1 + Math.ceil((p.w * CHANNELS[color] * depth) / 8), h: p.h }));
+  const expected = passes.reduce((n, p) => n + p.row * p.h, 0);
+  let raw: Buffer;
+  try {
+    raw = inflateSync(Buffer.concat(data), { maxOutputLength: expected });
+  } catch {
+    return false; // sıkıştırma bozuk, yarım ya da beklenenden büyük
+  }
+  if (raw.length !== expected) return false;
+  let at = 0;
+  for (const p of passes) for (let y = 0; y < p.h; y++, at += p.row) if (raw[at] > 4) return false;
+  return true;
 }

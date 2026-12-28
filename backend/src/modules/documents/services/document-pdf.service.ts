@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { statSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
+import { isReadablePng } from '../../../common/logo.util';
 import { DOC_DISCLAIMER, DocModel, Party, RowStyle, Section } from './document-model';
 
 // Yazı tipi: Liberation Sans (SIL OFL). Standart PDF yazı tipleri ş/ğ/ı/İ
@@ -298,7 +299,7 @@ export class DocumentPdfService implements OnModuleInit {
 
     // Onaylı logo (varsa) adın üstünde; bozuk görüntü belgeyi düşürmesin.
     let nameY = top;
-    if (m.business.logoPng?.length) {
+    if (m.business.logoPng?.length && isReadablePng(m.business.logoPng)) {
       try {
         doc.image(m.business.logoPng, M.left, top, { fit: [LOGO_PT, LOGO_PT] });
         nameY = top + LOGO_PT + 4;

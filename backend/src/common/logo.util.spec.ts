@@ -1,5 +1,5 @@
 import { deflateSync } from 'zlib';
-import { assertValidLogoPng, LOGO_MAX_BYTES } from './logo.util';
+import { assertValidLogoPng, isReadablePng, LOGO_MAX_BYTES } from './logo.util';
 
 function crc32(buf: Buffer): number {
   let c = 0xffffffff;
@@ -18,17 +18,19 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([len, td, crc]);
 }
 /** Geçerli yapıda PNG (boş şeffaf görüntü). */
-function png(w = 512, h = 512, colorType = 6): Buffer {
+function png(w = 512, h = 512, colorType = 6, data?: Buffer, interlace = 0): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr[8] = 8;
   ihdr[9] = colorType;
-  const raw = Buffer.alloc((w * 4 + 1) * Math.min(h, 4)); // içerik doğrulanmaz; küçük tutulur
+  ihdr[12] = interlace;
+  const raw = Buffer.alloc((w * ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType] ?? 4) + 1) * h);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
+    ...(colorType === 3 ? [chunk('PLTE', Buffer.alloc(3))] : []),
+    chunk('IDAT', data ?? deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -75,5 +77,28 @@ describe('assertValidLogoPng', () => {
   });
   it('geçersiz renk türü reddedilir', () => {
     expect(() => assertValidLogoPng(png(512, 512, 5))).toThrow(/renk türü/);
+  });
+});
+
+/** Bozuk görüntü verisi PDF üretirken yakalanamayan hata verip sunucuyu kapatıyordu. */
+describe('logonun görüntü verisi', () => {
+  const full = Buffer.alloc((512 * 4 + 1) * 512);
+  const bad: [string, Buffer][] = [
+    ['sıkıştırılmış olmayan', Buffer.from('bu sıkıştırılmış veri değil')],
+    ['yarım', deflateSync(full).subarray(0, 200)],
+    ['eksik satırlı', deflateSync(full.subarray(0, 5000))],
+    ['beklenenden büyük', deflateSync(Buffer.alloc(50_000_000))],
+    ['geçersiz süzgeçli', deflateSync(Buffer.alloc(full.length, 9))],
+  ];
+  it.each(bad)('%s veri reddedilir', (_ad, data) => {
+    expect(() => assertValidLogoPng(png(512, 512, 6, data))).toThrow('görüntü verisi okunamıyor');
+  });
+  it('her renk türü ve geçişli tarama okunur', () => {
+    for (const t of [0, 2, 3, 4, 6]) expect(isReadablePng(png(512, 512, t))).toBe(true);
+    expect(isReadablePng(png(1, 1))).toBe(true);
+    // 8×8 geçişli RGBA: geçişlerin satırları 1×1, 1×1, 2×1, 2×2, 4×2, 4×4, 8×4 piksel.
+    const adam7 = [[1, 1], [1, 1], [2, 1], [2, 2], [4, 2], [4, 4], [8, 4]].reduce((n, [w, h]) => n + (1 + w * 4) * h, 0);
+    expect(isReadablePng(png(8, 8, 6, deflateSync(Buffer.alloc(adam7)), 1))).toBe(true);
+    expect(isReadablePng(png(8, 8, 6, deflateSync(Buffer.alloc(adam7 - 1)), 1))).toBe(false);
   });
 });
