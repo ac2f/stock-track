@@ -1624,7 +1624,8 @@ function QueueJobCard({
 
   return (
     <div className={`card space-y-3 ${selected ? 'ring-2 ring-blue-400' : ''}`}>
-      <div className="flex items-start justify-between gap-3">
+      {/* Telefonda durum/tutar/WhatsApp alt satıra iner; yanda kalınca iş adı hece hece bölünüyordu. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
         {handle}
         {pick}
         <div className="min-w-0 flex-1">
@@ -1643,15 +1644,15 @@ function QueueJobCard({
           )}
           <RemainingTag plate={job.plate} />
         </div>
-        <div className="shrink-0 text-right">
+        <div className="flex basis-full flex-wrap items-center justify-end gap-2 text-right sm:block sm:shrink-0 sm:basis-auto">
           <StatusBadge status={job.status} />
           {job.priceEditedAt && (
             <span className="badge bg-amber-100 text-amber-800" title="Bağlı teklifin fiyatı onaydan sonra düzeltildi">
               💲 fiyat düzeltildi
             </span>
           )}
-          <p className="mt-1 text-lg font-bold">{money.format(job.totalCost)}</p>
-          {job.customer && <WaNotifyButton relatedType="job" relatedId={job.id} className="btn-ghost btn-sm mt-1" />}
+          <p className="text-lg font-bold sm:mt-1">{money.format(job.totalCost)}</p>
+          {job.customer && <WaNotifyButton relatedType="job" relatedId={job.id} className="btn-ghost btn-sm sm:mt-1" />}
         </div>
       </div>
 
