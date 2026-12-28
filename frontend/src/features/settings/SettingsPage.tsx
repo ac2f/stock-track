@@ -2384,7 +2384,11 @@ function BackupSection() {
         message:
           (result.restartNeeded
             ? 'Bu yedek uygulamanın eski bir sürümünden: kullanmaya başlamadan önce sunucuyu yeniden başlatın, eksik alanlar açılışta eklenir. '
-            : '') + 'Veriler yedekteki hâline döndü. Sizden yeniden giriş yapmanız istenebilir.',
+            : '') +
+          (result.missingFiles
+            ? `${result.missingFiles} görselin ya da ekin dosyası bulunamadı. Yedek klasöründeki "dosyalar" klasörünü de sunucuya kopyalayın; görseller kendiliğinden yerine gelir. `
+            : '') +
+          'Veriler yedekteki hâline döndü. Sizden yeniden giriş yapmanız istenebilir.',
         confirmText: 'Tamam',
         cancelText: 'Kapat',
         danger: false,

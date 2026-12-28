@@ -60,6 +60,8 @@ export interface RestoreResult {
   decrypted: boolean;
   /** Yedek eski bir sürümden: eksik sütunlar sunucu yeniden başlayınca eklenir. */
   restartNeeded?: boolean;
+  /** Kaydı dönen ama dosyası bulunamayan görsel/ek sayısı. */
+  missingFiles?: number;
 }
 
 /**

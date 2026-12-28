@@ -611,7 +611,7 @@ sahibine** gelir. Corel özelliği kapalı işletmede `corel` konusu listelenmez
 | GET | `/backups` | Diskteki otomatik yedekler |
 | GET | `/backups/usage` | Yedek klasörü kullanımı (dosya sayısı, toplam bayt) |
 | DELETE | `/backups?keep=5` | Eski yedek dosyalarını siler (zamanına göre en yeni `keep` korunur; 0 → hepsi; boş ya da geçersiz → 5) |
-| GET | `/backups/download` | Anlık yedek (.sql) indir |
+| GET | `/backups/download` | Anlık yedek (.sql) indir; görseller ve ekler de içindedir |
 | POST | `/backups/restore` | Yedeği geri yükle. Düz `.sql`, sıkıştırılmış `.sql.gz` **veya** şifreli `.enc` kabul edilir |
 | POST | `/backups/telegram` | Şifreli yedeği elle Telegram'a gönder |
 | GET | `/backups/telegram/state` | O güne ait Telegram yedek durumu |
@@ -623,7 +623,7 @@ geldiyse o kullanılır; gelmediyse **önce sunucudaki geçerli şifre çözme
 anahtarı** denenir. O da çözemezse yanıt `400` olur ve gövdede
 `needsKey: true` döner → arayüz kullanıcıdan anahtarı ister (eski bir
 anahtarla şifrelenmiş yedekler için). Başarılı yanıt:
-`{ restored: true, decrypted: <bool>, restartNeeded: <bool> }`; `restartNeeded` yedek eski bir sürümdense
+`{ restored: true, decrypted: <bool>, restartNeeded: <bool>, missingFiles: <sayı> }`; `missingFiles` dosyası bulunamayan görsel/ek sayısıdır, `restartNeeded` yedek eski bir sürümdense
 `true` olur (eksik sütunlar sunucu yeniden başlayınca eklenir). Geri yükleme tek işlemdir: hata olursa
 veritabanı değişmez. Sonu olmayan (yarıda kesilmiş) dosya `400` ile reddedilir. Tam yedek, sonradan
 eklenmiş tabloları da kaldırarak veritabanını yedekteki hâline getirir.

@@ -590,6 +590,21 @@ Ayrıntı: [`UYUM.md`](UYUM.md).
 | `legal_acceptances` (yeni) | `user_id`, `document_id`, `kind`, `version`, `source` (register/gate/settings), `accepted_at`, `ip`, `user_agent`, `revoked_at` (isteğe bağlı rıza geri alınınca). Kişisel veri: replikalara dağıtılmaz. |
 | `customers.anonymized_at` (+kolon) | Anonimleştirildiği an (boş = normal). Ad `Silinmiş müşteri #<kimlik>`, iletişim/vergi alanları boş, `is_active=false`; defter, ödeme, satış ve teklif kayıtları kalır. |
 
+## Dosya klasörü (görseller ve ekler)
+
+`field_attachments.data`, `field_proofs.data`, `quote_request_attachments.data`, `shop_profile_photos.data` ve
+`shop_showcase_items.image` sütunlarında dosyanın kendisi yerine 51 baytlık **gösterge** durur: `stocktrack-dosya:1:` +
+dosyanın SHA-256 özeti. Dosya `FILES_DIR/ab/<özet>` yerindedir; aynı dosya bir kez durur. Şema değişmez, sütun iki hâli de
+taşıyabilir: klasör kullanılamıyorsa (kapalı, konteynerde birime bağlı değil, disk dolu) dosya sütuna yazılır.
+Bu sütunları doğrudan okuyan kod `common/files/file-store.ts` `openFile`, yazan kod `keepFile` kullanır; yeni bir dosya sütunu
+`FILE_COLUMNS` listesine eklenir. İşletme logosu yerel sunuculara eşitlendiği için `app_settings` içinde kalır.
+
+- **Taşıma:** gece yedeği alındıktan sonra veritabanında kalan dosyalar klasöre taşınır (yazılır, geri okunur, sonra kayıt değişir).
+- **Gece yedeği:** SQL göstergeleri taşır; dosyalar `BACKUP_DIR/dosyalar/` altına yalnız bir kez kopyalanır. `<yedek>.dosyalar`
+  o yedeğin istediği dosyaların listesidir.
+- **İndirilen ve Telegram yedeği:** dosyalar SQL'in sonunda açıklama satırı olarak durur; tek dosya yeter.
+- **Temizlik:** hiçbir kaydın ve duran hiçbir yedeğin istemediği, iki günden eski dosya silinir.
+
 ## v14 Genişletme (mali belgeler: KDV, belge numarası, vade, çek/senet, taksit)
 
 Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var olan kayıtlar olduğu gibi kalır.

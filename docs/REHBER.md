@@ -1264,6 +1264,8 @@ sistem sahibine sorun.
   *Bir yıldan eski kayıtlar* bölümünden ay ay indirip Excel'de açarsınız.
 - **Veri ve Gizlilik** (menü): kendi hesap verinizi dışa aktarırsınız; yöneticiler işletmenin tüm verisini JSON olarak
   (ya da tablo tablo CSV) indirir. Düzenli yedek için bunu kullanın.
+- **Görseller ve yedek** (sistem sahibi): *Yedek indir* ile aldığınız dosyada görseller ve ekler de vardır. Sunucudaki gece
+  yedeklerini elle kopyalıyorsanız yanlarındaki `dosyalar` klasörünü de alın.
 - **Müşteri anonimleştirme** (*Cari › müşteri › Sil*): hareketi olmayan müşteri silinir; satış, tahsilat ya da teklifi
   olan müşterinin kişisel bilgileri (telefon, e-posta, adres, vergi no) temizlenir, tutarlar ve defter kalır.
   Müşterinin kendi verisini isteyen talebi için *müşteri verisini dışa aktar* seçeneği vardır.

@@ -19,7 +19,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 | 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Bitti |
-| 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Yapılıyor |
+| 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Bitti |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -401,7 +401,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 13. Yıllar geçse de hızlı ve hafif kalmak
-**Durum:** Yapılıyor · 28.12.2026 (beş parçanın hepsi onaylandı; 4'te önerilen seçenek: 1 yıl sonra arşiv)
+**Durum:** Bitti · 28.12.2026 (beş parçanın hepsi onaylandı; 4'te önerilen seçenek: 1 yıl sonra arşiv)
 
 **Tek cümleyle:** Kayıt biriktikçe büyüyen yedekleri ve veritabanını küçültür, yavaşlayan birkaç ekranı hızlandırır; siz bir şey yapmazsınız.
 
@@ -429,7 +429,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 - [x] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
 - [x] 3: Yerel sunucu yokken eşitleme günlüğünün yazılmaması
 - [x] 4: Eski denetim kayıtlarının arşivi
-- [ ] 5: Görsel ve eklerin ayrı klasöre taşınması
+- [x] 5: Görsel ve eklerin ayrı klasöre taşınması
 
 **Değişmeyecekler:** Hiçbir iş kaydı silinmez. Rakamlar, raporların sonuçları ve saklanan gece sayısı aynı kalır.
 **Zor yanı:** Yedek biçimi değişince geri yükleme çok dikkatli denenmeli. 3. parçada, ilk yerel sunucu eklendiği anda hiçbir değişiklik kaçmamalı. 5. parçada yedek artık iki parçadır: veritabanı ve dosya klasörü. Ölçümler çoğaltılmış örnek veriyle yapıldı; denetim kaydının payı sizde daha küçük olabilir.
