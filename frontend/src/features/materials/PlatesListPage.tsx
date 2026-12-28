@@ -1828,7 +1828,8 @@ function PlateMiniRow({ plate }: { plate: Plate }) {
   const dims = plateDimsText(plate);
   return (
     <div className={`px-3 py-2 text-sm ${picked ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'bg-white dark:bg-slate-800'}`}>
-      <div className="flex items-center justify-between gap-2">
+      {/* Telefonda düğmeler alt satıra iner; yan yana kalınca ad hece hece bölünüyor, adet ölçünün üstüne biniyordu. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
         <PlatePick plates={[plate]} label={`${displayPlateName(plate)} seç`} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="min-w-0 break-words font-semibold">{titleName(plate)}</span>
@@ -1845,15 +1846,17 @@ function PlateMiniRow({ plate }: { plate: Plate }) {
           <OriginChip plate={plate} />
         </div>
         <QtyBadge plate={plate} />
-        <HistoryLink plate={plate} />
-        <SellToShopLink plate={plate} compact />
-        <button
-          className="btn-secondary btn-sm shrink-0"
-          aria-expanded={editing}
-          onClick={() => setEditing((v) => !v)}
-        >
-          {editing ? 'Kapat' : 'Düzenle'}
-        </button>
+        <div className="flex shrink-0 basis-full items-center justify-end gap-2 sm:basis-auto">
+          <HistoryLink plate={plate} />
+          <SellToShopLink plate={plate} compact />
+          <button
+            className="btn-secondary btn-sm shrink-0"
+            aria-expanded={editing}
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? 'Kapat' : 'Düzenle'}
+          </button>
+        </div>
       </div>
       {editing && <EditPlateForm plate={plate} onClose={() => setEditing(false)} />}
     </div>
