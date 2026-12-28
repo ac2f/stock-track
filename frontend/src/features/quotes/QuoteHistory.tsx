@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchQuote, fetchQuoteVersions, type QuoteVersion } from '../../api/quotes.api';
+import { fetchQuote, fetchQuoteVersions, type QuoteHistory, type QuoteVersion } from '../../api/quotes.api';
 import { Can } from '../../components/Can';
 import { Spinner } from '../../components/ui/Loading';
-import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format';
-import { UNIT_LABEL } from '../../lib/quoteCalc';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { acceptedVersion, lineName, lineSize, quoteDiff, type QuoteState } from '../../lib/quoteDiff';
 import { apiErrorMessage } from '../../lib/toast';
 import type { Quote, QuoteAnswer, QuoteItem } from '../../types';
 
@@ -29,19 +29,6 @@ export function QuoteHistoryBadge({ q, onOpen }: { q: Quote; onOpen: () => void 
   );
 }
 
-/** Kalemin ölçüsü: "1000×2000 mm", "2,5 m", "3 adet". */
-export function lineSize(it: Pick<QuoteItem, 'billingUnit' | 'widthMm' | 'heightMm' | 'lengthMeters' | 'durationMinutes' | 'quantity' | 'lineKind'>): string {
-  const unit = it.billingUnit ?? 'piece';
-  const q = Number(it.quantity) || 0;
-  const times = q !== 1 ? `${formatNumber(q)} × ` : '';
-  if (it.lineKind !== 'service') {
-    if (unit === 'area' && it.widthMm && it.heightMm) return `${times}${Number(it.widthMm)}×${Number(it.heightMm)} mm`;
-    if (unit === 'length' && it.lengthMeters) return `${times}${formatNumber(it.lengthMeters)} m`;
-    if (unit === 'time' && it.durationMinutes) return `${times}${formatNumber(it.durationMinutes)} dk`;
-  }
-  return `${formatNumber(q)} ${UNIT_LABEL[unit]}`;
-}
-
 function Answers({ list }: { list: QuoteAnswer[] }) {
   return (
     <ul className="space-y-1">
@@ -62,7 +49,7 @@ function Lines({ items, currency }: { items: QuoteItem[]; currency: string }) {
       {items.map((it, i) => (
         <li key={i} className="flex items-start justify-between gap-3 py-1.5">
           <span className="min-w-0 break-words">
-            {it.displayName || it.itemName || 'Kalem'}
+            {lineName(it)}
             {it.description && <span className="text-slate-500"> · {it.description}</span>}
             <span className="block text-slate-500">
               {lineSize(it)} · birim {formatMoney(it.unitPrice, currency)}
@@ -73,6 +60,38 @@ function Lines({ items, currency }: { items: QuoteItem[]; currency: string }) {
       ))}
     </ul>
   );
+}
+
+interface HistoryRow {
+  version: number;
+  state: QuoteState;
+  answers: QuoteAnswer[];
+  when: string;
+  /** Bir önceki hâle göre değişenler. */
+  changes: string[];
+  /** Onaylanan hâlse rozet yazısı. */
+  approved: string | null;
+  source?: QuoteVersion;
+}
+
+function historyRows({ current, versions, quote }: QuoteHistory & { quote: Quote }): HistoryRow[] {
+  const accepted = quote.status === 'accepted' || quote.status === 'converted';
+  const approved = acceptedVersion(current.version, quote.acceptedAt, accepted, versions);
+  const all: Omit<HistoryRow, 'changes' | 'approved'>[] = [
+    { version: current.version, state: quote, answers: current.answers, when: current.sentAt ? `${formatDateTime(current.sentAt)} gönderildi` : accepted ? '' : 'henüz gönderilmedi' },
+    ...versions.map((v) => ({
+      version: v.version,
+      state: { ...v.fields, total: v.total, currency: v.fields.currency ?? 'TRY', items: v.items },
+      answers: v.answers,
+      when: [v.sentAt && `${formatDate(v.sentAt)} gönderildi`, `${formatDateTime(v.replacedAt)} değiştirildi${v.replacedBy ? ` (${v.replacedBy})` : ''}`].filter(Boolean).join(' · '),
+      source: v,
+    })),
+  ];
+  return all.map((r, i) => ({
+    ...r,
+    changes: all[i + 1] ? quoteDiff(all[i + 1].state, r.state) : [],
+    approved: r.version !== approved ? null : r.answers.some((a) => a.decision === 'accepted') ? '✅ Müşterinin onayladığı hal' : '✅ Onaylanan hal',
+  }));
 }
 
 /** Teklifin müşteriye gönderilmiş bütün hâlleri: tutar, kalemler, müşterinin yazdıkları. Müşteri bunu görmez. */
@@ -86,19 +105,7 @@ export function QuoteHistoryDialog({ q, onClose, onCopy }: { q: Quote; onClose: 
     staleTime: 0,
   });
   const [open, setOpen] = useState<number | null>(null);
-  const rows = data
-    ? [
-        {
-          version: data.current.version, total: data.quote.total, currency: data.quote.currency, items: data.quote.items, note: data.quote.note,
-          answers: data.current.answers, when: data.current.sentAt ? `${formatDateTime(data.current.sentAt)} gönderildi` : 'henüz gönderilmedi', source: undefined,
-        },
-        ...data.versions.map((v) => ({
-          version: v.version, total: v.total, currency: v.fields.currency ?? 'TRY', items: v.items, note: v.fields.note, answers: v.answers,
-          when: [v.sentAt && `${formatDate(v.sentAt)} gönderildi`, `${formatDateTime(v.replacedAt)} değiştirildi${v.replacedBy ? ` (${v.replacedBy})` : ''}`].filter(Boolean).join(' · '),
-          source: v as QuoteVersion | undefined,
-        })),
-      ]
-    : [];
+  const rows = data ? historyRows(data) : [];
   return (
     <div
       className="animate-fade fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4"
@@ -128,20 +135,33 @@ export function QuoteHistoryDialog({ q, onClose, onCopy }: { q: Quote; onClose: 
                     <p className="text-sm font-semibold">
                       {r.version}. hal{!r.source && ' (şimdiki)'}
                     </p>
+                    {r.approved && <span className="badge my-0.5 bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200">{r.approved}</span>}
                     <p className="text-xs text-slate-500">{r.when}</p>
                   </div>
-                  <b className="shrink-0">{formatMoney(r.total, r.currency)}</b>
+                  <b className="shrink-0">{formatMoney(r.state.total, r.state.currency)}</b>
                 </div>
+                {r.changes.length > 0 && (
+                  <div className="text-xs">
+                    <p className="font-medium text-slate-500">{r.version - 1}. hale göre</p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {r.changes.map((c, k) => (
+                        <li key={k} className="break-words">
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {r.answers.length > 0 && <Answers list={r.answers} />}
                 {open === r.version && (
                   <>
-                    <Lines items={r.items} currency={r.currency} />
-                    {r.note && <p className="whitespace-pre-line break-words text-xs text-slate-500">Not: {r.note}</p>}
+                    <Lines items={r.state.items} currency={r.state.currency} />
+                    {r.state.note && <p className="whitespace-pre-line break-words text-xs text-slate-500">Not: {r.state.note}</p>}
                   </>
                 )}
                 <div className="flex flex-wrap gap-2">
                   <button className="btn-ghost btn-sm" aria-expanded={open === r.version} onClick={() => setOpen(open === r.version ? null : r.version)}>
-                    {open === r.version ? 'Kalemleri gizle' : `Kalemler (${r.items.length})`}
+                    {open === r.version ? 'Kalemleri gizle' : `Kalemler (${r.state.items.length})`}
                   </button>
                   <Can module="quotes" level="write">
                     <button className="btn-secondary btn-sm" onClick={() => onCopy(r.source)}>

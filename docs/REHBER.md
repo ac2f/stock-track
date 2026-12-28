@@ -691,6 +691,8 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
 - **Teklif geçmişi:** müşteriye gönderdiğiniz teklifi değiştirince eski hâli kendiliğinden saklanır ve kartta
   **🕘 2. hali · geçmiş** yazar. Dokununca bütün hâller çıkar: tutarı, kalemleri, ne zaman kimin değiştirdiği ve
   müşterinin o hâle yazdıkları. **Bu hali kopyala** ile eski bir hâlden yeni teklif açılır.
+  - Her hâlin altında bir öncekine göre ne değiştiği yazar: "Montaj çıkarıldı", "Toplam ₺12.000,00 → ₺9.500,00".
+  - Onaylanan hâlde **✅ Müşterinin onayladığı hal** yazar (kararı siz verdiyseniz **✅ Onaylanan hal**).
   - Yalnız gönderilmiş hâller saklanır; taslakta yaptığınız denemeler ve müşterinin görmediği değişiklikler
     (makine, komisyon) yeni hâl açmaz.
   - Müşteri eski hâlleri görmez; bağlantıda ve panelinde yalnız son hâl vardır.
