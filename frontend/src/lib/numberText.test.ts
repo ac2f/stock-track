@@ -43,4 +43,15 @@ describe('Türkçe sayı yazımı', () => {
     expect(numberProblem('19.99', { min: 0, step: '0.01' })).toBe('');
     expect(numberProblem('', { min: 1 })).toBe('');
   });
+
+  it('milyonluk sayı tuş tuş yazılırken hiçbir adımda reddedilmez', () => {
+    for (const full of ['1.250.000', '1.250.000,50', '12.345.678', '1,250,000.50']) {
+      for (let i = 1; i <= full.length; i++) expect(normalizeNumber(full.slice(0, i)), full.slice(0, i)).not.toBeNull();
+    }
+    expect(normalizeNumber('1.250.')).toBe('1250');
+    expect(normalizeNumber('1.250.000')).toBe('1250000');
+    expect(normalizeNumber('1.250.000,50')).toBe('1250000.50');
+    expect(normalizeNumber('1.25.3')).toBeNull();
+    expect(normalizeNumber('1,2,3')).toBeNull();
+  });
 });

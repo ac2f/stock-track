@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { SEGMENT_LABELS, type LoyaltyTier } from '../../api/customers.api';
 import { fetchCustomerPricing, updateCustomerPricing } from '../../api/settings.api';
-import { Spinner } from '../../components/ui/Loading';
+import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import type { CustomerSegment } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -22,7 +22,7 @@ export function tiersFromDraft(rows: TierDraft[]): LoyaltyTier[] {
  */
 export function CustomerPricingPanel({ active }: { active: boolean }) {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ['settings', 'customer-pricing'], queryFn: fetchCustomerPricing, enabled: active });
+  const { data, isError } = useQuery({ queryKey: ['settings', 'customer-pricing'], queryFn: fetchCustomerPricing, enabled: active });
   const [seg, setSeg] = useState<Record<string, string>>({});
   const [tiers, setTiers] = useState<TierDraft[]>([]);
   useEffect(() => {
@@ -44,6 +44,10 @@ export function CustomerPricingPanel({ active }: { active: boolean }) {
     onError: (e) => toast.error(apiErrorMessage(e)),
   });
   const setTier = (i: number, p: Partial<TierDraft>) => setTiers((t) => t.map((x, k) => (k === i ? { ...x, ...p } : x)));
+
+  // Kayıt gelmeden form gösterilmez: boş formu kaydetmek bütün indirimleri ve kademeleri silerdi.
+  if (isError) return <p className="text-sm text-red-600">Müşteri grupları yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>;
+  if (!data) return <LoadingBlock rows={3} />;
 
   return (
     <div className="space-y-4">

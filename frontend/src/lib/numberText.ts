@@ -16,11 +16,16 @@ export function normalizeNumber(raw: string): string | null {
     const [dec, group] = comma > dot ? [',', '.'] : ['.', ','];
     if (t.indexOf(dec) !== t.lastIndexOf(dec)) return null;
     t = t.split(group).join('').replace(dec, '.');
+  } else if (/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*\1\d{0,3}$/.test(t)) {
+    // Aynı ayırıcı birden çok: binliktir. Son öbek üç basamak değilse ("1.250.000" yazılırken "1.250.0") ondalık sayılır.
+    const parts = t.split(/[.,]/);
+    const last = parts.pop()!;
+    t = parts.join('') + (last.length === 3 ? last : `.${last}`);
   } else if (comma >= 0) {
     if (t.indexOf(',') !== comma) return null;
     t = t.replace(',', '.');
-  } else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) {
-    t = t.split('.').join('');
+  } else if (/^[1-9]\d{0,2}\.\d{3}$/.test(t)) {
+    t = t.replace('.', '');
   } else if (t.indexOf('.') !== dot) return null;
   if (t === '.') return '';
   if (t.startsWith('.')) t = `0${t}`;
