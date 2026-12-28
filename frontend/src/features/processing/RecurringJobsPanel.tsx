@@ -45,12 +45,15 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
     qc.invalidateQueries({ queryKey: ['queue'] });
   };
   const run = useMutation({
-    mutationFn: (id: string) => runRecurringJob(id),
+    mutationFn: (r: RecurringJob) => runRecurringJob(r.id, r.nextRunOn),
     onSuccess: (r) => {
       toast.success('İş kuyruğa eklendi.', `Sonraki: ${formatDate(r.nextRunOn)}`);
       refresh();
     },
-    onError: (e) => toast.error(apiErrorMessage(e)),
+    onError: (e) => {
+      toast.error(apiErrorMessage(e));
+      refresh();
+    },
   });
   const toggle = useMutation({
     mutationFn: (r: RecurringJob) => updateRecurringJob(r.id, { active: !r.active }),
@@ -92,7 +95,7 @@ export function RecurringJobsPanel({ canWrite }: { canWrite: boolean }) {
               </div>
               {canWrite && (
                 <div className="flex shrink-0 gap-1.5">
-                  <button type="button" className="btn-secondary btn-sm" disabled={run.isPending || !r.active} onClick={() => run.mutate(r.id)} title="Günü beklemeden şimdi kuyruğa ekle">
+                  <button type="button" className="btn-secondary btn-sm" disabled={run.isPending || !r.active} onClick={() => run.mutate(r)} title="Günü beklemeden şimdi kuyruğa ekle">
                     Şimdi oluştur
                   </button>
                   <button type="button" className="btn-ghost btn-sm" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}>

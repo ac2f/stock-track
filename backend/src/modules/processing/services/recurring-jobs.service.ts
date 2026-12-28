@@ -1,4 +1,5 @@
 import { writeChanged } from '../../../common/utils/update-columns.util';
+import { ShopContext } from '../../../common/shop/shop-context';
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -74,9 +75,16 @@ export class RecurringJobsService {
     await this.repo.softRemove(await this.get(id));
   }
 
-  /** Şimdi bir iş oluşturur ve sonraki günü ileri alır; oluşturulan işin kimliğini döner. */
-  async runNow(id: string, today = todayIn(TIME_ZONE)): Promise<{ jobId: string; nextRunOn: string }> {
+  /**
+   * Şimdi bir iş oluşturur ve sonraki günü ileri alır; oluşturulan işin kimliğini döner. `seen`: düğmeye basanın
+   * gördüğü sıradaki gün. O dönemin işi bu arada açıldıysa (sabah görevi, başka ekran ya da yerel sunucuda basılıp
+   * merkeze sonradan ulaşan istek) ikinci iş açılmaz.
+   */
+  async runNow(id: string, today = todayIn(TIME_ZONE, ShopContext.now()), seen?: string): Promise<{ jobId: string; nextRunOn: string }> {
     const r = await this.get(id);
+    if (seen && seen.slice(0, 10) !== String(r.nextRunOn).slice(0, 10)) {
+      throw new ConflictException('Bu dönemin işi bu arada kuyruğa eklenmiş ya da günü değişmiş; ikinci kez eklenmedi.');
+    }
     return this.run(r, today);
   }
 

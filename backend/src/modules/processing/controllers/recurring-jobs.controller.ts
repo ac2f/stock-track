@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { ShopScope } from '../../../common/shop/shop-access.decorator';
-import { CreateRecurringJobDto, UpdateRecurringJobDto } from '../dto/recurring-job.dto';
+import { CreateRecurringJobDto, RunRecurringJobDto, UpdateRecurringJobDto } from '../dto/recurring-job.dto';
 import { RecurringJobsService } from '../services/recurring-jobs.service';
 
 @ApiTags('processing')
@@ -34,7 +34,7 @@ export class RecurringJobsController {
 
   /** Günü beklemeden şimdi kuyruğa bir iş düşürür. */
   @Post(':id/run')
-  run(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.runNow(id);
+  run(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RunRecurringJobDto) {
+    return this.svc.runNow(id, undefined, dto?.nextRunOn);
   }
 }

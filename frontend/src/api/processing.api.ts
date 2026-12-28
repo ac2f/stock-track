@@ -189,7 +189,7 @@ export async function deleteRecurringJob(id: string): Promise<void> {
   await api.delete(`/recurring-jobs/${id}`);
 }
 
-export async function runRecurringJob(id: string): Promise<{ jobId: string; nextRunOn: string }> {
-  const { data } = await api.post<{ jobId: string; nextRunOn: string }>(`/recurring-jobs/${id}/run`);
+export async function runRecurringJob(id: string, nextRunOn: string): Promise<{ jobId: string; nextRunOn: string }> {
+  const { data } = await api.post<{ jobId: string; nextRunOn: string }>(`/recurring-jobs/${id}/run`, { nextRunOn });
   return data;
 }

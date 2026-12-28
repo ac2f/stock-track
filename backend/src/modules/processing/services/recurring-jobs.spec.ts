@@ -28,6 +28,13 @@ describe('RecurringJobsService', () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
+  it('ekranda görülen dönemin işi bu arada açıldıysa sonraki dönem erkenden açılmaz', async () => {
+    const { svc, persist } = build({ nextRunOn: '2027-02-01' });
+    await expect(svc.runNow('r1', '2027-01-01', '2027-01-01')).rejects.toThrow('ikinci kez eklenmedi');
+    expect(persist).not.toHaveBeenCalled();
+    expect((await svc.runNow('r1', '2027-01-01', '2027-02-01')).nextRunOn).toBe('2027-03-01');
+  });
+
   it('bilgileri silinmiş müşteriye iş açılmaz', async () => {
     const { svc, persist } = build({ customer: { id: 'c1', anonymizedAt: new Date() } });
     await expect(svc.runNow('r1', '2027-01-01')).rejects.toThrow('silinmiş');

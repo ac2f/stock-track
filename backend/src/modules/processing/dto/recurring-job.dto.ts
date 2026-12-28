@@ -51,3 +51,10 @@ export class CreateRecurringJobDto {
 }
 
 export class UpdateRecurringJobDto extends PartialType(CreateRecurringJobDto) {}
+
+export class RunRecurringJobDto {
+  /** Ekranda görünen sıradaki gün (YYYY-MM-DD): o dönemin işi bu arada açıldıysa bir sonraki dönem erkenden açılmaz. */
+  @IsOptional()
+  @IsDateString()
+  nextRunOn?: string;
+}
