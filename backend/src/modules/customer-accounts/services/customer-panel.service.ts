@@ -1,3 +1,5 @@
+import { exactUnitPrice } from '../../../common/utils/unit-price';
+import { pricedMeasureOrNull } from '../../quotes/quote-measure';
 import { loadStatementDetails } from '../../customers/services/statement-details';
 import { validityPassed } from '../../../common/utils/tr-day.util';
 import { JOB_NAME_COLS, LineNameRow, loadLineNames, withJobNames } from '../../materials/line-name.loader';
@@ -407,7 +409,14 @@ export class CustomerPanelService {
         heightMm: num(i.height_mm),
         lengthMeters: num(i.length_meters),
         durationMinutes: num(i.duration_minutes),
-        unitPrice: Number(i.unit_price),
+        unitPrice: exactUnitPrice(
+          pricedMeasureOrNull({
+            lineKind: i.line_kind, quantity: i.quantity, billingUnit: i.billing_unit, widthMm: i.width_mm, heightMm: i.height_mm,
+            lengthMeters: i.length_meters, durationMinutes: i.duration_minutes, billedMeasure: i.billed_measure,
+          } as Parameters<typeof pricedMeasureOrNull>[0]),
+          i.unit_price,
+          i.line_total,
+        ),
         lineTotal: Number(i.line_total),
       })),
       history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),

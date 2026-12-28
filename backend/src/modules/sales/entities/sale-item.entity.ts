@@ -1,4 +1,6 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { totalAreaM2 } from '../../../common/utils/area.util';
+import { exactUnitPrice } from '../../../common/utils/unit-price';
+import { AfterLoad, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { lineMaterialName } from '../../materials/line-name';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import {
@@ -58,6 +60,17 @@ export class SaleItem extends ShopScopedEntity {
 
   @Column({ name: 'line_total', type: 'numeric', precision: 14, scale: 2 })
   lineTotal: number;
+
+  /** Kuruşun altındaki fiyat (0,125) sütunda yuvarlanır; okunurken tutardan geri bulunur. */
+  @AfterLoad()
+  protected restoreUnitPrice(): void {
+    if (this.unitPrice == null || this.lineTotal == null || this.quantity == null) return;
+    const unit = this.billingUnit ?? this.plate?.measurementType;
+    const [w, h, n] = [Number(this.widthMm), Number(this.heightMm), Number(this.quantity)];
+    const measure = unit === MeasurementType.AREA && w > 0 && h > 0 && n > 0 ? totalAreaM2(w, h, n) : n;
+    const exact = exactUnitPrice(measure, this.unitPrice, this.lineTotal);
+    if (exact !== Number(this.unitPrice)) this.unitPrice = exact;
+  }
 
   /** Stok kaynağı: kendi stok / konsinye-takipli / takipsiz. Serbest kalemde null. */
   @Column({ name: 'stock_source', type: 'enum', enum: SaleStockSource, nullable: true })

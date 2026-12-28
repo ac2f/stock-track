@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { solveTargetPrice, type TargetResult } from '../../lib/targetPrice';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { formatMoney } from '../../lib/format';
 
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
@@ -129,7 +130,7 @@ export function TargetPricePanel({
               </span>
               <span className="ml-auto text-right tabular-nums">
                 <span className={changed ? 'text-xs text-slate-400 line-through' : 'text-slate-600'}>
-                  {money.format(r.unitPrice)}
+                  {formatMoney(r.unitPrice, 'TRY', 4)}
                 </span>
                 {changed && <span className="ml-2 font-semibold text-indigo-700 dark:text-indigo-300">{money.format(next)}</span>}
                 <span className="text-xs text-slate-500">/{r.unitLabel}</span>

@@ -6,5 +6,11 @@ export function lineUnitPrice(item: { quantity: number | string; unitPrice: numb
   const [quantity, price, total] = [Number(item.quantity), Number(item.unitPrice), Number(item.lineTotal)];
   if (!(quantity > 0) || !Number.isFinite(total) || Math.abs(quantity * price - total) < 0.00501) return price;
   const exact = total / quantity;
-  return Math.abs(exact - price) < 0.00501 ? Math.round(exact * 1e6) / 1e6 : price;
+  if (Math.abs(exact - price) >= 0.00501) return price;
+  // Tutarı veren en kısa fiyat: 0,125 ya da 83,333.
+  for (let digits = 3; digits < 6; digits++) {
+    const short = Math.round(exact * 10 ** digits) / 10 ** digits;
+    if (Math.abs(quantity * short - total) < 0.00499) return short;
+  }
+  return Math.round(exact * 1e6) / 1e6;
 }

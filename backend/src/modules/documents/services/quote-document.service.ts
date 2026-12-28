@@ -1,3 +1,4 @@
+import { unitPriceFormat } from '../../../common/utils/unit-price';
 import { toCsv } from '../../../common/utils/csv.util';
 import { trDateText } from '../../../common/utils/tr-day.util';
 import { logoImg } from './document-html.service';
@@ -188,7 +189,7 @@ export class QuoteDocumentService {
       `<td><strong>${esc(lineMaterialName(it, '—'))}</strong> <span class="muted">(${kind})</span>${desc}${drawing}</td>`,
       `<td>${UNIT_LABELS[m.unit]}</td>`,
       `<td class="num">${qty(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
-      `<td class="num">${this.money.format(Number(it.unitPrice))}</td>`,
+      `<td class="num">${unitPriceFormat.format(Number(it.unitPrice))}</td>`,
       `<td class="num">${this.money.format(Number(it.lineTotal))}</td>`,
       '</tr>',
     ].join('');

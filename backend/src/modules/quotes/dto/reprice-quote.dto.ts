@@ -5,7 +5,7 @@ export class RepriceLineDto {
   @IsUUID()
   itemId: string;
 
-  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0)
   unitPrice: number;
 }

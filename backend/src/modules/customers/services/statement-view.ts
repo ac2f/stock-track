@@ -7,6 +7,7 @@
  * kaynağı bulunamayan eski hareketler kayıtlı açıklamalarıyla tek satır kalır
  * (veri kaybı olmaz).
  */
+import { unitPriceFormat } from '../../../common/utils/unit-price';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 
@@ -223,7 +224,7 @@ export function lineText(l: StatementLine, baseCurrency?: string): string {
         : '';
   const measure =
     l.measure != null && l.unit
-      ? `${qty.format(l.measure)} ${l.unit}${l.unitPrice != null ? ` × ${money2.format(l.unitPrice)}${cur}` : ''}`
+      ? `${qty.format(l.measure)} ${l.unit}${l.unitPrice != null ? ` × ${unitPriceFormat.format(l.unitPrice)}${cur}` : ''}`
       : '';
   const parts = [
     head,

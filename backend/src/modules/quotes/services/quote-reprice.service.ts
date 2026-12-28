@@ -1,3 +1,4 @@
+import { exactUnitPrice } from '../../../common/utils/unit-price';
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
@@ -6,7 +7,7 @@ import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { OwnerSettlementType, SaleStockSource } from '../../../common/enums/sale-source.enum';
-import { roundMoney } from '../../../common/utils/area.util';
+import { round, roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { businessMarginOf, lineTotalOf, ownerShareCommission } from '../../sales/sale-calc.util';
 import { pricedMeasure } from '../quote-measure';
@@ -71,8 +72,10 @@ export function repriceJob(
   discount: number,
 ): { labor: number; disc: number; total: number } {
   const extra = num(job.extraCost);
-  const labor = roundMoney(num(job.quantityValue) * rate);
-  if (rate === num(job.ratePerUnit)) {
+  const own = exactUnitPrice(job.quantityValue, job.ratePerUnit, job.laborCost);
+  const kept = rate === num(job.ratePerUnit) || rate === own;
+  const labor = roundMoney(num(job.quantityValue) * (kept ? own : rate));
+  if (kept) {
     const computed = roundMoney(labor + extra - num(job.discountAmount));
     if (Math.abs(computed - num(job.totalCost)) > 0.005) {
       return { labor: num(job.laborCost), disc: num(job.discountAmount), total: num(job.totalCost) };
@@ -137,7 +140,7 @@ export class QuoteRepriceService {
         throw new BadRequestException('Kalem bu teklife ait değil.');
       }
       if (!(Number(l.unitPrice) >= 0)) throw new BadRequestException('Birim fiyat 0 veya daha büyük olmalı.');
-      prices.set(l.itemId, roundMoney(Number(l.unitPrice) * 10000) / 10000);
+      prices.set(l.itemId, round(Number(l.unitPrice), 6));
     }
 
     const plan = await stockTransaction(this.dataSource, async (manager) => {
@@ -264,7 +267,7 @@ export class QuoteRepriceService {
         newTotal,
       });
       if (job.isBilled) addDelta(job.customerId, roundMoney(newBase - oldBase));
-      if (apply && (newTotal !== oldTotal || rate !== num(job.ratePerUnit))) {
+      if (apply && (newTotal !== oldTotal || labor !== num(job.laborCost))) {
         await manager.update(ProcessingJob, job.id, {
           ratePerUnit: rate,
           laborCost: labor,

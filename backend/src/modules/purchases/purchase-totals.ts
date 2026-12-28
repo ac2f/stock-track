@@ -1,17 +1,12 @@
+import { exactUnitPrice } from '../../common/utils/unit-price';
 import { computeVatDocument } from '../../common/money/vat-calc';
 import { roundMoney } from '../../common/utils/area.util';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 
-/**
- * Alış kaleminin gerçek birim fiyatı. Birim fiyat kuruşa yuvarlanarak saklanır (0,125 → 0,13), tutar ise girilen fiyattan
- * hesaplanmıştır (1000 × 0,125 = 125): fark varsa ve yuvarlamadan geliyorsa fiyat tutardan okunur.
- */
+/** Alış kaleminin gerçek birim fiyatı (`exactUnitPrice`). */
 export function lineUnitPrice(item: { quantity: unknown; unitPrice: unknown; lineTotal: unknown }): number {
-  const [quantity, price, total] = [Number(item.quantity), Number(item.unitPrice), Number(item.lineTotal)];
-  if (!(quantity > 0) || !Number.isFinite(total) || roundMoney(quantity * price) === total) return price;
-  const exact = total / quantity;
-  return Math.abs(exact - price) < 0.00501 ? Math.round(exact * 1e6) / 1e6 : price;
+  return exactUnitPrice(item.quantity, item.unitPrice, item.lineTotal);
 }
 
 /** `lineUnitPrice` ile aynı kural, sorgu içinde. `i`: purchase_order_items takma adı. */

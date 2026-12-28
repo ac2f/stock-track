@@ -52,7 +52,7 @@ function Lines({ items, currency }: { items: QuoteItem[]; currency: string }) {
             {lineName(it)}
             {it.description && <span className="text-slate-500"> · {it.description}</span>}
             <span className="block text-slate-500">
-              {lineSize(it)} · birim {formatMoney(it.unitPrice, currency)}
+              {lineSize(it)} · birim {formatMoney(it.unitPrice, currency, 4)}
             </span>
           </span>
           <b className="shrink-0">{formatMoney(it.lineTotal, currency)}</b>

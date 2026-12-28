@@ -3893,14 +3893,14 @@ function NewQuoteForm({
                       preview.billedMinutes > Number(item.durationMinutes ?? 0)
                         ? ' (asgari)'
                         : ''
-                    } × ${money.format(item.unitPrice || 0)}/saat`
+                    } × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}/saat`
                   : 'Tutar için süre (dk) girin'
                 : preview.measure != null
                   ? preview.billedMeasure != null
-                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${money.format(item.unitPrice || 0)}`
+                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}`
                     : `${preview.measure.toLocaleString('tr-TR', {
                         maximumFractionDigits: 2,
-                      })} ${UNIT_LABEL[preview.unit]} × ${money.format(item.unitPrice || 0)}`
+                      })} ${UNIT_LABEL[preview.unit]} × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}`
                   : 'Tutar için ebat/fiyat girin'}
             </span>
             <span className="ml-auto whitespace-nowrap">

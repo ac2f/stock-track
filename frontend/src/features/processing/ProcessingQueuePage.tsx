@@ -243,7 +243,7 @@ function RecentSales() {
               <li key={idx} className="flex justify-between gap-3">
                 <span className="min-w-0">
                   {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasureText(it)} ×{' '}
-                  {money.format(Number(it.unitPrice))}
+                  {formatMoney(it.unitPrice, 'TRY', 4)}
                   {it.origin && (
                     <span
                       className="ml-1 whitespace-nowrap text-sky-700 dark:text-sky-300"

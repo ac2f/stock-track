@@ -82,7 +82,7 @@ export function PublicQuotePage() {
               <div className="min-w-0">
                 <div className="font-medium">{it.name}</div>
                 <div className="text-xs text-slate-500">
-                  {quoteLineMeasureText(it)} × {money(it.unitPrice)}
+                  {quoteLineMeasureText(it)} × {formatMoney(it.unitPrice, d.currency, 4)}
                   {perUnitText(it)}
                 </div>
                 {it.description && <div className="text-xs italic text-slate-500">{it.description}</div>}

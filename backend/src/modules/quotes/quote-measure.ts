@@ -85,3 +85,12 @@ export function pricedMeasure(it: Pick<QuoteItem, 'lineKind' | 'quantity' | 'bil
     lengthMeters: it.lengthMeters != null ? Number(it.lengthMeters) : undefined,
   });
 }
+
+/** Ölçüsü bozuk ya da eksik kalemde (en/boy 0) hata yerine null. */
+export function pricedMeasureOrNull(it: Parameters<typeof pricedMeasure>[0]): number | null {
+  try {
+    return pricedMeasure(it);
+  } catch {
+    return null;
+  }
+}

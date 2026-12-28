@@ -3,6 +3,7 @@
  * kalem ayrıntılarını çözer. Kaynağı silinmiş/bulunamayan hareket ayrıntısız
  * kalır ve ekstrede kayıtlı açıklamasıyla görünür.
  */
+import { exactUnitPrice } from '../../../common/utils/unit-price';
 import { EntityManager, In } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
@@ -152,7 +153,7 @@ export function jobLine(job: ProcessingJob, simple: boolean): StatementLine {
     pieces: num(job.quantity) > 1 ? num(job.quantity) : null,
     measure: time ? roundMoney(qv * 60) : qv,
     unit: unitLabel(job.billingUnit),
-    unitPrice: time ? null : num(job.ratePerUnit) || null,
+    unitPrice: time ? null : exactUnitPrice(job.quantityValue, job.ratePerUnit, job.laborCost) || null,
     amount: num(job.totalCost),
     currency: job.currency,
     note: clean(job.note) || null,
@@ -172,7 +173,7 @@ export function attachQuoteNotes(
       (q) =>
         (it.plateId ? q.plateId === it.plateId : !q.plateId) &&
         eq(q.quantity, it.quantity) &&
-        eq(q.unitPrice, it.unitPrice) &&
+        Math.abs(num(q.unitPrice) - num(it.unitPrice)) < 0.00501 &&
         eq(q.widthMm, it.widthMm) &&
         eq(q.heightMm, it.heightMm),
     );

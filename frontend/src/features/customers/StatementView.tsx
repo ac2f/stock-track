@@ -103,7 +103,7 @@ function Line({ line }: { line: StatementLine }) {
         {line.measure != null && line.unit ? (
           <div className="text-xs tabular-nums text-slate-500 sm:hidden">
             {qty.format(line.measure)} {line.unit}
-            {line.unitPrice != null ? ` × ${formatMoney(line.unitPrice, line.currency)}` : ''}
+            {line.unitPrice != null ? ` × ${formatMoney(line.unitPrice, line.currency, 4)}` : ''}
           </div>
         ) : null}
         {line.note && <div className="text-xs italic text-slate-400">{line.note}</div>}
@@ -111,7 +111,7 @@ function Line({ line }: { line: StatementLine }) {
       {line.measure != null && line.unit ? (
         <span className="hidden whitespace-nowrap text-xs tabular-nums text-slate-500 sm:inline">
           {qty.format(line.measure)} {line.unit}
-          {line.unitPrice != null ? ` × ${formatMoney(line.unitPrice, line.currency)}` : ''}
+          {line.unitPrice != null ? ` × ${formatMoney(line.unitPrice, line.currency, 4)}` : ''}
         </span>
       ) : null}
       <span className="w-24 shrink-0 whitespace-nowrap text-right tabular-nums text-slate-700 dark:text-slate-200">

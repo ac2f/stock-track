@@ -1,3 +1,4 @@
+import { unitPriceFormat } from '../../../common/utils/unit-price';
 import { billedMeasureOf } from '../../customers/services/statement-details';
 import {
   dayLabel,
@@ -80,7 +81,7 @@ export class DocumentHtmlService {
     const rows = (sale.items ?? []).map((it) => [
       it.plate || it.itemName ? lineMaterialName(it) : it.plateId?.slice(0, 8) ?? '—',
       this.saleMeasure(it),
-      `${this.money.format(Number(it.unitPrice))}`,
+      `${unitPriceFormat.format(Number(it.unitPrice))}`,
       `${this.money.format(Number(it.lineTotal))}`,
     ]);
     // KDV kapalıysa (vatMode 'none') tek 'Toplam' satırı: belge eskisi gibi basılır.

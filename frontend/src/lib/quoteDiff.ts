@@ -51,7 +51,7 @@ export function quoteDiff(a: QuoteState, b: QuoteState): string[] {
   const describe = (x: QuoteItem, y: QuoteItem) =>
     [
       lineSize(x) !== lineSize(y) && `${lineSize(x)} → ${lineSize(y)}`,
-      num(x.unitPrice) !== num(y.unitPrice) && `birim ${money(num(x.unitPrice), num(y.unitPrice))}`,
+      num(x.unitPrice) !== num(y.unitPrice) && `birim ${formatMoney(num(x.unitPrice), a.currency, 4)} → ${formatMoney(num(y.unitPrice), b.currency, 4)}`,
       (x.description || '') !== (y.description || '') && 'açıklama değişti',
     ].filter(Boolean);
 

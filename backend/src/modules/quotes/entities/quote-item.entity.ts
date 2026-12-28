@@ -1,4 +1,6 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { exactUnitPrice } from '../../../common/utils/unit-price';
+import { pricedMeasureOrNull } from '../quote-measure';
+import { AfterLoad, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import {
@@ -54,6 +56,14 @@ export class QuoteItem extends ShopScopedEntity {
 
   @Column({ name: 'line_total', type: 'numeric', precision: 14, scale: 2 })
   lineTotal: number;
+
+  /** Kuruşun altındaki fiyat (0,125) sütunda yuvarlanır; okunurken tutardan geri bulunur. */
+  @AfterLoad()
+  protected restoreUnitPrice(): void {
+    if (this.unitPrice == null || this.lineTotal == null || this.quantity == null) return;
+    const exact = exactUnitPrice(pricedMeasureOrNull(this), this.unitPrice, this.lineTotal);
+    if (exact !== Number(this.unitPrice)) this.unitPrice = exact;
+  }
 
   /**
    * Kaleme özel işlenme/teslim tarihi (opsiyonel). Dönüşümde işleme işinin

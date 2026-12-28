@@ -2,6 +2,8 @@ import { QuoteLineKind } from '../../common/enums/quote-status.enum';
 
 const num = (v: unknown) => Number(v) || 0;
 const same = (a: unknown, b: unknown) => Math.abs(num(a) - num(b)) < 0.0001;
+// Kayıtta birim fiyat kuruşa yuvarlıdır, teklif kaleminde gerçek hâliyle (0,125) okunur.
+const samePrice = (a: unknown, b: unknown) => Math.abs(num(a) - num(b)) < 0.00501;
 
 export interface MatchItem {
   id: string;
@@ -65,7 +67,7 @@ export function matchQuoteRecords(
           (s) =>
             !out.saleItems.has(s.id) &&
             (s.plateId ?? null) === (it.plateId ?? null) &&
-            (!strict || (same(s.quantity, it.quantity) && same(s.unitPrice, it.unitPrice))) &&
+            (!strict || (same(s.quantity, it.quantity) && samePrice(s.unitPrice, it.unitPrice))) &&
             (!exact || (sameSize(s, it) && sameMoney(s.lineTotal, it.lineTotal))),
         );
         if (hit) {
@@ -82,8 +84,8 @@ export function matchQuoteRecords(
             : it.plateId
               ? j.plateId === it.plateId
               : !j.plateId && !j.serviceTypeId) && // (müşteri talebinden açılan malzemesiz iş)
-          (!strict || (same(j.quantity, it.quantity) && same(j.ratePerUnit, it.unitPrice))) &&
-          (!exact || (sameSize(j, it) && sameMoney(num(j.quantityValue) * num(j.ratePerUnit), it.lineTotal, num(j.ratePerUnit) * 0.0001))),
+          (!strict || (same(j.quantity, it.quantity) && samePrice(j.ratePerUnit, it.unitPrice))) &&
+          (!exact || (sameSize(j, it) && sameMoney(num(j.quantityValue) * num(it.unitPrice), it.lineTotal, num(j.ratePerUnit) * 0.0001))),
       );
       if (hit) {
         out.jobs.set(hit.id, it.id);

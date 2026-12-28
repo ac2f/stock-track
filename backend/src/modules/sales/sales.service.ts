@@ -804,6 +804,7 @@ export class SalesService {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     });
+    const unitFmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }); // birim fiyat kuruşun altında olabilir (0,125)
     const parts = items.map((item) => {
       const plate = item.plateId ? plateById.get(item.plateId) : undefined;
       // Piyasadan ucuza satıldıysa oranı kaleme iliştir.
@@ -826,19 +827,19 @@ export class SalesService {
       if (billed != null) {
         const u = unit === MeasurementType.AREA ? 'm²' : unit === MeasurementType.LENGTH ? 'm' : 'adet';
         const noteText = item.description?.trim() ? ` — ${item.description.trim()}` : '';
-        return `${name} ${fmt.format(billed)} ${u} (asgari) × ${fmt.format(item.unitPrice)} ${currency}${u === 'adet' ? '' : `/${u}`}${saving}${noteText}`;
+        return `${name} ${fmt.format(billed)} ${u} (asgari) × ${unitFmt.format(item.unitPrice)} ${currency}${u === 'adet' ? '' : `/${u}`}${saving}${noteText}`;
       }
       // Kalem notu (varsa) açıklamaya eklenir → cari ekstrede görünür.
       const note = item.description?.trim() ? ` — ${item.description.trim()}` : '';
       if (unit === MeasurementType.AREA && widthMm && heightMm) {
         const m2 = totalAreaM2(Number(widthMm), Number(heightMm), item.quantity);
-        return `${name} ${fmt.format(m2)} m² × ${fmt.format(item.unitPrice)} ${currency}/m²${saving}${note}`;
+        return `${name} ${fmt.format(m2)} m² × ${unitFmt.format(item.unitPrice)} ${currency}/m²${saving}${note}`;
       }
       // Şerit/rulo (LENGTH) satışında miktar metredir — "adet" değil.
       if (unit === MeasurementType.LENGTH) {
-        return `${name} ${fmt.format(item.quantity)} m × ${fmt.format(item.unitPrice)} ${currency}/m${saving}${note}`;
+        return `${name} ${fmt.format(item.quantity)} m × ${unitFmt.format(item.unitPrice)} ${currency}/m${saving}${note}`;
       }
-      return `${name} ${fmt.format(item.quantity)} adet × ${fmt.format(item.unitPrice)} ${currency}${saving}${note}`;
+      return `${name} ${fmt.format(item.quantity)} adet × ${unitFmt.format(item.unitPrice)} ${currency}${saving}${note}`;
     });
     const head = note?.trim() ? `Satış (${note.trim()}): ` : 'Satış: ';
     return `${head}${parts.join('; ')}`;
