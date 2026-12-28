@@ -278,7 +278,7 @@ export function ResponsiveLayout() {
 
         {/* Mobil alt çubuk: dört ana öğe + Menü */}
         <nav
-          className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 pb-safe-bottom backdrop-blur md:hidden"
+          className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 dark:bg-slate-800/95 pb-safe-bottom backdrop-blur md:hidden"
           aria-label="Ana menü"
         >
           {primary.slice(0, 2).map((item) => (
@@ -291,7 +291,7 @@ export function ResponsiveLayout() {
           <button
             onClick={() => setMenuOpen(true)}
             className={`relative flex min-w-[56px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
-              menuOpen || (page && !primary.includes(page)) ? 'text-blue-600' : 'text-slate-500'
+              menuOpen || (page && !primary.includes(page)) ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500'
             }`}
           >
             <span className="flex h-[1.125rem] items-center">
@@ -394,7 +394,7 @@ function BottomLink({ item, badge }: { item: NavItem; badge?: number }) {
       to={item.to}
       className={({ isActive }) =>
         `relative flex min-w-[56px] flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${
-          isActive ? 'font-semibold text-blue-600' : 'text-slate-500'
+          isActive ? 'font-semibold text-blue-600 dark:text-blue-400' : 'text-slate-500'
         }`
       }
     >

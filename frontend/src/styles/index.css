@@ -561,6 +561,139 @@ html:not(.dark) .text-slate-400 {
   color: #e2e8f0;
 }
 
+/*
+ * Koyu zeminde doğrudan duran renkli yazı bir ton açılır (koyu tonlar kayboluyordu). Kendi zemini olan rozet ve düğmeye,
+ * `dark:text-` verilmiş yazıya ve koyu karşılığı olmayan açık renkli kutunun içine dokunulmaz.
+ */
+.dark :is(.text-amber-700, .text-amber-800):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.amber.400');
+}
+.dark :is(.text-orange-700, .text-orange-800):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.orange.400');
+}
+.dark :is(.text-red-600, .text-red-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.red.400');
+}
+.dark :is(.text-emerald-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.emerald.400');
+}
+.dark :is(.text-green-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.green.400');
+}
+.dark :is(.text-blue-600, .text-blue-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.blue.400');
+}
+.dark :is(.text-indigo-600, .text-indigo-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.indigo.400');
+}
+.dark :is(.text-violet-600, .text-violet-700):not([class*='bg-'], [class*='dark:text-'], 
+    [class*='bg-amber-50']:not([class*='dark:bg-']) *, [class*='bg-amber-100']:not([class*='dark:bg-']) *,
+    [class*='bg-orange-50']:not([class*='dark:bg-']) *, [class*='bg-orange-100']:not([class*='dark:bg-']) *,
+    [class*='bg-red-50']:not([class*='dark:bg-']) *, [class*='bg-red-100']:not([class*='dark:bg-']) *,
+    [class*='bg-rose-50']:not([class*='dark:bg-']) *, [class*='bg-rose-100']:not([class*='dark:bg-']) *,
+    [class*='bg-emerald-50']:not([class*='dark:bg-']) *, [class*='bg-emerald-100']:not([class*='dark:bg-']) *,
+    [class*='bg-green-50']:not([class*='dark:bg-']) *, [class*='bg-green-100']:not([class*='dark:bg-']) *,
+    [class*='bg-teal-50']:not([class*='dark:bg-']) *, [class*='bg-teal-100']:not([class*='dark:bg-']) *,
+    [class*='bg-sky-50']:not([class*='dark:bg-']) *, [class*='bg-sky-100']:not([class*='dark:bg-']) *,
+    [class*='bg-blue-50']:not([class*='dark:bg-']) *, [class*='bg-blue-100']:not([class*='dark:bg-']) *,
+    [class*='bg-indigo-50']:not([class*='dark:bg-']) *, [class*='bg-indigo-100']:not([class*='dark:bg-']) *,
+    [class*='bg-violet-50']:not([class*='dark:bg-']) *, [class*='bg-violet-100']:not([class*='dark:bg-']) *,
+    [class*='bg-purple-50']:not([class*='dark:bg-']) *, [class*='bg-purple-100']:not([class*='dark:bg-']) *
+  ) {
+  color: theme('colors.violet.400');
+}
+
 .dark .border-slate-100,
 .dark .border-slate-200,
 .dark .border-slate-300 {

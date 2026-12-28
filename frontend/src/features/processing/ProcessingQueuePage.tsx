@@ -1111,10 +1111,10 @@ export function ProcessingQueuePage() {
             )}
             <QrScanButton />
             <DensityToggle mini={miniView} onToggle={toggleMini} />
-            <label className="flex items-center gap-1.5 text-sm">
+            <label className="flex min-w-0 max-w-full items-center gap-1.5 text-sm">
               <span className="text-slate-500">Grupla:</span>
               <select
-                className="input !w-auto !py-1.5"
+                className="input !w-auto min-w-0 !py-1.5"
                 aria-label="Kuyruğu grupla"
                 value={groupBy}
                 onChange={(e) => setGroupBy(e.target.value as QueueGroupBy)}
