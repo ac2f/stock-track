@@ -106,7 +106,7 @@ export class BackupsController {
 
   /**
    * Yüklenen yedeği geri yükler (TEHLİKELİ: mevcut veriyi üzerine yazar).
-   * Hem düz `.sql` hem Telegram'dan gelen şifreli `.enc` dosyası kabul edilir.
+   * Düz `.sql`, sıkıştırılmış `.sql.gz` ve Telegram'dan gelen şifreli `.enc` dosyası kabul edilir.
    *
    * Şifreli dosyada anahtar sırası:
    *  1) İstekte `privateKeyPem` geldiyse onunla çözülür,

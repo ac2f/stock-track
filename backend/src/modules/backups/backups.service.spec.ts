@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { BackupsService } from './backups.service';
 
 /**
@@ -160,5 +161,41 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
     const say = path.join(dir, 'say');
     await tool('psql', `case "$*" in *information_schema*) if [ -f ${say} ]; then echo users.id; else touch ${say}; printf 'users.id\\nusers.yeni\\n'; fi;; esac`);
     await expect(service.restore(Buffer.from('INSERT INTO customers VALUES (1);'))).resolves.toEqual({ restartNeeded: true });
+  });
+
+  it('gece yedeği sıkıştırılır; eski sıkıştırılmamış gece yedekleri de sayılır, listelenir ve ayıklanır', async () => {
+    setup(2);
+    for (const n of ['dukkan-20261224-030000.sql', 'dukkan-20261225-030000.sql.gz']) await fs.writeFile(path.join(dir, n), 'x');
+    const log = path.join(bin, 'log');
+    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; echo tamam > "$f"`);
+    const made = await service.createBackup(true);
+    expect(made.fileName).toMatch(/^dukkan-\d{8}-\d{6}\.sql\.gz$/);
+    expect(await fs.readFile(log, 'utf8')).toContain('-Z 6');
+    expect((await service.list()).map((f) => f.name).sort()).toEqual(['dukkan-20261225-030000.sql.gz', made.fileName].sort());
+  });
+
+  it('indirilen ve Telegram\'a giden yedek düz .sql kalır', async () => {
+    const log = path.join(bin, 'log');
+    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; echo tamam > "$f"`);
+    const made = await service.createBackup(false);
+    await fs.unlink(made.filePath);
+    expect(made.fileName).toMatch(/\d\.sql$/);
+    expect(await fs.readFile(log, 'utf8')).not.toContain('-Z');
+  });
+
+  it('sıkıştırılmış yedek açılıp aynı içerikle uygulanır', async () => {
+    const got = path.join(bin, 'gelen');
+    await tool('psql', `case "$*" in *information_schema*) ;; *) ${LAST}; cp "$f" ${got};; esac`);
+    const sql = "INSERT INTO customers VALUES ('Işık Çelik');\n".repeat(500);
+    await service.restore(gzipSync(sql));
+    expect(await fs.readFile(got, 'utf8')).toBe(sql);
+  });
+
+  it('yarıda kesilmiş sıkıştırılmış yedek veritabanına dokunmadan reddedilir', async () => {
+    const log = path.join(bin, 'log');
+    await tool('psql', `echo cagrildi >> ${log}`);
+    const gz = gzipSync('INSERT INTO customers VALUES (1);\n'.repeat(500));
+    await expect(service.restore(gz.subarray(0, gz.length - 20))).rejects.toThrow(/yarıda kesilmiş ya da bozuk/);
+    await expect(fs.readFile(log)).rejects.toThrow();
   });
 });

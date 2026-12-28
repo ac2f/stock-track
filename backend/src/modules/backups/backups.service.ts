@@ -11,6 +11,8 @@ import { createReadStream, promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
+import { gunzip } from 'node:zlib';
 import { CacheService } from '../../common/cache/cache.service';
 import { trClockOf } from '../../common/utils/tr-day.util';
 import { BackupConfig, DatabaseConfig } from '../../config/configuration';
@@ -60,24 +62,25 @@ export class BackupsService {
     return this.cfg.binDir ? path.join(this.cfg.binDir, name) : name;
   }
 
-  /** Türkiye saatiyle damgalı yedek dosya adı: stocktrack-YYYYMMDD-HHmmss.sql */
-  private stampedName(): string {
+  /** Türkiye saatiyle damgalı yedek dosya adı: stocktrack-YYYYMMDD-HHmmss.sql (sıkıştırılmışsa .sql.gz) */
+  private stampedName(gz: boolean): string {
     const { day, time } = trClockOf(new Date());
-    return `${this.db.database}-${day.replace(/-/g, '')}-${time.replace(/:/g, '')}.sql`;
+    return `${this.db.database}-${day.replace(/-/g, '')}-${time.replace(/:/g, '')}.sql${gz ? '.gz' : ''}`;
   }
 
   /** Adı `stampedName` biçiminde olan, yani uygulamanın kendi aldığı gece yedeği mi? */
   private isNightly(name: string): boolean {
-    return name.startsWith(`${this.db.database}-`) && /^\d{8}-\d{6}\.sql$/.test(name.slice(this.db.database.length + 1));
+    return name.startsWith(`${this.db.database}-`) && /^\d{8}-\d{6}\.sql(\.gz)?$/.test(name.slice(this.db.database.length + 1));
   }
 
   /**
-   * pg_dump ile anlık plain-SQL yedek üretir; dosya yolunu döner.
-   * @param toDir true → yapılandırılan yedek dizinine (kalıcı), false → geçici dizine.
+   * pg_dump ile anlık yedek üretir; dosya yolunu döner.
+   * @param toDir true → yapılandırılan yedek dizinine (kalıcı, gzip ile sıkıştırılmış .sql.gz),
+   *              false → geçici dizine (düz .sql).
    */
   async createBackup(toDir = true): Promise<CreatedBackup> {
     const dir = toDir ? await this.ensureDir() : os.tmpdir();
-    const fileName = this.stampedName();
+    const fileName = this.stampedName(toDir);
     // Bitene dek başka adla yazılır: disk dolar ya da süreç kesilirse yarım dosya yedek sanılmasın.
     // Geçici dizinde ad benzersizdir: aynı saniyedeki iki indirme birbirinin dosyasını silmesin.
     const unique = `${fileName}.${randomUUID()}`;
@@ -101,6 +104,7 @@ export class BackupsService {
         // ("relation already exists" hatası olmadan).
         '--clean',
         '--if-exists',
+        ...(toDir ? ['-Z', '6'] : []),
         '-f',
         partial,
       ]);
@@ -141,14 +145,15 @@ export class BackupsService {
   }
 
   /**
-   * Yüklenen .sql yedeğini psql ile UYGULAR (mevcut veriyi ÜZERİNE yazabilir).
+   * Yüklenen .sql ya da .sql.gz yedeğini psql ile UYGULAR (mevcut veriyi ÜZERİNE yazabilir).
    * Tek işlemdir: ilk hatada durur ve hiçbir şey uygulanmamış olur.
    * Yedek eski bir sürümdense `restartNeeded` döner (yeni sütunlar açılışta eklenir).
    */
-  async restore(buffer: Buffer): Promise<{ restartNeeded: boolean }> {
-    if (!buffer?.length) {
+  async restore(file: Buffer): Promise<{ restartNeeded: boolean }> {
+    if (!file?.length) {
       throw new BadRequestException('Boş yedek dosyası.');
     }
+    const buffer = await this.unpack(file);
     // Basit içerik doğrulaması — düz metin SQL beklenir.
     const head = buffer.subarray(0, 4096).toString('utf8');
     if (!/(CREATE|INSERT|COPY|SET|--|ALTER|DROP)/i.test(head)) {
@@ -199,6 +204,19 @@ export class BackupsService {
     return { restartNeeded: before.some((c) => !after.has(c)) };
   }
 
+  /** Sıkıştırılmış (.gz) yedeği açar; düz dosyayı olduğu gibi döner. Biçim adından değil içeriğinden anlaşılır. */
+  private async unpack(file: Buffer): Promise<Buffer> {
+    if (file[0] !== 0x1f || file[1] !== 0x8b) return file;
+    try {
+      return await promisify(gunzip)(file);
+    } catch (err) {
+      this.logger.warn(`Sıkıştırılmış yedek açılamadı: ${(err as Error).message}`);
+      throw new BadRequestException(
+        'Sıkıştırılmış yedek açılamadı: dosya yarıda kesilmiş ya da bozuk. Veritabanı değişmedi; dosyayı yeniden alıp deneyin.',
+      );
+    }
+  }
+
   /** Veritabanındaki `tablo.sütun` adları; okunamazsa boş. */
   private async columns(): Promise<string[]> {
     const args = ['-h', this.db.host, '-p', String(this.db.port), '-U', this.db.username, '-d', this.db.database];
@@ -213,7 +231,7 @@ export class BackupsService {
     const names = await fs.readdir(dir);
     const files: BackupFileInfo[] = [];
     for (const name of names) {
-      if (!name.endsWith('.sql')) continue;
+      if (!/\.sql(\.gz)?$/.test(name)) continue;
       const stat = await fs.stat(path.join(dir, name));
       files.push({
         name,
@@ -226,7 +244,7 @@ export class BackupsService {
   }
 
   /**
-   * Yedek klasöründeki .sql dosyalarını temizler (bakım ekranı).
+   * Yedek klasöründeki .sql ve .sql.gz dosyalarını temizler (bakım ekranı).
    * `keep` kadar en yeni dosya korunur; 0 verilirse hepsi silinir.
    * Silinen dosya sayısını ve kazanılan alanı döner.
    */

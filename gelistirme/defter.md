@@ -18,8 +18,8 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
-| 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Karar bekliyor |
-| 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Karar bekliyor |
+| 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Onaylandı |
+| 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Yapılıyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -370,7 +370,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 12. Teklif geçmişi ve kopyalama
-**Durum:** Karar bekliyor · 28.12.2026
+**Durum:** Onaylandı · 28.12.2026 (1a, 2a, 3a: önerilen seçenekler)
 
 **Tek cümleyle:** Müşteriye gönderdiğiniz teklifin her hali saklanır, müşterinin yazdığı istek kaybolmaz; eski bir teklifi tek düğmeyle kopyalayıp yenisini açarsınız.
 
@@ -401,7 +401,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 13. Yıllar geçse de hızlı ve hafif kalmak
-**Durum:** Karar bekliyor · 28.12.2026
+**Durum:** Yapılıyor · 28.12.2026 (beş parçanın hepsi onaylandı; 4'te önerilen seçenek: 1 yıl sonra arşiv)
 
 **Tek cümleyle:** Kayıt biriktikçe büyüyen yedekleri ve veritabanını küçültür, yavaşlayan birkaç ekranı hızlandırır; siz bir şey yapmazsınız.
 
@@ -425,7 +425,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 2. 4 yapılırsa denetim kaydı ne zaman arşive gitsin? a) 1 yıl sonra. b) 90 gün sonra. Önerim: a, geçen aylara ekrandan bakmaya devam edersiniz. Arşive giden kayıt ekranda aranmaz; indirip bakarsınız.
 
 **Parçalar:**
-- [ ] 1: Sıkıştırılmış gece yedeği ve iki biçimi de tanıyan geri yükleme
+- [x] 1: Sıkıştırılmış gece yedeği ve iki biçimi de tanıyan geri yükleme
 - [ ] 2: Yavaşlayan ekranların sorguları ve eksik dizinin eklenmesi (dizin: aranan kaydı hızlı bulduran liste)
 - [ ] 3: Yerel sunucu yokken eşitleme günlüğünün yazılmaması
 - [ ] 4: Eski denetim kayıtlarının arşivi

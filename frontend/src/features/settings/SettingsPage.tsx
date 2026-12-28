@@ -2517,8 +2517,8 @@ function BackupSection() {
         className="border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30"
       >
         <p className="text-xs text-slate-600">
-          Düz <code>.sql</code> yedeği veya Telegram'dan indirdiğiniz şifreli{' '}
-          <code>.enc</code> dosyasını seçin. Şifreli dosyada önce sunucudaki
+          Düz <code>.sql</code>, sunucudaki sıkıştırılmış <code>.sql.gz</code> ya da
+          Telegram'dan indirdiğiniz şifreli <code>.enc</code> yedeğini seçin. Şifreli dosyada önce sunucudaki
           geçerli şifre çözme anahtarı denenir; yedek eski bir anahtarla
           şifrelenmişse anahtar sizden istenir.
         </p>
@@ -2526,7 +2526,7 @@ function BackupSection() {
           ref={fileRef}
           className="block w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 file:shadow-sm"
           type="file"
-          accept=".sql,.enc"
+          accept=".sql,.gz,.enc"
           aria-label="Geri yüklenecek yedek dosyası"
           onChange={(e) => {
             setRestoreFile(e.target.files?.[0] ?? null);

@@ -214,7 +214,8 @@ docker compose -f docker-compose.prod.yml stop api
 
 Baştaki satır yeni sürümün tablolarını kaldırır; o olmadan eski tabloların bir kısmı geri dönmez. Komut tek
 işlemdir: hata verirse veritabanı değişmez. Dosyanın sonunda `PostgreSQL database dump complete` satırı yoksa
-dosya yarıda kesilmiştir, yüklemeyin. Arayüzden yüklenemeyen (20 MB'tan büyük) yedekler de bu komutla yüklenir.
+dosya yarıda kesilmiştir, yüklemeyin. Gece yedekleri
+sıkıştırılmıştır (`.sql.gz`): `cat` yerine `gunzip -c` yazın, sağlamlığını önce `gunzip -t <dosya>` ile deneyin. Arayüzden yüklenemeyen (20 MB'tan büyük) yedekler de bu komutla yüklenir.
 Gece yedekleri `BACKUP_KEEP` sayısını aşınca silinir; yükseltme öncesi yedek kendiliğinden silinmez.
 
 > Eski sürümün kodunu yeni şemalı veritabanında doğrudan çalıştırmayın: eski

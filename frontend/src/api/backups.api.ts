@@ -64,7 +64,7 @@ export interface RestoreResult {
 
 /**
  * Yüklenen yedeği geri yükler (TEHLİKELİ: veriyi üzerine yazar).
- * Hem düz `.sql` hem Telegram'dan gelen şifreli `.enc` kabul edilir.
+ * Düz `.sql`, sıkıştırılmış `.sql.gz` ve Telegram'dan gelen şifreli `.enc` kabul edilir.
  *
  * `privateKeyPem` verilmezse sunucu ÖNCE kendi geçerli şifre çözme anahtarını
  * dener; o çözemezse `needsKey: true` ile hata döner ve arayüz anahtarı sorar.
