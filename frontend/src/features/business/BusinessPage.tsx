@@ -33,6 +33,7 @@ import { useUrlField } from '../../hooks/useUrlState';
 import { ShowcaseTab } from './ShowcaseTab';
 import { useSeed } from '../../hooks/useSeed';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { closeSaved } from '../../lib/closeSaved';
 
 function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {
   return (
@@ -359,6 +360,8 @@ const emptyMachine = (): MachineInput => ({
   notes: null,
 });
 
+const machineKey = (m: MachineRecord | 'new') => (m === 'new' ? m : m.id);
+
 function MachinesCard() {
   const qc = useQueryClient();
   const { can } = useAuth();
@@ -395,10 +398,10 @@ function MachinesCard() {
 
       {editing !== null && types && (
         <MachineForm
-          key={editing === 'new' ? 'new' : editing.id}
+          key={machineKey(editing)}
           initial={editing === 'new' ? null : editing}
           types={types}
-          onClose={() => setEditing(null)}
+          onClose={() => setEditing(closeSaved(machineKey, machineKey(editing)))}
         />
       )}
 

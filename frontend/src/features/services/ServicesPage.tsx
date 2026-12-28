@@ -28,6 +28,7 @@ import { apiErrorMessage, toast } from '../../lib/toast';
 import type { MeasurementType } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { changedFields } from '../../lib/changedFields';
+import { closeSaved } from '../../lib/closeSaved';
 
 const UNITS: { value: MeasurementType; label: string }[] = [
   { value: 'length', label: 'Metre' },
@@ -136,7 +137,7 @@ export function ServicesPage() {
           editingId={typeForm.id}
           onCancel={() => setTypeForm(null)}
           onSaved={() => {
-            setTypeForm(null);
+            setTypeForm(closeSaved((f) => f.id, typeForm.id));
             toast.success('Hizmet kaydedildi');
             void refresh();
           }}
@@ -249,7 +250,7 @@ export function ServicesPage() {
             editingId={bundleForm.id}
             onCancel={() => setBundleForm(null)}
             onSaved={() => {
-              setBundleForm(null);
+              setBundleForm(closeSaved((f) => f.id, bundleForm.id));
               toast.success('İndirim kaydedildi');
               void refresh();
             }}

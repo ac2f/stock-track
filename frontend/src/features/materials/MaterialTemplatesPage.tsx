@@ -202,14 +202,16 @@ export function MaterialTemplatesPage({
     mutationFn: createMaterialTemplate,
     onSuccess: () => {
       invalidate();
-      setForm(null);
+      // Kayıt sürerken başka bir türün düzenlemesi açıldıysa o form kapanmaz.
+      if (!editingId) setForm(null);
     },
   });
   const updateMut = useMutation({
     mutationFn: ({ id, input }: { id: string; input: Partial<MaterialTemplateInput> }) =>
       updateMaterialTemplate(id, input),
-    onSuccess: () => {
+    onSuccess: (_res, { id }) => {
       invalidate();
+      if (id !== editingId) return;
       setForm(null);
       setEditingId(null);
     },

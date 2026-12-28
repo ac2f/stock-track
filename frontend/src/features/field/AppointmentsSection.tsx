@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatDateTime } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { AppointmentForm } from './AppointmentForm';
+import { closeSaved } from '../../lib/closeSaved';
 
 /** Randevu kartı (liste ve takvimde ortak). Düzenleme/silme yetkisi: yönetici hepsini, çalışan yalnız atandığını. */
 export function AppointmentCard({ a, onEdit }: { a: Appointment; onEdit?: (a: Appointment) => void }) {
@@ -59,7 +60,7 @@ export function AppointmentsSection({ jobId, quoteId, canWrite }: { jobId?: stri
   return (
     <section className="space-y-2" aria-label="Randevular">
       {canWrite && !form && <button className="btn btn-primary btn-sm" onClick={() => setForm({})}>＋ Keşif / montaj randevusu</button>}
-      {form && <AppointmentForm key={form.edit?.id ?? 'new'} initial={form.edit} jobId={jobId} quoteId={quoteId} onDone={() => setForm(null)} onCancel={() => setForm(null)} />}
+      {form && <AppointmentForm key={form.edit?.id ?? 'new'} initial={form.edit} jobId={jobId} quoteId={quoteId} onDone={() => setForm(closeSaved((f) => f.edit?.id, form.edit?.id))} onCancel={() => setForm(null)} />}
       {data?.length === 0 && !form && <EmptyState compact icon="📅" title="Randevu yok" hint="Keşif, montaj ya da teslim randevusu ekleyin." />}
       {data?.map((a) => <AppointmentCard key={a.id} a={a} onEdit={(x) => setForm({ edit: x })} />)}
     </section>

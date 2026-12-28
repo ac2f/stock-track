@@ -78,6 +78,7 @@ import {
 import type { MaterialTemplate, Plate } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { changedFields } from '../../lib/changedFields';
+import { withoutSent } from '../../lib/closeSaved';
 
 function areaM2(widthMm?: number, heightMm?: number): number | null {
   if (!widthMm || !heightMm) return null;
@@ -437,8 +438,8 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   >([]);
 
   const batchMut = useMutation({
-    mutationFn: () => createPlatesBatch(drafts.map((d) => d.item)),
-    onSuccess: () => {
+    mutationFn: (sent: typeof drafts) => createPlatesBatch(sent.map((d) => d.item)),
+    onSuccess: (_res, sent) => {
       qc.invalidateQueries({ queryKey: ['plates'] });
       qc.invalidateQueries({ queryKey: ['material-templates'] });
       // Adla verilen tür/marka/renk/ebat/kalınlık kayıtları kendiliğinden
@@ -448,7 +449,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
       qc.invalidateQueries({ queryKey: ['material-colors'] });
       qc.invalidateQueries({ queryKey: ['material-sizes'] });
       qc.invalidateQueries({ queryKey: ['material-thicknesses'] });
-      setDrafts([]);
+      setDrafts((d) => withoutSent(d, sent));
     },
   });
 
@@ -895,7 +896,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             <button
               className="btn-success"
               disabled={batchMut.isPending}
-              onClick={() => batchMut.mutate()}
+              onClick={() => batchMut.mutate(drafts)}
             >
               {batchMut.isPending
                 ? 'Kaydediliyor…'

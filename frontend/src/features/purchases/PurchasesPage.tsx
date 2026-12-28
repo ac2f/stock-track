@@ -44,6 +44,7 @@ import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/forma
 import type { Plate } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { changedFields } from '../../lib/changedFields';
+import { closeSaved } from '../../lib/closeSaved';
 
 function Field({
   label,
@@ -503,14 +504,16 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
     mutationFn: createSupplier,
     onSuccess: () => {
       invalidate();
-      setForm(null);
+      // Kayıt sürerken bir tedarikçinin düzenlemesi açıldıysa o form kapanmaz.
+      if (!editingId) setForm(null);
     },
   });
   const updateMut = useMutation({
     mutationFn: ({ id, input }: { id: string; input: Partial<SupplierInput> }) =>
       updateSupplier(id, input),
-    onSuccess: () => {
+    onSuccess: (_res, { id }) => {
       invalidate();
+      if (id !== editingId) return;
       setForm(null);
       setEditingId(null);
     },
@@ -871,8 +874,8 @@ export function PurchasesPage() {
                   </button>
                 </div>
               )}
-              {canEdit && editId === o.id && <EditPurchaseForm order={o} onDone={() => setEditId(null)} />}
-              {canEdit && undoId === o.id && <UndoPurchasePanel order={o} onDone={() => setUndoId(null)} />}
+              {canEdit && editId === o.id && <EditPurchaseForm order={o} onDone={() => setEditId(closeSaved((x) => x, o.id))} />}
+              {canEdit && undoId === o.id && <UndoPurchasePanel order={o} onDone={() => setUndoId(closeSaved((x) => x, o.id))} />}
               {canEdit && historyId === o.id && <PurchaseHistory id={o.id} />}
             </div>
           ))}

@@ -22,6 +22,7 @@ import {
   useInvalidateAfterTransfer,
 } from './shared';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { withoutSent } from '../../lib/closeSaved';
 
 interface CartLine {
   listing: MarketListing;
@@ -67,7 +68,7 @@ function RequestCart({
   setCart: (fn: (c: CartLine[]) => CartLine[]) => void;
   currency: (typeof CURRENCIES)[number];
   setCurrency: (c: (typeof CURRENCIES)[number]) => void;
-  onSent: () => void;
+  onSent: (sent: CartLine[]) => void;
 }) {
   const invalidate = useInvalidateAfterTransfer();
   const [note, setNote] = useState('');
@@ -77,26 +78,26 @@ function RequestCart({
   const patch = (i: number, p: Partial<CartLine>) => setCart((arr) => arr.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
 
   const mut = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: CartLine[]) =>
       requestShopTransfer({
         fromShopId: seller.id,
         currency,
         note: note.trim() || undefined,
-        items: cart.map((l) => ({
+        items: sent.map((l) => ({
           plateId: l.listing.plateId,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
           ...(l.listing.measurementType === 'area' ? { widthMm: l.widthMm, heightMm: l.heightMm } : {}),
         })),
       }),
-    onSuccess: (t) => {
+    onSuccess: (t, sent) => {
       toast.success(
         t.status === 'pending' ? `${t.transferNo} talebi gönderildi` : `${t.transferNo} tamamlandı`,
         t.status === 'pending'
           ? `"${seller.name}" onaylayınca malzeme stoğunuza girer; o zamana kadar stok ve cariniz değişmez.`
           : 'Malzeme stoğunuza girdi.',
       );
-      onSent();
+      onSent(sent);
     },
     onSettled: invalidate,
   });
@@ -219,7 +220,7 @@ function RequestCart({
         <button type="button" className="btn-secondary" onClick={() => setCart(() => [])}>
           Talebi boşalt
         </button>
-        <button type="button" className="btn-primary sm:min-w-[14rem]" disabled={!valid || mut.isPending} onClick={() => mut.mutate()}>
+        <button type="button" className="btn-primary sm:min-w-[14rem]" disabled={!valid || mut.isPending} onClick={() => mut.mutate(cart)}>
           {mut.isPending ? 'Gönderiliyor…' : `"${seller.name}" işletmesine talep gönder`}
         </button>
       </div>
@@ -283,7 +284,14 @@ export function MarketplaceSection({ onSent }: { onSent: () => void }) {
       </p>
 
       {cart.length > 0 && canRequest && (
-        <RequestCart cart={cart} setCart={setCart} currency={currency} setCurrency={setCurrency} onSent={() => { setCart([]); onSent(); }} />
+        <RequestCart cart={cart} setCart={setCart} currency={currency} setCurrency={setCurrency} 
+          onSent={(sent) => {
+            // Gönderim sürerken eklenen kalem sepette kalır; o zaman belgeler sekmesine de geçilmez.
+            const rest = withoutSent(cart, sent, (l) => l.listing.plateId);
+            setCart(rest);
+            if (!rest.length) onSent();
+          }}
+        />
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

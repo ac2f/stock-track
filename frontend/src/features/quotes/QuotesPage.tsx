@@ -117,6 +117,7 @@ import type {
   QuoteStatus,
 } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { closeSaved } from '../../lib/closeSaved';
 
 /**
  * Form içi kalem: backend QuoteItemInput + UI-içi sahip (konsinye) seçimi.
@@ -1107,7 +1108,7 @@ export function QuotesPage() {
             key={copy.key}
             copyFrom={copy}
             onDone={(saved) => {
-              setCopy(null);
+              setCopy(closeSaved((x) => x.key, copy.key));
               afterCreate(saved);
             }}
             onCancel={() => setCopy(null)}
@@ -1122,7 +1123,7 @@ export function QuotesPage() {
             key={editingQuote.id}
             editQuote={editingQuote}
             onDone={() => {
-              setEditingQuote(null);
+              setEditingQuote(closeSaved((x) => x.id, editingQuote.id));
               qc.invalidateQueries({ queryKey: ['quotes'] });
             }}
             onCancel={() => setEditingQuote(null)}

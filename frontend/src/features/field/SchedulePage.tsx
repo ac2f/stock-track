@@ -11,6 +11,7 @@ import { useUrlField } from '../../hooks/useUrlState';
 import { AppointmentForm } from './AppointmentForm';
 import { AppointmentCard } from './AppointmentsSection';
 import { dayKey, dayStart, groupByDay, weekStart } from './fieldHelpers';
+import { closeSaved } from '../../lib/closeSaved';
 
 type View = 'week' | 'day' | 'mine';
 const DAY_NAMES = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -62,7 +63,7 @@ export function SchedulePage() {
           </>
         )}
       </div>
-      {form && <div className="mb-3"><AppointmentForm key={form.edit?.id ?? 'new'} initial={form.edit} onDone={() => setForm(null)} onCancel={() => setForm(null)} /></div>}
+      {form && <div className="mb-3"><AppointmentForm key={form.edit?.id ?? 'new'} initial={form.edit} onDone={() => setForm(closeSaved((f) => f.edit?.id, form.edit?.id))} onCancel={() => setForm(null)} /></div>}
       {isLoading && <LoadingBlock rows={3} />}
       {view === 'mine' && data?.length === 0 && <EmptyState icon="🌤️" title="Bugün size atanmış randevu yok" />}
       {/* 09: ileri/geri gün ve hafta, görünüm değişimi yönüne göre kayarak gelir. */}

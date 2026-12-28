@@ -12,6 +12,7 @@ import { useMaterialCategories, useMaterialTemplates } from '../../hooks/useRefe
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { apiErrorMessage } from '../../lib/toast';
 import type { MaterialCategory, MaterialMeasurementType, MeasurementType } from '../../types';
+import { closeSaved } from '../../lib/closeSaved';
 
 const UNIT_LABEL: Record<MaterialMeasurementType, string> = {
   area: 'Alan (m²)',
@@ -132,9 +133,9 @@ export function CategoriesPanel({
   });
   const update = useMutation({
     mutationFn: ({ id, input }: { id: string; input: Partial<MaterialCategoryInput> }) => updateMaterialCategory(id, input),
-    onSuccess: () => {
+    onSuccess: (_res, { id }) => {
       invalidate();
-      setEditingId(null);
+      setEditingId(closeSaved((x) => x, id));
     },
   });
   const remove = useMutation({ mutationFn: deleteMaterialCategory, onSuccess: invalidate });

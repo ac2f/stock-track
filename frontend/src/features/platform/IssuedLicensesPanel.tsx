@@ -25,6 +25,7 @@ import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { SHOP_FEATURES } from '../../lib/shop';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { parseNumber } from '../../lib/numberText';
+import { closeSaved } from '../../lib/closeSaved';
 
 const STATUS: Record<IssuedLicenseStatus, { label: string; cls: string }> = {
   active: { label: 'Geçerli', cls: 'bg-emerald-100 text-emerald-800' },
@@ -88,7 +89,7 @@ export function IssuedLicensesPanel() {
         )}
       </section>
 
-      {form && <LicenseForm key={form.license?.id ?? form.shopId ?? 'new'} initial={form} onDone={() => setForm(null)} />}
+      {form && <LicenseForm key={form.license?.id ?? form.shopId ?? 'new'} initial={form} onDone={() => setForm(closeSaved((f) => f.license?.id ?? f.shopId, form.license?.id ?? form.shopId))} />}
       <ExpiringList canSign={can} onCreate={(shopId) => setForm({ shopId })} onEdit={(l, extendDays) => setForm({ license: l, extendDays })} />
       <LicenseList canSign={can} onEdit={(l) => setForm({ license: l })} />
       <InstallationCard canSign={can} trusted={!!signer.data?.trustedByServer} />

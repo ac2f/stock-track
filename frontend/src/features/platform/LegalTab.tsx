@@ -15,6 +15,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
+import { closeSaved } from '../../lib/closeSaved';
 
 const STATUS: Record<LegalAdminDoc['status'], string> = { draft: 'Taslak', published: 'Yayında', retired: 'Eski sürüm' };
 
@@ -35,10 +36,10 @@ export function LegalTab() {
   const err = (t: string) => (e: unknown) => toast.error(t, apiErrorMessage(e));
 
   const save = useMutation({
-    mutationFn: () => updateLegalDraft(editing!.id, { title: editing!.title, body: editing!.body, required: editing!.required }),
-    onSuccess: () => {
+    mutationFn: ({ id, title, body, required }: NonNullable<typeof editing>) => updateLegalDraft(id, { title, body, required }),
+    onSuccess: (_res, { id }) => {
       toast.success('Taslak kaydedildi');
-      setEditing(null);
+      setEditing(closeSaved((x) => x.id, id));
       refresh();
     },
     onError: err('Kaydedilemedi'),
@@ -127,7 +128,7 @@ export function LegalTab() {
                 Zorunlu (kayıtta ve girişte kabul istenir)
               </label>
               <div className="flex gap-2">
-                <button className="btn-primary btn-sm" disabled={save.isPending} onClick={() => save.mutate()}>Kaydet</button>
+                <button className="btn-primary btn-sm" disabled={save.isPending} onClick={() => save.mutate(editing)}>Kaydet</button>
                 <button className="btn-secondary btn-sm" onClick={() => setEditing(null)}>Vazgeç</button>
               </div>
             </div>

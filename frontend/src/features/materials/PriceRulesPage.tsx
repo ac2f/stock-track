@@ -186,6 +186,9 @@ export function PriceRulesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [focusRuleId, setFocusRuleId] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  // Şu an açık olan form: kayıt bittiğinde başka bir kuralın formu açılmış olabilir.
+  const openRuleId = useRef(editingId);
+  openRuleId.current = editingId;
 
   const { data: categories } = useMaterialCategories();
   const { data: rules, isLoading } = useQuery({
@@ -281,6 +284,7 @@ export function PriceRulesPage() {
             onSaved={(rule) => {
               qc.invalidateQueries({ queryKey: ['price-rules'] });
               qc.invalidateQueries({ queryKey: ['plate-pricing'] });
+              if (openRuleId.current !== editingId) return;
               setForm(null);
               setEditingId(null);
               setFocusRuleId(rule.id);

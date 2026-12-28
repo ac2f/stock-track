@@ -34,6 +34,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { toCsv } from '../../lib/csv';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { closeSaved } from '../../lib/closeSaved';
 
 
 /** Filtrelerden sorgu dizesi üretir (boş alanlar atlanır). */
@@ -674,9 +675,9 @@ function Catalogs() {
   });
   const toggleCat = useMutation({
     mutationFn: ({ id, ...input }: { id: string } & Partial<ExpenseCategoryInput>) => updateExpenseCategory(id, input),
-    onSuccess: () => {
+    onSuccess: (_res, { id }) => {
       invCat();
-      setEditCat(null);
+      setEditCat(closeSaved((x) => x, id));
     },
   });
   const delCat = useMutation({ mutationFn: deleteExpenseCategory, onSuccess: invCat });
