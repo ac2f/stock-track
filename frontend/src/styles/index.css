@@ -495,6 +495,13 @@ html:not(.dark) .text-slate-400 {
 }
 
 /* Yazdırırken menüler ve şeritler çıkmaz. */
+/* Yazdırılırken koyu görünümden açığa geçiş (lib/theme.ts): solarak değil, hemen. */
+.printing *,
+.printing *::before,
+.printing *::after {
+  transition: none !important;
+}
+
 @media print {
   aside,
   nav,

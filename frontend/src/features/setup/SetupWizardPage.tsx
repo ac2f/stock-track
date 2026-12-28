@@ -94,7 +94,7 @@ export function SetupWizardPage() {
           return (
             <li key={s.key} className="flex-1">
               <button
-                className={`w-full rounded-lg border px-2 py-1.5 text-left ${i === idx ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white'}`}
+                className={`w-full rounded-lg border px-2 py-1.5 text-left ${i === idx ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-200 bg-white'}`}
                 onClick={() => setIdx(i)}
               >
                 <span aria-hidden>{st?.done ? '✅' : st?.skipped ? '⏭️' : `${i + 1}.`}</span> {s.title}

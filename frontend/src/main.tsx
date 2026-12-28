@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { DensityProvider } from './context/DensityContext';
-import { applyTheme, resolveInitialTheme } from './lib/theme';
+import { applyTheme, installPrintTheme, resolveInitialTheme } from './lib/theme';
 import { applyFontScale, getFontScale } from './lib/fontScale';
 import { Toaster } from './components/Toaster';
 import { ConfirmHost } from './components/ConfirmDialog';
@@ -30,6 +30,7 @@ const queryClient = new QueryClient({
 installClientErrorReporting();
 // İmleç ışığı (06): masaüstünde kartlarda.
 installSpotlight();
+installPrintTheme();
 
 // Çevrimdışı mod: kuyruğu bağlantı gelince gönderir, sağlığı izler.
 startSync(queryClient);

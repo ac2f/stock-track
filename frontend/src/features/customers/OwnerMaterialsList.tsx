@@ -37,7 +37,7 @@ export function OwnerMaterialsList({ data, title, actions }: { data: OwnerMateri
                     aria-pressed={on}
                     onClick={() => pick(on ? null : r.plateIds[0])}
                     className={`h-full min-h-[44px] w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                      on ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'
+                      on ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <span className="block break-words font-medium">{r.name}</span>

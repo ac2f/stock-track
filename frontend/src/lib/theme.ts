@@ -40,3 +40,25 @@ export function applyTheme(theme: Theme): void {
     /* gizli pencere: seçim yalnız bu oturumda */
   }
 }
+
+/** Kâğıt beyazdır: koyu görünümde yazdırılan sayfa açık renklerle basılır, sonra ekran eski hâline döner. */
+export function installPrintTheme(): void {
+  let wasDark = false;
+  window.addEventListener('beforeprint', () => {
+    const root = document.documentElement;
+    if (!root.classList.contains('dark')) return;
+    wasDark = true;
+    // (`printing`: renk geçişleri beklenmeden basılsın — styles/index.css)
+    root.classList.add('printing');
+    root.classList.remove('dark');
+    root.style.colorScheme = 'light';
+  });
+  window.addEventListener('afterprint', () => {
+    if (!wasDark) return;
+    wasDark = false;
+    const root = document.documentElement;
+    root.classList.add('dark');
+    root.style.colorScheme = 'dark';
+    window.setTimeout(() => root.classList.remove('printing'));
+  });
+}
