@@ -1,4 +1,6 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { AfterLoad, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { totalAreaM2 } from '../../../common/utils/area.util';
+import { exactUnitPrice } from '../../../common/utils/unit-price';
 import { BaseEntity } from '../../../common/entities/base.entity';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { ShopTransfer } from './shop-transfer.entity';
@@ -65,4 +67,14 @@ export class ShopTransferItem extends BaseEntity {
 
   @Column({ name: 'line_total', type: 'numeric', precision: 14, scale: 2 })
   lineTotal: number;
+
+  /** Kuruşun altındaki fiyat (0,125) sütunda yuvarlanır; okunurken tutardan geri bulunur (onayda tutar değişmesin). */
+  @AfterLoad()
+  protected restoreUnitPrice(): void {
+    if (this.unitPrice == null || this.lineTotal == null || this.quantity == null) return;
+    const [w, h, n] = [Number(this.widthMm), Number(this.heightMm), Number(this.quantity)];
+    const measure = this.measurementType === MeasurementType.AREA && w > 0 && h > 0 && n > 0 ? totalAreaM2(w, h, n) : n;
+    const exact = exactUnitPrice(measure, this.unitPrice, this.lineTotal);
+    if (exact !== Number(this.unitPrice)) this.unitPrice = exact;
+  }
 }

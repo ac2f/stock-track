@@ -73,7 +73,7 @@ function ItemRow({ item, transfer }: { item: ShopTransferItem; transfer: ShopTra
           {item.categoryName && <span className="text-slate-400"> · {item.categoryName}</span>}
           <span className="block tabular-nums text-slate-500">
             {measureText(item.measurementType, item.quantity, item.widthMm, item.heightMm)} ×{' '}
-            {formatMoney(item.unitPrice, transfer.currency)}
+            {formatMoney(item.unitPrice, transfer.currency, 4)}
             {item.measurementType === 'area' ? '/m²' : ''}
           </span>
         </span>

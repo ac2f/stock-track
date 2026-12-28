@@ -3,7 +3,7 @@ import { itemState, splitAmount } from './shop-transfers.service';
 
 describe('Dükkânlar arası satış yardımcıları', () => {
   describe('splitAmount', () => {
-    it('tutarı parçalara böler, kuruş farkını son parçaya yazar', () => {
+    it('tutarı parçalara böler, artan kuruş sondaki parçaya yazılır', () => {
       expect(splitAmount(100, 3)).toEqual([33.33, 33.33, 33.34]);
       expect(splitAmount(1220, 2)).toEqual([610, 610]);
     });
@@ -16,6 +16,15 @@ describe('Dükkânlar arası satış yardımcıları', () => {
       ] as const) {
         const parts = splitAmount(total, n);
         expect(parts).toHaveLength(n);
+        expect(Math.round(parts.reduce((s, p) => s + p, 0) * 100) / 100).toBe(total);
+      }
+    });
+
+    it('yuvarlama farkı tek parçaya binmez, eksiye düşmez', () => {
+      for (const [total, n] of [[100.5, 100], [0.5, 100], [66.67, 40]] as const) {
+        const parts = splitAmount(total, n);
+        expect(Math.round((Math.max(...parts) - Math.min(...parts)) * 100)).toBeLessThanOrEqual(1);
+        expect(Math.min(...parts)).toBeGreaterThanOrEqual(0);
         expect(Math.round(parts.reduce((s, p) => s + p, 0) * 100) / 100).toBe(total);
       }
     });

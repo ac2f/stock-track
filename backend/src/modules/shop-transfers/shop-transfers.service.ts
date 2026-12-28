@@ -193,15 +193,15 @@ interface UsageRow {
 }
 
 /**
- * Tutarı `count` parçaya böler; kuruş farkı son parçaya yazılır ki parçaların
+ * Tutarı `count` parçaya böler; artan kuruşlar sondaki parçalara birer birer yazılır ki parçaların
  * toplamı satış tutarına tam eşit olsun (alan dükkânın alışı = satanın satışı).
  */
 export function splitAmount(total: number, count: number): number[] {
   const n = Math.max(1, Math.floor(count));
-  const each = roundMoney(total / n);
-  const parts = Array.from({ length: n }, () => each);
-  parts[n - 1] = roundMoney(total - each * (n - 1));
-  return parts;
+  const cents = Math.round(total * 100);
+  const each = Math.floor(cents / n);
+  const extra = cents - each * n; // artan kuruşlar son parçalara birer birer: hiçbir parça ötekilerden 1 kuruştan çok ayrılmaz
+  return Array.from({ length: n }, (_, i) => (each + (i >= n - extra ? 1 : 0)) / 100);
 }
 
 /**

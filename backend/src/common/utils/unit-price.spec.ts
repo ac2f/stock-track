@@ -4,6 +4,7 @@ import { matchQuoteRecords } from '../../modules/quotes/quote-machine.util';
 import { QuoteItem } from '../../modules/quotes/entities/quote-item.entity';
 import { repriceJob } from '../../modules/quotes/services/quote-reprice.service';
 import { SaleItem } from '../../modules/sales/entities/sale-item.entity';
+import { ShopTransferItem } from '../../modules/shop-transfers/entities/shop-transfer-item.entity';
 import { exactUnitPrice } from './unit-price';
 
 const load = <T extends object>(e: T, x: object): T => {
@@ -39,6 +40,11 @@ describe('kuruşun altındaki birim fiyat', () => {
   it('satış kalemi de aynı; ölçüsü tabakanın biriminden', () => {
     expect(load(new SaleItem(), { quantity: '1000', unitPrice: '0.13', lineTotal: '125.00', billingUnit: MeasurementType.PIECE }).unitPrice).toBe(0.125);
     expect(load(new SaleItem(), { quantity: '100', widthMm: '2000', heightMm: '1000', unitPrice: '1.01', lineTotal: '201.00', plate: { measurementType: MeasurementType.AREA } }).unitPrice).toBe(1.005);
+  });
+
+  it('onay bekleyen işletmeler arası kalem onaylanırken aynı tutarı verir', () => {
+    expect(load(new ShopTransferItem(), { measurementType: MeasurementType.LENGTH, quantity: '1000', unitPrice: '0.13', lineTotal: '125.00' }).unitPrice).toBe(0.125);
+    expect(load(new ShopTransferItem(), { measurementType: MeasurementType.AREA, quantity: '100', widthMm: '2000', heightMm: '1000', unitPrice: '1.01', lineTotal: '201.00' }).unitPrice).toBe(1.005);
   });
 
   it('teklif kalemi, kuruşa yuvarlı saklanan iş ve satışla eşleşir', () => {
