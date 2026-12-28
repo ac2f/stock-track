@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Post, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TelegramChannel } from './channels/telegram.channel';
 import { NotificationsService } from './notifications.service';
@@ -10,6 +10,7 @@ import { can } from '../../common/shop/shop-permissions';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { PrimaryOnly, SyncSkip } from '../sync/sync.decorators';
+import { limitOf } from '../../common/utils/limit-of';
 import { isTopic } from './enums/notification-topic';
 
 @ApiTags('notifications')
@@ -26,7 +27,7 @@ export class NotificationsController {
   // Gönderim defteri (uygulama içi bildirim geçmişi).
   @Get()
   list(@Query('limit') limit?: string) {
-    return this.notificationsService.list(limit ? Number(limit) : 50);
+    return this.notificationsService.list(limitOf(limit, 50, 300));
   }
 
   /** Defterin büyüklüğü — bakım ekranında gösterilir. */
@@ -43,10 +44,9 @@ export class NotificationsController {
   @SyncSkip()
   @Delete()
   clear(@Query('olderThanDays') olderThanDays?: string) {
-    const days = olderThanDays ? Number(olderThanDays) : undefined;
-    return this.notificationsService.clear(
-      Number.isFinite(days) ? days : undefined,
-    );
+    // Bozuk bir sayı "hepsini sil" sayılmaz.
+    if (olderThanDays && !/^\d{1,5}$/.test(olderThanDays)) throw new BadRequestException('Gün sayısı geçersiz.');
+    return this.notificationsService.clear(olderThanDays ? Number(olderThanDays) : undefined);
   }
 
   /**

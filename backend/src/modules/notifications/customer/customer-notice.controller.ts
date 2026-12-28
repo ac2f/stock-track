@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { limitOf } from '../../../common/utils/limit-of';
 import { RateLimit } from '../../../common/cache/rate-limit';
 import { CurrentShop } from '../../../common/decorators/current-shop.decorator';
 import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -52,7 +53,7 @@ export class CustomerNoticeController {
   @Get('log')
   log(@CurrentShop() shop: ShopAccessInfo, @Query('limit') limit?: string, @Query('status') status?: string) {
     assertAdmin(shop);
-    return this.notices.log({ limit: limit ? Number(limit) : undefined, status });
+    return this.notices.log({ limit: limitOf(limit, 100, 300), status });
   }
 
   /** Kimlik durumu: jeton ASLA dönmez (yalnız tanımlı mı, son 4 hane ipucu). */

@@ -1,12 +1,14 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Geometri & maliyet için saf (yan etkisiz) yardımcı fonksiyonlar.
- * Domain mantığı çerçeveden bağımsız, kolayca test edilebilir.
+ * Geçersiz ölçü kullanıcının düzelteceği girdidir: 400 döner.
  */
 
 /** Milimetre cinsinden en/boy'u metrekareye çevirir. */
 export function mmToSquareMeters(widthMm: number, heightMm: number): number {
   if (widthMm <= 0 || heightMm <= 0) {
-    throw new Error('En ve boy pozitif olmalıdır.');
+    throw new BadRequestException('En ve boy pozitif olmalıdır.');
   }
   return (widthMm / 1000) * (heightMm / 1000);
 }
@@ -18,7 +20,7 @@ export function totalAreaM2(
   quantity: number,
 ): number {
   if (quantity <= 0) {
-    throw new Error('Adet pozitif olmalıdır.');
+    throw new BadRequestException('Adet pozitif olmalıdır.');
   }
   return round(mmToSquareMeters(widthMm, heightMm) * quantity, 4);
 }

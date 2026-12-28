@@ -1,5 +1,6 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { StripNulPipe } from './common/pipes/strip-nul.pipe';
+import { PlausibleYearPipe } from './common/pipes/plausible-year.pipe';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json } from 'express';
@@ -161,6 +162,7 @@ async function bootstrap(): Promise<void> {
   app.useGlobalPipes(
     // (NUL karakteri doğrulamadan önce atılır: PostgreSQL metne yazmaz, istek 500 ile düşüyordu)
     new StripNulPipe(),
+    new PlausibleYearPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
