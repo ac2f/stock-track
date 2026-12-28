@@ -312,7 +312,8 @@ export function QuoteTemplateBar({
   const [pick, setPick] = useState('');
   return (
     <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 p-2 dark:border-slate-600">
-      <label className="min-w-0 flex-1">
+      {/* Ad yazılırken dar ekranda seçim kutusu kendi satırında kalır (yoksa harf harf sıkışır). */}
+      <label className={saving ? 'min-w-0 flex-1 basis-full sm:basis-0' : 'min-w-0 flex-1'}>
         <span className="label">📋 Hazır şablon / paket</span>
         <select
           className="input"
@@ -336,7 +337,7 @@ export function QuoteTemplateBar({
       </label>
       {saving ? (
         <>
-          <input className="input w-48" autoFocus placeholder="Şablon adı" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <input className="input w-full sm:w-48" autoFocus placeholder="Şablon adı" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
           <button className="btn-primary btn-sm" disabled={name.trim().length < 2 || !items.length || save.isPending} onClick={() => save.mutate()}>
             Kaydet
           </button>

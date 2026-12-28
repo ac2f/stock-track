@@ -567,6 +567,9 @@ html:not(.dark) .text-slate-400 {
 .dark .hover\:text-slate-900:hover {
   color: #e2e8f0;
 }
+.dark :is(.hover\:text-slate-600, .hover\:text-slate-700, .hover\:text-slate-800):not([class*='dark:hover:text-']):hover {
+  color: #e2e8f0;
+}
 
 /*
  * Koyu zeminde doğrudan duran renkli yazı bir ton açılır (koyu tonlar kayboluyordu). Kendi zemini olan rozet ve düğmeye,

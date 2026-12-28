@@ -381,7 +381,7 @@ function DetailedFinder({
             type="button"
             className={`block w-full rounded-lg border-2 border-dashed px-3 py-2 text-left text-sm font-medium ${
               results.length || draft
-                ? 'border-slate-200 text-slate-500 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700'
+                ? 'border-slate-200 text-slate-500 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:hover:text-blue-300'
                 : 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200'
             }`}
             onClick={() => setCreating(true)}

@@ -186,7 +186,7 @@ function TypeRow({
             <span key={s.id} className="badge bg-sky-50 text-sky-900 dark:bg-sky-900/30 dark:text-sky-100">
               {sizeLabel(s.widthMm, s.heightMm)}
               <button
-                className="ml-1 rounded px-1 text-sky-700 hover:bg-sky-100 dark:text-sky-200"
+                className="ml-1 rounded px-1 text-sky-700 hover:bg-sky-100 dark:text-sky-200 dark:hover:bg-sky-900"
                 aria-label={`${sizeLabel(s.widthMm, s.heightMm)} ebadını sil`}
                 disabled={delSize.isPending}
                 onClick={() => delSize.mutate(s.id)}
