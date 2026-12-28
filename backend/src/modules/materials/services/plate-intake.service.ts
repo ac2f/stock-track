@@ -1,5 +1,5 @@
 import { stockTransaction } from '../../../common/shop/stock-transaction';
-import { inOrder } from '../../../common/utils/in-order';
+import { catalogInOrder } from '../catalog-order';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { LimitsService } from '../../licensing/limits.service';
 import { refreshTemplateNames } from '../template-names';
@@ -279,7 +279,7 @@ export class PlateIntakeService {
     }
     if (dry) return this.lookupTemplate(item, categoryName, variantOnTemplate);
 
-    return inOrder(`katalog:${ShopContext.shopId() ?? '-'}`, () =>
+    return catalogInOrder(() =>
       this.openTemplate(item, categoryName, log, variantOnTemplate),
     );
   }

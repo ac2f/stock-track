@@ -13,6 +13,7 @@ import { MaterialCategoryEntity } from '../entities/material-category.entity';
 import { MaterialTemplate } from '../entities/material-template.entity';
 import { CreateMaterialCategoryDto } from '../dto/create-material-category.dto';
 import { UpdateMaterialCategoryDto } from '../dto/update-material-category.dto';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialCategoriesService {
@@ -29,11 +30,7 @@ export class MaterialCategoriesService {
    * "Dekota / dekota / DEKOTA" gibi kopyalar oluşmaz.
    */
   create(dto: CreateMaterialCategoryDto): Promise<MaterialCategoryEntity> {
-    return this.findOrCreateByName(
-      dto.name,
-      dto.defaultMeasurementType,
-      dto.code,
-    );
+    return catalogInOrder(() => this.findOrCreateByName(dto.name, dto.defaultMeasurementType, dto.code));
   }
 
   /**

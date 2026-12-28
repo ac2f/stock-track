@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
@@ -251,23 +251,25 @@ export class PriceRulesService {
 
   async create(dto: CreatePriceRuleDto): Promise<PriceRuleView> {
     const draft = await this.draftRule(dto);
-    await this.assertUnique(draft);
     const category = draft.category;
-    const saved = await this.rulesRepo.save(
-      this.rulesRepo.create({
-        categoryId: draft.categoryId,
-        brandId: draft.brandId,
-        thicknessId: draft.thicknessId,
-        colorId: draft.colorId,
-        sizeId: draft.sizeId,
-        variant: draft.variant,
-        exclusions: draft.exclusions ?? null,
-        unit: dto.unit ?? this.defaultUnit(category?.defaultMeasurementType, !!draft.sizeId),
-        markupPercent: dto.markupPercent ?? null,
-        note: dto.note?.trim() || null,
-        isActive: true,
-      }),
-    );
+    const saved = await this.locked(async (m) => {
+      await this.assertUnique(m, draft);
+      return m.save(
+        m.create(PriceRule, {
+          categoryId: draft.categoryId,
+          brandId: draft.brandId,
+          thicknessId: draft.thicknessId,
+          colorId: draft.colorId,
+          sizeId: draft.sizeId,
+          variant: draft.variant,
+          exclusions: draft.exclusions ?? null,
+          unit: dto.unit ?? this.defaultUnit(category?.defaultMeasurementType, !!draft.sizeId),
+          markupPercent: dto.markupPercent ?? null,
+          note: dto.note?.trim() || null,
+          isActive: true,
+        }),
+      );
+    });
     return this.get(saved.id);
   }
 
@@ -282,8 +284,9 @@ export class PriceRulesService {
     const ex = rule.exclusions ?? {};
     const ids = (l?: { id: string }[]) => (l ?? []).map((r) => r.id);
     const patch: Partial<PriceRule> = {};
+    let draft: PriceRule | null = null;
     if (scopeChanged) {
-      const draft = await this.draftRule({
+      draft = await this.draftRule({
         categoryId: dto.categoryId ?? rule.categoryId,
         brandId: dto.brandId !== undefined ? dto.brandId : rule.brandId,
         thicknessId: dto.thicknessId !== undefined ? dto.thicknessId : rule.thicknessId,
@@ -295,7 +298,6 @@ export class PriceRulesService {
         excludedThicknessIds: dto.excludedThicknessIds ?? ids(ex.thicknesses),
         excludedSizeIds: dto.excludedSizeIds ?? ids(ex.sizes),
       });
-      await this.assertUnique(draft, id);
       Object.assign(patch, {
         categoryId: draft.categoryId,
         brandId: draft.brandId,
@@ -312,7 +314,12 @@ export class PriceRulesService {
     if (dto.isActive !== undefined) patch.isActive = dto.isActive;
     // Eager ilişki nesneleri FK değişikliğini ezmesin diye sütunlar doğrudan
     // güncellenir (MaterialTemplatesService.update ile aynı neden).
-    if (Object.keys(patch).length) await this.rulesRepo.update(id, patch);
+    if (Object.keys(patch).length) {
+      await this.locked(async (m) => {
+        if (draft) await this.assertUnique(m, draft, id);
+        await m.update(PriceRule, id, patch);
+      });
+    }
     return this.get(id);
   }
 
@@ -331,29 +338,33 @@ export class PriceRulesService {
     const supplierId = dto.supplierId || null;
     if (supplierId) await this.suppliers.findOne(supplierId);
     const currency = (dto.currency ?? this.currency.baseCurrency).toUpperCase();
-    let entry = (rule.entries ?? []).find((e) => (e.supplierId ?? null) === supplierId);
-    if (entry) {
-      await this.entriesRepo.update(entry.id, {
-        price: dto.price,
-        currency,
-        note: dto.note !== undefined ? dto.note?.trim() || null : entry.note,
-        priceUpdatedAt: ShopContext.now(),
-      });
-    } else {
-      entry = await this.entriesRepo.save(
-        this.entriesRepo.create({
-          ruleId,
-          supplierId,
+    await this.locked(async (m) => {
+      const rows = await m.find(PriceRuleEntry, { where: { ruleId, supplierId: supplierId ?? IsNull() }, order: { priceUpdatedAt: 'DESC' } });
+      // Eskiden aynı anda kaydedilip çift açılmış satırlar burada teke iner (referans olan kalır).
+      let entry = rows.find((e) => e.id === rule.referenceEntryId) ?? rows[0];
+      const extra = rows.filter((e) => e !== entry);
+      if (extra.length) await m.softRemove(extra);
+      if (entry) {
+        await m.update(PriceRuleEntry, entry.id, {
           price: dto.price,
           currency,
-          note: dto.note?.trim() || null,
+          note: dto.note !== undefined ? dto.note?.trim() || null : entry.note,
           priceUpdatedAt: ShopContext.now(),
-        }),
-      );
-    }
-    if (dto.makeReference) {
-      await this.rulesRepo.update(ruleId, { referenceEntryId: entry.id });
-    }
+        });
+      } else {
+        entry = await m.save(
+          m.create(PriceRuleEntry, {
+            ruleId,
+            supplierId,
+            price: dto.price,
+            currency,
+            note: dto.note?.trim() || null,
+            priceUpdatedAt: ShopContext.now(),
+          }),
+        );
+      }
+      if (dto.makeReference) await m.update(PriceRule, ruleId, { referenceEntryId: entry.id });
+    });
     return this.get(ruleId);
   }
 
@@ -454,8 +465,19 @@ export class PriceRulesService {
     });
   }
 
-  private async assertUnique(draft: PriceRule, exceptId?: string): Promise<void> {
-    const rows = await this.rulesRepo.find({ where: { categoryId: draft.categoryId } });
+  /**
+   * Aynı kapsamda ikinci çatı, aynı malzemeciye ikinci fiyat açılmasın: "var mı" bakışı ile yazma, işletme başına
+   * sıraya giren tek işlemdedir (iki kişi ya da çift tıklama aynı anda kaydedince ikisi de "yok" görüyordu).
+   */
+  private locked<T>(fn: (m: EntityManager) => Promise<T>): Promise<T> {
+    return this.rulesRepo.manager.transaction(async (m) => {
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`price_rules:${ShopContext.requireShopId()}`]);
+      return fn(m);
+    });
+  }
+
+  private async assertUnique(m: EntityManager, draft: PriceRule, exceptId?: string): Promise<void> {
+    const rows = await m.find(PriceRule, { where: { categoryId: draft.categoryId } });
     const dup = rows.find((r) => r.id !== exceptId && sameScope(r, draft));
     if (dup) {
       throw new ConflictException(

@@ -18,6 +18,7 @@ import { MaterialThicknessesService } from './material-thicknesses.service';
 import { CatalogDedupeService } from './catalog-dedupe.service';
 import { templateKey, TemplateKeyFields } from '../catalog-key.util';
 import { refreshTemplateNames } from '../template-names';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialTemplatesService {
@@ -128,7 +129,11 @@ export class MaterialTemplatesService {
       .join(' · ');
   }
 
-  async create(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
+  create(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
+    return catalogInOrder(() => this.createUnique(dto));
+  }
+
+  private async createUnique(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
     await this.validateCreate(dto);
     // Ad elle verilmez: kaydedildikten sonra özelliklerden üretilir (eager ilişkiler yüklü hâlde).
     const { name: _name, ...fields } = dto;

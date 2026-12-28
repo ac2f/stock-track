@@ -14,6 +14,7 @@ import { MaterialPlate } from '../entities/material-plate.entity';
 import { MaterialBrand } from '../entities/material-brand.entity';
 import { CreateMaterialColorDto } from '../dto/create-material-color.dto';
 import { UpdateMaterialColorDto } from '../dto/update-material-color.dto';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialColorsService {
@@ -42,11 +43,13 @@ export class MaterialColorsService {
     await this.assertBrand(dto.categoryId, brandId);
     const code = dto.code?.trim() || null;
     const key = colorKey({ name, code, brandId });
-    const existing = (await this.findAll(dto.categoryId)).find((c) => colorKey(c) === key);
-    if (existing) return existing;
-    return this.colorsRepo.save(
-      this.colorsRepo.create({ categoryId: dto.categoryId, name, code: code ?? undefined, brandId }),
-    );
+    return catalogInOrder(async () => {
+      const existing = (await this.findAll(dto.categoryId)).find((c) => colorKey(c) === key);
+      if (existing) return existing;
+      return this.colorsRepo.save(
+        this.colorsRepo.create({ categoryId: dto.categoryId, name, code: code ?? undefined, brandId }),
+      );
+    });
   }
 
   /**

@@ -12,6 +12,7 @@ import { MaterialTemplate } from '../entities/material-template.entity';
 import { MaterialPlate } from '../entities/material-plate.entity';
 import { CreateMaterialThicknessDto } from '../dto/create-material-thickness.dto';
 import { UpdateMaterialThicknessDto } from '../dto/update-material-thickness.dto';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialThicknessesService {
@@ -26,7 +27,7 @@ export class MaterialThicknessesService {
 
   /** Aynı kategoride aynı kalınlık varsa yenisi açılmaz, mevcut kayıt döner. */
   create(dto: CreateMaterialThicknessDto): Promise<MaterialThickness> {
-    return this.findOrCreate(dto.categoryId, dto.valueMm);
+    return catalogInOrder(() => this.findOrCreate(dto.categoryId, dto.valueMm));
   }
 
   /** Değere göre bulur, yoksa oluşturur (stok girişinde otomatik tanımlama). */

@@ -12,6 +12,7 @@ import { MaterialTemplate } from '../entities/material-template.entity';
 import { MaterialPlate } from '../entities/material-plate.entity';
 import { CreateMaterialSizeDto } from '../dto/create-material-size.dto';
 import { UpdateMaterialSizeDto } from '../dto/update-material-size.dto';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialSizesService {
@@ -26,7 +27,7 @@ export class MaterialSizesService {
 
   /** Aynı kategoride aynı en×boy varsa yenisi açılmaz, mevcut kayıt döner. */
   create(dto: CreateMaterialSizeDto): Promise<MaterialSize> {
-    return this.findOrCreate(dto.categoryId, dto.widthMm, dto.heightMm);
+    return catalogInOrder(() => this.findOrCreate(dto.categoryId, dto.widthMm, dto.heightMm));
   }
 
   /** Ebada göre bulur, yoksa oluşturur (stok girişinde otomatik tanımlama). */

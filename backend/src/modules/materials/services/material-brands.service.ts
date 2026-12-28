@@ -14,6 +14,7 @@ import { MaterialPlate } from '../entities/material-plate.entity';
 import { MaterialColor } from '../entities/material-color.entity';
 import { CreateMaterialBrandDto } from '../dto/create-material-brand.dto';
 import { UpdateMaterialBrandDto } from '../dto/update-material-brand.dto';
+import { catalogInOrder } from '../catalog-order';
 
 @Injectable()
 export class MaterialBrandsService {
@@ -34,7 +35,7 @@ export class MaterialBrandsService {
    * katalog kendiliğinden çoğalmaz.
    */
   create(dto: CreateMaterialBrandDto): Promise<MaterialBrand> {
-    return this.findOrCreateByName(dto.categoryId, dto.name);
+    return catalogInOrder(() => this.findOrCreateByName(dto.categoryId, dto.name));
   }
 
   /** Ada göre bulur, yoksa oluşturur (stok girişinde otomatik tanımlama). */
