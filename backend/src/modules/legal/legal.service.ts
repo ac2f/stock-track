@@ -129,28 +129,27 @@ export class LegalService implements OnModuleInit {
     if (!ids.length) return { accepted: 0 };
     const current = new Map((await this.currentDocs()).map((d) => [d.id, d]));
     for (const id of ids) {
-      if (!current.has(id)) throw new BadRequestException('Metin güncel değil ya da yayımlanmamış; sayfayı yenileyin.');
+      if (!current.has(id)) throw new BadRequestException('Bu metnin yeni sürümü yayımlandı; lütfen güncel sürümü okuyup kabul edin.');
     }
-    const active = await this.accepts.find({ where: { userId, documentId: In(ids) } });
-    const done = new Set(active.filter((a) => !a.revokedAt).map((a) => a.documentId));
     const req = AuditRequest.current()?.req;
     const ua = (req?.headers?.['user-agent'] as string | undefined)?.slice(0, 300) ?? null;
-    let n = 0;
-    for (const id of ids) {
-      if (done.has(id)) continue;
+    const added = await this.ds.transaction(async (m) => {
+      // Aynı kişinin kabulleri sıraya girer: çift basışta ikinci istek birincinin kaydını görür.
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`legal_accept:${userId}`]);
+      const repo = m.getRepository(LegalAcceptance);
+      const active = await repo.find({ where: { userId, documentId: In(ids) } });
+      const done = new Set(active.filter((a) => !a.revokedAt).map((a) => a.documentId));
+      const fresh = ids.filter((id) => !done.has(id));
+      for (const id of fresh) {
+        const d = current.get(id)!;
+        await repo.save(
+          repo.create({ userId, documentId: id, kind: d.kind, version: d.version, source, ip: ip ?? clientIp(), userAgent: ua }),
+        );
+      }
+      return fresh;
+    });
+    for (const id of added) {
       const d = current.get(id)!;
-      await this.accepts.save(
-        this.accepts.create({
-          userId,
-          documentId: id,
-          kind: d.kind,
-          version: d.version,
-          source,
-          ip: ip ?? clientIp(),
-          userAgent: ua,
-        }),
-      );
-      n++;
       await this.audit.record({
         action: 'accept',
         entity: 'legal_documents',
@@ -161,7 +160,7 @@ export class LegalService implements OnModuleInit {
         explicit: false,
       });
     }
-    return { accepted: n };
+    return { accepted: added.length };
   }
 
   /** İsteğe bağlı rıza ver / geri al. Zorunlu metinler bu yoldan geri alınamaz. */
@@ -252,31 +251,41 @@ export class LegalService implements OnModuleInit {
 
   async updateDraft(id: string, patch: { title?: string; body?: string; required?: boolean }) {
     const d = await this.getDoc(id);
-    if (d.status !== 'draft') throw new ConflictException('Yayımlanmış metin değiştirilemez; yeni sürüm (taslak) açın.');
-    if (patch.title !== undefined) d.title = patch.title;
-    if (patch.body !== undefined) d.body = patch.body;
-    if (patch.required !== undefined) d.required = patch.required;
-    return this.docs.save(d);
+    const published = () => new ConflictException('Yayımlanmış metin değiştirilemez; yeni sürüm (taslak) açın.');
+    if (d.status !== 'draft') throw published();
+    const next: { title?: string; body?: string; required?: boolean } = {};
+    if (patch.title !== undefined) next.title = patch.title;
+    if (patch.body !== undefined) next.body = patch.body;
+    if (patch.required !== undefined) next.required = patch.required;
+    if (!Object.keys(next).length) return d;
+    // Koşul yazarken de aranır: metin o sırada yayımlandıysa insanların kabul ettiği yazı değişmesin.
+    const res = await this.docs.update({ id, status: 'draft' }, next);
+    if (!res.affected) throw published();
+    return this.getDoc(id);
   }
 
   async deleteDraft(id: string) {
     const d = await this.getDoc(id);
     if (d.status !== 'draft') throw new ConflictException('Yalnız taslak silinebilir.');
-    await this.docs.delete({ id });
+    const res = await this.docs.delete({ id, status: 'draft' });
+    if (!res.affected) throw new ConflictException('Yalnız taslak silinebilir.');
   }
 
   /** Taslağı yayımlar; aynı türün önceki sürümü emekli olur (kabul kayıtları kalır). */
   async publish(id: string) {
-    const d = await this.getDoc(id);
-    if (d.status !== 'draft') throw new ConflictException('Yalnız taslak yayımlanabilir.');
-    if (hasUnfilledTemplate(d.body)) {
-      throw new BadRequestException(
-        'Metinde örnek şablon notu ya da doldurulmamış [KÖŞELİ PARANTEZLİ] alanlar var; yayımlamadan önce düzenleyin.',
-      );
-    }
-    await this.ds.transaction(async (m) => {
+    const d = await this.ds.transaction(async (m) => {
+      // Satır kilitliyken denetlenir: o sırada kaydedilen ya da silinen taslak denetimi atlatmasın.
+      const d = await m.findOne(LegalDocument, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!d) throw new NotFoundException('Metin bulunamadı.');
+      if (d.status !== 'draft') throw new ConflictException('Yalnız taslak yayımlanabilir.');
+      if (hasUnfilledTemplate(d.body)) {
+        throw new BadRequestException(
+          'Metinde örnek şablon notu ya da doldurulmamış [KÖŞELİ PARANTEZLİ] alanlar var; yayımlamadan önce düzenleyin.',
+        );
+      }
       await m.update(LegalDocument, { kind: d.kind, status: 'published' }, { status: 'retired' });
       await m.update(LegalDocument, { id }, { status: 'published', publishedAt: new Date() });
+      return d;
     });
     await this.audit.record({
       action: 'publish',

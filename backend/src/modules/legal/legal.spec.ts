@@ -5,7 +5,7 @@ import { LEGAL_TEMPLATES } from './legal-templates';
 type Doc = { id: string; kind: string; version: number; title: string; body: string; required: boolean; status: string; publishedAt: Date | null };
 const doc = (o: Partial<Doc>): Doc => ({ id: 'd1', kind: 'terms', version: 1, title: 'Şartlar', body: 'x'.repeat(30), required: true, status: 'published', publishedAt: new Date(), ...o });
 
-function build(docs: Doc[], acceptances: Record<string, unknown>[] = []) {
+function build(docs: Doc[], acceptances: Record<string, unknown>[] = [], onWrite?: (docs: Doc[]) => void) {
   const saved: Record<string, unknown>[] = [];
   const docsRepo = {
     find: jest.fn(({ where }: { where?: { status?: string } } = {}) =>
@@ -14,6 +14,19 @@ function build(docs: Doc[], acceptances: Record<string, unknown>[] = []) {
     findOne: jest.fn(({ where }: { where: { id: string } }) => Promise.resolve(docs.find((d) => d.id === where.id) ?? null)),
     count: jest.fn(() => Promise.resolve(docs.length)),
     save: jest.fn((d: Doc) => Promise.resolve(d)),
+    // Koşul yazma anında aranır: `onWrite` araya giren başka bir isteği taklit eder.
+    update: jest.fn(({ id, status }: { id: string; status?: string }, patch: Partial<Doc>) => {
+      onWrite?.(docs);
+      const d = docs.find((x) => x.id === id && (!status || x.status === status));
+      if (d) Object.assign(d, patch);
+      return Promise.resolve({ affected: d ? 1 : 0 });
+    }),
+    delete: jest.fn(({ id, status }: { id: string; status?: string }) => {
+      onWrite?.(docs);
+      const i = docs.findIndex((x) => x.id === id && (!status || x.status === status));
+      if (i >= 0) docs.splice(i, 1);
+      return Promise.resolve({ affected: i >= 0 ? 1 : 0 });
+    }),
     create: (x: unknown) => x,
   };
   const acceptsRepo = {
@@ -22,7 +35,7 @@ function build(docs: Doc[], acceptances: Record<string, unknown>[] = []) {
     save: jest.fn((x: Record<string, unknown>) => (saved.push(x), Promise.resolve(x))),
   };
   const audit = { record: jest.fn(() => Promise.resolve()) };
-  const ds = { transaction: jest.fn((cb: (m: unknown) => Promise<unknown>) => cb({ update: jest.fn() })) };
+  const ds = { transaction: jest.fn((cb: (m: unknown) => Promise<unknown>) => cb({ update: jest.fn(), query: jest.fn(), findOne: (_e: unknown, o: never) => docsRepo.findOne(o), getRepository: () => acceptsRepo })) };
   const service = new LegalService(docsRepo as never, acceptsRepo as never, ds as never, audit as never);
   return { service, saved, audit };
 }
@@ -39,6 +52,16 @@ describe('LegalService', () => {
     const { service } = build([doc({ id: 'p' })]);
     await expect(service.publish('p')).rejects.toBeInstanceOf(ConflictException);
     await expect(service.updateDraft('p', { body: 'yeni' })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('taslak kaydedilirken ya da silinirken yayımlanırsa yayımlanan metin değişmez ve silinmez', async () => {
+    const yayimla = (docs: Doc[]) => { docs[0].status = 'published'; };
+    const docs = [doc({ id: 't', status: 'draft', body: 'onaylanan metin' })];
+    await expect(build(docs, [], yayimla).service.updateDraft('t', { body: 'sonradan' })).rejects.toBeInstanceOf(ConflictException);
+    expect(docs[0].body).toBe('onaylanan metin');
+    docs[0].status = 'draft';
+    await expect(build(docs, [], yayimla).service.deleteDraft('t')).rejects.toBeInstanceOf(ConflictException);
+    expect(docs).toHaveLength(1);
   });
 
   it('en son yayımlanan sürüm geçerli; yeni sürüm gelince kullanıcıdan yeniden onay istenir', async () => {

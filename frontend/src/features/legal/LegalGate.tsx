@@ -15,7 +15,8 @@ export function LegalGate({ children }: { children: ReactNode }) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const accept = useMutation({
     mutationFn: (ids: string[]) => acceptLegal(ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['legal', 'status'] }),
+    // Hatada da tazelenir: ekran açıkken yeni sürüm yayımlandıysa eskisi kabul edilemez, yenisi gösterilir.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['legal', 'status'] }),
   });
   const pending = data?.pending ?? [];
   if (!pending.length) return <>{children}</>;
