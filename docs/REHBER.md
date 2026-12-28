@@ -392,12 +392,11 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   500). Alttaki çubuktan: **Fiyat** (% artır/azalt, sabit fiyat, kendi fiyatını kaldır — uygulamadan önce örnekli
   özet gösterilir), **Tarih / uyarı seviyesi** (eklenme, işlenme, düşük stok uyarısı; **Uyarıyı kaldır** ile kapatılır), **Sahiplik aktar**,
   **Stoktan çıkar**.
-
-<a id="stok-hareketleri"></a>
 - **QR etiket:** kalemleri seçip **🏷️ QR etiket** ile yazdırın. Etiketi telefonun kamerasıyla ya da **📷 QR okut** ile
   okutunca liste yalnız o kalemi gösterir. Kuyruktaki iş föyünün QR'ı da aynı yolla işi açar (**Başladım / Bitti**).
   Telefonda oturum açık değilse girişten sonra aynı sayfaya dönersiniz.
 
+<a id="stok-hareketleri"></a>
 ### 4.5 Stok hareketleri, sayım ve toplu içe aktarma
 
 **Stok › 🧮 Sayım / Geçmiş** ekranında üç sekme vardır.
