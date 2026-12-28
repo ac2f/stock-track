@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CurrencyModule } from '../currency/currency.module';
 import { Customer } from '../customers/entities/customer.entity';
 import { CustomerLedgerEntry } from '../customers/entities/customer-ledger-entry.entity';
 import { Payment } from '../customers/entities/payment.entity';
@@ -34,6 +35,7 @@ import { WasteReportService } from './services/waste-report.service';
       StockLevel,
       Sale,
     ]),
+    CurrencyModule, // dövizli alımların toplamı
     ExpensesModule, // mali borca bekleyen sürekli giderleri katmak için
     SuppliersModule, // mali borca tedarikçi borcunu katmak için
     MaterialsModule, // stok değeri: alış maliyeti (PlateCostService)

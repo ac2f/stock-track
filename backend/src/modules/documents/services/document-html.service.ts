@@ -349,7 +349,10 @@ export class DocumentHtmlService {
         title: 'Satın almalar',
         headers: ['Kalem', 'Tutar'],
         aligns: ['left', 'right'],
-        rows: [['Dönemde alınan malzeme (nete girmez; satıldıkça maliyet sayılır)', this.money.format(pl.purchaseCost)]],
+        rows: [
+          ['Dönemde alınan malzeme (nete girmez; satıldıkça maliyet sayılır)', this.money.format(pl.purchaseCost)],
+          ...pl.purchaseCostOther.map((o) => [`Kuru bulunamayan alım (${o.currency}, toplama katılmadı)`, this.money.format(o.amount)]),
+        ],
       },
     ];
     if (aging.length) {

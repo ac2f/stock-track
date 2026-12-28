@@ -6,14 +6,21 @@ const SHOP = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
 /** Kâr-zarar (Excel, yazdırma, Telegram) ekrandaki kâr analiziyle aynı sayıları verir. */
 describe('FinancialReportsService.profitLoss', () => {
-  function build() {
+  function build(alimlar = [{ cur: 'TRY', day: '2026-08-05', v: '600.00' }]) {
     const analyze = jest.fn(async (_from: Date, _to: Date) => ({
       totals: { salesRevenue: 200, processingRevenue: 500, materialCost: 120, unknownCostRevenue: 30, expenses: 40, netProfit: 510 },
     }));
-    const qb: Record<string, unknown> = { getRawOne: async () => ({ v: '600.00' }) };
-    for (const m of ['select', 'where', 'andWhere']) qb[m] = () => qb;
+    const qb: Record<string, unknown> = { getRawMany: async () => alimlar };
+    for (const m of ['select', 'addSelect', 'where', 'andWhere', 'groupBy', 'addGroupBy']) qb[m] = () => qb;
+    // Dolar 1 Ağustos'tan beri 40; avronun yalnız son kuru var; sterlinin hiç yok.
+    const toBase = async (amount: number, cur: string, at?: Date) => {
+      if (cur === 'TRY') return amount;
+      if (cur === 'USD' && (!at || at >= new Date('2026-08-01'))) return amount * 40;
+      if (cur === 'EUR' && !at) return amount * 50;
+      throw new Error('kur yok');
+    };
     const service = new FinancialReportsService(
-      {} as never, {} as never, { createQueryBuilder: () => qb } as never, { analyze } as never,
+      {} as never, {} as never, { createQueryBuilder: () => qb } as never, { analyze } as never, { toBase } as never,
     );
     return { service, analyze };
   }
@@ -32,6 +39,19 @@ describe('FinancialReportsService.profitLoss', () => {
       expense: 40,
       net: 510,
     });
+  });
+
+  it('dövizli alım gününün kuruyla çevrilir; kuru olmayan toplama katılmaz, ayrıca yazılır', async () => {
+    const { service } = build([
+      { cur: 'TRY', day: '2026-08-05', v: '750.00' },
+      { cur: 'USD', day: '2026-08-05', v: '100.00' },
+      { cur: 'EUR', day: '2026-08-06', v: '10.00' },
+      { cur: 'GBP', day: '2026-08-06', v: '7.00' },
+      { cur: 'GBP', day: '2026-08-07', v: '3.00' },
+    ]);
+    const pl = await service.profitLoss(new Date('2026-08-01'), new Date('2026-09-01'));
+    expect(pl.purchaseCost).toBe(750 + 4000 + 500);
+    expect(pl.purchaseCostOther).toEqual([{ currency: 'GBP', amount: 10 }]);
   });
 
   it('bitiş verilmezse bugünün sonuna kadar, başlangıç verilmezse baştan beri', async () => {

@@ -69,6 +69,7 @@ export class ExportService {
       ['Giderler', pl.expense],
       ['Net kâr', pl.net],
       ['Dönemdeki satın almalar (bilgi)', pl.purchaseCost],
+      ...pl.purchaseCostOther.map((o): [string, number] => [`Kuru bulunamayan alım (${o.currency}, toplama katılmadı)`, o.amount]),
     ];
     rows.forEach(([label, value]) => ws.addRow({ label, value }));
     this.styleHeader(ws);

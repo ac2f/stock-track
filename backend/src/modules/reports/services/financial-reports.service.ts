@@ -9,6 +9,7 @@ import {
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
+import { CurrencyService } from '../../currency/currency.service';
 import { Customer } from '../../customers/entities/customer.entity';
 import { CustomerLedgerEntry } from '../../customers/entities/customer-ledger-entry.entity';
 import { PurchaseOrder } from '../../purchases/entities/purchase-order.entity';
@@ -41,9 +42,17 @@ export interface ProfitLoss {
   salesMargin: number;
   /** Dönemdeki satın almalar; yalnız bilgi, nete girmez (mal satıldıkça maliyet sayılır). */
   purchaseCost: number;
+  /** Kuru bulunamadığı için toplama katılmayan dövizli alımlar. */
+  purchaseCostOther: { currency: string; amount: number }[];
   income: number; // işleme geliri + satış kârı
   expense: number; // gider kayıtları (kira, elektrik …)
   net: number;
+}
+
+interface PurchaseDayTotal {
+  cur: string;
+  day: string;
+  v: string;
 }
 
 @Injectable()
@@ -56,6 +65,7 @@ export class FinancialReportsService {
     @InjectRepository(PurchaseOrder)
     private readonly purchasesRepo: Repository<PurchaseOrder>,
     private readonly profitAnalysis: ProfitAnalysisService,
+    private readonly currency: CurrencyService,
   ) {}
 
   /**
@@ -152,10 +162,14 @@ export class FinancialReportsService {
 
     const purchasesQb = this.purchasesRepo
       .createQueryBuilder('po')
-      .select('COALESCE(SUM(po.total_amount), 0)', 'v')
-      .where('1 = 1');
+      .select('po.currency', 'cur')
+      .addSelect(`to_char(po.purchase_date AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD')`, 'day')
+      .addSelect('SUM(po.total_amount)', 'v')
+      .where('1 = 1')
+      .groupBy('cur')
+      .addGroupBy('day');
     this.applyDateRange(purchasesQb, 'po.purchase_date', from, to);
-    const purchases = await purchasesQb.getRawOne<{ v: string }>();
+    const purchases = await this.purchaseTotals(await purchasesQb.getRawMany<PurchaseDayTotal>());
 
     const salesMargin = roundMoney(t.salesRevenue - t.unknownCostRevenue - t.materialCost);
     return {
@@ -166,11 +180,28 @@ export class FinancialReportsService {
       materialCost: t.materialCost,
       unknownCostRevenue: t.unknownCostRevenue,
       salesMargin,
-      purchaseCost: roundMoney(Number(purchases?.v ?? 0)),
+      purchaseCost: purchases.total,
+      purchaseCostOther: purchases.other,
       income: roundMoney(t.processingRevenue + salesMargin),
       expense: t.expenses,
       net: t.netProfit,
     };
+  }
+
+  /** Alımlar para birimine bakılmadan toplanmaz: döviz, alım gününün kuruyla çevrilir (o günden önce kur yoksa son kur). */
+  private async purchaseTotals(rows: PurchaseDayTotal[]): Promise<{ total: number; other: ProfitLoss['purchaseCostOther'] }> {
+    let total = 0;
+    const other = new Map<string, number>();
+    for (const r of rows) {
+      const amount = Number(r.v);
+      const base = await this.currency
+        .toBase(amount, r.cur, new Date(r.day))
+        .catch(() => this.currency.toBase(amount, r.cur))
+        .catch(() => null);
+      if (base == null) other.set(r.cur, roundMoney((other.get(r.cur) ?? 0) + amount));
+      else total += base;
+    }
+    return { total: roundMoney(total), other: [...other].map(([currency, amount]) => ({ currency, amount })) };
   }
 
   /** En borçlu müşteriler (pozitif bakiye). */
