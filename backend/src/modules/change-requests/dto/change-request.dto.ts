@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ChangeRequestStatus } from '../change-request.entity';
 import { CHANGE_REQUEST_TYPE_KEYS } from '../change-request.types';
 
@@ -44,6 +44,11 @@ export class ApproveChangeRequestDto {
   @IsOptional()
   @IsBoolean()
   force?: boolean;
+
+  /** Ekranda görülen talebin `updatedAt` değeri: işletme bu arada talebi değiştirdiyse onaylanmaz (409). */
+  @IsOptional()
+  @IsDateString()
+  seenUpdatedAt?: string;
 }
 
 export class RejectChangeRequestDto {

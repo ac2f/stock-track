@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retainIn, stateOf, toggleManyIn, withoutIds } from './selection';
+import { refreshIn, retainIn, stateOf, toggleManyIn, withoutIds } from './selection';
 
 const r = (id: string) => ({ id });
 const m = (...ids: string[]) => new Map(ids.map((id) => [id, r(id)]));
@@ -39,5 +39,14 @@ describe('seçim yardımcıları', () => {
     const base = m('a', 'b', 'c');
     expect(withoutIds(base, ['zzz'])).toBe(base);
     expect([...withoutIds(base, ['a', 'c']).keys()]).toEqual(['b']);
+  });
+
+  it('refresh: seçili kayıt güncel hâlini alır, seçilmeyen eklenmez', () => {
+    const base = m('a', 'b');
+    const yeni = { ...base.get('b')! };
+    const next = refreshIn(base, [yeni, { ...yeni, id: 'z' }]);
+    expect([...next.keys()]).toEqual(['a', 'b']);
+    expect(next.get('b')).toBe(yeni);
+    expect(refreshIn(next, [yeni])).toBe(next);
   });
 });

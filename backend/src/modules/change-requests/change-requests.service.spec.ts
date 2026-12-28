@@ -7,12 +7,15 @@ import { ChangeRequestsService, CONFLICT_CODE } from './change-requests.service'
 function setup() {
   const rows: ChangeRequest[] = [];
   let seq = 0;
+  const locks: unknown[] = [];
   const manager = {
     query: jest.fn(),
-    findOne: (_e: unknown, o: { where: Partial<ChangeRequest> }) =>
-      Promise.resolve(
+    findOne: (_e: unknown, o: { where: Partial<ChangeRequest>; lock?: unknown }) => {
+      locks.push(o.lock);
+      return Promise.resolve(
         rows.find((r) => Object.entries(o.where).every(([k, v]) => (r as unknown as Record<string, unknown>)[k] === v)) ?? null,
-      ),
+      );
+    },
     create: (_e: unknown, d: Partial<ChangeRequest>) => ({ attachment: null, ...d }) as ChangeRequest,
     save: (r: ChangeRequest) => {
       if (!r.id) {
@@ -59,7 +62,7 @@ function setup() {
   });
   appliers.register('business_logo', { apply: () => Promise.resolve() });
   const svc = new ChangeRequestsService(repo as never, dataSource as never, appliers, events as never);
-  return { svc, rows, events, applied, rejected, setConflicts: (c: string[]) => (conflicts = c) };
+  return { svc, rows, locks, events, applied, rejected, setConflicts: (c: string[]) => (conflicts = c) };
 }
 
 const SHOP = '11111111-1111-4111-8111-111111111111';
@@ -129,6 +132,22 @@ describe('ChangeRequestsService', () => {
     expect(v.status).toBe('approved');
     expect(t.applied).toEqual([request!.id]);
     expect(t.events.emit).toHaveBeenCalledWith('change-request.decided', expect.objectContaining({ status: 'approved' }));
+  });
+
+  it('ekranda görülenden beri değiştirilen talep, "yine de uygula" ile bile onaylanmaz', async () => {
+    const t = setup();
+    const { request } = await t.svc.submit(info('Yeni'));
+    const seenUpdatedAt = new Date(new Date(request!.updatedAt).getTime() - 5).toISOString();
+    await expect(t.svc.approve(request!.id, actor, { seenUpdatedAt, force: true })).rejects.toBeInstanceOf(ConflictException);
+    expect(t.applied).toEqual([]);
+    await t.svc.approve(request!.id, actor, { seenUpdatedAt: request!.updatedAt });
+    expect(t.applied).toEqual([request!.id]);
+  });
+
+  it('bekleyen talep kilitlenerek okunur (onaylanmakta olan talebin üstüne yazılmaz)', async () => {
+    const t = setup();
+    await t.svc.submit(info('Yeni'));
+    expect(t.locks).toEqual([{ mode: 'pessimistic_write' }]);
   });
 
   it('ret: not zorunlu, hiçbir şey uygulanmaz', async () => {

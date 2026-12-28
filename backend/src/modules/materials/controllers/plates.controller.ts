@@ -17,6 +17,7 @@ import { PriceUnit } from '../../../common/enums/price-unit.enum';
 import { CreatePlateDto } from '../dto/create-plate.dto';
 import { UpdatePlateDto } from '../dto/update-plate.dto';
 import { QueryPlateDto } from '../dto/query-plate.dto';
+import { DepletePlateDto } from '../dto/deplete-plate.dto';
 import { TransferOwnershipDto } from '../dto/transfer-ownership.dto';
 import { UpsertSupplierPriceDto } from '../dto/upsert-supplier-price.dto';
 import { PlatesService } from '../services/plates.service';
@@ -164,8 +165,8 @@ export class PlatesController {
 
   // "Tamamını sat" / stoktan tamamen çıkar (soft-delete).
   @Post(':id/deplete')
-  deplete(@Param('id', ParseUUIDPipe) id: string) {
-    return this.platesService.deplete(id);
+  deplete(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DepletePlateDto) {
+    return this.platesService.deplete(id, dto);
   }
 
   @Patch(':id')

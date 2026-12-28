@@ -371,8 +371,12 @@ export async function transferPlateOwnership(
 }
 
 /** "Tamamını sat" / stoktan tamamen çıkar (soft-delete). */
-export async function depletePlate(plateId: string, opt: QuietOption = {}): Promise<unknown> {
-  const { data } = await api.post(`/plates/${plateId}/deplete`, undefined, { silent: opt.silent });
+export async function depletePlate(plate: Pick<Plate, 'id' | 'quantityInStock' | 'ownerCustomers'>, opt: QuietOption = {}): Promise<unknown> {
+  const { data } = await api.post(`/plates/${plate.id}/deplete`, {
+    // Ekranda görülen: bu arada mal eklendiyse sunucu çıkarmaz (409).
+    expectedQuantity: Number(plate.quantityInStock),
+    seenOwnerIds: (plate.ownerCustomers ?? []).map((c) => c.id),
+  }, { silent: opt.silent });
   return data;
 }
 

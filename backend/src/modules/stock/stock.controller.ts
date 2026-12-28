@@ -9,6 +9,7 @@ import {
   AddCountLineDto,
   CreateStockCountDto,
   QueryMovementsDto,
+  ApproveCountDto,
   SaveCountLinesDto,
 } from './dto/stock.dto';
 import { CountActor, StockCountsService } from './stock-counts.service';
@@ -90,8 +91,13 @@ export class StockController {
 
   /** Onay yalnız işletme yöneticisi/sistem sahibi: fark hareketleri bu çağrıda yazılır. */
   @Post('counts/:id/approve')
-  approve(@Param('id', ParseUUIDPipe) id: string, @CurrentShop() shop: ShopAccessInfo, @CurrentUser() user: AuthenticatedUser) {
-    return this.counts.approve(id, actorOf(shop, user));
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApproveCountDto,
+    @CurrentShop() shop: ShopAccessInfo,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.counts.approve(id, actorOf(shop, user), dto?.seen);
   }
 
   @Post('counts/:id/cancel')

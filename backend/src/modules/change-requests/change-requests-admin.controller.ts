@@ -50,7 +50,7 @@ export class ChangeRequestsAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApproveChangeRequestDto,
   ) {
-    return this.requests.approve(id, { id: user.id, name: user.fullName ?? '' }, { note: dto.note, force: dto.force });
+    return this.requests.approve(id, { id: user.id, name: user.fullName ?? '' }, { note: dto.note, force: dto.force, seenUpdatedAt: dto.seenUpdatedAt });
   }
 
   @Post(':id/reject')

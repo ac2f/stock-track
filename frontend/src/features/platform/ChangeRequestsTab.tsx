@@ -141,7 +141,7 @@ function RequestCard({ request }: { request: ChangeRequest }) {
     void qc.invalidateQueries({ queryKey: ['material-templates'] });
   };
   const approve = useMutation({
-    mutationFn: (force: boolean) => approveRequest(request.id, { force }),
+    mutationFn: (force: boolean) => approveRequest(request.id, { force, seenUpdatedAt: request.updatedAt }),
     onSuccess: () => {
       toast.success('Onaylandı, değişiklik uygulandı');
       refresh();
@@ -149,6 +149,7 @@ function RequestCard({ request }: { request: ChangeRequest }) {
     onError: (e) => {
       const code = (e as { response?: { data?: { code?: string } } }).response?.data?.code;
       if (code === 'CHANGE_REQUEST_CONFLICT') setForceNeeded(true);
+      else refresh(); // talep bu arada değişmiş ya da karara bağlanmış olabilir
       toast.error('Onaylanamadı', apiErrorMessage(e));
     },
   });

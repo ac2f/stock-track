@@ -8,9 +8,9 @@ const show = (v: unknown): string => {
 };
 
 /** Bekleyen/karara bağlanmış logonun önizlemesi (eki yalnız bekleyen talepte vardır). */
-export function LogoPreview({ id, admin }: { id: string; admin?: boolean }) {
+export function LogoPreview({ id, version, admin }: { id: string; /** Logo değişince önizleme de yenilensin. */ version?: string; admin?: boolean }) {
   const { data } = useQuery({
-    queryKey: ['change-requests', 'attachment', id, !!admin],
+    queryKey: ['change-requests', 'attachment', id, version, !!admin],
     queryFn: () => fetchRequestAttachment(id, admin),
     staleTime: 60_000,
   });
@@ -51,7 +51,7 @@ export function RequestDiff({ request, admin }: { request: ChangeRequest; admin?
           </table>
         </div>
       )}
-      {logo && <LogoPreview id={request.id} admin={admin} />}
+      {logo && <LogoPreview id={request.id} version={request.updatedAt} admin={admin} />}
       {request.reason && <p className="text-sm text-slate-600 dark:text-slate-300">Gerekçe: {request.reason}</p>}
     </div>
   );

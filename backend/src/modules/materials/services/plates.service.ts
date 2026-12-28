@@ -2,6 +2,7 @@ import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { definedFields } from "../../../common/utils/defined-fields.util";
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -41,6 +42,7 @@ import { MaterialColorsService } from "./material-colors.service";
 import { MaterialSizesService } from "./material-sizes.service";
 import { MaterialThicknessesService } from "./material-thicknesses.service";
 import { CustomersService } from "../../customers/services/customers.service";
+import { DepletePlateDto } from "../dto/deplete-plate.dto";
 import { TransferOwnershipDto } from "../dto/transfer-ownership.dto";
 import { ShopContext } from "../../../common/shop/shop-context";
 import { foldTr, sqlFold } from "../../../common/utils/search.util";
@@ -1226,13 +1228,25 @@ export class PlatesService {
    * "Tamamını sat" / stoktan tamamen çıkar: tüm depo/sahip seviyelerini sıfırlar
    * ve plakayı (soft-delete) listeden kaldırır. Kalan m² tükendiğinde de çağrılır.
    */
-  async deplete(plateId: string): Promise<void> {
+  async deplete(plateId: string, seen: DepletePlateDto = {}): Promise<void> {
     await stockTransaction(this.dataSource, async (manager) => {
       const plate = await manager.findOne(MaterialPlate, {
         where: { id: plateId },
       });
       if (!plate) {
         throw new NotFoundException("Stok kalemi bulunamadı.");
+      }
+      // Eski ekran: görülenden az kaldıysa sonuç aynıdır; fazlası varsa kişinin bilmediği mal silinirdi.
+      const more = seen?.expectedQuantity != null && Number(plate.quantityInStock) > seen.expectedQuantity;
+      const owners = seen?.seenOwnerIds
+        ? (await manager.find(StockLevel, { where: { plateId }, loadEagerRelations: false })).filter(
+            (l) => l.ownerCustomerId && Number(l.quantity) > 0 && !seen.seenOwnerIds!.includes(l.ownerCustomerId),
+          )
+        : [];
+      if (more || owners.length) {
+        throw new ConflictException(
+          `Bu malzemenin stoğu siz bakarken değişti (${owners.length ? "başka bir müşterinin malı eklenmiş" : `şimdi ${Number(plate.quantityInStock).toLocaleString("tr-TR")}`}). Stoktan çıkarılmadı; güncel hâline bakıp yeniden deneyin.`,
+        );
       }
       // Tüm stok seviyelerini sıfırla (konsinye dahil) ve toplam cache'i temizle.
       await this.clearLevels(manager, plateId, { type: "depletion", note: "Tamamı stoktan çıkarıldı" });

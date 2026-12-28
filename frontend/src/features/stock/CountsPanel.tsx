@@ -134,12 +134,15 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
   });
   const approve = useMutation({
-    mutationFn: () => approveCount(id),
+    mutationFn: (seen?: string) => approveCount(id, seen),
     onSuccess: (r) => {
       void qc.invalidateQueries();
       toast.success('Sayım onaylandı', `${r.applied} satırda fark stoğa işlendi.`);
     },
-    onError: (e) => toast.error('Onaylanamadı', apiErrorMessage(e)),
+    onError: (e) => {
+      toast.error('Onaylanamadı', apiErrorMessage(e));
+      void qc.invalidateQueries({ queryKey: ['stock-count', id] });
+    },
   });
   const cancel = useMutation({
     mutationFn: () => cancelCount(id),
@@ -222,7 +225,8 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
               disabled={dirty || approve.isPending || totals.counted === 0}
               title={dirty ? 'Önce girişleri kaydedin' : undefined}
               onClick={async () => {
-                if (await confirmDialog({ message: `${totals.diffLines} satırdaki fark stoğa işlenecek. Onaylansın mı?`, confirmText: 'Onayla' })) approve.mutate();
+                const seen = data.revision; // sorudaki sayı hangi hâle aitse o onaylanır
+                if (await confirmDialog({ message: `${totals.diffLines} satırdaki fark stoğa işlenecek. Onaylansın mı?`, confirmText: 'Onayla' })) approve.mutate(seen);
               }}
             >
               Onayla ve stoğa işle

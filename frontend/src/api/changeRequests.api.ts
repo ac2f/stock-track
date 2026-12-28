@@ -95,7 +95,7 @@ export async function fetchRequestDetail(id: string): Promise<ChangeRequest> {
   return (await api.get<ChangeRequest>(`/platform/change-requests/${id}`)).data;
 }
 
-export async function approveRequest(id: string, input: { note?: string; force?: boolean } = {}): Promise<ChangeRequest> {
+export async function approveRequest(id: string, input: { note?: string; force?: boolean; seenUpdatedAt?: string } = {}): Promise<ChangeRequest> {
   return (await api.post<ChangeRequest>(`/platform/change-requests/${id}/approve`, input)).data;
 }
 

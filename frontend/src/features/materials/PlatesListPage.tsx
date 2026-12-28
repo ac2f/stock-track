@@ -1365,7 +1365,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
     },
   });
   const depleteMut = useMutation({
-    mutationFn: () => depletePlate(plate.id),
+    mutationFn: (seen: Plate) => depletePlate(seen),
+    onError: () => qc.invalidateQueries({ queryKey: ['plates'] }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['plates'] });
       onClose();
@@ -1600,7 +1601,7 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
                 danger: true,
               })
             ) {
-              depleteMut.mutate();
+              depleteMut.mutate(plate);
             }
           }}
         >
@@ -2220,7 +2221,7 @@ function PlateBulkBar({
       { drop: true },
     );
   const applyDeplete = () =>
-    run(plates, (p) => depletePlate(p.id, { silent: true }), { done: 'stoktan çıkarıldı', notDone: 'stoktan çıkarılamadı' }, { drop: true });
+    run(plates, (p) => depletePlate(p, { silent: true }), { done: 'stoktan çıkarıldı', notDone: 'stoktan çıkarılamadı' }, { drop: true });
 
   const todayStr = todayIso();
   const here = plates.length;
@@ -2395,7 +2396,9 @@ function PlateBulkBar({
             {plates.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 px-2 py-1">
                 <span className="min-w-0 truncate">{displayPlateName(p)}</span>
-                <span className="shrink-0 text-xs text-slate-500">👤 {ownerOf(p)}</span>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {Number(p.quantityInStock) > 0 ? `${formatNumber(p.quantityInStock)} ${stockQtyUnit(p.measurementType)} · ` : ''}👤 {ownerOf(p)}
+                </span>
               </li>
             ))}
           </ul>
@@ -2534,6 +2537,12 @@ export function PlatesListPage() {
     // Filtre/sayfa değişirken önceki liste kalır (iskelete dönüp titremez).
     placeholderData: keepPreviousData,
   });
+  const refreshSelection = sel.refresh;
+  useEffect(() => {
+    if (data) refreshSelection(data.items);
+    // Yalnız liste yenilenince (`refresh` seçimle birlikte yenilenir, içeriği aynıdır).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
   const { data: categories } = useMaterialCategories();
   // Sahip süzgeci: yalnız şu an stoğu olan konsinye sahipleri (tüm müşteri
   // listesi değil). ['plates', ...] altında: stok değişince tazelenir.

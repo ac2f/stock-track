@@ -54,6 +54,15 @@ export function withoutIds<T extends Rec>(
   return next;
 }
 
+/** Seçili kayıtları listeden gelen güncel hâlleriyle değiştirir (seçim değişmez); fark yoksa aynı nesne döner. */
+export function refreshIn<T extends Rec>(map: ReadonlyMap<string, T>, items: readonly T[]): ReadonlyMap<string, T> {
+  const fresh = items.filter((i) => map.has(i.id) && map.get(i.id) !== i);
+  if (!fresh.length) return map;
+  const next = new Map(map);
+  for (const i of fresh) next.set(i.id, i);
+  return next;
+}
+
 export interface Selection<T extends Rec> {
   size: number;
   list: T[];
@@ -66,6 +75,8 @@ export interface Selection<T extends Rec> {
   /** Yalnız bu kimlikler seçili kalır (listeden kalkan kayıtları düşürür). */
   retain: (ids: Iterable<string>) => void;
   remove: (ids: Iterable<string>) => void;
+  /** Liste yenilenince seçilenler de güncellenir (onayda eski stok görünmesin). */
+  refresh: (items: readonly T[]) => void;
   clear: () => void;
 }
 
@@ -91,6 +102,7 @@ export function useSelection<T extends Rec>(): Selection<T> {
         setMap((m) => retainIn(m, keep));
       },
       remove: (ids) => setMap((m) => withoutIds(m, ids)),
+      refresh: (items) => setMap((m) => refreshIn(m, items)),
       clear: () => setMap((m) => (m.size ? new Map() : m)),
     }),
     [map],

@@ -60,7 +60,7 @@ export function LogoCard() {
         {waiting?.hasAttachment && (
           <div>
             <p className="label">Onay bekleyen logo</p>
-            <LogoPreview id={waiting.id} />
+            <LogoPreview id={waiting.id} version={waiting.updatedAt} />
           </div>
         )}
       </div>

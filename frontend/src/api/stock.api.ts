@@ -115,6 +115,8 @@ export interface CountLine {
 
 export interface StockCountDetail extends Omit<StockCountSummary, 'lineCount' | 'countedCount' | 'diffCount'> {
   lines: CountLine[];
+  /** Sayılanların izi; onayda geri gönderilir. */
+  revision?: string;
 }
 
 export async function fetchCounts(): Promise<StockCountSummary[]> {
@@ -144,8 +146,8 @@ export async function saveCountLines(
   await api.put(`/stock/counts/${id}/lines`, { lines });
 }
 
-export async function approveCount(id: string): Promise<{ applied: number; unchanged: number; skipped: number }> {
-  const { data } = await api.post<{ applied: number; unchanged: number; skipped: number }>(`/stock/counts/${id}/approve`);
+export async function approveCount(id: string, seen?: string): Promise<{ applied: number; unchanged: number; skipped: number }> {
+  const { data } = await api.post<{ applied: number; unchanged: number; skipped: number }>(`/stock/counts/${id}/approve`, { seen });
   return data;
 }
 

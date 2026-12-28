@@ -1,5 +1,6 @@
+import { createHash } from 'crypto';
 import { stockTransaction } from '../../common/shop/stock-transaction';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, MoreThan } from 'typeorm';
@@ -44,6 +45,15 @@ export function assertSheetCount(plate: Pick<MaterialPlate, 'measurementType' | 
 export interface CountActor {
   userId: string;
   isAdmin: boolean;
+}
+
+/**
+ * Sayılanların parmak izi: onaylayan, ekranda görmediği bir girişi stoğa işlemesin. Beklenen miktar girmez (yerel
+ * sunucudan gelen sayımda merkezde yeniden hesaplanır).
+ */
+export function countRevision(lines: { id: string; countedQty?: number | string | null }[]): string {
+  const counted = lines.filter((l) => l.countedQty != null).map((l) => `${l.id}:${Number(l.countedQty)}`);
+  return createHash('sha256').update(counted.sort().join('|')).digest('hex').slice(0, 32);
 }
 
 /**
@@ -156,6 +166,7 @@ export class StockCountsService {
       .getMany();
     return {
       ...count,
+      revision: countRevision(lines),
       lines: lines.map((l) => ({
         id: l.id,
         plateId: l.plateId,
@@ -304,11 +315,14 @@ export class StockCountsService {
    * Onay (yalnız yönetici): sayılan satırlarda fark = sayılan − sayıldığı andaki miktar, stoğa
    * "sayım farkı" hareketi olarak yazılır (arada olan satış/alışlar korunur). Sayılmamış satırlar atlanır.
    */
-  async approve(id: string, actor: CountActor): Promise<{ applied: number; unchanged: number; skipped: number }> {
+  async approve(id: string, actor: CountActor, seen?: string): Promise<{ applied: number; unchanged: number; skipped: number }> {
     if (!actor.isAdmin) throw new ForbiddenException('Sayımı yalnızca işletme yöneticisi onaylayabilir.');
     const result = await stockTransaction(this.dataSource, async (manager) => {
       const count = await this.openCount(manager, id, true);
       const lines = await manager.find(StockCountLine, { where: { countId: id }, order: { id: 'ASC' } });
+      if (seen && seen !== countRevision(lines)) {
+        throw new ConflictException('Siz bakarken bu sayıma yeni giriş yapıldı. Stoğa bir şey işlenmedi; güncel farkları inceleyip yeniden onaylayın.');
+      }
       let applied = 0;
       let unchanged = 0;
       let skipped = 0;

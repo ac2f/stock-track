@@ -149,6 +149,8 @@ export class ChangeRequestsService {
       ]);
       const existing = await m.findOne(ChangeRequest, {
         where: { shopId: input.shopId, type: input.type, subjectKey, status: ChangeRequestStatus.PENDING },
+        // Aynı anda onaylanan talebin üstüne yazılmasın: onay bitince satır artık bekleyen değildir, yeni talep açılır.
+        lock: { mode: 'pessimistic_write' },
       });
       if (existing && input.strategy === 'keep') {
         return { row: existing, created: false, changed: false };
@@ -306,9 +308,13 @@ export class ChangeRequestsService {
    * çekme olmaz). Talep açıldıktan sonra mevcut veri değiştiyse `force` olmadan 409 döner.
    * Uygulama hata verirse talep beklemede kalır (hata iletisi döner; sistem sahibi reddedebilir).
    */
-  async approve(id: string, actor: ChangeRequestActor, opts: { note?: string | null; force?: boolean } = {}): Promise<ChangeRequestView> {
+  async approve(id: string, actor: ChangeRequestActor, opts: { note?: string | null; force?: boolean; seenUpdatedAt?: string } = {}): Promise<ChangeRequestView> {
     const decided = await this.dataSource.transaction(async (m) => {
       const cr = await this.lockPending(m, id, true);
+      // Bekleyen talep yeni önerilerle güncellenir: sistem sahibi görmediği değişikliği onaylamasın ("yine de uygula" dahil).
+      if (opts.seenUpdatedAt && new Date(opts.seenUpdatedAt).getTime() !== new Date(cr.updatedAt).getTime()) {
+        throw new ConflictException('İşletme bu talebi siz bakarken değiştirdi. Uygulanmadı; yeni hâlini inceleyip karar verin.');
+      }
       const applier = this.appliers.get(cr.type);
       if (!applier) throw new BadRequestException('Bu talep türü uygulanamıyor.');
       if (!opts.force && applier.conflicts) {

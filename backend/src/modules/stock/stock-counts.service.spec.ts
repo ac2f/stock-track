@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ShopContext } from '../../common/shop/shop-context';
 import { StockLevel } from '../materials/entities/stock-level.entity';
 import { StockCount, StockCountLine } from './entities/stock-count.entity';
-import { assertSheetCount, countLineId, StockCountsService } from './stock-counts.service';
+import { assertSheetCount, countLineId, countRevision, StockCountsService } from './stock-counts.service';
 
 const SHOP = '11111111-1111-4111-8111-111111111111';
 const admin = { userId: 'u1', isAdmin: true };
@@ -88,6 +88,17 @@ describe('stok sayımı', () => {
     expect(plates.adjustStock).toHaveBeenCalledWith('p4', 'w1', 3, null, expect.anything(), true, expect.anything());
     expect(updates.some((u) => (u.patch as { status?: string }).status === 'approved')).toBe(true);
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'approve', entity: 'stock_counts' }));
+  });
+
+  it('ekranda görülmeyen giriş varsa onaylanmaz', async () => {
+    const line = (id: string, countedQty: number | null) => ({ id, plateId: 'p' + id, warehouseId: 'w1', expectedQty: 10, countedQty });
+    const seen = countRevision([line('1', 9), line('2', null)]);
+    const t = setup({ lines: [line('2', 1), line('1', 9)] });
+    await expect(ShopContext.forShop(SHOP, () => t.service.approve('c1', admin, seen))).rejects.toMatchObject({ status: 409 });
+    expect(t.plates.adjustStock).not.toHaveBeenCalled();
+    const same = setup({ lines: [line('2', null), { ...line('1', 9), countedQty: '9.00' as never }] });
+    await ShopContext.forShop(SHOP, () => same.service.approve('c1', admin, seen));
+    expect(same.plates.adjustStock).toHaveBeenCalledTimes(1);
   });
 
   it('arada tükenen/silinen kalemi sayım onayında canlandırmaz', async () => {

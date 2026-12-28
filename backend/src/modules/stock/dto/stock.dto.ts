@@ -46,6 +46,13 @@ export class CountLineInputDto {
   @IsOptional() @IsString() @MaxLength(200) note?: string;
 }
 
+export class ApproveCountDto {
+  /** Ekranda görülen sayımın izi (`revision`): sayılanlar bu arada değiştiyse onaylanmaz (409). */
+  @IsOptional()
+  @IsString()
+  seen?: string;
+}
+
 export class SaveCountLinesDto {
   @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => CountLineInputDto)
   lines: CountLineInputDto[];

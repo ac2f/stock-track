@@ -137,7 +137,11 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
 
   const lines = useMemo(
     () =>
-      (quote?.items ?? []).map((i) => ({ itemId: i.id, unitPrice: Number(String(prices[i.id] ?? i.unitPrice).replace(',', '.')) })),
+      // Yalnız değiştirilen satırlar gider: hepsi gitse, başkasının bu arada düzelttiği satır eski fiyatına dönerdi.
+      (quote?.items ?? [])
+        .map((i) => ({ itemId: i.id, unitPrice: Number(String(prices[i.id] ?? i.unitPrice).replace(',', '.')), old: Number(i.unitPrice) }))
+        .filter((l) => l.unitPrice !== l.old)
+        .map(({ itemId, unitPrice }) => ({ itemId, unitPrice })),
     [quote, prices],
   );
   const invalid = lines.some((l) => !(l.unitPrice >= 0));
