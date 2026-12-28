@@ -286,7 +286,7 @@ export class CustomersService {
       telegramChatId: null as never,
       portalToken: null,
       isActive: false,
-      anonymizedAt: new Date(),
+      anonymizedAt: ShopContext.now(),
     });
   }
 

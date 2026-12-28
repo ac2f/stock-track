@@ -34,6 +34,8 @@ export interface SyncRequestState {
     clientIds: Record<string, string[]>;
     /** Tablo başına istenen belge numarası (ör. quotes → TKF-2026-0042). */
     docNos: Record<string, string>;
+    /** `now()` kaç kez okundu: art arda alınan anlar sırasını korusun. */
+    ticks?: number;
     /** `takeKept` ile alınan değer sayısı (anahtar başına). */
     taken?: Record<string, number>;
   };
@@ -109,10 +111,13 @@ export const ShopContext = {
    * İşlemin iş tarihi için "şimdi". Replikadan yeniden oynatılan istekte
    * işlemin yerelde yapıldığı an döner; böylece çevrimdışı girilen satış,
    * tahsilat, alış ... bağlantı geldiği saatle değil asıl saatiyle kaydolur.
+   * Her okuma bir milisaniye ilerler: tek işlemde açılan işler aynı anı alınca kuyrukta yereldeki sırası bozuluyordu.
    */
   now(): Date {
-    const at = storage.getStore()?.sync?.replay?.occurredAt;
-    return at ? new Date(at.getTime()) : new Date();
+    const replay = storage.getStore()?.sync?.replay;
+    if (!replay?.occurredAt) return new Date();
+    replay.ticks = (replay.ticks ?? -1) + 1;
+    return new Date(replay.occurredAt.getTime() + replay.ticks);
   },
 
   /** Yeniden oynatmada replikanın verdiği belge numarası (yoksa undefined). */

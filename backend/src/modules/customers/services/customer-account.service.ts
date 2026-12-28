@@ -18,16 +18,27 @@ export interface LedgerMovement {
   occurredAt?: Date;
 }
 
+/** Aynı işlemde (aynı anda) yazılan hareketlerin sırası: açılış, borçlar, tahsilat, en son kapatma indirimi. */
+const SAME_MOMENT: Partial<Record<LedgerSourceType, number>> = {
+  [LedgerSourceType.OPENING]: 0,
+  [LedgerSourceType.PAYMENT]: 2,
+  [LedgerSourceType.DISCOUNT]: 3,
+};
+
 /**
  * Defter sırası: önce Türkiye günü, aynı günde kayıt anı. Elle girilen kayıtlar yalnız GÜN taşır
  * (03:00'e düşer), işler ise saat; yalnız saate bakmak, aynı gün işten sonra alınan tahsilatı işin
  * önüne koyar, borcun sıfırlandığı anı ve "son kapatmadan sonrası" ekstresini kaçırırdı.
+ * Aynı işlemin satırlarında kayıt anı da eşittir; sıra türe göre verilmezse satır düzeltilince yer değiştiriyor,
+ * kapatma indirimi tahsilatın önüne geçiyordu.
  */
-function sortLedger(entries: CustomerLedgerEntry[]): CustomerLedgerEntry[] {
+export function sortLedger(entries: CustomerLedgerEntry[]): CustomerLedgerEntry[] {
   const time = (at?: Date | string) => (at ? new Date(at).getTime() : 0);
   return [...entries].sort(
     (a, b) =>
-      trDayIndex(a.occurredAt) - trDayIndex(b.occurredAt) || time(a.createdAt) - time(b.createdAt) || 0,
+      trDayIndex(a.occurredAt) - trDayIndex(b.occurredAt) ||
+      time(a.createdAt) - time(b.createdAt) ||
+      (SAME_MOMENT[a.sourceType] ?? 1) - (SAME_MOMENT[b.sourceType] ?? 1),
   );
 }
 

@@ -196,6 +196,17 @@ describe('Eşitleme', () => {
   });
 
   describe('ShopContext.now / preferredDocNo', () => {
+    it('tek işlemde art arda alınan anlar sırasını korur (kuyruktaki işler yereldeki sırayla kalsın)', () => {
+      const at = new Date('2026-10-18T14:00:00.000Z');
+      ShopContext.run({ sync: { replay: { replicaId: 'r', actor: 'user', occurredAt: at, clientIds: {}, docNos: {} } } }, () => {
+        const times = Array.from({ length: 5 }, () => ShopContext.now().getTime());
+        expect(times[0]).toBe(at.getTime());
+        expect(new Set(times).size).toBe(5);
+        expect([...times].sort((a, b) => a - b)).toEqual(times);
+        expect(times[4] - times[0]).toBeLessThan(1000);
+      });
+    });
+
     it('yeniden oynatmada işlemin asıl zamanını ve numarasını verir', () => {
       const when = new Date('2026-10-20T08:30:00Z');
       ShopContext.run(
