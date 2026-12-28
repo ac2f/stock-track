@@ -20,6 +20,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 | 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Bitti |
 | 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Bitti |
+| 14 | Bu iş ne zaman biter? | Müşteriye tutabileceğiniz bir gün söylersiniz; yetişmeyecek işi günü geçmeden görürsünüz | Karar bekliyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -434,3 +435,34 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Değişmeyecekler:** Hiçbir iş kaydı silinmez. Rakamlar, raporların sonuçları ve saklanan gece sayısı aynı kalır.
 **Zor yanı:** Yedek biçimi değişince geri yükleme çok dikkatli denenmeli. 3. parçada, ilk yerel sunucu eklendiği anda hiçbir değişiklik kaçmamalı. 5. parçada yedek artık iki parçadır: veritabanı ve dosya klasörü. Ölçümler çoğaltılmış örnek veriyle yapıldı; denetim kaydının payı sizde daha küçük olabilir.
 **Büyüklük:** 1, 2 ve 3 birlikte orta; 4 orta; 5 büyük
+
+## 14. Bu iş ne zaman biter?
+**Durum:** Karar bekliyor · 28.12.2026
+
+**Tek cümleyle:** Müşteri "ne zamana olur?" diye sorunca program, makinenin önündeki işlere bakıp size bir gün önerir ve yetişmeyecek işi günü geçmeden söyler.
+
+**Bugün nasıl:** Söz verdiğiniz günü yazabiliyorsunuz, ama program yalnız gün geçince "gecikti" diyor. Oysa gereken bilgilerin çoğu elinde: hangi iş hangi makinede, sıra nasıl, hangi güne söz verildi. iyiCAM'de hazırlanan işlerin kesim süresi de programa geliyor, ama yalnız bilgi olarak yazılıyor, hiçbir hesaba girmiyor.
+
+**Nasıl çalışacak:**
+1. Her makineye günde kaç saat çalıştığını bir kez yazarsınız, örneğin 6 saat.
+2. Her işin tahmini süresi olur. iyiCAM'den süre geldiyse o kullanılır, süreyle ücretlendirilen işte o süre alınır. Ötekilere siz yazarsınız ya da boş bırakırsınız.
+3. Kuyrukta makinenin adının yanında "11 saat iş var, perşembe biter" yazar. Süresi bilinmeyen iş varsa "3 işin süresi yok" diye ayrıca söyler.
+4. Teklifte "Söz verilen gün"ün yanında "Önerilen: cuma" görünür. Dokunursanız yazılır, istemezseniz kendi gününüzü seçersiniz.
+5. Söz verdiğiniz güne yetişmeyecek işin yanında, gün gelmeden "yetişmeyebilir" yazar.
+
+**Örnek:** Router'ın önünde 11 saatlik iş var, günde 6 saat çalışıyor. Pazartesi sabahı 2 saatlik yeni bir iş geliyor. Toplam 13 saat eder; iş çarşamba biter, program çarşambayı önerir (bir gün pay seçerseniz perşembeyi). Çarşambaya söz verdiğiniz başka bir işi sıranın sonuna alırsanız o işin yanında "yetişmeyebilir" çıkar.
+
+**Sizden beklenen kararlar:**
+1. Süresi bilinmeyen işler ne olsun? a) Hesaba katılmaz, kaç tane oldukları yazılır. b) Makineye "m² başına kaç dakika" yazarsınız, program süreyi ondan bulur; bunu da yazmazsanız a gibi olur. Önerim: b, çünkü iyiCAM'den geçmeyen işler de sayılır.
+2. Hangi günler çalışılıyor sayılsın? a) Pazartesi–cumartesi. b) Pazartesi–cuma. c) Her makine için ayrı seçilir. Önerim: a; tatil günleri başta sayılmaz, o günleri siz düşünürsünüz.
+3. Önerilen güne pay eklensin mi? a) Hayır. b) Evet, bir gün. Önerim: b, çünkü malzeme takma, temizlik ve bekleme kesim süresinin içinde yok.
+
+**Parçalar:**
+- [ ] 1: Makinenin günlük saati, işin tahmini süresi ve kuyrukta "şu kadar iş var, şu gün biter"
+- [ ] 2: iyiCAM'den gelen sürenin işlere kendiliğinden geçmesi
+- [ ] 3: Teklifte önerilen gün
+- [ ] 4: "Yetişmeyebilir" uyarısı, kuyrukta ve sabah özetinde
+
+**Değişmeyecekler:** Günü yine siz seçersiniz, program kendiliğinden gün yazmaz. Kuyruğun sırası, fiyat, stok ve borç hesabı değişmez. Saat yazmadığınız makine bugünkü gibi görünür. Müşteri bu bilgileri görmez.
+**Zor yanı:** Sonuç bir tahmindir; süreler eksikse öneri iyimser çıkar. Makinesi seçilmemiş işler hesaba girmez. iyiCAM süreyi işe değil teklifin bütününe gönderiyor; teklifte birden çok iş varsa süreyi bölüştürmek gerekir. Gerçek işlerinizdeki sürelerin ne kadar tuttuğunu ölçemedim. Kayıtlara yeni alanlar eklenmesi gerekir.
+**Büyüklük:** orta
