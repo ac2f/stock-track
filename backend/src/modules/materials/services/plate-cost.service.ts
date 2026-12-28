@@ -5,6 +5,7 @@ import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { CurrencyService } from '../../currency/currency.service';
 import { MaterialPlate } from '../entities/material-plate.entity';
+import { lineUnitPriceSql } from '../../purchases/purchase-totals';
 
 /** Bir malzemenin alış maliyeti (satın almalardan). */
 export interface PlateCost {
@@ -52,7 +53,7 @@ type PlateRow = Pick<MaterialPlate, 'id' | 'templateId' | 'measurementType' | 'w
 };
 
 /** Alış satırının ortak sütunları (poi: alış kalemi, po: alış, pl: alınan kalem, sz: ebadı, s: tedarikçi). */
-const ROW = `poi.unit_price, po.currency, po.purchase_date, s.name AS supplier, pl.width_mm, pl.height_mm,
+const ROW = `${lineUnitPriceSql('poi')} AS unit_price, po.currency, po.purchase_date, s.name AS supplier, pl.width_mm, pl.height_mm,
               COALESCE(poi.width_mm, sz.width_mm) AS sheet_width_mm, COALESCE(poi.height_mm, sz.height_mm) AS sheet_height_mm`;
 const JOINS = `JOIN material_plates pl ON pl.id = poi.plate_id
          LEFT JOIN material_sizes sz ON sz.id = pl.size_id

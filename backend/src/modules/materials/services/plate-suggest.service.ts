@@ -5,6 +5,7 @@ import { ShopContext } from "../../../common/shop/shop-context";
 import { PlatesService } from "./plates.service";
 import { trDay } from '../../../common/utils/tr-day.util';
 import { LOW_STOCK_SQL } from "../low-stock.util";
+import { lineUnitPriceSql } from '../../purchases/purchase-totals';
 
 /** Parça (W×H) bir tabakaya (w×h) sığar mı — döndürerek de. */
 export function fitsSheet(w: number, h: number, needW: number, needH: number): boolean {
@@ -63,7 +64,7 @@ export const LAST_PURCHASE_SQL = `
   SELECT m.supplier_id, m.supplier_name, m.supplier_phone, CASE WHEN m.same THEN m.unit_price END AS unit_price,
          CASE WHEN m.same THEN m.purchase_date END AS purchase_date
     FROM (
-      SELECT s.id AS supplier_id, s.name AS supplier_name, s.phone AS supplier_phone, i.unit_price, o.purchase_date, o.created_at,
+      SELECT s.id AS supplier_id, s.name AS supplier_name, s.phone AS supplier_phone, ${lineUnitPriceSql('i')} AS unit_price, o.purchase_date, o.created_at,
              CASE WHEN p.measurement_type = 'area'
                   THEN COALESCE(ip.brand_id::text, ip.brand, '') = COALESCE(p.brand_id::text, p.brand, '')
                    AND COALESCE(ip.color_id::text, ip.color, '') = COALESCE(p.color_id::text, p.color, '')

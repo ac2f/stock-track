@@ -20,7 +20,7 @@ import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { QueryPurchaseDto } from './dto/query-purchase.dto';
 import { UpdatePurchaseDto, UpdatePurchaseItemDto } from './dto/update-purchase.dto';
 import { ShopContext } from '../../common/shop/shop-context';
-import { applyPurchaseTotals } from './purchase-totals';
+import { applyPurchaseTotals, lineUnitPrice } from './purchase-totals';
 import { assertNotTransfer, PurchaseUndoService } from './purchase-undo.service';
 import { AuditService } from '../audit/audit.service';
 import { SupplierMaterialPrice } from '../materials/entities/supplier-material-price.entity';
@@ -32,7 +32,7 @@ import { DOC_KINDS } from '../fiscal/doc-number';
 /** Alım kaydedilirken fiyat listesine işlenen fiyat, kayıttan hemen sonra yazılır. */
 const LIST_PRICE_WINDOW_MS = 5 * 60_000;
 
-const money = (v: unknown) => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (v: unknown) => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 
 /** `withDeleted` tükenmiş malzemenin adı içindir; geri alınmış (silinmiş) alış kalemi gösterilmez. */
 function withoutRemovedItems(order: PurchaseOrder): PurchaseOrder {
@@ -289,17 +289,19 @@ export class PurchasesService {
       const line = lines.find((l) => l.itemId === p.id);
       if (!line) throw new BadRequestException('Kalem bu alımda bulunamadı; sayfayı yenileyip tekrar deneyin.');
       const { item } = line;
+      let price = lineUnitPrice(item); // miktar değişmeden önce okunur
       if (p.quantity !== undefined && p.quantity !== line.quantity) {
         await this.undoService.changeQuantity(manager, order, line, p.quantity);
         changes.push(`${line.name} miktarı: ${line.quantity} → ${p.quantity}`);
       }
-      const old = Number(item.unitPrice);
-      if (p.unitPrice !== undefined && p.unitPrice !== old) {
-        changes.push(`${line.name} fiyatı: ${money(old)} → ${money(p.unitPrice)} ${order.currency}`);
-        item.unitPrice = p.unitPrice;
+      if (p.unitPrice !== undefined && p.unitPrice !== price) {
+        const old = Number(item.unitPrice);
+        changes.push(`${line.name} fiyatı: ${money(price)} → ${money(p.unitPrice)} ${order.currency}`);
+        price = p.unitPrice;
+        item.unitPrice = price;
         changed.push({ item, old });
       }
-      item.lineTotal = roundMoney(Number(item.quantity) * Number(item.unitPrice));
+      item.lineTotal = roundMoney(Number(item.quantity) * price);
     }
     if (!changes.length) return [];
     const left = lines.map((l) => l.item).filter((i) => Number(i.quantity) > 0);

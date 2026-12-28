@@ -43,6 +43,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import type { Plate } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { lineUnitPrice } from '../../lib/lineUnitPrice';
 import { changedFields } from '../../lib/changedFields';
 import { closeSaved } from '../../lib/closeSaved';
 
@@ -836,7 +837,7 @@ export function PurchasesPage() {
                       <span className="block text-slate-500 tabular-nums">
                         {formatNumber(it.quantity)}
                         {` ${stockQtyUnit(it.plate?.measurementType)}`} ×{' '}
-                        {formatMoney(it.unitPrice, o.currency)}
+                        {formatMoney(lineUnitPrice(it), o.currency, 4)}
                       </span>
                     </span>
                     <span className="shrink-0 text-right font-medium tabular-nums">

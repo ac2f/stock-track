@@ -6,6 +6,7 @@ import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useSuppliers } from '../../hooks/useReferenceData';
 import { formatDate, formatMoney, formatNumber, isoDay } from '../../lib/format';
 import { stockQtyUnit } from '../../lib/plateLabel';
+import { lineUnitPrice } from '../../lib/lineUnitPrice';
 import { purchaseChanges } from '../../lib/purchaseChanges';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { PaymentChoice } from './PaymentChoice';
@@ -42,7 +43,7 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
   const [onCredit, setOnCredit] = useState(!!order.onCredit);
   const [term, setTerm] = useState(order.onCredit && order.paymentTermDays ? String(order.paymentTermDays) : '');
   const [prices, setPrices] = useState<Record<string, string>>(() =>
-    Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.unitPrice))])),
+    Object.fromEntries(order.items.map((i) => [i.id, String(lineUnitPrice(i))])),
   );
   const [quantities, setQuantities] = useState<Record<string, string>>(() =>
     Object.fromEntries(order.items.map((i) => [i.id, String(Number(i.quantity))])),
@@ -100,7 +101,7 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
         <div key={it.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_7rem_9rem]">
           <span className="col-span-2 min-w-0 text-xs sm:col-span-1 text-slate-600 dark:text-slate-300">
             <span className="block break-words font-medium">{it.plate?.name ?? '—'}</span>
-            {formatNumber(it.quantity)} {stockQtyUnit(it.plate?.measurementType)} · şu an {formatMoney(it.unitPrice, order.currency)}
+            {formatNumber(it.quantity)} {stockQtyUnit(it.plate?.measurementType)} · şu an {formatMoney(lineUnitPrice(it), order.currency, 4)}
           </span>
           <label className="block min-w-0">
             <span className="label">Miktar ({stockQtyUnit(it.plate?.measurementType)})</span>

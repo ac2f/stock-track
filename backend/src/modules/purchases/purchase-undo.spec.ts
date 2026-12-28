@@ -57,6 +57,15 @@ describe('PurchaseUndoService', () => {
     expect(removed).toEqual([]);
   });
 
+  it('kuruşun altındaki birim fiyat (0,125 → 0,13 saklanır) kalan tutarı bozmaz', async () => {
+    const { service, order, items } = build({ pieces: 400 });
+    Object.assign(items[1], { quantity: '1000.00', unitPrice: '0.13', lineTotal: '125.00' });
+    items.splice(0, 1);
+    await service.undo('a1', 400);
+    expect(items[0]).toMatchObject({ quantity: 600, lineTotal: 75 });
+    expect(order.totalAmount).toBe(75);
+  });
+
   it('tabaka adedi azalınca sondan dokunulmamış tabaka çıkar; ilk tabaka ve kullanılan yerinde kalır', async () => {
     const a = build();
     await a.setQty(0, 1);

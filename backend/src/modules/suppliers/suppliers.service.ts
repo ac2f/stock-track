@@ -44,7 +44,7 @@ export class SuppliersService {
       // Kilit: bu sırada yazılan alım ya da ödeme bitmeden hesaba bakılmaz.
       const supplier = await manager.findOne(Supplier, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı.');
-      await this.accounts.assertSettled(id);
+      await this.accounts.assertSettled(manager, id);
       await manager.softRemove(supplier);
     });
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineUnitPrice } from './lineUnitPrice';
 import { purchaseChanges } from './purchaseChanges';
 
 const order = {
@@ -33,6 +34,16 @@ describe('purchaseChanges', () => {
     }));
   it('boş bırakılan fiyat 0 sayılıp gönderilmez', () =>
     expect(purchaseChanges(order, { ...same, prices: { a: '', b: '50' } })).toBeNull());
+  it('kuruşun altındaki birim fiyat (0,125) yuvarlanmış görünmez, dokunulmadıkça gitmez', () => {
+    const o = { ...order, items: [{ id: 'a', plateId: 'p1', quantity: 1000, unitPrice: 0.13, lineTotal: 125 }] };
+    expect(lineUnitPrice(o.items[0])).toBe(0.125);
+    const form = { ...same, prices: { a: '0.125' }, quantities: { a: '1000' } };
+    expect(purchaseChanges(o, form)).toBeNull();
+    expect(purchaseChanges(o, { ...form, prices: { a: '0.135' } })).toEqual({ items: [{ id: 'a', unitPrice: 0.135 }] });
+    // Fark yuvarlamadan gelmiyorsa saklanan fiyat geçerlidir.
+    expect(lineUnitPrice({ quantity: 1.23, unitPrice: 100, lineTotal: 123.4 })).toBe(100);
+    expect(lineUnitPrice({ quantity: 0.33, unitPrice: 10.01, lineTotal: 3.3 })).toBe(10.01);
+  });
   it('peşin alım borca çevrilir; vade yalnız borçta gider, boşaltılınca 0 olur', () => {
     expect(purchaseChanges(order, { ...same, onCredit: true, term: '30' })).toEqual({ onCredit: true, paymentTermDays: 30 });
     expect(purchaseChanges({ ...order, onCredit: true, paymentTermDays: 30 }, { ...same, onCredit: true, term: '' })).toEqual({ paymentTermDays: 0 });

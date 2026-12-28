@@ -12,7 +12,7 @@ import { MovementMeta } from '../stock/stock-ledger';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { assignSheets, SheetState, sheetUsed } from './purchase-stock';
-import { applyPurchaseTotals } from './purchase-totals';
+import { applyPurchaseTotals, lineUnitPrice } from './purchase-totals';
 
 export interface UndoLine {
   itemId: string;
@@ -114,8 +114,9 @@ export class PurchaseUndoService {
             await manager.softRemove(PurchaseOrderItem, l.item);
             continue;
           }
+          const price = lineUnitPrice(l.item);
           l.item.quantity = quantity;
-          l.item.lineTotal = roundMoney(quantity * Number(l.item.unitPrice));
+          l.item.lineTotal = roundMoney(quantity * price);
           // Satırın gösterdiği tabaka çıktıysa kalanlardan birini gösterir.
           if (l.kept.length && !l.kept.includes(l.item.plateId)) pointTo(l.item, l.kept[0]);
           left.push(l.item);

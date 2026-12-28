@@ -4,16 +4,18 @@
  */
 const moneyCache = new Map<string, Intl.NumberFormat>();
 
-export function formatMoney(value: number | string | null | undefined, currency = 'TRY'): string {
+/** `digits`: en çok kaç kuruş basamağı (birim fiyatta 0,125 ₺ yuvarlanmasın diye 4 verilir). */
+export function formatMoney(value: number | string | null | undefined, currency = 'TRY', digits = 2): string {
   const n = Number(value ?? 0);
-  let f = moneyCache.get(currency);
+  const key = `${currency}|${digits}`;
+  let f = moneyCache.get(key);
   if (!f) {
     try {
-      f = new Intl.NumberFormat('tr-TR', { style: 'currency', currency });
+      f = new Intl.NumberFormat('tr-TR', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: digits });
     } catch {
-      f = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      f = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: digits });
     }
-    moneyCache.set(currency, f);
+    moneyCache.set(key, f);
   }
   return f.format(Number.isFinite(n) ? n : 0);
 }

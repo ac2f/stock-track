@@ -50,7 +50,7 @@ describe('PurchasesService.update', () => {
     );
     const run = (dto: object, id = 'a1') =>
       ShopContext.forShop('11111111-1111-4111-8111-111111111111', () => service.update(id, dto as never));
-    return { run, order, items, list, plates, audit, saved, supplier };
+    return { run, order, items, list, plates, audit, saved, supplier, manager };
   }
 
   it('fiyatı düzeltir: kalem ve belge toplamı yeni fiyattan; stok değişmez', async () => {
@@ -104,6 +104,13 @@ describe('PurchasesService.update', () => {
     expect((await inShop(build({ removed: true }))).supplier.deletedAt).not.toBeNull();
   });
 
+  it('hesaba bakarken tedarikçi kilitlenir: o anda başlayan silme beklemezse borç sahipsiz kalır', async () => {
+    const { run, manager } = build({ debt: 100 });
+    await run({ note: 'x' });
+    const looks = manager.findOne.mock.calls.filter(([e]) => e === Supplier).map(([, q]) => (q as { lock?: unknown }).lock);
+    expect(looks).toContainEqual({ mode: 'pessimistic_write' });
+  });
+
   it('kimin neyi değiştirdiği yazılır: eski ve yeni değer', async () => {
     const { run, audit } = build();
     await run({ supplierId: 's2', items: [{ id: 'k1', unitPrice: 1800 }] });
@@ -140,6 +147,16 @@ describe('PurchasesService.update', () => {
     expect(b.plates.adjustStock.mock.calls[0].slice(0, 3)).toEqual(['p1', 'd1', -5]);
     expect(b.order.totalAmount).toBe(500);
     expect((b.audit.record.mock.calls as unknown as { summary: string }[][])[0][0].summary).toContain('miktarı: 10 → 5');
+  });
+
+  it('kuruşun altındaki birim fiyat: miktar ve fiyat düzeltmesi yuvarlanmamış fiyattan hesaplanır', async () => {
+    const { run, items, audit } = build();
+    Object.assign(items[0], { quantity: '1000.00', unitPrice: '0.13', lineTotal: '125.00' });
+    await run({ items: [{ id: 'k1', quantity: 2000 }] });
+    expect(items[0]).toMatchObject({ quantity: 2000, lineTotal: 250 });
+    await run({ items: [{ id: 'k1', unitPrice: 0.135 }] });
+    expect(items[0]).toMatchObject({ lineTotal: 270 });
+    expect(JSON.stringify(audit.record.mock.calls)).toContain('0,125 → 0,135');
   });
 
   it('kullanılmış malın altına inilemez; hepsi 0 olursa geri almaya yönlendirir', async () => {

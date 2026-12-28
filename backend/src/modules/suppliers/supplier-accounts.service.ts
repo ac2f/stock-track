@@ -42,12 +42,13 @@ export async function requireSupplier(manager: EntityManager, id: string): Promi
 
 /**
  * Hesabı kapanınca silinmiş tedarikçinin eski alımı düzeltilir ya da geri alınırsa hesap yeniden açılır. Tedarikçi listeye
- * geri gelir; gelmezse borç toplamda görünür ama ödenecek yeri olmaz. Geri gelenlerin adını döner.
+ * geri gelir; gelmezse borç toplamda görünür ama ödenecek yeri olmaz. Geri gelenlerin adını döner. Satır kilitlenir: aynı
+ * anda başlayan silme, bu değişiklik kaydedilene kadar bekler ve yeni hesabı görür.
  */
 export async function reopenUnsettled(manager: EntityManager, ids: string[]): Promise<string[]> {
   const names: string[] = [];
-  for (const id of new Set(ids)) {
-    const supplier = await manager.findOne(Supplier, { where: { id }, withDeleted: true });
+  for (const id of [...new Set(ids)].sort()) {
+    const supplier = await manager.findOne(Supplier, { where: { id }, withDeleted: true, lock: { mode: 'pessimistic_write' } });
     if (!supplier?.deletedAt) continue;
     const acc = (await loadAccounts(manager, id)).get(id);
     if (!acc || supplierBalances(acc.debts, acc.payments).every((b) => b.balance === 0)) continue;
@@ -98,9 +99,9 @@ export class SupplierAccountsService {
   }
 
   /** Borç ya da alacak dururken tedarikçi silinirse hesap ekrandan kaybolurdu. */
-  async assertSettled(supplierId: string): Promise<void> {
-    const [acc] = await this.accounts(supplierId);
-    if (acc?.balances.some((b) => b.balance !== 0)) {
+  async assertSettled(manager: EntityManager, supplierId: string): Promise<void> {
+    const acc = (await loadAccounts(manager, supplierId)).get(supplierId);
+    if (acc && supplierBalances(acc.debts, acc.payments).some((b) => b.balance !== 0)) {
       throw new ConflictException('Bu tedarikçinin kapanmamış hesabı var. Önce borcu ödeyin ya da yanlış kaydı düzeltin.');
     }
   }

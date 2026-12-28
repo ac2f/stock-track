@@ -7,7 +7,7 @@ export class UpdatePurchaseItemDto {
   id: string;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0)
   unitPrice?: number;
 
