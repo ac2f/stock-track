@@ -5,7 +5,7 @@ import { ShopContext } from '../../common/shop/shop-context';
 import { Customer } from '../customers/entities/customer.entity';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { JOB_NAME_COLS, withJobNames } from '../materials/line-name.loader';
-import { ownerMaterials, OwnerEntry, OwnerStock } from './owner-materials';
+import { cutsToHolder, ownerMaterials, OwnerEntry, OwnerStock } from './owner-materials';
 import { MOVEMENT_LABELS, stockUnitOf } from './stock-ledger.service';
 
 export interface OwnerMaterialsView {
@@ -98,7 +98,7 @@ export class OwnerMaterialsService {
         deletedAt: p.deletedAt ?? null,
         soleOwner: levelOf.get(p.id)?.sole ?? false,
       })),
-      moves.map((m) => ({
+      cutsToHolder(moves.map((m) => ({
         plateId: m.plate_id,
         at: m.created_at,
         mine: !!m.mine,
@@ -106,7 +106,7 @@ export class OwnerMaterialsService {
         quantity: Number(m.quantity),
         refType: m.ref_type,
         refId: m.ref_id,
-      })),
+      }))),
       uses
         .filter(({ r }) => Number(r.w) || Number(r.h))
         .map(({ r, refType }) => ({ plateId: r.plate_id, refType, refId: r.ref_id, at: r.at, widthMm: Number(r.w) || 0, heightMm: Number(r.h) || 0 })),

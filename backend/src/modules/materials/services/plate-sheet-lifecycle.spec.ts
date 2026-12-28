@@ -60,6 +60,29 @@ describe('PlatesService sheet lifecycle', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('kısmi kesim, boşalmış işletme seviyesine değil tabakanın durduğu müşteri seviyesine yazılır', async () => {
+      const service = build();
+      const levels = [
+        { quantity: 0, warehouseId: 'w', ownerCustomerId: null },
+        { quantity: 1, warehouseId: 'w', ownerCustomerId: 'm1' },
+      ];
+      const saved: Record<string, unknown>[] = [];
+      const manager = {
+        findOne: async () => plate(),
+        create: (_e: unknown, x: Record<string, unknown>) => x,
+        save: async (_e: unknown, x: Record<string, unknown>) => (saved.push(x ?? (_e as Record<string, unknown>)), x),
+        insert: async (_e: unknown, x: Record<string, unknown>) => (saved.push(x), { identifiers: [{}] }),
+        getRepository: () => ({
+          findOne: async (o: { order?: { quantity?: string } }) =>
+            o.order?.quantity === 'DESC' ? [...levels].sort((x, y) => y.quantity - x.quantity)[0] : levels[0],
+          create: (x: Record<string, unknown>) => x,
+          save: async (x: Record<string, unknown>) => (saved.push(x), x),
+        }),
+      };
+      await service.consume({ plateId: 'p1', warehouseId: 'w', quantity: 1, consumedHeightMm: 500, manager: manager as never });
+      expect(saved.filter((x) => 'ownerCustomerId' in x).map((x) => x.ownerCustomerId)).toEqual(['m1']);
+    });
+
     it('ebadı sıfırlanmış tabakadan düşmeyi reddeder', async () => {
       const service = build();
       const manager = { findOne: jest.fn(async () => plate({ widthMm: 0 })) };

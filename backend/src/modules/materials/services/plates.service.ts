@@ -947,8 +947,10 @@ export class PlatesService {
     else plate.heightMm = next;
     await manager.save(MaterialPlate, plate);
     // Kısmi kesim stok adedini değiştirmez; geçmişte görünsün diye 0 miktarlı bilgi satırı yazılır.
+    // Sahipliği devredilmiş tabakada boşalmış seviye de durur: satır tabakanın üzerinde durduğu seviyeye yazılır.
     const lvl = await manager.getRepository(StockLevel).findOne({
       where: { plateId: plate.id },
+      order: { quantity: "DESC" },
       loadEagerRelations: false,
     });
     if (lvl) {

@@ -35,6 +35,24 @@ export interface OwnedMovement {
   refId: string | null;
 }
 
+/**
+ * Kısmi kesimin 0 miktarlı satırı, devredilmiş tabakada eski sahibin boş seviyesine yazılabiliyordu. Tabaka tektir:
+ * kesim, o anda tabakayı elinde tutanındır (satırlar zaman sırasında gelir). Kimde olduğu belirsizse kayıttaki kalır.
+ */
+export function cutsToHolder(moves: OwnedMovement[]): OwnedMovement[] {
+  const held = new Map<string, { mine: number; others: number }>();
+  return moves.map((m) => {
+    const h = held.get(m.plateId) ?? { mine: 0, others: 0 };
+    held.set(m.plateId, h);
+    if (m.quantity) {
+      h[m.mine ? 'mine' : 'others'] += m.quantity;
+      return m;
+    }
+    if (h.mine > 0 === h.others > 0) return m;
+    return { ...m, mine: h.mine > 0 };
+  });
+}
+
 /** Bir iş ya da satışın tabakadan düşürdüğü eksen; `at` hareketi olmayan eski kayıt için. */
 export interface SheetUse {
   plateId: string;

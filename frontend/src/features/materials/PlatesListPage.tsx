@@ -1591,7 +1591,11 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
             if (
               await confirmDialog({
                 title: 'Stoktan çıkarılsın mı?',
-                message: `"${displayPlateName(plate)}" tamamen satıldı/bitti olarak stoktan çıkarılsın mı? (geri alınamaz)`,
+                message: `"${displayPlateName(plate)}" tamamen satıldı/bitti olarak stoktan çıkarılsın mı? (geri alınamaz)${
+                  plate.ownerCustomers?.length
+                    ? ` Dikkat: ${plate.ownerCustomers.map((c) => c.name).join(', ')} adına duran müşteri malı da stoktan çıkar.`
+                    : ''
+                }`,
                 confirmText: 'Stoktan çıkar',
                 danger: true,
               })

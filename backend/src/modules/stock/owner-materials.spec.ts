@@ -1,4 +1,4 @@
-import { OwnedMovement, OwnedPlate, ownerMaterials, SheetUse } from './owner-materials';
+import { cutsToHolder, OwnedMovement, OwnedPlate, ownerMaterials, SheetUse } from './owner-materials';
 
 const t = (n: number) => new Date(Date.UTC(2026, 0, n));
 const sheet = (id: string, p: Partial<OwnedPlate> = {}): OwnedPlate => ({
@@ -78,5 +78,24 @@ describe('müşteri malı dökümü', () => {
     const { entries, remaining } = ownerMaterials([sheet('a', { deletedAt: t(5) })], [move('a', 1, 'initial', 1)], []);
     expect(remaining).toEqual([]);
     expect(entries[0]).toMatchObject({ type: 'depletion', quantity: -1, leftQuantity: 0 });
+  });
+});
+
+describe('devredilmiş tabakanın kesimi', () => {
+  it('eski sahibin boş satırına yazılmış kesim, tabakayı elinde tutanın dökümünde görünür', () => {
+    const moves = cutsToHolder([
+      move('a', 1, 'initial', 1, undefined, false),
+      move('a', 2, 'processing', 0, 'j1', false),
+      move('a', 3, 'ownership', -1, undefined, false),
+      move('a', 3, 'ownership', 1),
+      move('a', 4, 'processing', 0, 'j2', false),
+    ]);
+    expect(moves.map((m) => m.mine)).toEqual([false, false, false, true, true]);
+    const { entries } = ownerMaterials([sheet('a', { heightMm: 2000, soleOwner: false })], moves, [cut('a', 'j1', 0, 500), cut('a', 'j2', 0, 550)]);
+    expect(entries.map((e) => [e.type, e.refId, e.cutHeightMm])).toEqual([['processing', 'j2', 550], ['ownership', null, 0]]);
+  });
+
+  it('kimde olduğu bilinmiyorsa kayıttaki sahip kalır', () => {
+    expect(cutsToHolder([move('a', 1, 'processing', 0, 'j1'), move('b', 1, 'processing', 0, 'j2', false)]).map((m) => m.mine)).toEqual([true, false]);
   });
 });
