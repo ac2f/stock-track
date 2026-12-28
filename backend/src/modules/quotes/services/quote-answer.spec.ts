@@ -28,6 +28,8 @@ describe('müşterinin gördüğü teklif', () => {
   });
 });
 
+const log = { at: '2026-12-28T10:00:00Z', decision: 'rejected' as const, note: 'pahalı', name: 'Ayşe' };
+
 describe('müşteri yanıtı ve teklif durumu', () => {
   const build = (quote: Record<string, unknown>) => {
     const service = Object.create(QuotesService.prototype) as QuotesService;
@@ -41,16 +43,22 @@ describe('müşteri yanıtı ve teklif durumu', () => {
   it('kilit alındığında teklif artık yanıt beklemiyorsa yanıt yazılmaz', async () => {
     const quote = { id: 'q', status: QuoteStatus.ACCEPTED, customerDecision: 'accepted' };
     const { service, save } = build(quote);
-    const answer = { guard: jest.fn(), record: { customerDecision: 'rejected', customerDecisionNote: null, customerDecidedAt: null } };
+    const answer = { guard: jest.fn(), log, record: { customerDecision: 'rejected', customerDecisionNote: null, customerDecidedAt: null } };
     await expect(service.setStatus('q', QuoteStatus.REJECTED, {}, answer)).rejects.toThrow('yanıt beklemiyor');
     expect(save).not.toHaveBeenCalled();
     expect(quote.customerDecision).toBe('accepted');
   });
 
+  it('yanıt geçmişe eklenir, öncekinin üstüne yazılmaz', async () => {
+    const { service } = build({ id: 'q', status: QuoteStatus.SENT, customerAnswers: [{ note: 'ilk istek' }] });
+    const saved = await service.setStatus('q', QuoteStatus.REJECTED, {}, { guard: jest.fn(), log });
+    expect(saved.customerAnswers).toEqual([{ note: 'ilk istek' }, log]);
+  });
+
   it('teklif bakarken değiştiyse durum değişmez', async () => {
     const { service, save } = build({ id: 'q', status: QuoteStatus.SENT });
     const guard = async () => assertSeenRevision('a', 'b');
-    await expect(service.setStatus('q', QuoteStatus.REJECTED, {}, { guard })).rejects.toThrow('güncelledi');
+    await expect(service.setStatus('q', QuoteStatus.REJECTED, {}, { guard, log })).rejects.toThrow('güncelledi');
     expect(save).not.toHaveBeenCalled();
   });
 

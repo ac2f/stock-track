@@ -32,6 +32,18 @@ export async function eraseCustomerTraces(
       WHERE (responded_by IS NOT NULL OR response_ip IS NOT NULL) AND ${LINKED}`,
     [id],
   );
+  // Müşterinin teklife yazdığı yanıtlar: adı ve serbest metni (telefon, adres yazmış olabilir) silinir, ne zaman ne dediği kalır.
+  await manager.query(`UPDATE quotes SET customer_decision_note = NULL WHERE customer_decision_note IS NOT NULL AND buyer_customer_id = $1`, [id]);
+  for (const [table, column, of] of [
+    ['quotes', 'customer_answers', 'buyer_customer_id = $1'],
+    ['quote_versions', 'answers', `fields->>'buyerCustomerId' = $1::text`],
+  ]) {
+    await manager.query(
+      `UPDATE ${table} SET ${column} = (SELECT COALESCE(jsonb_agg(a || '{"note": null, "name": null}'::jsonb), '[]'::jsonb) FROM jsonb_array_elements(${column}) a)
+        WHERE jsonb_typeof(${column}) = 'array' AND ${of}`,
+      [id],
+    );
+  }
   // Ad yalnız bu cariye ait bildirimlerde değiştirilir ("Ali" bütün metinlerde aranırsa "Aliye" de bozulurdu).
   for (const text of [old.name, old.companyName]) {
     if (!text?.trim()) continue;

@@ -430,9 +430,11 @@ export class CustomerPanelService {
     // Teklifin durumu işletmenin kendi akışıyla değişir (kilit, kabulde stoğa giriş ...): istek bu işletmenin
     // bağlamına girer. Müşteri yalnız SENT → ACCEPTED/REJECTED yapabilir; revizyon durumu değiştirmez.
     ShopContext.enter(quote.shop.id);
-    const answer = { guard: async () => assertSeenRevision(seen, (await this.getQuote(acc, id)).revision) };
+    const log = { at: ShopContext.now().toISOString(), decision: action, note: note?.trim() || null, name: acc.companyName || acc.fullName };
+    const answer = { log, guard: async () => assertSeenRevision(seen, (await this.getQuote(acc, id)).revision) };
     if (action === 'accepted') await this.quotes.setStatus(id, QuoteStatus.ACCEPTED, undefined, answer);
     if (action === 'rejected') await this.quotes.setStatus(id, QuoteStatus.REJECTED, undefined, answer);
+    if (action === 'revision') await this.quotes.addRevisionRequest(id, log);
     await this.dataSource.getRepository(CustomerQuoteAction).save(
       this.dataSource.getRepository(CustomerQuoteAction).create({
         quoteId: id,

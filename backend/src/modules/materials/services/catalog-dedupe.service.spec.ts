@@ -201,7 +201,7 @@ describe('CatalogDedupeService', () => {
   it('birleşen ürün türüne bakan teklif kalemi, bekleyen malzeme ve teklif şablonu korunan türe geçer', async () => {
     const { service, queries } = buildService({});
     await service.mergeTemplates('kalan', ['kopya']);
-    expect(queries.map((q) => q.table)).toEqual(['quote_items', 'quote_items', 'quote_templates']);
+    expect(queries.map((q) => q.table)).toEqual(['quote_items', 'quote_items', 'quote_templates', 'quote_versions']);
     for (const q of queries) expect(q.params).toEqual(['kopya', 'kalan']);
   });
 

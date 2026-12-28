@@ -687,8 +687,15 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
 ### 5.12 Revizyon (teklifi değiştirme)
 
 - **Taslak, gönderilmiş ve reddedilmiş** teklif kartındaki **Düzenle** ile tümüyle değiştirilir (müşteri, kalemler,
-  fiyatlar, notlar) → **Teklifi Güncelle**. Teklif numarası aynı kalır; ayrı bir revizyon numarası ve eski
-  sürümün kopyası tutulmaz. Eski hâli saklamak istiyorsanız değiştirmeden önce **Yazdır / PDF** ile kaydedin.
+  fiyatlar, notlar) → **Teklifi Güncelle**. Teklif numarası aynı kalır.
+- **Teklif geçmişi:** müşteriye gönderdiğiniz teklifi değiştirince eski hâli kendiliğinden saklanır ve kartta
+  **🕘 2. hali · geçmiş** yazar. Dokununca bütün hâller çıkar: tutarı, kalemleri, ne zaman kimin değiştirdiği ve
+  müşterinin o hâle yazdıkları. **Bu hali kopyala** ile eski bir hâlden yeni teklif açılır.
+  - Yalnız gönderilmiş hâller saklanır; taslakta yaptığınız denemeler ve müşterinin görmediği değişiklikler
+    (makine, komisyon) yeni hâl açmaz.
+  - Müşteri eski hâlleri görmez; bağlantıda ve panelinde yalnız son hâl vardır.
+  - Kabul edilmiş teklifte **Fiyatları düzelt** kullanılırsa onaylanan hâl de geçmişte kalır.
+  - Geçmiş bu özellikle başladı: daha önce değiştirdiğiniz tekliflerin eski hâli yoktur. Teklif silinince geçmişi de silinir.
 - **Kabul edilmiş** ya da **dönüştürülmüş** teklif değiştirilemez. Kabul edilmiş ama henüz dönüştürülmemiş teklifi
   değiştirmek gerekirse **Kopyala** ile yeni teklif açın; dönüştürülmüş teklifi geri almak için [teklifi silin](#teklif-silme).
 - **Kopyala** (telefonda kartın **⋯** menüsünde) her durumdaki teklifte vardır: aynı müşteri, kalemler, not ve

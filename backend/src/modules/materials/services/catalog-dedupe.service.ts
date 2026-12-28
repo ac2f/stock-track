@@ -234,7 +234,7 @@ export class CatalogDedupeService {
       await m.query(`UPDATE quote_items SET template_id = $2 WHERE template_id = $1`, [id, g.keepId]);
     }
     // Açık teklifte stoğa eklenmeyi bekleyen malzeme ve teklif şablonları türü JSON içinde tutar.
-    await this.moveJsonRefs(m, g, ['quote_items.new_material', 'quote_templates.items']);
+    await this.moveJsonRefs(m, g, ['quote_items.new_material', 'quote_templates.items', 'quote_versions.items']);
     await this.softDelete(m, MaterialTemplate, g.mergeIds);
     return g.mergeIds.length;
   }

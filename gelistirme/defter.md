@@ -393,7 +393,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 
 **Parçalar:**
 - [x] 1: Teklif kopyalama
-- [ ] 2: Gönderilmiş hallerin ve müşteri notlarının saklanması, kartta geçmiş listesi
+- [x] 2: Gönderilmiş hallerin ve müşteri notlarının saklanması, kartta geçmiş listesi
 - [ ] 3: İki hal arasındaki fark ve onaylanan halin işaretlenmesi
 
 **Değişmeyecekler:** Teklif numarası, müşterinin gördüğü sayfa, onay, işe çevirme, stok ve cari aynı kalır. Kabul edilmiş teklif yine düzenlenemez.

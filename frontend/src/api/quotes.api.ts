@@ -1,7 +1,7 @@
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import { api, API_URL } from './client';
 import { customerOrigin } from './system.api';
-import type { Paginated, Quote, QuoteItemInput, QuoteStatus } from '../types';
+import type { Paginated, Quote, QuoteAnswer, QuoteItem, QuoteItemInput, QuoteStatus } from '../types';
 
 export interface QuoteFilters {
   buyerCustomerId?: string;
@@ -31,6 +31,29 @@ export async function fetchQuotes(
  */
 export async function fetchQuote(id: string): Promise<Quote> {
   const { data } = await api.get<Quote>(`/quotes/${id}`);
+  return data;
+}
+
+/** Teklifin müşteriye gönderilmiş eski hâli; `items` ve `fields` kayıttaki teklifle aynı biçimdedir. */
+export interface QuoteVersion {
+  version: number;
+  total: number | string;
+  sentAt: string | null;
+  replacedAt: string;
+  replacedBy: string | null;
+  acceptedAt: string | null;
+  answers: QuoteAnswer[];
+  fields: Partial<Quote>;
+  items: QuoteItem[];
+}
+
+export interface QuoteHistory {
+  current: { version: number; sentAt: string | null; answers: QuoteAnswer[] };
+  versions: QuoteVersion[];
+}
+
+export async function fetchQuoteVersions(id: string): Promise<QuoteHistory> {
+  const { data } = await api.get<QuoteHistory>(`/quotes/${id}/versions`);
   return data;
 }
 

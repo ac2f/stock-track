@@ -14,6 +14,7 @@ import { QuotesController } from './quotes.controller';
 import { QuotesService } from './services/quotes.service';
 import { QuoteRepriceService } from './services/quote-reprice.service';
 import { QuoteShareService } from './services/quote-share.service';
+import { QuoteVersion } from './entities/quote-version.entity';
 import { QuoteTemplate } from './entities/quote-template.entity';
 import { PublicQuoteController } from './public-quote.controller';
 
@@ -23,7 +24,7 @@ import { PublicQuoteController } from './public-quote.controller';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Quote, QuoteItem, QuoteTemplate]),
+    TypeOrmModule.forFeature([Quote, QuoteItem, QuoteTemplate, QuoteVersion]),
     MaterialsModule, // plaka çözümü (PlatesService)
     CustomersModule, // müşteri doğrulaması (CustomersService)
     CurrencyModule, // baz para çevrimi

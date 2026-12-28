@@ -24,6 +24,7 @@ import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { AuditService } from '../../audit/audit.service';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
+import { keepVersion, snapshotQuote } from '../quote-version';
 import { QuotesService } from './quotes.service';
 import { matchQuoteRecords } from '../quote-machine.util';
 import { lineMaterialName } from '../../materials/line-name';
@@ -118,8 +119,8 @@ export class QuoteRepriceService {
     return this.run(id, lines, false);
   }
 
-  apply(id: string, lines: RepriceLineInput[]): Promise<RepricePlan> {
-    return this.quotes.withQuoteLock(id, () => this.run(id, lines, true));
+  apply(id: string, lines: RepriceLineInput[], userId?: string): Promise<RepricePlan> {
+    return this.quotes.withQuoteLock(id, () => this.run(id, lines, true, userId));
   }
 
   /** Teklif fiyatı düzeltilebilir mi (pencere açık + kapsam)? Gerekçeyle fırlatır. */
@@ -140,7 +141,7 @@ export class QuoteRepriceService {
     }
   }
 
-  private async run(id: string, lines: RepriceLineInput[], apply: boolean): Promise<RepricePlan> {
+  private async run(id: string, lines: RepriceLineInput[], apply: boolean, userId?: string): Promise<RepricePlan> {
     const quote = await this.quotes.findOne(id);
     await this.assertEditable(quote);
     const prices = new Map<string, number>();
@@ -153,7 +154,9 @@ export class QuoteRepriceService {
     }
 
     const plan = await this.dataSource.transaction(async (manager) => {
+      const before = snapshotQuote(quote);
       const result = await this.compute(manager, quote, prices, apply);
+      if (apply) await keepVersion(manager, quote.id, before, userId);
       return result;
     });
 

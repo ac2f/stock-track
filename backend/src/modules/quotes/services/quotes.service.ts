@@ -49,6 +49,8 @@ import { CreateSaleDto } from '../../sales/dto/create-sale.dto';
 import { CreateProcessingJobDto } from '../../processing/dto/create-processing-job.dto';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
+import { QuoteAnswer, QuoteVersion } from '../entities/quote-version.entity';
+import { keepVersion, snapshotQuote } from '../quote-version';
 import { CreateQuoteDto, QuoteItemDto } from '../dto/create-quote.dto';
 import { QuoteMachineDto } from '../dto/quote-machine.dto';
 import { matchQuoteRecords } from '../quote-machine.util';
@@ -91,6 +93,8 @@ function lineDateIso(
 export interface CustomerAnswer {
   guard: () => Promise<void>;
   record?: Pick<Quote, 'customerDecision' | 'customerDecisionNote' | 'customerDecidedAt'>;
+  /** Teklif geçmişine yazılacak yanıt. */
+  log: QuoteAnswer;
 }
 
 @Injectable()
@@ -188,6 +192,7 @@ export class QuotesService {
         );
       }
       const built = await this.buildQuoteData(dto, quote.items);
+      const before = snapshotQuote(quote);
       return this.dataSource.transaction(async (manager) => {
         await manager.delete(QuoteItem, { quoteId: quote.id });
         // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
@@ -199,8 +204,12 @@ export class QuotesService {
           customerDecision: null,
           customerDecisionNote: null,
           customerDecidedAt: null,
+          // Yazılmaz: bu sırada gelen müşteri yanıtının üstüne eski liste yazılmasın.
+          customerAnswers: undefined,
         });
-        return manager.save(quote);
+        const row = await manager.save(quote);
+        await keepVersion(manager, id, before, userId);
+        return row;
       });
     });
     return this.finalizeIfAsked(saved, dto, userId);
@@ -479,6 +488,7 @@ export class QuotesService {
         throw new ConflictException('Bu teklif artık yanıt beklemiyor (onaylanmış, reddedilmiş ya da işletme geri almış).');
       }
       await answer.guard();
+      quote.customerAnswers = [...(quote.customerAnswers ?? []), answer.log];
     }
     if (quote.status === QuoteStatus.CONVERTED) {
       throw new BadRequestException('Dönüştürülmüş teklif değiştirilemez.');
@@ -499,6 +509,7 @@ export class QuotesService {
       Object.assign(quote, { customerDecision: null, customerDecisionNote: null, customerDecidedAt: null });
     }
     quote.status = status;
+    if (status === QuoteStatus.SENT) quote.sentAt ??= ShopContext.now();
     if (status === QuoteStatus.ACCEPTED) quote.acceptedAt = ShopContext.now();
     // Kaybedilen teklifin nedeni (dönüşüm raporu); başka duruma geçince temizlenir.
     quote.lostReason = status === QuoteStatus.REJECTED ? lost?.lostReason ?? quote.lostReason ?? null : null;
@@ -507,6 +518,35 @@ export class QuotesService {
     // Müşteri bildirimi (teklif hazır/onaylandı): commit sonrası olay; hata akışı bozmaz.
     this.eventEmitter.emit('quote.status-changed', { quoteId: saved.id, status });
     return saved;
+  }
+
+  /** Müşterinin değişiklik isteği: durum değişmez, istek geçmişe eklenir (önceki isteğin üstüne yazılmaz). */
+  async addRevisionRequest(id: string, log: QuoteAnswer, record?: CustomerAnswer['record']): Promise<void> {
+    await this.quotesRepo
+      .createQueryBuilder()
+      .update()
+      .set({
+        ...record,
+        customerAnswers: () => `COALESCE(customer_answers, '[]'::jsonb) || CAST(:answerLog AS jsonb)`,
+      })
+      .where('id = :id AND status = :sent', { id, sent: QuoteStatus.SENT })
+      .setParameter('answerLog', JSON.stringify([log]))
+      .execute();
+  }
+
+  /** Teklifin müşteriye gönderilmiş eski hâlleri, yeniden eskiye. */
+  async versions(id: string) {
+    const quote = await this.findOne(id);
+    const rows = await this.dataSource.getRepository(QuoteVersion).find({ where: { quoteId: id }, order: { version: 'DESC' } });
+    const userIds = [...new Set(rows.map((r) => r.replacedById).filter((v): v is string => !!v))];
+    const users: { id: string; full_name: string }[] = userIds.length
+      ? await this.dataSource.query(`SELECT id, full_name FROM users WHERE id = ANY($1::uuid[])`, [userIds])
+      : [];
+    const names = new Map(users.map((u) => [u.id, u.full_name]));
+    return {
+      current: { version: quote.version, sentAt: quote.sentAt ?? null, answers: quote.customerAnswers ?? [] },
+      versions: rows.map(({ replacedById, ...r }) => ({ ...r, replacedBy: (replacedById && names.get(replacedById)) || null })),
+    };
   }
 
   /**
@@ -838,6 +878,7 @@ export class QuotesService {
         }
       }
 
+      await manager.delete(QuoteVersion, { quoteId: quote.id });
       await manager.delete(QuoteItem, { quoteId: quote.id });
       await manager.delete(Quote, { id: quote.id });
     });

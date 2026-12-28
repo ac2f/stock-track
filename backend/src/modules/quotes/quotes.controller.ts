@@ -131,8 +131,8 @@ export class QuotesController {
 
   /** Onaylı teklifte fiyat düzeltme: teklif + satış + kuyruk işleri + cari. */
   @Post(':id/reprice')
-  repriceApply(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto) {
-    return this.reprice.apply(id, dto.items);
+  repriceApply(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto, @CurrentUser('id') userId: string) {
+    return this.reprice.apply(id, dto.items, userId);
   }
   @Post()
   create(@Body() dto: CreateQuoteDto, @CurrentUser('id') userId: string) {
@@ -147,6 +147,12 @@ export class QuotesController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.quotesService.findOne(id);
+  }
+
+  /** Müşteriye gönderilmiş eski hâller ve müşterinin yanıtları (yalnız işletme görür). */
+  @Get(':id/versions')
+  versions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.quotesService.versions(id);
   }
 
   @Patch(':id')

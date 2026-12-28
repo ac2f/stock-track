@@ -601,6 +601,8 @@ Ayrıntı: [MALI.md](MALI.md). Bütün yeni sütunlar varsayılanlıdır; var ol
 | `quote_items`, `sale_items`, `purchase_order_items` | `vat_rate` (numeric(5,2), boş), `withholding_tenths` (smallint, 0), `net_amount`, `vat_amount` (numeric(14,2), boş) |
 | `payments` | `vat_rate` (numeric(5,2), boş) ve `ledger_amount` (numeric(14,2), boş): KDV'li tahsilatta cariye işlenen KDV hariç tutar; boşsa `base_amount` işlenir (docs/MALI.md) |
 | `quotes`, `quote_items`, `sale_items` | `machine_id` (uuid, boş): işin makinesi; yalnız makine kazancı raporu ve kuyruk. Kalemde boşsa teklifin makinesi geçerlidir |
+| `quotes` | `version` (int, 1): kaçıncı hâl; `sent_at` (timestamptz, boş): güncel hâlin gönderildiği an; `customer_answers` (jsonb, boş): müşterinin güncel hâle verdiği bütün yanıtlar (`at`, `decision`, `note`, `name`) |
+| `quote_versions` (yeni) | Müşteriye gönderilmiş ve sonra değiştirilmiş hâl: `quote_id` (CASCADE), `version` (teklifle birlikte tekil), `total`, `sent_at`, `replaced_at`, `replaced_by_id`, `accepted_at`, `answers`, `fields`, `items` (jsonb, o günkü alanlar ve kalemler). Taslak denemesi yazılmaz; müşteriye giden hiçbir çıktıda yer almaz |
 | `customers` | `payment_term_days` (int, boş), `credit_limit` (numeric(14,2), boş = sınırsız) |
 | `cheques` (yeni) | Müşteriden alınan çek/senet: `customer_id` (CASCADE), `kind`, `serial_no`, `bank_name`, `drawer`, `amount`, `received_date`, `due_date`, `status` (`in_portfolio`\|`collected`\|`endorsed`\|`bounced`), `status_date`, `endorsed_to`, `bank_account_id`, `note` |
 | `installment_plans`, `installments` (yeni) | Taksit planı (`customer_id` CASCADE, `sale_id`, `total_amount`, `status`) ve taksitleri (`seq`, `due_date`, `amount`, `paid_amount`, `paid_at`, `payment_id`) |

@@ -6,6 +6,7 @@ import { Customer } from '../entities/customer.entity';
 import { Payment } from '../entities/payment.entity';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
+import { QuoteVersion } from '../../quotes/entities/quote-version.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { QuoteRequest } from '../../customer-accounts/entities/quote-request.entity';
 import { FieldAppointment } from '../../field/entities/field-appointment.entity';
@@ -42,10 +43,11 @@ export class CustomerDataExportService {
       ...(jobs.length ? [{ jobId: In(jobs.map((j) => j.id)) }] : []),
       ...(bought.length ? [{ quoteId: In(bought) }] : []),
     ];
-    const [appointments, proofs, notices] = await Promise.all([
+    const [appointments, proofs, notices, quoteVersions] = await Promise.all([
       linked.length ? m.find(FieldAppointment, { where: linked, withDeleted: true }) : [],
       linked.length ? m.find(FieldProof, { where: linked, withDeleted: true }) : [], // dosyanın kendisi (data) seçilmez
       m.find(CustomerNoticeLog, { where: { customerId }, withDeleted: true, order: { createdAt: 'ASC' } }),
+      bought.length ? m.find(QuoteVersion, { where: { quoteId: In(bought) }, order: { version: 'ASC' } }) : [],
     ]);
     return {
       exportedAt: new Date().toISOString(),
@@ -55,6 +57,7 @@ export class CustomerDataExportService {
       payments,
       sales,
       quotes,
+      quoteVersions,
       processingJobs: jobs,
       cheques,
       installments,

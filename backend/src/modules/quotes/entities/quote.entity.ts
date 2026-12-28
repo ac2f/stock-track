@@ -11,6 +11,7 @@ import { sortLines } from '../../../common/utils/line-order';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { QuoteStatus } from '../../../common/enums/quote-status.enum';
 import { Customer } from '../../customers/entities/customer.entity';
+import type { QuoteAnswer } from './quote-version.entity';
 import { QuoteItem } from './quote-item.entity';
 
 /**
@@ -173,6 +174,18 @@ export class Quote extends ShopScopedEntity {
   /** Bağlantı müşteri tarafından ilk açıldığında (görüldü bilgisi). */
   @Column({ name: 'customer_viewed_at', type: 'timestamptz', nullable: true })
   customerViewedAt?: Date | null;
+
+  /** Kaçıncı hâl: müşteriye gönderilmiş hâl her değiştiğinde artar; eskileri `quote_versions`'ta. */
+  @Column({ type: 'int', default: 1 })
+  version: number;
+
+  /** Güncel hâlin müşteriye gönderildiği an; gönderilmediyse boş. */
+  @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
+  sentAt?: Date | null;
+
+  /** Müşterinin güncel hâle verdiği bütün yanıtlar (`customer_decision_note` yalnız sonuncuyu tutar). */
+  @Column({ name: 'customer_answers', type: 'jsonb', nullable: true })
+  customerAnswers?: QuoteAnswer[] | null;
 
   // ── Takip ──
   /** Kaybedilen (reddedilen) teklifin nedeni: price | time | competitor | no_need | no_answer | other. */

@@ -71,7 +71,9 @@ import { groupChipClass } from '../../components/GroupSection';
 import { Pagination } from '../../components/Pagination';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useListDensity, DensityToggle } from '../../context/DensityContext';
-import { requestQuoteFolders, updateQuote } from '../../api/quotes.api';
+import { requestQuoteFolders, updateQuote, type QuoteVersion } from '../../api/quotes.api';
+import { fetchCustomer } from '../../api/customers.api';
+import { QuoteHistoryBadge, QuoteHistoryDialog } from './QuoteHistory';
 import {
   QuoteCutReport,
   QuoteFolders,
@@ -148,6 +150,8 @@ type FormItem = QuoteItemInput & {
 /** Kopyadan açılan yeni teklif: eski teklif, hazır kalemler ve bugünkü malzemeler. */
 interface QuoteCopy {
   key: number;
+  /** Neyin kopyası (başlıkta yazar). */
+  from: string;
   quote: Quote;
   items: FormItem[];
   plates: Plate[];
@@ -709,6 +713,8 @@ export function QuotesPage() {
   const [repricingId, setRepricingId] = useState<string | null>(null);
   // Reddetme: kayıp nedeni penceresi.
   const [rejecting, setRejecting] = useState<Quote | null>(null);
+  // 🕘 Geçmişi açık olan teklif.
+  const [historyOf, setHistoryOf] = useState<Quote | null>(null);
   // 🛠️ Makineye bağlanan teklif (yalnız rapor/kuyruk).
   const [machineFor, setMachineFor] = useState<Quote | null>(null);
   const { data: machines } = useMachines();
@@ -906,12 +912,22 @@ export function QuotesPage() {
   // teklife dokunulmaz; kayıt "Teklif Oluştur" ile yapılır.
   const [copy, setCopy] = useState<QuoteCopy | null>(null);
   const copyMut = useMutation({
-    mutationFn: async (id: string): Promise<QuoteCopy> => {
-      const [quote, catalog, machineList] = await Promise.all([
+    mutationFn: async ({ id, version }: { id: string; version?: QuoteVersion }): Promise<QuoteCopy> => {
+      const [saved, catalog, machineList] = await Promise.all([
         qc.fetchQuery({ queryKey: ['quotes', 'detail', id], queryFn: () => fetchQuote(id), staleTime: 0 }),
         fetchServiceCatalog(true),
         fetchMachines(),
       ]);
+      // Geçmişteki bir hâl: o günkü kalemler ve müşteri.
+      const buyerId = version?.fields.buyerCustomerId;
+      const quote: Quote = version
+        ? {
+            ...saved,
+            ...version.fields,
+            items: version.items,
+            buyerCustomer: buyerId && buyerId !== saved.buyerCustomerId ? await fetchCustomer(buyerId).catch(() => undefined) : saved.buyerCustomer,
+          }
+        : saved;
       const ids = [...new Set(quote.items.map((x) => x.plateId).filter((v): v is string => !!v))];
       const found = await mapLimit(ids, 4, async (plateId) => {
         const [plate, levels] = await Promise.all([fetchPlate(plateId), fetchPlateStockLevels(plateId)]);
@@ -931,6 +947,7 @@ export function QuotesPage() {
       ).map((it) => (it.machineId && !usable.has(it.machineId) ? { ...it, machineId: undefined } : it));
       return {
         key: Date.now(),
+        from: version ? `${quote.quoteNo}, ${version.version}. hali` : quote.quoteNo,
         quote: { ...quote, machineId: quote.machineId && usable.has(quote.machineId) ? quote.machineId : null },
         items,
         plates,
@@ -1035,6 +1052,16 @@ export function QuotesPage() {
       <PriceEditBanner />
       <QuoteStatsPanel />
       {rejecting && <RejectQuoteDialog q={rejecting} onClose={() => setRejecting(null)} />}
+      {historyOf && (
+        <QuoteHistoryDialog
+          q={historyOf}
+          onClose={() => setHistoryOf(null)}
+          onCopy={(version) => {
+            copyMut.mutate({ id: historyOf.id, version });
+            setHistoryOf(null);
+          }}
+        />
+      )}
       {machineFor && <QuoteMachineDialog q={machineFor} onClose={() => setMachineFor(null)} />}
       {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
@@ -1256,6 +1283,7 @@ export function QuotesPage() {
                       <span className="font-semibold text-slate-900">{q.quoteNo}</span>
                       <span className={`badge ${st.cls}`}>{st.label}</span>
                       <QuoteFollowBadges q={q} />
+                      <QuoteHistoryBadge q={q} onOpen={() => setHistoryOf(q)} />
                       {q.priceEditedAt && (
                         <span className="badge bg-amber-100 text-amber-800" title={`Onaydan sonra fiyat düzeltildi: ${formatDate(q.priceEditedAt)}`}>
                           💲 fiyat düzeltildi
@@ -1436,9 +1464,9 @@ export function QuotesPage() {
                       className="btn-secondary btn-sm hidden sm:inline-flex"
                       title="Aynı müşteri ve kalemlerle yeni teklif aç (bu teklif değişmez)"
                       disabled={copyMut.isPending}
-                      onClick={() => copyMut.mutate(q.id)}
+                      onClick={() => copyMut.mutate({ id: q.id })}
                     >
-                      {copyMut.isPending && copyMut.variables === q.id && <Spinner />}
+                      {copyMut.isPending && copyMut.variables?.id === q.id && <Spinner />}
                       Kopyala
                     </button>
                   )}
@@ -1454,7 +1482,7 @@ export function QuotesPage() {
                         : []),
                       ...(can('quotes', 'write')
                         ? [
-                            { label: 'Kopyala', disabled: copyMut.isPending, onSelect: () => copyMut.mutate(q.id) },
+                            { label: 'Kopyala', disabled: copyMut.isPending, onSelect: () => copyMut.mutate({ id: q.id }) },
                             { label: '🛠️ Makine', onSelect: () => setMachineFor(q) },
                           ]
                         : []),
@@ -2680,7 +2708,7 @@ function NewQuoteForm({
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-slate-900">
-            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : copyFrom ? `Yeni teklif (${copyFrom.quote.quoteNo} kopyası)` : 'Yeni teklif'}
+            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : copyFrom ? `Yeni teklif (${copyFrom.from} kopyası)` : 'Yeni teklif'}
           </h2>
           <p className="text-sm text-slate-500">
             {items.length} kalem · tahmini toplam{' '}

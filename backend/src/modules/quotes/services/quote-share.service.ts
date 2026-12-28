@@ -92,6 +92,7 @@ export class QuoteShareService {
       shareToken: token,
       sharedById: userId,
       sharedAt: quote.sharedAt ?? ShopContext.now(),
+      sentAt: quote.sentAt ?? ShopContext.now(),
     });
     // Yalnız taslak "gönderildi" olur; bu sırada kabul edilen/dönüştürülen teklifin durumu geri yazılmaz.
     if (quote.status !== QuoteStatus.DRAFT) return { token, quoteNo: quote.quoteNo, status: quote.status };
@@ -216,7 +217,8 @@ export class QuoteShareService {
       customerDecisionNote: [cleanNote, name?.trim() ? `(${name.trim()})` : null].filter(Boolean).join(' ') || null,
       customerDecidedAt: ShopContext.now(),
     };
-    const answer = { record, guard: async () => assertSeenRevision(seen, (await this.publicView(token)).revision) };
+    const log = { at: record.customerDecidedAt.toISOString(), decision, note: cleanNote, name: name?.trim() || null };
+    const answer = { record, log, guard: async () => assertSeenRevision(seen, (await this.publicView(token)).revision) };
 
     let converted = false;
     if (decision === 'accepted') {
@@ -232,7 +234,7 @@ export class QuoteShareService {
     } else if (decision === 'rejected') {
       await this.quotes.setStatus(q.id, QuoteStatus.REJECTED, { lostReason: 'other', lostNote: cleanNote ?? 'Müşteri bağlantıdan reddetti' }, answer);
     } else {
-      await this.quotesRepo.update({ id: q.id, status: QuoteStatus.SENT }, record);
+      await this.quotes.addRevisionRequest(q.id, log, record);
     }
 
     const label =
