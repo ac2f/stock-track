@@ -18,7 +18,7 @@ import {
   USAGE_KIND_CODE,
   USAGE_KIND_KEY,
 } from '../../common/licensing/limits';
-import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, SHOWCASE_FEATURED_SQL, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
+import { ACTIVE_CUSTOMER_SQL, PENDING_QUOTE_SQL, PRICE_STRATEGY_SQL, SHOWCASE_FEATURED_SQL, STOCK_ITEM_SQL } from '../../common/licensing/usage-sql';
 import { ShopContext } from '../../common/shop/shop-context';
 import type { SyncConfig } from '../../config/configuration';
 
@@ -143,7 +143,8 @@ export class LimitsService {
 
   async limitsOf(root: Pick<RootShop, 'plan' | 'limits'>, q: Q = this.dataSource): Promise<Limits> {
     const rows: Record<string, number | null>[] = await q.query(
-      `SELECT max_branches, max_employees, max_devices, max_stock_items, max_pending_quotes, max_customers, max_showcase_featured
+      `SELECT max_branches, max_employees, max_devices, max_stock_items, max_pending_quotes, max_customers, max_showcase_featured,
+              max_price_strategies
          FROM plans WHERE key = $1 AND deleted_at IS NULL`,
       [root.plan],
     );
@@ -158,6 +159,7 @@ export class LimitsService {
             pendingQuotes: p.max_pending_quotes,
             customers: p.max_customers,
             showcaseFeatured: p.max_showcase_featured,
+            priceStrategies: p.max_price_strategies,
           }
         : null,
       root.limits,
@@ -191,7 +193,7 @@ export class LimitsService {
           WHERE t.shop_id IN (SELECT s.id FROM shops s WHERE ${GROUP('$1')}) AND ${def.where}`,
         [rootId],
       ) as Promise<{ n: string }[]>;
-    const [b, e, d, st, pq, cu, sf, nt]: { n: string }[][] = await Promise.all([
+    const [b, e, d, st, pq, cu, sf, nt, ps]: { n: string }[][] = await Promise.all([
       want.has('branches')
         ? q.query(`SELECT COUNT(*) AS n FROM shops WHERE parent_shop_id = $1 AND deleted_at IS NULL AND is_active`, [rootId])
         : zero(),
@@ -229,6 +231,7 @@ export class LimitsService {
           ) as Promise<{ n: string }[]>)
         : zero(),
       want.has('notificationsPerDay') ? this.notificationsToday(rootId, q) : zero(),
+      want.has('priceStrategies') ? grouped(PRICE_STRATEGY_SQL) : zero(),
     ]);
     return {
       branches: branchUsage(Number(b[0].n)),
@@ -239,6 +242,7 @@ export class LimitsService {
       customers: Number(cu[0].n),
       showcaseFeatured: Number(sf[0].n),
       notificationsPerDay: Number(nt[0].n),
+      priceStrategies: Number(ps[0].n),
     };
   }
 
@@ -342,6 +346,30 @@ export class LimitsService {
     if (!canAdd(limits[key], usage[key], count)) {
       throw new UsageLimitException(kind, limits[key]!, usage[key], count);
     }
+  }
+
+  /**
+   * Fiyat stratejisi kancası: işletme (ana dükkân + şubeler) bir strateji daha ekleyebilir mi? Ekleme işleminin içinde
+   * çağrılır (ana dükkân kilitlenir). Sınır sonradan düştüyse var olanlar durur, yalnız yenisi reddedilir. Sistem
+   * sahibi muaf değildir. Yerelde denetlenmez: aktarılırken merkez denetler.
+   */
+  async assertStrategySlot(m: EntityManager, shopId: string): Promise<void> {
+    if (this.replica) return;
+    const root = await this.rootOf(shopId, m);
+    if (!root) return;
+    await this.lockRoot(m, root.id);
+    const [limits, usage] = await Promise.all([this.limitsOf(root, m), this.usageOf(root.id, ['priceStrategies'], m)]);
+    if (!canAdd(limits.priceStrategies, usage.priceStrategies)) {
+      throw new LimitReachedException('priceStrategies', limits.priceStrategies!, usage.priceStrategies);
+    }
+  }
+
+  /** İşletmenin strateji hakkı (Fiyat Stratejileri ekranı). */
+  async strategySlots(shopId: string): Promise<{ limit: number | null; used: number }> {
+    const root = await this.rootOf(shopId);
+    if (!root) return { limit: DEFAULT_LIMITS.priceStrategies, used: 0 };
+    const [limits, usage] = await Promise.all([this.limitsOf(root), this.usageOf(root.id, ['priceStrategies'])]);
+    return { limit: limits.priceStrategies, used: usage.priceStrategies };
   }
 
   /**

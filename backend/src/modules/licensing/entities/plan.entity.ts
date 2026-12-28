@@ -47,6 +47,10 @@ export class Plan extends BaseEntity {
   @Column({ name: 'max_showcase_featured', type: 'int', nullable: true, default: 1 })
   maxShowcaseFeatured: number | null;
 
+  /** Fiyat stratejisi sayısı; null = sınırsız. Dolunca yalnız yenisi engellenir. */
+  @Column({ name: 'max_price_strategies', type: 'int', nullable: true, default: 1 })
+  maxPriceStrategies: number | null;
+
   /** Pakette açık/kapalı özellikler (corel, network, directory, trade); yazılmayan varsayılanına düşer. */
   @Column({ type: 'jsonb', default: () => "'{}'" })
   features: Partial<Record<string, boolean>>;

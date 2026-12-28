@@ -20,6 +20,7 @@
  *  - notificationsPerDay : müşteriye giden iş durumu bildirimi (e-posta/WhatsApp) sayısı / gün (işletme saat diliminde
  *                    gün; bekleyen + yeniden denenen + gönderilen sayılır, atlananlar sayılmaz). Paket kolonu yoktur:
  *                    varsayılan 200; Platform > işletme limitlerinden işletmeye özel değer verilir.
+ *  - priceStrategies : fiyat stratejisi sayısı (silinmemiş; grup toplamı). Sistem sahibi muaf değildir. usage-sql.ts.
  *  - showcaseFeatured : vitrinde aynı anda öne çıkarılabilen öğe. Diğerlerinin tersine grup toplamına DEĞİL, ŞUBE
  *                    BAŞINA uygulanır (her dükkân/şube kendi hakkını kullanır); kullanım = gruptaki dükkânlar
  *                    arasında en çok öne çıkarılanın sayısı. usage-sql.ts.
@@ -33,6 +34,7 @@ export const LIMIT_KEYS = [
   'customers',
   'showcaseFeatured',
   'notificationsPerDay',
+  'priceStrategies',
 ] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 
@@ -49,6 +51,7 @@ export const DEFAULT_LIMITS: Readonly<Limits> = Object.freeze({
   customers: 50,
   showcaseFeatured: 1,
   notificationsPerDay: 200,
+  priceStrategies: 1,
 });
 
 /** Dolunca YENİ eklemesi engellenen kullanım limitleri (mevcut kayıtlara dokunulmaz) ve kancadaki adları. */
@@ -82,13 +85,14 @@ export const LIMIT_LABELS: Record<LimitKey, { label: string; unit: string }> = {
   customers: { label: 'Cari müşteri', unit: 'aktif cari müşteri' },
   showcaseFeatured: { label: 'Vitrin öne çıkarma', unit: 'öne çıkarılan öğe (şube başına)' },
   notificationsPerDay: { label: 'Günlük bildirim', unit: 'müşteri bildirimi / gün' },
+  priceStrategies: { label: 'Fiyat stratejisi', unit: 'fiyat stratejisi' },
 };
 
 /**
  * Eski imzalı lisans anahtarlarında bulunmayan (sonradan eklenen) limit anahtarları: yükte yoksa geçerli sayılır
  * (işletmenin paketinden gelir). Yeni anahtar eklenince eski lisanslar bozulmasın.
  */
-export const OPTIONAL_LICENSE_LIMIT_KEYS: readonly LimitKey[] = ['showcaseFeatured', 'notificationsPerDay'];
+export const OPTIONAL_LICENSE_LIMIT_KEYS: readonly LimitKey[] = ['showcaseFeatured', 'notificationsPerDay', 'priceStrategies'];
 
 /** Üst sınır (DTO ve paket formu): saçma büyük değer yazılmasın. */
 export const LIMIT_MAX = 100_000;
@@ -200,6 +204,8 @@ export function limitReachedMessage(key: LimitKey, limit: number, used: number, 
       return `Günlük müşteri bildirimi sınırınız doldu (${used}/${limit}); kalan bildirimler yarın gönderilir ya da atlanır. Sınırı artırmak için sistem yöneticisiyle iletişime geçin.`;
     case 'customers':
       return `Cari müşteri limitiniz dolu (${used}/${limit});${adding} yeni cari eklenemiyor. Kullanmadığınız carileri silin (hareketi olanın kişisel bilgileri silinir, tutarları kalır) ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin. Mevcut carileriniz etkilenmez.`;
+    case 'priceStrategies':
+      return `Fiyat stratejisi sınırınız dolu (${used}/${limit}); yeni strateji oluşturulamıyor ve kopya alınamıyor. Kullanmadığınız birini silin ya da sınırı artırmak için sistem yöneticisiyle iletişime geçin. Var olan stratejileriniz çalışmaya devam eder.`;
     case 'showcaseFeatured':
       return `Bu şube için vitrinde öne çıkarma hakkınız dolu (${used}/${limit}). Yeni bir öğeyi öne çıkarmak için mevcut olanı kaldırın ya da paketinizi yükseltmek için sistem yöneticisiyle iletişime geçin.`;
   }

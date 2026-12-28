@@ -370,7 +370,8 @@ export class CustomerPanelService {
     // Malzeme sahibi, konsinye payı, komisyon, stok kaynağı, tarif ve iç kimlikler gönderilmez.
     const items: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT i.item_name, i.plate_id, i.template_id, i.name_auto, i.description, i.line_kind, i.quantity, i.unit_price,
-              i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes, i.billed_measure
+              i.line_total, i.billing_unit, i.width_mm, i.height_mm, i.length_meters, i.duration_minutes, i.billed_measure,
+              i.strategy ->> 'code' AS strategy_code
          FROM quote_items i
         WHERE i.quote_id = $1 AND i.shop_id = $2 AND i.deleted_at IS NULL
         ORDER BY i.created_at, i.id`,
@@ -418,6 +419,7 @@ export class CustomerPanelService {
           i.line_total,
         ),
         lineTotal: Number(i.line_total),
+        strategyCode: (i.strategy_code as string) ?? null,
       })),
       history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),
     };

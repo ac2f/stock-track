@@ -104,6 +104,10 @@ export class CreatePlanDto {
   @LimitField()
   maxShowcaseFeatured?: number | null;
 
+  /** Fiyat stratejisi sayısı (null = sınırsız). */
+  @LimitField()
+  maxPriceStrategies?: number | null;
+
   @IsOptional()
   @IsObject()
   @Validate(FeaturesConstraint)
@@ -166,6 +170,10 @@ export class UpdatePlanDto {
 
   @LimitField()
   maxShowcaseFeatured?: number | null;
+
+  /** Fiyat stratejisi sayısı (null = sınırsız). */
+  @LimitField()
+  maxPriceStrategies?: number | null;
 
   @IsOptional()
   @IsObject()

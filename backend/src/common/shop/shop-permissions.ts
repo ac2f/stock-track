@@ -18,6 +18,7 @@ export const SHOP_MODULES = [
   'expenses',
   'banking',
   'reports',
+  'strategies',
   'settings',
 ] as const;
 
@@ -45,6 +46,7 @@ export const SHOP_MODULE_LABELS: Record<ShopModule, string> = {
   expenses: 'Giderler',
   banking: 'Banka hesapları ve mutabakat',
   reports: 'Raporlar',
+  strategies: 'Fiyat stratejileri',
   settings: 'Dükkân ayarları',
 };
 

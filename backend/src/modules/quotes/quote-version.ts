@@ -58,6 +58,7 @@ export function sameForCustomer(a: QuoteSnapshot, b: QuoteSnapshot): boolean {
       s.items.map((i) => [
         i.lineKind, i.displayName, i.description || null, num(i.quantity), i.billingUnit ?? null, num(i.widthMm), num(i.heightMm),
         num(i.lengthMeters), num(i.durationMinutes), num(i.unitPrice), num(i.lineTotal),
+        (i.strategy as { code?: string } | null | undefined)?.code ?? null,
       ]),
     ]);
   return key(a) === key(b);

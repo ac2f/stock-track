@@ -188,6 +188,8 @@ export class QuoteShareService {
           sheetHeightMm: i.plate && i.billingUnit === 'area' ? num(i.sheetHeightMm ?? i.plate.heightMm) || null : null,
           unitPrice: num(i.unitPrice),
           lineTotal: num(i.lineTotal),
+          // Yalnız kimlik numarası: formül, sabit ve girdiler müşteriye gitmez.
+          strategyCode: i.strategy?.code ?? null,
         })),
       decision: full.customerDecision ?? null,
       decisionNote: full.customerDecisionNote ?? null,

@@ -119,6 +119,8 @@ export class QuoteDocumentService {
   /** Teklif kalemlerinin CSV (Excel'de açılabilir) tablo çıktısı. */
   async quoteCsv(quoteId: string): Promise<string> {
     const q = await this.quotesService.findOne(quoteId);
+    // Strateji sütunu yalnız kullanılan teklifte eklenir: öbür tekliflerin dosyası eskisi gibi kalır.
+    const coded = (q.items ?? []).some((it) => it.strategy);
     const header = [
       'Sira',
       'Cins',
@@ -128,6 +130,7 @@ export class QuoteDocumentService {
       'BirimFiyat',
       'Tutar',
       'ParaBirimi',
+      ...(coded ? ['FiyatStratejisi'] : []),
     ];
     const lines = (q.items ?? []).map((it, i) => {
       const m = quoteLineMeasure(it);
@@ -140,6 +143,7 @@ export class QuoteDocumentService {
         Number(it.unitPrice),
         Number(it.lineTotal),
         q.currency,
+        ...(coded ? [it.strategy?.code ?? ''] : []),
       ];
     });
     if (Number(q.discountAmount) > 0) {
@@ -183,10 +187,12 @@ export class QuoteDocumentService {
         ? sheetSvg(sheetW, sheetH, Number(it.widthMm ?? sheetW), Number(it.heightMm ?? sheetH), Number(it.quantity) || 1)
         : '';
     const drawing = svg ? `<div class="sheet-wrap">${svg}<span class="muted"> ${mm(sheetW)}×${mm(sheetH)} mm tabakadan</span></div>` : '';
+    // Müşteriye yalnız kimlik numarası yazılır; strateji kullanılmadıysa hiçbir şey.
+    const code = it.strategy ? `<div class="muted">Fiyat stratejisi: ${esc(it.strategy.code)}</div>` : '';
     return [
       '<tr>',
       `<td>${index}</td>`,
-      `<td><strong>${esc(lineMaterialName(it, '—'))}</strong> <span class="muted">(${kind})</span>${desc}${drawing}</td>`,
+      `<td><strong>${esc(lineMaterialName(it, '—'))}</strong> <span class="muted">(${kind})</span>${desc}${code}${drawing}</td>`,
       `<td>${UNIT_LABELS[m.unit]}</td>`,
       `<td class="num">${qty(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
       `<td class="num">${unitPriceFormat.format(Number(it.unitPrice))}</td>`,

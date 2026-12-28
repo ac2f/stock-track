@@ -25,6 +25,7 @@ import { FieldModule } from './modules/field/field.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { CustomerAccountsModule } from './modules/customer-accounts/customer-accounts.module';
 import { SalesModule } from './modules/sales/sales.module';
+import { PriceStrategiesModule } from './modules/price-strategies/price-strategies.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
@@ -102,6 +103,7 @@ import { HealthController } from './health.controller';
     CustomerAccountsModule,
     SalesModule,
     ShopTransfersModule,
+    PriceStrategiesModule,
     QuotesModule,
     ReportsModule,
     ServiceCatalogModule,

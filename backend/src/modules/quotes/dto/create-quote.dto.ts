@@ -16,6 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { QuoteItemStrategyDto } from '../../price-strategies/dto/price-strategy.dto';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import {
   OwnerSettlementType,
@@ -151,6 +152,12 @@ export class QuoteItemDto {
   @IsNumber()
   @Min(0)
   lengthMeters?: number;
+
+  /** Fiyat stratejisiyle hesaplanan kalem (yalnız işleme). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => QuoteItemStrategyDto)
+  strategy?: QuoteItemStrategyDto;
 
   // TIME birimi: işin toplam süresi (dakika). Asgari süre sunucuda uygulanır.
   @IsOptional()

@@ -133,6 +133,7 @@ export class PlansService implements OnModuleInit {
       maxPendingQuotes: dto.maxPendingQuotes === undefined ? DEFAULT_LIMITS.pendingQuotes : dto.maxPendingQuotes,
       maxCustomers: dto.maxCustomers === undefined ? DEFAULT_LIMITS.customers : dto.maxCustomers,
       maxShowcaseFeatured: dto.maxShowcaseFeatured === undefined ? DEFAULT_LIMITS.showcaseFeatured : dto.maxShowcaseFeatured,
+      maxPriceStrategies: dto.maxPriceStrategies === undefined ? DEFAULT_LIMITS.priceStrategies : dto.maxPriceStrategies,
       features: mergeFeatures({}, dto.features ?? {}),
       durationDays: dto.durationDays ?? null,
       priceText: dto.priceText?.trim() || null,
@@ -154,6 +155,7 @@ export class PlansService implements OnModuleInit {
     if (dto.maxPendingQuotes !== undefined) p.maxPendingQuotes = dto.maxPendingQuotes;
     if (dto.maxCustomers !== undefined) p.maxCustomers = dto.maxCustomers;
     if (dto.maxShowcaseFeatured !== undefined) p.maxShowcaseFeatured = dto.maxShowcaseFeatured;
+    if (dto.maxPriceStrategies !== undefined) p.maxPriceStrategies = dto.maxPriceStrategies;
     if (dto.features !== undefined) p.features = mergeFeatures(p.features, dto.features);
     if (dto.durationDays !== undefined) p.durationDays = dto.durationDays;
     if (dto.priceText !== undefined) p.priceText = dto.priceText?.trim() || null;
@@ -193,6 +195,7 @@ export class PlansService implements OnModuleInit {
         pendingQuotes: p.maxPendingQuotes,
         customers: p.maxCustomers,
         showcaseFeatured: p.maxShowcaseFeatured,
+        priceStrategies: p.maxPriceStrategies,
         // Paket kolonu yok: işletmeye özel değerle değişir (Platform > limitler).
         notificationsPerDay: DEFAULT_LIMITS.notificationsPerDay,
       },

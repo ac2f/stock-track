@@ -10,6 +10,9 @@ const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** Gürültü: kayıt tutulmayan yazma uçları (eşitleme, önbellek, oturum yenileme). */
 const SKIP_ENTITY = /^(sync|cache|health|audit-logs)/;
+/** Yalnız hesap yapan uçlar (strateji denemesi, teklif kaleminin fiyatı): hiçbir şey değişmez, geçmişi doldurmasın. */
+const isStrategyCalc = (r: { entity: string; action: string }) =>
+  r.entity === 'price-strategies/shared/preview' || (r.entity === 'price-strategies' && (r.action === 'test' || r.action === 'calculate'));
 const SKIP_AUTH_ACTIONS = new Set(['refresh', 'logout']);
 
 /**
@@ -34,6 +37,7 @@ export class AuditInterceptor implements NestInterceptor {
         if (store?.explicit || !req.user) return;
         const routePath: string = (req.route as { path?: string } | undefined)?.path ?? req.path;
         const r = auditFromRoute(req.method, routePath, req.params as Record<string, string>);
+        if (isStrategyCalc(r)) return;
         if (SKIP_ENTITY.test(r.entity) || (r.entity === 'auth' && SKIP_AUTH_ACTIONS.has(r.action))) return;
         const status = http.getResponse<Response>().statusCode;
         void this.audit.record({

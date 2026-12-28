@@ -61,6 +61,8 @@ import { Machine } from '../../processing/entities/machine.entity';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { SaleItem } from '../../sales/entities/sale-item.entity';
 import { BatchPlateItemDto } from '../../materials/dto/batch-create-plates.dto';
+import { PriceStrategiesService } from '../../price-strategies/price-strategies.service';
+import { StoredStrategy, strategyView } from '../../price-strategies/stored-strategy';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
 import { bestBundle, bundleLabel, discountedLines, shareDiscount } from '../../service-catalog/service-catalog.util';
 import { QueryQuoteDto } from '../dto/query-quote.dto';
@@ -124,6 +126,7 @@ export class QuotesService {
     private readonly fiscal: FiscalService,
     configService: ConfigService,
     private readonly limits: LimitsService,
+    private readonly strategies: PriceStrategiesService,
   ) {
     this.defaultCurrency =
       configService.get<string>('business.defaultCurrency') ?? 'TRY';
@@ -568,7 +571,11 @@ export class QuotesService {
     const names = new Map(users.map((u) => [u.id, u.full_name]));
     return {
       current: { version: quote.version, sentAt: quote.sentAt ?? null, answers: quote.customerAnswers ?? [] },
-      versions: rows.map(({ replacedById, ...r }) => ({ ...r, replacedBy: (replacedById && names.get(replacedById)) || null })),
+      versions: rows.map(({ replacedById, ...r }) => ({
+        ...r,
+        items: (r.items ?? []).map((i) => ({ ...i, strategy: strategyView(i.strategy as StoredStrategy | null, i.lineTotal as number) })),
+        replacedBy: (replacedById && names.get(replacedById)) || null,
+      })),
     };
   }
 
@@ -931,7 +938,7 @@ export class QuotesService {
         .map((i) => [i.plateId!, { measurementType: i.plate!.measurementType, widthMm: i.widthMm, heightMm: i.heightMm }] as const),
     );
     const items: QuoteItem[] = [];
-    for (const rawDto of dto.items) {
+    for (const [lineIndex, rawDto] of dto.items.entries()) {
       const isTime = rawDto.billingUnit === MeasurementType.TIME;
       const skipMinimum = minimumSkipped(rawDto.minimumMode, dto.minimumOff);
       const minMinutes = skipMinimum ? 0 : cut?.minMinutes ?? 0;
@@ -1033,6 +1040,10 @@ export class QuotesService {
           machineId: itemDto.machineId ?? null,
           billedMeasure,
           consumeWhole: sheet ? itemDto.consumeWhole ?? true : null,
+          strategy:
+            rawDto.strategy && rawDto.lineKind === QuoteLineKind.PROCESSING
+              ? await this.lineStrategy(rawDto, dto.buyerCustomerId, lineIndex + 1, previous)
+              : null,
         }),
       );
     }
@@ -1116,6 +1127,40 @@ export class QuotesService {
       items: stampLines(items),
       buyer,
     };
+  }
+
+  /**
+   * Kalemin fiyat stratejisi. Değişmeden taşınan kalemde (düzenleme, kopyalama) eski hesap olduğu gibi kalır: strateji
+   * değişmiş ya da silinmiş olsa da eski teklifin fiyatı oynamaz. Yeni hesapta sunucu yeniden hesaplar.
+   */
+  private async lineStrategy(dto: QuoteItemDto, customerId: string, lineNo: number, previous: QuoteItem[]): Promise<QuoteItem['strategy']> {
+    const s = dto.strategy!;
+    if (s.keepItemId) {
+      const kept =
+        previous.find((p) => p.id === s.keepItemId && p.strategy) ??
+        previous.find((p) => p.strategy && p.strategy.code === s.code && Math.abs(p.strategy.price - Number(s.price)) < 0.005) ??
+        (await this.itemsRepo.findOne({ where: { id: s.keepItemId }, loadEagerRelations: false }));
+      if (kept?.strategy) return kept.strategy;
+      throw new ConflictException({
+        code: 'STRATEGY_CHANGED',
+        message: `${lineNo}. kalem: strateji hesabı bulunamadı (kaynak teklif bu arada değişmiş). Fiyatı yeniden hesaplayın ya da stratejiyi kaldırın.`,
+      });
+    }
+    return this.strategies.forQuoteLine(
+      s,
+      {
+        billingUnit: dto.billingUnit,
+        quantity: dto.quantity,
+        widthMm: dto.widthMm,
+        heightMm: dto.heightMm,
+        lengthMeters: dto.lengthMeters,
+        durationMinutes: dto.durationMinutes,
+        plateId: dto.plateId,
+        templateId: dto.plateId ? undefined : dto.newMaterial?.templateId ?? dto.templateId,
+      },
+      customerId,
+      lineNo,
+    );
   }
 
   /**

@@ -11,6 +11,7 @@ import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { MaterialTemplate } from '../../materials/entities/material-template.entity';
 import { Quote } from './quote.entity';
+import { StoredStrategy, strategyView } from '../../price-strategies/stored-strategy';
 import { lineMaterialName } from '../../materials/line-name';
 
 /**
@@ -254,6 +255,10 @@ export class QuoteItem extends ShopScopedEntity {
   @Column({ name: 'consume_whole', type: 'boolean', nullable: true })
   consumeWhole?: boolean | null;
 
+  /** Fiyat stratejisi kullanıldıysa o anki hâli, girdileri ve sonucu; strateji sonradan değişse de değişmez. */
+  @Column({ type: 'jsonb', nullable: true })
+  strategy?: StoredStrategy | null;
+
   // ── KDV (işletmede KDV açıksa dolar; kapalıyken boş/0 kalır) ──
   /** KDV oranı (yüzde). Boş: KDV uygulanmamış kalem. */
   @Column({ name: 'vat_rate', type: 'numeric', precision: 5, scale: 2, nullable: true })
@@ -272,6 +277,6 @@ export class QuoteItem extends ShopScopedEntity {
 
   /** API çıktısı: kalemin görünen malzeme adı (kullanılan ebatla / türden) `displayName` olarak eklenir. */
   toJSON(): Record<string, unknown> {
-    return { ...(this as unknown as Record<string, unknown>), displayName: lineMaterialName(this, '') || null };
+    return { ...(this as unknown as Record<string, unknown>), displayName: lineMaterialName(this, '') || null, strategy: strategyView(this.strategy, this.lineTotal) };
   }
 }

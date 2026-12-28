@@ -28,6 +28,12 @@ export const ACTIVE_CUSTOMER_SQL = {
   where: `t.deleted_at IS NULL AND t.is_active AND t.anonymized_at IS NULL`,
 } as const;
 
+/** Fiyat stratejisi: silinmemiş (kendi oluşturduğu ve kopya aldığı). */
+export const PRICE_STRATEGY_SQL = {
+  table: 'price_strategies',
+  where: `t.deleted_at IS NULL`,
+} as const;
+
 /**
  * Vitrinde öne çıkarılan öğe: silinmemiş, etkin ve süresi dolmamış (bitiş tarihi yoksa süresiz). Limit ŞUBE BAŞINA
  * uygulandığı için sayım dükkân bazında yapılır (limits.service.ts); tablo ham SQL ile okunur (dükkân süzgeci yok).
