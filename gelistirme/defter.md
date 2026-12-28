@@ -18,7 +18,7 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 9 | Müşteri malı dökümü | Fason işte müşterinin getirdiği malzemeden ne kaldığını hem siz hem müşteri görür | Bitti |
 | 10 | Yanlış girilen alımı düzeltme | Yanlış yazılan fiyat ya da adet, stok değerini ve kârı bozmadan düzelir | Bitti |
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
-| 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Onaylandı |
+| 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Yapılıyor |
 | 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Yapılıyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
@@ -370,7 +370,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 12. Teklif geçmişi ve kopyalama
-**Durum:** Onaylandı · 28.12.2026 (1a, 2a, 3a: önerilen seçenekler)
+**Durum:** Yapılıyor · 28.12.2026 (1a, 2a, 3a: önerilen seçenekler)
 
 **Tek cümleyle:** Müşteriye gönderdiğiniz teklifin her hali saklanır, müşterinin yazdığı istek kaybolmaz; eski bir teklifi tek düğmeyle kopyalayıp yenisini açarsınız.
 
@@ -392,7 +392,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 3. Kopyada fiyatlar ne olsun? a) Eski teklifteki fiyat kalır, güncel fiyat farklıysa yanında yazar. b) Kendiliğinden güncel fiyata geçer. Önerim: a, konuşulan fiyat siz görmeden değişmez.
 
 **Parçalar:**
-- [ ] 1: Teklif kopyalama
+- [x] 1: Teklif kopyalama
 - [ ] 2: Gönderilmiş hallerin ve müşteri notlarının saklanması, kartta geçmiş listesi
 - [ ] 3: İki hal arasındaki fark ve onaylanan halin işaretlenmesi
 

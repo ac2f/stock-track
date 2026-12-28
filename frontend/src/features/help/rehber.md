@@ -690,7 +690,13 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
   fiyatlar, notlar) → **Teklifi Güncelle**. Teklif numarası aynı kalır; ayrı bir revizyon numarası ve eski
   sürümün kopyası tutulmaz. Eski hâli saklamak istiyorsanız değiştirmeden önce **Yazdır / PDF** ile kaydedin.
 - **Kabul edilmiş** ya da **dönüştürülmüş** teklif değiştirilemez. Kabul edilmiş ama henüz dönüştürülmemiş teklifi
-  değiştirmek gerekirse yeni teklif hazırlayın; dönüştürülmüş teklifi geri almak için [teklifi silin](#teklif-silme).
+  değiştirmek gerekirse **Kopyala** ile yeni teklif açın; dönüştürülmüş teklifi geri almak için [teklifi silin](#teklif-silme).
+- **Kopyala** (telefonda kartın **⋯** menüsünde) her durumdaki teklifte vardır: aynı müşteri, kalemler, not ve
+  fiyatlarla dolu yeni bir teklif formu açılır, istediğinizi değiştirip **Teklif Oluştur** dersiniz. Eski teklif
+  değişmez. Tarih bugün olur; söz verilen gün ve kalem tarihleri gelmez.
+  - Fiyatlar eski teklifteki gibi kalır. Güncel fiyat farklıysa kalemin altında yazar; **Güncel fiyatı yaz** ile geçirilir.
+  - Artık stokta olmayan malzemenin (ya da kaldırılmış hizmetin) kaleminde eski adı yazar, yenisini siz seçersiniz;
+    ölçüsü ve fiyatı durur.
 
 <a id="onay-donusturme"></a>
 ### 5.13 Onay, ret ve işe/satışa çevirme

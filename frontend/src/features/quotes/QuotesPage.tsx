@@ -84,9 +84,12 @@ import { useCutPricing, useMaterialCategories, useMaterialTemplates } from '../.
 import { useDebounced } from '../../hooks/useDebounced';
 import { keepWhileSearching } from '../../lib/placeholder';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { toast, undoToast } from '../../lib/toast';
+import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
+import { fetchMachines } from '../../api/businessProfile.api';
 import { CALC_HINT } from '../../lib/disclaimer';
 import { linesFromTemplate, withOwners } from '../../lib/quoteTemplate';
+import { copyQuoteLines, unitFits, withoutSizeSuffix, type CopiedLine } from '../../lib/quoteCopy';
+import { CopiedLineNote } from './CopiedLineNote';
 import { mapLimit } from '../../lib/concurrency';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { canRepriceQuote, PriceEditBanner, RepriceDialog, usePriceEditWindow } from './PriceEditWindow';
@@ -138,7 +141,17 @@ type FormItem = QuoteItemInput & {
   freeWork?: boolean;
   /** 🔒 Nihai fiyat hesabında birim fiyatı sabit kalır (yalnız arayüz durumu). */
   priceLocked?: boolean;
+  /** Kopyalanan tekliften gelen kalem (yalnız arayüz durumu). */
+  copied?: CopiedLine;
 };
+
+/** Kopyadan açılan yeni teklif: eski teklif, hazır kalemler ve bugünkü malzemeler. */
+interface QuoteCopy {
+  key: number;
+  quote: Quote;
+  items: FormItem[];
+  plates: Plate[];
+}
 
 /**
  * Kalem kaydedilebilir mi: plaka seçilmiş, yeni malzeme tanımlanmış, hizmette hizmet seçilmiş, serbest (stoksuz)
@@ -889,6 +902,44 @@ export function QuotesPage() {
     setOpeningEdit(null);
   };
 
+  // Teklifi kopyala: eski kalemler bugünkü malzeme, sahip ve hizmet kataloğuyla yeni bir teklif formuna gelir. Eski
+  // teklife dokunulmaz; kayıt "Teklif Oluştur" ile yapılır.
+  const [copy, setCopy] = useState<QuoteCopy | null>(null);
+  const copyMut = useMutation({
+    mutationFn: async (id: string): Promise<QuoteCopy> => {
+      const [quote, catalog, machineList] = await Promise.all([
+        qc.fetchQuery({ queryKey: ['quotes', 'detail', id], queryFn: () => fetchQuote(id), staleTime: 0 }),
+        fetchServiceCatalog(true),
+        fetchMachines(),
+      ]);
+      const ids = [...new Set(quote.items.map((x) => x.plateId).filter((v): v is string => !!v))];
+      const found = await mapLimit(ids, 4, async (plateId) => {
+        const [plate, levels] = await Promise.all([fetchPlate(plateId), fetchPlateStockLevels(plateId)]);
+        return withOwners(plate, levels);
+      });
+      // Yalnız "bulunamadı" stokta yok demektir; bağlantı koptuysa kalem boşaltılmaz, kopya açılmaz.
+      const broken = found.find((x) => x.status === 'rejected' && (x.reason as { response?: { status?: number } })?.response?.status !== 404);
+      if (broken?.status === 'rejected') throw broken.reason;
+      const plates = found.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+      const usable = new Set(machineList.filter((m) => m.isActive).map((m) => m.id));
+      const items = copyQuoteLines(
+        quote.items.map((it) => quoteItemToForm(it, quote)),
+        quote.items,
+        new Map(plates.map((p) => [p.id, p])),
+        plateOwnerCustomerId,
+        catalog,
+      ).map((it) => (it.machineId && !usable.has(it.machineId) ? { ...it, machineId: undefined } : it));
+      return {
+        key: Date.now(),
+        quote: { ...quote, machineId: quote.machineId && usable.has(quote.machineId) ? quote.machineId : null },
+        items,
+        plates,
+      };
+    },
+    onSuccess: setCopy,
+    onError: (e) => toast.error(apiErrorMessage(e, 'Teklif kopyalanamadı.')),
+  });
+
   // Form açılınca (özellikle listedeki "Düzenle"den) ekranı forma kaydır.
   const newFormRef = useRef<HTMLDivElement>(null);
   const editFormRef = useRef<HTMLDivElement>(null);
@@ -899,6 +950,46 @@ export function QuotesPage() {
   useEffect(() => {
     if (editingId) editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [editingId]);
+
+  const copyFormRef = useRef<HTMLDivElement>(null);
+  const copyKey = copy?.key;
+  useEffect(() => {
+    if (copyKey) copyFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [copyKey]);
+
+  /** Yeni teklif (ya da kopya) kaydedildi: listeler tazelenir, tek adımda dönüştüyse sonucu yazılır. */
+  const afterCreate = (saved?: Quote) => {
+    for (const k of ['quotes', 'queue', 'customers', 'plates', 'processing-history', 'sales'])
+      qc.invalidateQueries({ queryKey: [k] });
+    // Varsayılan liste son 1 haftayı gösterir: daha eski tarihli (geriye
+    // dönük) teklif kaydedilince liste o güne odaklanır, kayıt görünsün.
+    const qd = isoDay(saved?.quoteDate);
+    if (qd && qd < daysAgoIso(7)) {
+      setFilter({ from: qd, to: qd });
+    }
+    const c = saved?.conversion;
+    if (c) {
+      const parts: string[] = [];
+      if (c.saleId) parts.push('satış oluşturuldu');
+      if (c.processingJobIds.length)
+        parts.push(
+          c.completed
+            ? `${c.processingJobIds.length} işleme tamamlanmış olarak işlendi`
+            : `${c.processingJobIds.length} işleme kuyruğa eklendi`,
+        );
+      if (corel) {
+        parts.push(
+          saved?.skipFolders
+            ? 'geriye dönük kayıt: bugün için klasör açılmadı'
+            : 'klasörler dükkân bilgisayarında açılıyor',
+        );
+      }
+      setConvertMsg({
+        text: `${saved?.quoteNo ?? 'Teklif'} kaydedildi ve dönüştürüldü: ${parts.join(' · ')}.`,
+        queued: c.completed ? 0 : c.processingJobIds.length,
+      });
+    }
+  };
 
   const pagination = data?.meta ? (
     <Pagination
@@ -982,38 +1073,23 @@ export function QuotesPage() {
           <NewQuoteForm
             onDone={(saved) => {
               setShowForm(false);
-              for (const k of ['quotes', 'queue', 'customers', 'plates', 'processing-history', 'sales'])
-                qc.invalidateQueries({ queryKey: [k] });
-              // Varsayılan liste son 1 haftayı gösterir: daha eski tarihli (geriye
-              // dönük) teklif kaydedilince liste o güne odaklanır, kayıt görünsün.
-              const qd = isoDay(saved?.quoteDate);
-              if (qd && qd < daysAgoIso(7)) {
-                setFilter({ from: qd, to: qd });
-              }
-              const c = saved?.conversion;
-              if (c) {
-                const parts: string[] = [];
-                if (c.saleId) parts.push('satış oluşturuldu');
-                if (c.processingJobIds.length)
-                  parts.push(
-                    c.completed
-                      ? `${c.processingJobIds.length} işleme tamamlanmış olarak işlendi`
-                      : `${c.processingJobIds.length} işleme kuyruğa eklendi`,
-                  );
-                if (corel) {
-                  parts.push(
-                    saved?.skipFolders
-                      ? 'geriye dönük kayıt: bugün için klasör açılmadı'
-                      : 'klasörler dükkân bilgisayarında açılıyor',
-                  );
-                }
-                setConvertMsg({
-                  text: `${saved?.quoteNo ?? 'Teklif'} kaydedildi ve dönüştürüldü: ${parts.join(' · ')}.`,
-                  queued: c.completed ? 0 : c.processingJobIds.length,
-                });
-              }
+              afterCreate(saved);
             }}
             onCancel={() => setShowForm(false)}
+          />
+        </div>
+      )}
+
+      {copy && (
+        <div ref={copyFormRef} className="scroll-mt-4">
+          <NewQuoteForm
+            key={copy.key}
+            copyFrom={copy}
+            onDone={(saved) => {
+              setCopy(null);
+              afterCreate(saved);
+            }}
+            onCancel={() => setCopy(null)}
           />
         </div>
       )}
@@ -1355,6 +1431,17 @@ export function QuotesPage() {
                       🛠️ Makine
                     </button>
                   )}
+                  {can('quotes', 'write') && (
+                    <button
+                      className="btn-secondary btn-sm hidden sm:inline-flex"
+                      title="Aynı müşteri ve kalemlerle yeni teklif aç (bu teklif değişmez)"
+                      disabled={copyMut.isPending}
+                      onClick={() => copyMut.mutate(q.id)}
+                    >
+                      {copyMut.isPending && copyMut.variables === q.id && <Spinner />}
+                      Kopyala
+                    </button>
+                  )}
                   <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />
                   {q.buyerCustomerId && <WaNotifyButton relatedType="quote" relatedId={q.id} />}
                   {/* Dar ekranda ikincil işlemler "⋯" menüsünde: kart iki satır düğmeyle uzamasın. */}
@@ -1365,7 +1452,12 @@ export function QuotesPage() {
                       ...(undecided
                         ? [{ label: 'Reddet', disabled: statusMut.isPending, onSelect: () => setRejecting(q) }]
                         : []),
-                      ...(can('quotes', 'write') ? [{ label: '🛠️ Makine', onSelect: () => setMachineFor(q) }] : []),
+                      ...(can('quotes', 'write')
+                        ? [
+                            { label: 'Kopyala', disabled: copyMut.isPending, onSelect: () => copyMut.mutate(q.id) },
+                            { label: '🛠️ Makine', onSelect: () => setMachineFor(q) },
+                          ]
+                        : []),
                       { label: 'Yazdır / PDF', onSelect: () => openPdf(`/quotes/${q.id}/print`) },
                       { label: 'CSV indir', onSelect: () => downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo}.csv`) },
                       { label: 'Sil', danger: true, disabled: deleteMut.isPending, onSelect: () => handleDeleteQuote(q.id, q.quoteNo) },
@@ -1812,7 +1904,10 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     measureValue: it.measureValue != null ? Number(it.measureValue) : undefined,
     minimumMode: it.minimumMode ?? undefined,
     consumeWhole: it.consumeWhole ?? undefined,
-    itemName: it.itemName ?? undefined,
+    itemName:
+      it.itemName && it.templateId && !it.nameAuto && it.billingUnit === 'area'
+        ? withoutSizeSuffix(it.itemName, Number(it.widthMm), Number(it.heightMm))
+        : it.itemName ?? undefined,
     description: it.description,
     machineId: it.machineId ?? undefined,
     quantity: Number(it.quantity),
@@ -1838,31 +1933,38 @@ function NewQuoteForm({
   onDone,
   onCancel,
   editQuote,
+  copyFrom,
 }: {
   /** Kaydedildi; tek adımda dönüştürüldüyse sonuç da gelir. */
   onDone: (saved?: Quote) => void;
   /** Kaydetmeden kapat (başlıktaki ✕ / Vazgeç). */
   onCancel: () => void;
   editQuote?: Quote;
+  /** Eski tekliften kopya: yeni teklif onun müşterisi, kalemleri ve fiyat ayarlarıyla dolu açılır. */
+  copyFrom?: QuoteCopy;
 }) {
+  // Formu dolduran teklif: düzenlenen ya da kopyalanan. (Tarih, teslim günü ve klasör seçimi kopyaya geçmez.)
+  const seed = editQuote ?? copyFrom?.quote;
+  // Silinmiş müşteri kopyaya gelmez, alıcı yeniden seçilir.
+  const seedBuyer = copyFrom && seed?.buyerCustomer?.deletedAt ? undefined : seed?.buyerCustomer;
   // Corel/klasör seçenekleri yalnız sistem sahibinin açtığı işletmede görünür.
   const corel = useAuth().hasFeature('corel');
   // Yeni teklifte ilk alana (alıcı arama) odaklan; düzenlemede odak değişmez.
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!editQuote)
+    if (!seed)
       rootRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [buyerCustomerId, setBuyer] = useState(editQuote?.buyerCustomerId ?? '');
+  const [buyerCustomerId, setBuyer] = useState(editQuote?.buyerCustomerId ?? seedBuyer?.id ?? '');
   // Alıcının adı — seçicide alıcının malzemelerini en üstte gruplamak için.
   const [buyerName, setBuyerName] = useState(
-    editQuote?.buyerCustomer?.name ?? '',
+    seedBuyer?.name ?? '',
   );
-  const [quoteNote, setQuoteNote] = useState(editQuote?.note ?? '');
+  const [quoteNote, setQuoteNote] = useState(seed?.note ?? '');
   // 🛠️ İşin yapıldığı makine (yalnız rapor/kuyruk); istenirse kalem kalem.
-  const [machineId, setMachineId] = useState<string | null>(editQuote?.machineId ?? null);
-  const [machinePerLine, setMachinePerLine] = useState(() => !!editQuote?.items.some((i) => i.machineId));
+  const [machineId, setMachineId] = useState<string | null>(seed?.machineId ?? null);
+  const [machinePerLine, setMachinePerLine] = useState(() => !!(copyFrom?.items ?? editQuote?.items)?.some((i) => i.machineId));
   // Geriye dönük giriş: teklif tarihi, kaydederken ilerletme ve klasör.
   const [quoteDate, setQuoteDate] = useState(() => isoDay(editQuote?.quoteDate) ?? todayStr());
   // 📅 Müşteriye söz verilen gün: işlere geçer, müşteri görmez.
@@ -1895,17 +1997,17 @@ function NewQuoteForm({
   };
   const { data: allTemplates } = useMaterialTemplates();
   const [items, setItems] = useState<FormItem[]>(
-    () => editQuote?.items.map((it) => quoteItemToForm(it, editQuote)) ?? [],
+    () => copyFrom?.items ?? editQuote?.items.map((it) => quoteItemToForm(it, editQuote)) ?? [],
   );
   // Seçilen plakaların önbelleği (sahibe göre filtreli dropdown'lardan gelenler de
   // dahil) — canlı tutar/m² önizlemesi ve AREA ebat alanları için.
   const [plateCache, setPlateCache] = useState<Record<string, Plate>>(() => {
-    const seed: Record<string, Plate> = {};
+    const seeded: Record<string, Plate> = Object.fromEntries((copyFrom?.plates ?? []).map((p) => [p.id, p]));
     for (const it of editQuote?.items ?? []) {
       const p = (it as unknown as { plate?: Plate }).plate;
-      if (p) seed[p.id] = p;
+      if (p) seeded[p.id] = p;
     }
-    return seed;
+    return seeded;
   });
   // Satış kaleminde malzeme seçilince "işleme kalemi olarak da ekleyelim mi?" sorusu.
   const [askFor, setAskFor] = useState<{ index: number; plateId: string } | null>(null);
@@ -1913,7 +2015,7 @@ function NewQuoteForm({
   const { data: cutPricing } = useCutPricing();
   const minMinutes = cutPricing?.minMinutes ?? 0;
   // Asgari fiyatlandırma (Ayarlar › Fiyatlandırma): teklif genelinde ya da kalem kalem kapatılır.
-  const [minimumOff, setMinimumOff] = useState(editQuote?.minimumOff ?? false);
+  const [minimumOff, setMinimumOff] = useState(seed?.minimumOff ?? false);
   const allMins: Minimums = {
     minMinutes,
     minArea: cutPricing?.minArea,
@@ -2223,6 +2325,16 @@ function NewQuoteForm({
     const areaSale = lineKind === 'sale' && plate?.measurementType === 'area';
     const p: Partial<FormItem> = { plateId };
     if (areaSale) p.quantity = 1;
+    const line = items[i];
+    const fits = !plate || unitFits(line?.billingUnit, plate.measurementType ?? 'area');
+    // Kopyalanan kalemde yalnız malzeme değişir: konuşulan ölçü ve fiyat kalır, güncel fiyat kalemin altında yazar.
+    const keep = !!line?.copied && fits;
+    if (lineKind === 'sale' && !fits) {
+      // Metreyle satılan malzemeye tabakadan kalan m² birimi ve ebadı uymaz.
+      p.billingUnit = undefined;
+      p.widthMm = undefined;
+      p.heightMm = undefined;
+    }
     // Satış kaleminde sahip, seçilen malzemenin GERÇEK sahibinden gelir: müşteri
     // malzemesi karışık ("Tümü") listeden seçilse de konsinye sayılır ve tutarı
     // sahibinin borcundan düşer. Aksi halde aynı müşterinin ikinci, üçüncü
@@ -2240,7 +2352,9 @@ function NewQuoteForm({
     } else if (lineKind === 'processing' && plate) {
       const mt = (plate.measurementType ?? 'area') as MeasurementType;
       p.billingUnit = mt;
-      if (mt === 'length') {
+      if (keep && line.billingUnit === mt) {
+        // ölçü eski tekliften
+      } else if (mt === 'length') {
         p.lengthMeters = Number(plate.quantityInStock) || undefined;
         p.widthMm = undefined;
         p.heightMm = undefined;
@@ -2263,10 +2377,10 @@ function NewQuoteForm({
         fetchPlatePricing(plateId)
           .then((pricing) => {
             const next: Partial<FormItem> = {};
-            if (pricing.suggestedUnitPrice != null) {
+            if (pricing.suggestedUnitPrice != null && !keep) {
               next.unitPrice = pricing.suggestedUnitPrice;
             }
-            if (p.ownerCustomerId && pricing.commissionPercent) {
+            if (p.ownerCustomerId && pricing.commissionPercent && !(keep && line.commissionPercent != null)) {
               next.commissionPercent = pricing.commissionPercent;
             }
             if (Object.keys(next).length) patch(i, next);
@@ -2308,7 +2422,7 @@ function NewQuoteForm({
     staleTime: 60_000,
   });
   // Bu teklifte kombinasyon indirimi kaldırıldı mı (kendiliğinden eklenen satır).
-  const [discountOff, setDiscountOff] = useState(editQuote?.discountOff ?? false);
+  const [discountOff, setDiscountOff] = useState(seed?.discountOff ?? false);
 
   // Teklif henüz oluşturulmadan satır tutarları + genel toplam (canlı tahmin).
   const subTotal = items.reduce(
@@ -2335,12 +2449,12 @@ function NewQuoteForm({
   // Gelişmiş mali özellikler kapalıyken KDV hiç sunulmaz (docs/MALI.md); yalnız vade alanı kalır.
   const finance = hasFinanceFeature('advancedFinance') ? storedFinance : undefined;
   const [vatEdit, setVatEdit] = useState<Partial<VatChoice>>(() => {
-    if (!editQuote) return {};
-    const first = editQuote.items.find((i) => i.vatRate != null);
+    if (!seed) return {};
+    const first = seed.items.find((i) => i.vatRate != null);
     return {
-      ...(editQuote.vatMode ? { mode: editQuote.vatMode } : {}),
+      ...(seed.vatMode ? { mode: seed.vatMode } : {}),
       ...(first ? { rate: Number(first.vatRate), tenths: Number(first.withholdingTenths ?? 0) } : {}),
-      ...(editQuote.paymentTermDays ? { termDays: String(editQuote.paymentTermDays) } : {}),
+      ...(seed.paymentTermDays ? { termDays: String(seed.paymentTermDays) } : {}),
     };
   });
   const vat: VatChoice = { ...defaultVatChoice(finance), ...vatEdit };
@@ -2411,6 +2525,11 @@ function NewQuoteForm({
           onChange={(id) => patch(i, { machineId: id ?? undefined })}
         />
       </div>
+    );
+  /** Kopyalanan kalemde: seçilecek malzeme ya da farklıysa güncel fiyat. */
+  const copiedNote = (it: FormItem, i: number, unit?: MeasurementType) =>
+    it.copied && (
+      <CopiedLineNote item={it} unit={unit} catalog={serviceCatalog} cutPricing={cutPricing} onApply={(unitPrice) => patch(i, { unitPrice })} />
     );
   /** Kalem başlığındaki kilit: fiyatı nihai fiyat hesabında sabit kalsın. */
   const lockButton = (it: FormItem, i: number) => (
@@ -2484,6 +2603,7 @@ function NewQuoteForm({
         adhocTemplateId: _tpl,
         linkedProcessing: _linked,
         priceLocked: _locked,
+        copied: _copied,
         freeWork: _free,
         material,
         ...rest
@@ -2560,7 +2680,7 @@ function NewQuoteForm({
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-slate-900">
-            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : 'Yeni teklif'}
+            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : copyFrom ? `Yeni teklif (${copyFrom.quote.quoteNo} kopyası)` : 'Yeni teklif'}
           </h2>
           <p className="text-sm text-slate-500">
             {items.length} kalem · tahmini toplam{' '}
@@ -2584,7 +2704,7 @@ function NewQuoteForm({
             setBuyer(id);
             setBuyerName(name ?? '');
           }}
-          initialName={editQuote?.buyerCustomer?.name}
+          initialName={seedBuyer?.name}
         />
       </Field>
 
@@ -2975,7 +3095,12 @@ function NewQuoteForm({
               onChange={(p) => patch(i, p)}
               onRemove={() => remove(i)}
               actions={lockButton(item, i)}
-              footer={lineMachine(item, i)}
+              footer={
+                <>
+                  {copiedNote(item, i, item.billingUnit)}
+                  {lineMachine(item, i)}
+                </>
+              }
             />
           );
         }
@@ -3071,6 +3196,8 @@ function NewQuoteForm({
               </button>
             </span>
           </div>
+
+          {copiedNote(item, i, item.lineKind === 'sale' ? saleUnit : item.billingUnit)}
 
           {/* #5 Serbest (stoksuz) kalem: yalnızca satış kaleminde. Açıkken plaka
               seçilmez; ad/ölçü/fiyat girilir, stok hareketi olmaz. */}
