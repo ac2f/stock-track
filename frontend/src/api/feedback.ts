@@ -15,6 +15,8 @@ declare module 'axios' {
  * "Kaydedildi / Güncellendi / Silindi" denir.
  */
 const SPECIAL: [RegExp, string][] = [
+  [/^\/data-check\/release-bank$/, 'Hareketler yeniden açıldı'],
+  [/^\/data-check\/erase-traces$/, 'Kalan bilgiler temizlendi'],
   [/^\/suppliers\/[^/]+\/opening$/, 'Açılış borcu yazıldı'],
   [/^\/suppliers\/[^/]+\/payments$/, 'Ödeme kaydedildi'],
   [/\/payments$/, 'Tahsilat kaydedildi'],

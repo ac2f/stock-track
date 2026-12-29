@@ -14,6 +14,7 @@ const ENTITIES: Record<string, string> = {
   backups: 'Yedek',
   'backups/telegram': 'Telegram yedeği',
   'bank-accounts': 'Banka hesabı',
+  'data-check': 'Veri kontrolü',
   'bank-reconciliation': 'Banka mutabakatı',
   bundles: 'Hizmet paketi',
   'business-profile': 'İşletme bilgileri',

@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { ProfitAnalysisPanel } from './ProfitAnalysisPanel';
 import { MachineEarningsPanel } from './MachineEarningsPanel';
 import { OverBilledPanel } from './OverBilledPanel';
+import { DataCheckPanel } from './DataCheckPanel';
 import { WastePanel } from './WastePanel';
 import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
@@ -164,6 +165,8 @@ export function DashboardPage() {
       <MachineEarningsPanel range={range} />
 
       <OverBilledPanel />
+
+      <DataCheckPanel />
 
       <DailySummaryCard />
 

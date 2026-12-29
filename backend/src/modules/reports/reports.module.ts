@@ -17,6 +17,8 @@ import { DashboardService } from './services/dashboard.service';
 import { FinancialReportsService } from './services/financial-reports.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
+import { DataCheckController } from './data-check.controller';
+import { DataCheckService } from './services/data-check.service';
 import { WasteReportService } from './services/waste-report.service';
 
 /**
@@ -40,13 +42,14 @@ import { WasteReportService } from './services/waste-report.service';
     SuppliersModule, // mali borca tedarikçi borcunu katmak için
     MaterialsModule, // stok değeri: alış maliyeti (PlateCostService)
   ],
-  controllers: [ReportsController],
+  controllers: [ReportsController, DataCheckController],
   providers: [
     DashboardService,
     FinancialReportsService,
     InventoryReportsService,
     ProfitAnalysisService,
     WasteReportService,
+    DataCheckService,
   ],
   // Documents modülü, Excel/CSV dışa aktarımda rapor servislerini kullanır.
   exports: [

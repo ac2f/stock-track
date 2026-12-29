@@ -1052,6 +1052,10 @@ güne kadar):
 - **⚠️ Tekliften fazla yazılan tutarlar:** satış ve iş tutarlarının toplamı müşteriye verilen teklifi aşan teklifler;
   yalnız varsa görünür. Eski bir hesap hatasından ya da sizin sonradan yaptığınız fiyat değişikliğinden olabilir.
   Program hiçbirini düzeltmez, yalnız gösterir.
+- **🔎 Veri kontrolü** (yalnız yönetici): açınca eski sürümlerin hatalarından kalmış olabilecek kayıtları arar: silinmiş
+  tahsilata bağlı banka hareketleri, bakiyesi ekstresini tutmayan müşteriler, depoda fazla görünen mallar, türü silinmiş
+  kalemler, metresi eksik düşmüş rulo işleri. Yalnız listeler; banka hareketlerini **yeniden aç** düğmesiyle mutabakata geri
+  alırsınız. Silinmiş müşterilerden kalan ad, adres ve mesaj metinlerini de sayar; **temizle** geri alınamaz.
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
   Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:
