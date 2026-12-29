@@ -4,6 +4,7 @@ import {
   flattenStatement,
   lineText,
   splitLegacyDescription,
+  textWithoutTag,
   statementDayOf,
   StatementEntryDetail,
   StatementLine,
@@ -97,6 +98,9 @@ describe('ekstre görünümü', () => {
     expect(rows[2].text).toBe('Teklif TKF-2026-0042 · teklif toplamı 14.200,00 TRY');
     expect(rows[2].debit).toBe(4320);
     expect(rows[4].text).toBe('Malzeme: Beyaz 3 mm · 1500×1200 mm · 1,8 m² × 2.400,00');
+    expect(rows.map((r) => r.tag)).toEqual([undefined, undefined, undefined, undefined, 'Malzeme', undefined, 'Malzeme', 'Malzeme']);
+    expect(textWithoutTag(rows[4])).toBe('Beyaz 3 mm · 1500×1200 mm · 1,8 m² × 2.400,00');
+    expect(textWithoutTag({ tag: 'İşleme', text: 'İşleme: Lazer kesim' })).toBe('Lazer kesim');
     expect(rows[4].lineAmount).toBe(4320);
     expect(rows[5].text).toBe('Satış (Teklif TKF-1 → satış)');
     expect(rows.slice(6).map((r) => r.text)).toEqual(['A 1 m²', 'B 2 adet']);

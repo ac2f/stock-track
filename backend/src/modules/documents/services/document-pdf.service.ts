@@ -50,6 +50,8 @@ const C = {
   headBg: '#f1f5f9',
   zebra: '#f8fafc',
   accent: '#2563eb',
+  material: '#b45309',
+  processing: '#1d4ed8',
 };
 
 const SIZE = { body: 9, small: 8, head: 7.5, title: 13, name: 18 };
@@ -84,6 +86,8 @@ function rowLook(st?: RowStyle): {
   }
 }
 const PAD_X = 6;
+/** Satır etiketi (Malzeme / İşleme) sütununun genişliği. */
+const TAG_W = 46;
 const PAD_Y = 5;
 
 /**
@@ -239,6 +243,7 @@ export class DocumentPdfService implements OnModuleInit {
             foot: s.foot?.map(([l, v]): [string, string] => [t(l), t(v)]),
             emphasizeLast: s.emphasizeLast,
             rowStyles: s.rowStyles,
+            rowTags: s.rowTags?.map((x) => (x ? t(x) : undefined)),
           };
         }),
       note: m.note ? t(m.note) : null,
@@ -411,7 +416,8 @@ export class DocumentPdfService implements OnModuleInit {
       const look = rowLook(st);
       const bold = (i: number) => look.bold || (!!s.emphasizeLast && i === cells.length - 1);
       // Girinti yalnız ilk (açıklama) sütununda.
-      const indent = (i: number) => (i === 0 ? look.indent : 0);
+      const tag = s.rowTags?.[ri];
+      const indent = (i: number) => (i === 0 ? look.indent + (tag ? TAG_W : 0) : 0);
       const padY = look.padY ?? PAD_Y;
       const h =
         Math.max(
@@ -437,6 +443,10 @@ export class DocumentPdfService implements OnModuleInit {
           .stroke();
       }
 
+      if (tag) {
+        doc.font('Sans-Bold').fontSize(look.size).fillColor(tag === 'Malzeme' ? C.material : C.processing);
+        doc.text(tag, M.left + PAD_X + look.indent, y + padY, { width: TAG_W, lineBreak: false });
+      }
       let x = M.left;
       cells.forEach((t, i) => {
         doc.font(bold(i) ? 'Sans-Bold' : 'Sans').fontSize(look.size).fillColor(look.color);

@@ -185,8 +185,12 @@ export function buildStatementDays(
 
 export type StatementRowStyle = 'opening' | 'day' | 'block' | 'group' | 'line' | 'sub' | 'entry';
 
+/** Kalemin ne olduğu: belgede ayrı, renkli sütunda yazılır. */
+export type StatementRowTag = 'Malzeme' | 'İşleme';
+
 export interface StatementFlatRow {
   style: StatementRowStyle;
+  tag?: StatementRowTag;
   text: string;
   /** Kalem tutarı (yalnız kalem satırlarında). */
   lineAmount: number | null;
@@ -235,6 +239,12 @@ export function lineText(l: StatementLine, baseCurrency?: string): string {
   ].filter(Boolean);
   const text = parts.join(' · ') || l.group;
   return l.note ? `${text} — ${l.note}` : text;
+}
+
+/** Etiket ayrı sütunda yazılırken metnin başındaki tekrarı atar: "Malzeme: Beyaz 3 mm" → "Beyaz 3 mm". */
+export function textWithoutTag(r: Pick<StatementFlatRow, 'text' | 'tag'>): string {
+  if (!r.tag || !r.text.startsWith(r.tag)) return r.text;
+  return r.text.slice(r.tag.length).replace(/^(: | · | — )/, '');
 }
 
 export interface FlattenInput {
@@ -315,7 +325,8 @@ export function flattenStatement(
             : null;
         const text = legacy ? legacy.head : e.description ? `${label} · ${e.description}` : label;
         row({ style: 'entry', text, debit: b.debit || null, credit: b.credit || null, balance: b.balanceAfter, date: day.date });
-        for (const it of legacy?.items ?? []) row({ style: 'sub', text: it, date: day.date });
+        for (const it of legacy?.items ?? []) 
+          row({ style: 'sub', tag: e.sourceType === LedgerSourceType.SALE ? 'Malzeme' : 'İşleme', text: it, date: day.date });
         continue;
       }
       const quoteNo = b.quote?.quoteNo ?? '';
@@ -333,6 +344,7 @@ export function flattenStatement(
         for (const l of g.lines) {
           row({
             style: 'line',
+            tag: l.kind === 'material' ? 'Malzeme' : l.kind === 'processing' ? 'İşleme' : undefined,
             text: lineText(l, baseCurrency),
             lineAmount: l.amount,
             date: day.date,

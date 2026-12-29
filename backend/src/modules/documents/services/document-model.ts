@@ -32,6 +32,8 @@ export interface Section {
    * malzeme türü, girintili kalem… Verilmezse düz (zebra) tablo.
    */
   rowStyles?: (RowStyle | undefined)[];
+  /** Satırın ilk hücresinden önce ayrı, renkli yazılan etiket (ekstre: Malzeme / İşleme). */
+  rowTags?: (string | undefined)[];
 }
 
 /** Gruplu tablolarda satır görünümü (ekstre). */

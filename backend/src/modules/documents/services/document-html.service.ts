@@ -3,6 +3,7 @@ import { billedMeasureOf } from '../../customers/services/statement-details';
 import {
   dayLabel,
   flattenStatement,
+  textWithoutTag,
 } from '../../customers/services/statement-view';
 import { Injectable, Optional } from '@nestjs/common';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -208,13 +209,14 @@ export class DocumentHtmlService {
     const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS, business.defaultCurrency);
     const m = (v: number | null) => (v == null ? '' : this.money.format(v));
     const rows = flat.map((r) => [
-      r.style === 'opening' && r.date ? `${r.text} · ${dayLabel(r.date).split(' ')[0]}` : r.text,
+      r.style === 'opening' && r.date ? `${r.text} · ${dayLabel(r.date).split(' ')[0]}` : textWithoutTag(r),
       m(r.lineAmount),
       m(r.debit),
       m(r.credit),
       m(r.balance),
     ]);
     const rowStyles = flat.map((r) => r.style);
+    const rowTags = flat.map((r) => r.tag);
 
     // Dönemin toplam borç/alacağı (devir satırı hariç).
     const sum = (type: 'debit' | 'credit') =>
@@ -238,6 +240,7 @@ export class DocumentHtmlService {
           aligns: ['left', 'right', 'right', 'right', 'right'],
           rows,
           rowStyles,
+          rowTags,
           emphasizeLast: true,
           foot: [
             ['Dönem borç toplamı', this.cur(sum('debit'), cur)],
@@ -453,6 +456,8 @@ export class DocumentHtmlService {
       tr.rs-group td { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #475569; border-bottom: 0; padding: 6px 6px 2px 18px; }
       tr.rs-line td { border-bottom: 1px dotted #e2e8f0; padding-top: 4px; padding-bottom: 4px; color: #334155; }
       tr.rs-line td:first-child { padding-left: 30px; }
+      .tag { display: inline-block; min-width: 68px; font-weight: 700; color: #1d4ed8; }
+      .tag-m { color: #b45309; }
       tr.rs-sub td { font-size: 12px; color: #64748b; border-bottom: 0; padding-top: 2px; padding-bottom: 2px; }
       tr.rs-sub td:first-child { padding-left: 24px; }
       .note { margin-top: 18px; color: #475569; white-space: pre-wrap; }
@@ -506,7 +511,7 @@ export class DocumentHtmlService {
                       s.emphasizeLast && i === r.length - 1
                         ? ' style="font-weight:600;"'
                         : ''
-                    }>${esc(String(c))}</td>`,
+                    }>${i === 0 && s.rowTags?.[ri] ? `<span class="tag${s.rowTags[ri] === 'Malzeme' ? ' tag-m' : ''}">${esc(s.rowTags[ri]!)}</span>` : ''}${esc(String(c))}</td>`,
                 )
                 .join('')}</tr>`,
           )
