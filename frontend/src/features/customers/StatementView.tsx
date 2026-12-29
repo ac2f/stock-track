@@ -84,6 +84,9 @@ function Line({ line }: { line: StatementLine }) {
           {processing && (
             <span className="font-medium text-blue-700 dark:text-blue-300">⚙ {line.title}</span>
           )}
+          {!processing && !adjust && (
+            <span className="font-medium text-amber-700 dark:text-amber-300">▦ Malzeme</span>
+          )}
           {adjust && <span className="italic text-slate-500">{line.title}</span>}
           {line.detail && (
             <span className="font-medium text-slate-800 dark:text-slate-100">{line.detail}</span>
@@ -96,7 +99,7 @@ function Line({ line }: { line: StatementLine }) {
           {line.pieces ? (
             <span className="text-xs text-slate-500">{qty.format(line.pieces)} adet</span>
           ) : null}
-          {!line.detail && !line.size && !processing && !adjust && (
+          {!line.detail && !processing && !adjust && (
             <span className="text-slate-600">{line.group}</span>
           )}
         </div>

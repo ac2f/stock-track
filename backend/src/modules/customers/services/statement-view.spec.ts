@@ -96,7 +96,7 @@ describe('ekstre görünümü', () => {
     expect(rows.map((r) => r.style)).toEqual(['opening', 'day', 'block', 'group', 'line', 'entry', 'sub', 'sub']);
     expect(rows[2].text).toBe('Teklif TKF-2026-0042 · teklif toplamı 14.200,00 TRY');
     expect(rows[2].debit).toBe(4320);
-    expect(rows[4].text).toBe('Beyaz 3 mm · 1500×1200 mm · 1,8 m² × 2.400,00');
+    expect(rows[4].text).toBe('Malzeme: Beyaz 3 mm · 1500×1200 mm · 1,8 m² × 2.400,00');
     expect(rows[4].lineAmount).toBe(4320);
     expect(rows[5].text).toBe('Satış (Teklif TKF-1 → satış)');
     expect(rows.slice(6).map((r) => r.text)).toEqual(['A 1 m²', 'B 2 adet']);
@@ -118,7 +118,7 @@ describe('ekstre görünümü', () => {
         'TRY',
       ),
     ).toBe('İşleme: Lazer kesim · 2 adet · 30 dk × 5,00 USD — acil');
-    expect(lineText(line('Pleksi', '', 10))).toBe('Pleksi');
+    expect(lineText(line('Pleksi', '', 10))).toBe('Malzeme: Pleksi');
   });
 
   it('tek parçalı açıklama bölünmez', () => {

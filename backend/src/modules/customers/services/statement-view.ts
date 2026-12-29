@@ -211,7 +211,7 @@ export function dayLabel(date: string): string {
   return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y} ${wd}`;
 }
 
-/** Kalemin tek satırlık okunur metni: "Beyaz 3 mm · 1500×1200 mm · 2 adet · 1,8 m² × 2.400,00". */
+/** Kalemin tek satırlık okunur metni: "Malzeme: Beyaz 3 mm · 1500×1200 mm · 2 adet · 1,8 m² × 2.400,00". */
 export function lineText(l: StatementLine, baseCurrency?: string): string {
   const cur = baseCurrency && l.currency && l.currency !== baseCurrency ? ` ${l.currency}` : '';
   const head =
@@ -221,14 +221,14 @@ export function lineText(l: StatementLine, baseCurrency?: string): string {
         : 'İşleme'
       : l.kind === 'adjust'
         ? (l.title ?? 'Fark')
-        : '';
+        : `Malzeme: ${l.detail || l.group}`;
   const measure =
     l.measure != null && l.unit
       ? `${qty.format(l.measure)} ${l.unit}${l.unitPrice != null ? ` × ${unitPriceFormat.format(l.unitPrice)}${cur}` : ''}`
       : '';
   const parts = [
     head,
-    l.detail,
+    l.kind === 'material' ? '' : l.detail,
     l.size ? `${l.size} mm` : '',
     l.pieces ? `${qty.format(l.pieces)} adet` : '',
     measure,
