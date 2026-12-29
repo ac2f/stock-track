@@ -72,6 +72,23 @@ export function safePrefix<T extends { seq: string; changed_at: Date }>(
  *
  * Replika yalnız kendi dükkânlarının verisini alır (kapsam, bkz. sync-tables).
  */
+/** Kişiye dış anahtarla bağlı, dükkâna ait tablolar. */
+const USER_REFS = [
+  ['payments', 'received_by_id'],
+  ['processing_jobs', 'processed_by_id'],
+  ['purchase_orders', 'purchased_by_id'],
+  ['sales', 'sold_by_id'],
+] as const;
+
+/** Bir kişiyi ya da dükkânı yerel sunucunun kapsamına sokabilen kayıtlar: [tablo, sütun, hedef]. */
+const SCOPE_ENTRIES = [
+  ['shop_members', 'user_id', 'users'],
+  ['shop_transfers', 'created_by_id', 'users'],
+  ['shop_transfers', 'from_shop_id', 'shops'],
+  ['shop_transfers', 'to_shop_id', 'shops'],
+  ['suppliers', 'linked_shop_id', 'shops'],
+] as const;
+
 @Injectable()
 export class SyncFeedService {
   private readonly logger = new Logger(SyncFeedService.name);
@@ -146,9 +163,19 @@ export class SyncFeedService {
   scopeSql(table: SyncTable, alias: string, scope: string[] | null, param: string): string | null {
     // Müşteri hesapları (sektör dışı, docs/MUSTERI-HESABI.md) hiçbir yerel sunucuya gitmez: kişisel veri ve
     // parola özeti merkezde kalır; müşteri paneli yalnız merkezde çalışır.
-    if (table.name === 'users') return `${alias}.kind <> 'customer'`;
+    if (table.name === 'users' && !scope) return `${alias}.kind <> 'customer'`;
     if (!scope) return null;
     const any = `ANY(${param}::uuid[])`;
+    if (table.name === 'users') {
+      const used = USER_REFS.map(([t, c]) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.${c} = ${alias}.id AND x.shop_id = ${any})`);
+      return `${alias}.kind <> 'customer' AND (${this.ownRowSql(table, alias, any)} OR ${used.join(' OR ')}
+        OR EXISTS (SELECT 1 FROM shop_transfers x WHERE x.created_by_id = ${alias}.id AND (x.from_shop_id = ${any} OR x.to_shop_id = ${any})))`;
+    }
+    if (table.name === 'shops') {
+      return `(${this.ownRowSql(table, alias, any)}
+        OR EXISTS (SELECT 1 FROM shop_transfers x WHERE (x.from_shop_id = ${any} AND x.to_shop_id = ${alias}.id) OR (x.to_shop_id = ${any} AND x.from_shop_id = ${alias}.id))
+        OR EXISTS (SELECT 1 FROM suppliers x WHERE x.linked_shop_id = ${alias}.id AND x.shop_id = ${any}))`;
+    }
     switch (table.scope) {
       case 'shop':
         return `${alias}.shop_id = ${any}`;
@@ -160,6 +187,27 @@ export class SyncFeedService {
       default:
         return null;
     }
+  }
+
+  /** Yerel sunucunun kendi kişisi (dükkânlarının üyesi ya da sistem sahibi) ve kendi işletmesinin dükkânları. */
+  private ownRowSql(table: SyncTable, alias: string, any: string): string {
+    return table.name === 'users'
+      ? `(${alias}.role = 'owner' OR EXISTS (SELECT 1 FROM shop_members m WHERE m.user_id = ${alias}.id AND m.deleted_at IS NULL AND m.shop_id = ${any}))`
+      : `(${alias}.id = ${any} OR EXISTS (SELECT 1 FROM shops o WHERE o.id = ${any}
+            AND (${alias}.id = o.parent_shop_id OR ${alias}.parent_shop_id = o.id OR ${alias}.parent_shop_id = o.parent_shop_id)))`;
+  }
+
+  /**
+   * Gönderilen satır. Yalnız kayıtlarda adı geçen (ayrılmış çalışan, öteki işletme) kişi ve dükkân parolasız ve iletişim
+   * bilgisi olmadan gider: kayıt ona bağlıdır, satır hiç gitmezse yerelde yazılamaz.
+   */
+  private rowSql(table: SyncTable, scope: string[] | null, param: string): string {
+    if (!scope || (table.name !== 'users' && table.name !== 'shops')) return 'to_jsonb(t)';
+    const hidden =
+      table.name === 'users'
+        ? `jsonb_build_object('password_hash', '!', 'email', t.id || '@yerel.invalid', 'phone', NULL, 'telegram_user_id', NULL, 'is_active', false)`
+        : `jsonb_build_object('admin_note', NULL, 'legal_name', NULL, 'contact_person', NULL, 'phone', NULL, 'email', NULL, 'address_line', NULL)`;
+    return `CASE WHEN ${this.ownRowSql(table, 't', `ANY(${param}::uuid[])`)} THEN to_jsonb(t) ELSE to_jsonb(t) || ${hidden} END`;
   }
 
   static scopeOf(replica: SyncReplica): string[] | null {
@@ -174,7 +222,7 @@ export class SyncFeedService {
     const cond = this.scopeSql(table, 't', scope, '$3');
     if (cond?.includes('$3')) params.push(scope);
     const rows: { row: Record<string, unknown> }[] = await this.dataSource.query(
-      `SELECT to_jsonb(t) AS row FROM "${table.name}" t
+      `SELECT ${this.rowSql(table, scope, '$3')} AS row FROM "${table.name}" t
         WHERE t.id > $1::uuid ${cond ? `AND ${cond}` : ''}
         ORDER BY t.id LIMIT $2`,
       params,
@@ -209,7 +257,7 @@ export class SyncFeedService {
     const cond = this.scopeSql(table, 't', scope, '$2');
     if (cond?.includes('$2')) params.push(scope);
     const rows: { row: Record<string, unknown> }[] = await this.dataSource.query(
-      `SELECT to_jsonb(t) AS row FROM "${table.name}" t WHERE t.id = ANY($1::uuid[]) ${cond ? `AND ${cond}` : ''}`,
+      `SELECT ${this.rowSql(table, scope, '$2')} AS row FROM "${table.name}" t WHERE t.id = ANY($1::uuid[]) ${cond ? `AND ${cond}` : ''}`,
       params,
     );
     return new Map(rows.map((r) => [r.row.id as string, r.row]));
@@ -286,6 +334,7 @@ export class SyncFeedService {
       }
       changes.push({ seq: r.seq, table: r.table_name, id: r.row_id, op: 'delete', row: null });
     }
+    if (scope) await this.addRelated(changes, latest, byName, scope);
     changes.sort((a, b) => (BigInt(a.seq) < BigInt(b.seq) ? -1 : 1));
 
     return {
@@ -294,6 +343,25 @@ export class SyncFeedService {
       hasMore: waiting || log.length === limit,
       waiting,
     };
+  }
+
+  /**
+   * Kapsama yeni giren kişi/dükkân: üyelik ya da belge yazılır ama kişinin kendi satırı değişmez, günlükte görünmez.
+   * Satırı, onu kapsama sokan kayıtla birlikte gönderilir (yoksa yerelde üyelik yazılamaz, kişi giriş yapamaz).
+   */
+  private async addRelated(changes: ChangeRow[], latest: Map<string, LogRow>, byName: Map<string, SyncTable>, scope: string[]): Promise<void> {
+    const seqs = { users: new Map<string, string>(), shops: new Map<string, string>() };
+    for (const c of changes) {
+      if (!c.row) continue;
+      for (const [table, column, ref] of SCOPE_ENTRIES) {
+        const id = c.table === table ? (c.row[column] as string | null) : null;
+        if (id && !latest.has(`${ref}:${id}`)) seqs[ref].set(id, c.seq);
+      }
+    }
+    for (const ref of ['shops', 'users'] as const) {
+      const found = await this.fetchRows(byName.get(ref)!, [...seqs[ref].keys()], scope);
+      for (const [id, row] of found) changes.push({ seq: seqs[ref].get(id)!, table: ref, id, op: 'upsert', row });
+    }
   }
 
   /** Eski günlük satırlarını siler (merkez, günde bir). */

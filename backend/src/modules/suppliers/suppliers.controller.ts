@@ -15,11 +15,19 @@ import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreateSupplierPaymentDto } from './dto/supplier-payment.dto';
 import { SupplierAccountsService } from './supplier-accounts.service';
+import { Supplier } from './entities/supplier.entity';
+import { can } from '../field/field-access';
 import { SuppliersService } from './suppliers.service';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import { AnyShopMember, ShopScope } from '../../common/shop/shop-access.decorator';
+
+/** Formlar tedarikçiyi adıyla seçer; iletişim, vergi no ve not yalnız satın alma yetkisi olana gider. */
+function supplierView(s: Supplier, shop: ShopAccessInfo): Partial<Supplier> {
+  if (can(shop, 'purchases', 'read')) return s;
+  return { id: s.id, shopId: s.shopId, name: s.name, isActive: s.isActive, linkedShopId: s.linkedShopId };
+}
 
 @ApiTags('suppliers')
 @ApiBearerAuth()
@@ -39,8 +47,8 @@ export class SuppliersController {
 
   @AnyShopMember()
   @Get()
-  findAll(@Query('search') search?: string) {
-    return this.suppliersService.findAll(search);
+  async findAll(@CurrentShop() shop: ShopAccessInfo, @Query('search') search?: string) {
+    return (await this.suppliersService.findAll(search)).map((s) => supplierView(s, shop));
   }
 
   /** Tedarikçilere borçlar (satın alma yetkisiyle; `:id` ucundan önce durmalı). */
@@ -73,8 +81,8 @@ export class SuppliersController {
 
   @AnyShopMember()
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.suppliersService.findOne(id);
+  async findOne(@CurrentShop() shop: ShopAccessInfo, @Param('id', ParseUUIDPipe) id: string) {
+    return supplierView(await this.suppliersService.findOne(id), shop);
   }
 
   @Patch(':id')

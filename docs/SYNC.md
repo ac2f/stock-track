@@ -138,13 +138,17 @@ Hata gövdesi `{ success:false, statusCode, code?, message }`.
 ]}
 ```
 - `order`: dış anahtar sırası — upsert'ler artan, silmeler azalan sırayla.
-- `scope`: `shop` (`shop_id` replikanın dükkânlarından), `global` (bütün
-  satırlar: `shops`, `users`, `exchange_rates`), `transfer` /
+- `scope`: `shop` (`shop_id` replikanın dükkânlarından), `global` (`exchange_rates` bütünüyle; `shops` ve `users` süzülür,
+  aşağıya bakın), `transfer` /
   `transfer_item` (dükkânlar arası belgeler: iki taraftan biri replikanınki).
 - Eşitlenmeyenler: `sync_changes`, `sync_replicas`, `replica_outbox`,
   `replica_state`, `idempotency_keys`, `system_settings`; vitrin tabloları (`shop_profiles`, `shop_profile_photos`,
   `shop_reviews`, `shop_review_reports`, `shop_showcase_items`: herkese açık profil/yorum yalnız merkezde yaşar, uçları `@PrimaryOnly`).
-- **`users` parola özetleriyle gelir** (yerelde oturum açılabilsin diye).
+- **`users`**: replikanın dükkânlarının üyeleri ve sistem sahipleri parola özetleriyle gelir (yerelde oturum açılabilsin
+  diye). Kayıtlarda adı geçen başka kişiler (ayrılmış çalışan, öteki işletmenin kişisi) yalnız adıyla, parolasız ve pasif
+  gelir. Ötekiler hiç gelmez. **`shops`**: kendi işletmesi tam; alışveriş yapılan öteki dükkânlar iletişim bilgisi olmadan.
+  Bir kişi üye yapılınca satırı üyelik kaydıyla birlikte gelir; üyelikten çıkarılınca `delete` ya da parolasız hali gelir.
+  Bu kuraldan (29.12.2026) önce kurulmuş yerel sunucuda eski satırlar durur: bir kez baştan yükleyin (§ 8).
 
 ### `GET /sync/snapshot?table=&afterId=&limit=`
 İlk yükleme. Kapsamdaki satırlar `id` sırasıyla, `limit` ≤ 2000 (varsayılan 500).

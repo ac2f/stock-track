@@ -6,6 +6,7 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { assertValidLogoPng, LOGO_MAX_BYTES } from '../../common/logo.util';
 import { ChangeRequestsService } from '../change-requests/change-requests.service';
 import { BusinessApprovalService } from './business-approval.service';
+import { can, requireAccess } from '../field/field-access';
 import type { ShopAccessInfo } from '../shops/shop-access.service';
 import {
   businessView,
@@ -168,7 +169,9 @@ export class SettingsController {
   /** Satış kâr yüzdesi ve konsinye komisyon oranı. */
   @AnyShopMember()
   @Get('pricing')
-  getPricing() {
+  getPricing(@CurrentShop() shop: ShopAccessInfo) {
+    // Kâr oranını Fiyat Çatıları (katalog) ve Ayarlar kullanır; teklif/satış formu hazır fiyatı ayrı uçtan alır.
+    if (!can(shop, 'catalog', 'read')) requireAccess(shop, 'settings', 'read');
     return this.settings.getPricing();
   }
 

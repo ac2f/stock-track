@@ -377,6 +377,8 @@ export class ShopsService {
     this.assertCanEdit(actor, mine, member);
     AuditRequest.describe(member.user?.fullName);
     await this.members.delete({ id: member.id });
+    // Kişinin satırı da değişmiş sayılır: yerel sunucu parola özetini siler (docs/SYNC.md).
+    await this.members.manager.update(User, { id: member.userId }, { updatedAt: ShopContext.now() });
   }
 
   /**
