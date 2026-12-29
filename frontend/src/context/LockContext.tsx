@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useAuth } from './AuthContext';
 import { idleLeftMs } from '../lib/screenLock';
 
 /**
@@ -88,6 +89,7 @@ const IDLE_EVENTS = [
 ] as const;
 
 export function LockProvider({ children }: { children: ReactNode }) {
+  const { logout } = useAuth();
   const [config, setConfig] = useState<LockConfig>(() => readConfig());
   const ready = config.enabled && !!config.pinHash && config.pinLen > 0;
   const [locked, setLocked] = useState<boolean>(
@@ -126,6 +128,14 @@ export function LockProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
     setConfig(readConfig());
   }, []);
+
+  /** PIN unutuldu: kilit bu cihazda kalkar ama oturum da kapanır; içeri ancak parolayla girilir. */
+  const forgot = () => {
+    logout();
+    [ENABLED_KEY, HASH_KEY, LEN_KEY, LOCKED_KEY].forEach((k) => localStorage.removeItem(k));
+    setConfig(readConfig());
+    setLocked(false);
+  };
 
   // Başka sekmede kilitlenen, açılan ya da ayarı değişen ekran burada da aynı olur.
   useEffect(() => {
@@ -179,6 +189,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
           pinHash={config.pinHash}
           pinLen={config.pinLen}
           onUnlock={unlock}
+          onForgot={forgot}
         />
       )}
     </Ctx.Provider>
@@ -194,11 +205,14 @@ function LockOverlay({
   pinHash,
   pinLen,
   onUnlock,
+  onForgot,
 }: {
   pinHash: string;
   pinLen: number;
   onUnlock: () => void;
+  onForgot: () => void;
 }) {
+  const [forgot, setForgot] = useState(false);
   const [entry, setEntry] = useState('');
   const [error, setError] = useState(false);
   const entryRef = useRef('');
@@ -350,6 +364,23 @@ function LockOverlay({
             ↵
           </button>
         </div>
+        {forgot ? (
+          <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <p>Oturumunuz kapanır ve bu cihazdaki PIN silinir. Parolanızla yeniden girer, yeni PIN'i Ayarlar'dan belirlersiniz. Gönderilmeyi bekleyen kayıtlar silinmez.</p>
+            <div className="flex justify-center gap-2">
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setForgot(false)}>
+                Vazgeç
+              </button>
+              <button type="button" className="btn-primary btn-sm" onClick={onForgot}>
+                Çıkış yap
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="text-xs text-slate-500 underline" onClick={() => setForgot(true)}>
+            PIN'i unuttum
+          </button>
+        )}
       </div>
     </div>,
     document.body,

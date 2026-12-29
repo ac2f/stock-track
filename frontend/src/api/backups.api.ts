@@ -90,7 +90,7 @@ export async function restoreBackup(
 export function restoreErrorMessage(error: unknown): string {
   const res = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
   if (res?.status === 413) {
-    return 'Dosya bu ekrandan yüklenemeyecek kadar büyük (en çok 20 MB). Veritabanı değişmedi. Büyük yedek sunucuda komutla geri yüklenir: Dağıtım belgesi › "Geri dönmek".';
+    return 'Dosya bu ekrandan yüklenemeyecek kadar büyük (en çok 500 MB). Veritabanı değişmedi. Büyük yedek sunucuda komutla geri yüklenir: Dağıtım belgesi › "Geri dönmek".';
   }
   return res?.data?.message ?? 'Geri yükleme başarısız.';
 }

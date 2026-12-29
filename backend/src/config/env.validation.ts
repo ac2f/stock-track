@@ -27,7 +27,7 @@ function productionChecks(env: Record<string, unknown>, helpers: Joi.CustomHelpe
   // Kapıyı açık bırakmayan ama dikkat çekilmesi gerekenler (açılışı engellemez).
   const warn: string[] = [];
   if (['stocktrack', 'postgres', 'password'].includes(String(env.DB_PASSWORD))) warn.push('DB_PASSWORD öntanımlı/zayıf.');
-  if (String(env.APP_CORS_ORIGIN ?? '*') === '*') warn.push('APP_CORS_ORIGIN=* (her kaynaktan tarayıcı erişimi); arayüz API ile aynı kaynaktan sunuluyorsa kısıtlayın.');
+  if (['', '*'].includes(String(env.APP_CORS_ORIGIN ?? '').trim())) warn.push('APP_CORS_ORIGIN yazılmamış: başka adresten tarayıcı erişimi kapalı. Arayüz API ile aynı adresteyse bir şey yapmayın; değilse arayüzün adresini yazın.');
   if (env.DB_SYNCHRONIZE === true || env.DB_SYNCHRONIZE === 'true') warn.push('DB_SYNCHRONIZE=true: şema açılışta eşitlenir (yükseltme öncesi yedek PRE_UPGRADE_BACKUP ile alınır).');
   for (const w of warn) console.warn(`[uyarı] ${w}`);
   return env;
@@ -39,7 +39,7 @@ export const envValidationSchema = Joi.object({
     .default('development'),
   APP_PORT: Joi.number().default(3000),
   APP_GLOBAL_PREFIX: Joi.string().default('api'),
-  APP_CORS_ORIGIN: Joi.string().default('*'),
+  APP_CORS_ORIGIN: Joi.string().allow('').optional(),
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(10).default(1),
   // Vekillerin adresleri (virgüllü: loopback, 172.16.0.0/12, 192.168.1.10 ...); yalnız onların X-Forwarded-For'u geçer.
   TRUST_PROXY_FROM: Joi.string()

@@ -43,13 +43,13 @@ import { changedFields } from '../../lib/changedFields';
 
 /**
  * Bir ödeme, kaydından sonra en fazla bu kadar gün düzenlenebilir/silinebilir.
- * İşletme Sahibi bu pencereyle sınırlı değildir — yanlışlıkla girilmiş bir
+ * İşletme yöneticisi bu pencereyle sınırlı değildir — yanlışlıkla girilmiş bir
  * tahsilat sonradan fark edilse de geri alınabilsin (backend de aynı kuralda).
  */
 const EDIT_WINDOW_DAYS = 3;
 
-function isEditable(p: Payment, isOwner: boolean): boolean {
-  if (isOwner) return true;
+function isEditable(p: Payment, isAdmin: boolean): boolean {
+  if (isAdmin) return true;
   if (!p.createdAt) return false;
   const ageMs = Date.now() - new Date(p.createdAt).getTime();
   return ageMs <= EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
@@ -792,11 +792,11 @@ function PaymentRow({
   onChanged: (balance: number) => void;
 }) {
   const qc = useQueryClient();
-  const { hasRole } = useAuth();
+  const { isShopAdmin } = useAuth();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<UpdatePaymentInput>({});
   const [opened, setOpened] = useState<UpdatePaymentInput>({});
-  const editable = isEditable(p, hasRole('owner'));
+  const editable = isEditable(p, isShopAdmin);
   const incoming = p.direction === 'incoming';
 
   const startEdit = () => {

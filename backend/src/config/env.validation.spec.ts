@@ -1,3 +1,4 @@
+import { corsOrigin } from './configuration';
 import { envValidationSchema } from './env.validation';
 
 const base = {
@@ -48,5 +49,15 @@ describe('ortam doğrulaması (üretim)', () => {
   it('install.sh/install.ps1 gibi 64 karakterlik rastgele onaltılık sır geçer', () => {
     const hex = (n: string) => n.repeat(64).slice(0, 64);
     expect(check({ JWT_ACCESS_SECRET: hex('3a9f'), JWT_REFRESH_SECRET: hex('c7d1') }).error).toBeUndefined();
+  });
+});
+
+describe('başka adresten tarayıcı erişimi (CORS)', () => {
+  it('üretimde adres yazılmamışsa kapalı, yazılmışsa yalnız o adresler', () => {
+    const prod = (v?: string) => corsOrigin({ NODE_ENV: 'production', APP_CORS_ORIGIN: v });
+    expect([prod(), prod(''), prod('*')]).toEqual([false, false, false]);
+    expect(prod('https://a.com/')).toBe('https://a.com');
+    expect(prod('https://a.com, https://b.com')).toEqual(['https://a.com', 'https://b.com']);
+    expect(corsOrigin({ NODE_ENV: 'development' })).toBe('*');
   });
 });

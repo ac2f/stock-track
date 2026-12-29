@@ -4,11 +4,21 @@ import { DEFAULT_TRUST_PROXY_FROM } from '../common/http/trust-proxy';
  * .env'den okunan tüm değerler tek bir yerden, tip güvenli biçimde sağlanır.
  * Hiçbir modül process.env'e doğrudan erişmez → DI ile ConfigService kullanır.
  */
+/**
+ * Tarayıcıdan başka kaynaktan erişim. Üretimde adres yazılmamışsa (boş ya da *) kapalıdır: arayüz API ile aynı adresten
+ * sunulur (nginx /api), izne gerek yoktur. Arayüz başka adresteyse virgülle yazılır: https://panel.example.com
+ */
+export function corsOrigin(env: Record<string, string | undefined>): string | string[] | false {
+  const list = (env.APP_CORS_ORIGIN ?? '').split(',').map((x) => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  if (!list.length || list.includes('*')) return env.NODE_ENV === 'production' ? false : '*';
+  return list.length === 1 ? list[0] : list;
+}
+
 export interface AppConfig {
   env: string;
   port: number;
   globalPrefix: string;
-  corsOrigin: string;
+  corsOrigin: string | string[] | false;
   /** Önündeki güvenilir ters vekil sayısı (HAProxy, nginx ...): gerçek istemci IP'si için. */
   trustProxyHops: number;
   /** Vekillerin adresleri (adres / alt ağ, `loopback`): yalnız onlardan gelen X-Forwarded-For'a inanılır. */
@@ -159,7 +169,7 @@ export default (): RootConfig => ({
     env: process.env.NODE_ENV ?? 'development',
     port: parseInt(process.env.APP_PORT ?? '3000', 10),
     globalPrefix: process.env.APP_GLOBAL_PREFIX ?? 'api',
-    corsOrigin: process.env.APP_CORS_ORIGIN ?? '*',
+    corsOrigin: corsOrigin(process.env),
     trustProxyHops: Math.max(0, parseInt(process.env.TRUST_PROXY_HOPS ?? '1', 10) || 0),
     trustProxyFrom: process.env.TRUST_PROXY_FROM?.trim() || DEFAULT_TRUST_PROXY_FROM,
   },

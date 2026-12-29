@@ -21,6 +21,9 @@ import { BackupCryptoService } from './backup-crypto.service';
 import { TelegramBackupService } from './telegram-backup.service';
 import { NoShop } from '../../common/shop/shop-access.decorator';
 
+/** Arayüzden yüklenebilen en büyük yedek (nginx.conf'taki sınırla aynı); büyüğü sunucuda komutla yüklenir. */
+const RESTORE_MAX_BYTES = 500 * 1024 * 1024;
+
 /** FileInterceptor bellek-depolamalı dosya (varsayılan) — buffer'lı. */
 interface UploadedBackupFile {
   buffer: Buffer;
@@ -117,7 +120,7 @@ export class BackupsController {
    * Yalnızca owner; arayüzde çift onay istenir.
    */
   @Post('restore')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: RESTORE_MAX_BYTES, files: 1 } }))
   async restore(
     @UploadedFile() file?: UploadedBackupFile,
     @Body('privateKeyPem') privateKeyPem?: string,

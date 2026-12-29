@@ -55,6 +55,7 @@ export class RecurringJobsService {
       quantity: dto.quantity ?? 1,
       every: dto.every ?? 1,
       nextRunOn: dto.nextRunOn.slice(0, 10),
+      monthDay: Number(dto.nextRunOn.slice(8, 10)),
       active: dto.active ?? true,
       createdById: userId,
     });
@@ -66,6 +67,8 @@ export class RecurringJobsService {
     const before = { ...r };
     if (dto.customerId && dto.customerId !== r.customerId) await this.assertCustomer(dto.customerId);
     Object.assign(r, { ...dto, ...(dto.nextRunOn ? { nextRunOn: dto.nextRunOn.slice(0, 10) } : {}), ...(dto.title ? { title: dto.title.trim() } : {}) });
+    // Form günü her kayıtta gönderir: gün değişmediyse ayın 31'i Şubat'taki 28'e dönmesin.
+    if (dto.nextRunOn && dto.nextRunOn.slice(0, 10) !== String(before.nextRunOn).slice(0, 10)) r.monthDay = Number(dto.nextRunOn.slice(8, 10));
     // Yalnız değişen sütunlar: iş o sırada açılıyorsa ilerleyen sıradaki tarih geri yazılıp aynı iş ikinci kez açılmasın.
     await writeChanged(this.repo, before, r);
     return this.get(id);
@@ -91,7 +94,7 @@ export class RecurringJobsService {
   private async run(r: RecurringJob, today: string): Promise<{ jobId: string; nextRunOn: string }> {
     if (r.customer?.anonymizedAt) throw new ConflictException('Müşterinin bilgileri silinmiş; bu tekrarlayan iş çalıştırılamaz.');
     // Erken çalıştırmada da planlı günden ilerler: ayın 1'indeki iş 27'sine kaymaz.
-    const nextRunOn = nextAfter(r.nextRunOn, today, r.period, r.every);
+    const nextRunOn = nextAfter(r.nextRunOn, today, r.period, r.every, r.monthDay);
     return stockTransaction(this.dataSource, async (manager) => {
       // Önce gün ileri alınır: aynı anda ikinci basış (ya da sabah görevi) aynı dönem için ikinci iş açamaz.
       const claimed = await manager.update(RecurringJob, { id: r.id, nextRunOn: r.nextRunOn }, { lastRunOn: today, nextRunOn });

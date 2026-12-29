@@ -21,6 +21,8 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { CreateCustomerDto } from '../dto/create-customer.dto';
 import { UpdateCustomerDto } from '../dto/update-customer.dto';
 import { QueryCustomerDto } from '../dto/query-customer.dto';
+import { CurrentShop } from '../../../common/decorators/current-shop.decorator';
+import { undoRole } from '../services/payments.service';
 import { CreateLedgerEntryDto } from '../dto/create-ledger-entry.dto';
 import { ApplyDiscountDto, SettleDebtDto } from '../dto/apply-discount.dto';
 import { QueryStatementDto } from '../dto/query-statement.dto';
@@ -88,15 +90,15 @@ export class CustomersController {
   }
 
   // Yanlış girilen cari hareketini geri al (ödeme/indirim/manuel).
-  // Çalışan yalnızca son günlerdekini, Sahip her zaman geri alabilir.
+  // Çalışan yalnızca son günlerdekini, işletme yöneticisi her zaman geri alabilir.
   @ShopAccess('payments', 'write')
   @Delete(':id/ledger/:entryId')
   removeLedgerEntry(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
-    @CurrentUser('role') role: string,
+    @CurrentShop() shop: ShopAccessInfo,
   ) {
-    return this.customersService.removeLedgerEntry(id, entryId, role);
+    return this.customersService.removeLedgerEntry(id, entryId, undoRole(shop));
   }
 
   // #5 İndirim (borç kapatma/yuvarlama) — ekstrede "İndirim" olarak görünür.

@@ -43,6 +43,10 @@ export class RecurringJob extends ShopScopedEntity {
   @Column({ name: 'next_run_on', type: 'date' })
   nextRunOn: string;
 
+  /** Aylık işte ayın istenen günü (kişinin seçtiği tarihten). Boşsa (eski kayıt) sıradaki günün kendisi. */
+  @Column({ name: 'month_day', type: 'int', nullable: true })
+  monthDay?: number | null;
+
   @Column({ name: 'last_run_on', type: 'date', nullable: true })
   lastRunOn?: string | null;
 

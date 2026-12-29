@@ -79,6 +79,11 @@ export interface PaymentResult {
  */
 export const EDIT_WINDOW_DAYS = 3;
 
+/** Geri alma yetkisi dükkâna göredir: işletmenin yöneticisi kendi kayıtlarında sistem sahibi gibi sınırsızdır. */
+export function undoRole(shop: { isOwner: boolean; isAdmin: boolean } | undefined): UserRole {
+  return shop?.isOwner || shop?.isAdmin ? UserRole.OWNER : UserRole.EMPLOYEE;
+}
+
 /** Kaydı düzenleyen/silen kişi yaş penceresinden muaf mı (Sahip mi)? */
 export function isUnrestrictedActor(actorRole?: string): boolean {
   return actorRole === UserRole.OWNER;
@@ -748,7 +753,7 @@ export class PaymentsService {
     const maxMs = EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
     if (ageMs > maxMs) {
       throw new ForbiddenException(
-        `Yalnızca son ${EDIT_WINDOW_DAYS} gün içinde kaydedilmiş ödemeler düzenlenebilir/silinebilir. Daha eski kayıtlar için İşletme Sahibi'ne başvurun.`,
+        `Yalnızca son ${EDIT_WINDOW_DAYS} gün içinde kaydedilmiş ödemeler düzenlenebilir/silinebilir. Daha eski kayıtlar için işletme yöneticisine başvurun.`,
       );
     }
   }

@@ -418,7 +418,7 @@ export class CustomersService {
    *    hareketleri kendi kaydından doğar; kaynak kayıt silinmelidir.
    *  - Hareket gerçek bir ödemeye bağlıysa (source_id) ödemenin KENDİSİ silinir
    *    → ödeme geçmişinde de kalmaz, borç kapatma indirimi varsa o da geri alınır.
-   *  - Manuel düzeltmeyi yalnızca İşletme Sahibi geri alabilir (ekleyebilen de o).
+   *  - Manuel düzeltmeyi yalnızca işletme yöneticisi geri alabilir.
    *  - Çalışan yalnızca son {@link EDIT_WINDOW_DAYS} gün içindeki hareketleri
    *    geri alabilir; Sahip için süre sınırı yoktur.
    */
@@ -445,14 +445,14 @@ export class CustomersService {
       actorRole !== UserRole.OWNER
     ) {
       throw new ForbiddenException(
-        'Manuel cari hareketini yalnızca İşletme Sahibi geri alabilir.',
+        'Elle girilen cari hareketini yalnızca işletme yöneticisi geri alabilir.',
       );
     }
     if (!isUnrestrictedActor(actorRole)) {
       const ageMs = ShopContext.now().getTime() - new Date(entry.createdAt).getTime();
       if (ageMs > EDIT_WINDOW_DAYS * 24 * 60 * 60 * 1000) {
         throw new ForbiddenException(
-          `Yalnızca son ${EDIT_WINDOW_DAYS} gün içinde girilmiş hareketler geri alınabilir. Daha eski kayıtlar için İşletme Sahibi'ne başvurun.`,
+          `Yalnızca son ${EDIT_WINDOW_DAYS} gün içinde girilmiş hareketler geri alınabilir. Daha eski kayıtlar için işletme yöneticisine başvurun.`,
         );
       }
     }

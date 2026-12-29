@@ -128,7 +128,7 @@ Canlıya almadan önce:
 | **Parolalar** | `DB_PASSWORD`, `REDIS_PASSWORD` (kök `.env`) ve sistem sahibi parolası (`SEED_OWNER_PASSWORD`) güçlü olmalı. Postgres ve Redis dışarıya **açılmaz**; yalnız compose ağında erişilir. |
 | **HTTPS** | Arayüzü internete açacaksanız önüne TLS sonlandıran bir ters vekil (Caddy, Traefik, HAProxy, bulut yük dengeleyici) koyun ve `X-Forwarded-Proto: https` iletin; nginx bu durumda HSTS başlığını kendiliğinden ekler. Vekil sayısına göre `TRUST_PROXY_HOPS` ayarlayın (nginx→api için 1, vekil→nginx→api için 2): gerçek istemci IP'si hız sınırı ve kayıtlarda buna bağlıdır. |
 | **API portu** | Compose, API'yi `:3000`'de de yayınlar (yerel sunucu/Corel/Runner doğrudan buraya bağlanır). Yalnız arayüz üzerinden kullanıyorsanız `ports:` satırını silin ya da `127.0.0.1:3000:3000` yapın; internete açıksa güvenlik duvarıyla kısıtlayın. |
-| **CORS** | Arayüz ve API aynı kaynaktan (nginx `/api`) sunulduğunda gerekmez. `APP_CORS_ORIGIN=*` açılışta uyarı verir; arayüz adresine kısıtlayın. |
+| **CORS** | Arayüz ve API aynı kaynaktan (nginx `/api`) sunulduğunda gerekmez. `APP_CORS_ORIGIN` boş ya da `*` ise üretimde başka adresten tarayıcı erişimi **kapalıdır**. Arayüz ayrı bir adresten sunuluyorsa (`VITE_API_URL` dolu) o adresi yazın (virgülle birden çok). |
 | **Güvenlik başlıkları** | nginx şunları ekler: `Content-Security-Policy` (betik yalnız aynı kaynaktan), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`; `server_tokens off`. API ayrı bir adresteyse `frontend/security-headers.conf` içindeki `connect-src`'e o adresi ekleyin. |
 | **Konteynerler** | API **root olmayan** kullanıcıyla çalışır (giriş betiği yedek birimini düzeltip yetkiyi düşürür), `tini` ile sinyalleri doğru alır; `docker stop` → SIGTERM → süren istekler biter, veritabanı/Redis bağlantıları kapanır (`stop_grace_period: 30s`). Hem API hem web için `HEALTHCHECK` vardır (`docker ps` → `healthy`). |
 | **Veritabanı havuzu** | Varsayılanlar: 20 bağlantı, bağlantı bekleme 10 sn, sorgu üst süresi 120 sn, açık kalıp boşta bekleyen işlem 120 sn. Ayar: `DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_TX_TIMEOUT_MS` (`0` = kapalı). Postgres'in `max_connections` değeri (varsayılan 100) API sayısı × `DB_POOL_MAX`'ı karşılamalı. |
@@ -216,7 +216,7 @@ docker compose -f docker-compose.prod.yml stop api
 Baştaki satır yeni sürümün tablolarını kaldırır; o olmadan eski tabloların bir kısmı geri dönmez. Komut tek
 işlemdir: hata verirse veritabanı değişmez. Dosyanın sonunda `PostgreSQL database dump complete` satırı yoksa
 dosya yarıda kesilmiştir, yüklemeyin. Gece yedekleri
-sıkıştırılmıştır (`.sql.gz`): `cat` yerine `gunzip -c` yazın, sağlamlığını önce `gunzip -t <dosya>` ile deneyin. Arayüzden yüklenemeyen (20 MB'tan büyük) yedekler de bu komutla yüklenir.
+sıkıştırılmıştır (`.sql.gz`): `cat` yerine `gunzip -c` yazın, sağlamlığını önce `gunzip -t <dosya>` ile deneyin. Arayüzden yüklenemeyen (500 MB'tan büyük) yedekler de bu komutla yüklenir.
 Gece yedekleri `BACKUP_KEEP` sayısını aşınca silinir; yükseltme öncesi yedek kendiliğinden silinmez.
 
 > Eski sürümün kodunu yeni şemalı veritabanında doğrudan çalıştırmayın: eski

@@ -145,7 +145,8 @@ gelmez, sizin veriniz de kimseye gitmez.
   geçersiniz. **Her dükkânın deposu, müşterileri, teklifleri ve ödemeleri ayrıdır.**
 - **Ekran kilidi:** *Ayarlar › Ekran kilidi* — işlem yapılmayınca bu cihazda ekranı PIN ile kilitler (dükkânda
   ortak bilgisayar için). Süre, bilgisayar uyurken ya da tarayıcı kapalıyken de işler; açık bütün sekmeler birlikte
-  kilitlenir ve birlikte açılır.
+  kilitlenir ve birlikte açılır. PIN unutulursa kilit ekranındaki **PIN'i unuttum** oturumu kapatır; parolanızla girip yeni
+  PIN belirlersiniz.
 - Arama kutuları yazım hatasını ve Türkçe harf farkını tolere eder: "bayaz akpolimr", "plexi" yazsanız da bulur.
 - Üstte kırmızı **Bazı bilgiler yüklenemedi** şeridi varsa sunucu bir bilgiyi verememiştir: boş görünen liste "kayıt yok"
   demek değildir. **Yeniden dene**'ye basın.

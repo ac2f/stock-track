@@ -1122,21 +1122,21 @@ const UNDO_WINDOW_DAYS = 3;
  */
 function undoBlockReason(
   entry: CustomerLedgerEntry,
-  isOwner: boolean,
+  isAdmin: boolean,
 ): string | null {
   if (!REVERSIBLE_SOURCES.includes(entry.sourceType)) {
     return 'Bu hareket işleme/satış/açılış kaydından doğar; ilgili kaydı silin.';
   }
-  if (entry.sourceType === 'manual_adjustment' && !isOwner) {
-    return 'Manuel hareketi yalnızca İşletme Sahibi geri alabilir.';
+  if (entry.sourceType === 'manual_adjustment' && !isAdmin) {
+    return 'Elle girilen hareketi yalnızca işletme yöneticisi geri alabilir.';
   }
-  if (isOwner) return null;
+  if (isAdmin) return null;
   const created = entry.createdAt ? new Date(entry.createdAt).getTime() : null;
   if (
     created == null ||
     Date.now() - created > UNDO_WINDOW_DAYS * 24 * 60 * 60 * 1000
   ) {
-    return `Yalnızca son ${UNDO_WINDOW_DAYS} gün içinde girilen hareketler geri alınabilir; İşletme Sahibi'ne başvurun.`;
+    return `Yalnızca son ${UNDO_WINDOW_DAYS} gün içinde girilen hareketler geri alınabilir; işletme yöneticisine başvurun.`;
   }
   return null;
 }
@@ -1153,8 +1153,7 @@ function CustomerStatement({
   customerName: string;
 }) {
   const qc = useQueryClient();
-  const { hasRole } = useAuth();
-  const isOwner = hasRole('owner');
+  const { isShopAdmin } = useAuth();
   // "Geri al" düğmeleri varsayılan olarak GİZLİDİR: ekstre ekranı müşteriye
   // gösterildiğinde "borcum siliniyor" gibi yanlış anlaşılmasın. Ayarlar ›
   // Görünüm'den açılır.
@@ -1473,7 +1472,7 @@ function CustomerStatement({
           renderAction={
             showUndo
               ? (e) => {
-                  const blocked = undoBlockReason(e, isOwner);
+                  const blocked = undoBlockReason(e, isShopAdmin);
                   return blocked ? (
                     <span className="text-slate-300" title={blocked}>
                       —

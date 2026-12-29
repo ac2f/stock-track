@@ -1,3 +1,6 @@
+import { FieldAppointment } from "../../field/entities/field-appointment.entity";
+import { FieldAttachment } from "../../field/entities/field-attachment.entity";
+import { FieldProof } from "../../field/entities/field-proof.entity";
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { UsedSize } from "../../materials/plate-name.util";
 import {
@@ -974,6 +977,7 @@ export class ProcessingService {
       }
       const customerId = job.customerId;
       await this.reverseJobEffects(manager, job);
+      await this.removeFieldRecords(manager, [job.id]);
       await manager.delete(ProcessingJob, { id: job.id });
       // Cari hareketi kaldırıldıysa bakiyeyi yeniden hesapla (ekstreden düşsün).
       if (customerId) {
@@ -1032,6 +1036,13 @@ export class ProcessingService {
     }
   }
 
+  /** Silinen işin bekleyen randevusu iptal edilir (takvimde kalmasın), dosyaları ve provaları silinir. */
+  private async removeFieldRecords(manager: EntityManager, jobIds: string[]): Promise<void> {
+    await manager.update(FieldAppointment, { jobId: In(jobIds), status: "planned" }, { status: "cancelled" });
+    await manager.softDelete(FieldAttachment, { jobId: In(jobIds) });
+    await manager.softDelete(FieldProof, { jobId: In(jobIds) });
+  }
+
   /**
    * #2 Bir teklife ait tüm işleme kayıtlarını siler (teklif silinirken çağrılır).
    * Stok iade + cari hareket kaldırma + bakiye yeniden hesaplama içerir.
@@ -1048,6 +1059,7 @@ export class ProcessingService {
       if (job.customerId) affectedCustomers.add(job.customerId);
     }
     if (jobs.length > 0) {
+      await this.removeFieldRecords(manager, jobs.map((j) => j.id));
       await manager.delete(ProcessingJob, { id: In(jobs.map((j) => j.id)) });
     }
     for (const customerId of affectedCustomers) {

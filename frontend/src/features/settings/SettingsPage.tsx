@@ -637,7 +637,7 @@ function DisplaySettingsCard() {
             </span>
             <span className="mt-1 block text-xs text-slate-400">
               Not: bu yalnızca GÖRÜNÜMü etkiler. Kimin neyi geri alabileceği
-              değişmez — manuel hareketi yalnızca İşletme Sahibi, ödemeleri
+              değişmez — elle girilen hareketi yalnızca işletme yöneticisi, ödemeleri
               çalışan da son 3 gün içinde geri alabilir.
             </span>
           </span>

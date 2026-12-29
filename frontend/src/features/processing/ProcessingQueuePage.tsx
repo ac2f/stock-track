@@ -750,7 +750,7 @@ function HistoryJobCard({
     const ok = await confirmDialog({
       title: 'İş silinsin mi?',
       message:
-        `${jobName(job, 'Bu iş')} silinecek. Tüketilen stok iade edilir ve borç cari ekstreden düşülür.`,
+        `${jobName(job, 'Bu iş')} silinecek. Tüketilen stok iade edilir ve borç cari ekstreden düşülür. Varsa bekleyen randevusu iptal edilir, dosyaları ve provaları da silinir.`,
       confirmText: 'Sil',
       danger: true,
     });

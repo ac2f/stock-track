@@ -20,7 +20,8 @@ Durumlar: **Karar bekliyor** · **Onaylandı** · **Yapılıyor** · **Bitti** �
 | 11 | Satıştan iade | Müşterinin geri getirdiği birkaç parça, bütün teklif silinmeden stoğa ve cariye işlenir | Reddedildi |
 | 12 | Teklif geçmişi ve kopyalama | Müşteriye önce ne fiyat verdiğinizi, ne istediğini görürsünüz; eski teklifi baştan yazmadan yenisini açarsınız | Bitti |
 | 13 | Yıllar geçse de hızlı ve hafif kalmak | Yedekler dörtte birine iner, disk dolmaz, birikmiş kayıtla yavaşlayan ekranlar hızlanır | Bitti |
-| 14 | Bu iş ne zaman biter? | Müşteriye tutabileceğiniz bir gün söylersiniz; yetişmeyecek işi günü geçmeden görürsünüz | Karar bekliyor |
+| 14 | Bu iş ne zaman biter? | Müşteriye tutabileceğiniz bir gün söylersiniz; yetişmeyecek işi günü geçmeden görürsünüz | Bitti |
+| 15 | Stok geçmişi | Ne girdi, ne kesildi, ne satıldı: gün gün görürsünüz; yanlış girişi geri alırsınız | Yapılıyor |
 
 ## 1. Havaleden tek dokunuşla tahsilat
 **Durum:** Reddedildi · 27.12.2026 (kafanıza yatmadı; özellik araması mutabakat dışında sürüyor)
@@ -468,7 +469,7 @@ Renkten bağımsız çalışma isteğinizi bu yüzden dokunarak işaretleme kar�
 **Büyüklük:** orta
 
 ## 15. Stok geçmişi: ne girdim, ne kestim, ne zaman?
-**Durum:** Karar bekliyor · 28.12.2026 · Sizin isteğiniz
+**Durum:** Onaylandı · 29.12.2026 ("Hepsini önerdiğin gibi yap") · Seçimler: 1a, 2b, 3a
 
 **Tek cümleyle:** Hangi malzemenin ne zaman girdiğini, hangi gün kimin işi için kesildiğini ya da satıldığını tek ekranda görürsünüz ve yanlış girdiğiniz malzemeyi oradan silersiniz.
 
