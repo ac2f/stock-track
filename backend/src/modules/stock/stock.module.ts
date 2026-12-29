@@ -15,6 +15,9 @@ import { ShopSetupService } from './shop-setup.service';
 import { OwnerMaterialsService } from './owner-materials.service';
 import { StockController } from './stock.controller';
 import { StockCountsService } from './stock-counts.service';
+import { PurchasesModule } from '../purchases/purchases.module';
+import { StockEntryRemovalService } from './stock-entry-removal.service';
+import { StockHistoryService } from './stock-history.service';
 import { StockLedgerService } from './stock-ledger.service';
 import { LimitsService } from '../licensing/limits.service';
 import { IMPORT_LIMIT_HOOK, ImportLimitHook, ImportLimitKind } from './import/import-limit.hook';
@@ -32,11 +35,14 @@ const IMPORT_TO_USAGE = { plates: 'stock', customers: 'customer', suppliers: nul
     TypeOrmModule.forFeature([StockMovement, StockCount, StockCountLine, ShopSetup, Customer, Supplier]),
     MaterialsModule,
     WarehousesModule,
+    PurchasesModule, // alımla giren malı geçmişten silme
   ],
   exports: [OwnerMaterialsService],
   controllers: [StockController, ImportController, ShopSetupController],
   providers: [
     StockLedgerService,
+    StockHistoryService,
+    StockEntryRemovalService,
     OwnerMaterialsService,
     StockCountsService,
     ImportService,

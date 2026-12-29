@@ -57,6 +57,16 @@ describe('PurchaseUndoService', () => {
     expect(removed).toEqual([]);
   });
 
+  it('stok geçmişinden tek satır silinirse öteki satıra dokunulmaz', async () => {
+    const { service, order, plates, removed } = build();
+    expect(await service.preview('a1', ['p2'])).toMatchObject({ returnable: 3, lines: [{ name: 'Pleksi' }] });
+    expect(await service.undo('a1', 3, ['p2'])).toEqual({ removed: false });
+    expect(sheetsOut(plates)).toEqual(['p1', 'p2', 'p3']);
+    expect(plates.adjustStock).not.toHaveBeenCalled();
+    expect(removed).toEqual(['k1']);
+    expect(order.totalAmount).toBe(200);
+  });
+
   it('kuruşun altındaki birim fiyat (0,125 → 0,13 saklanır) kalan tutarı bozmaz', async () => {
     const { service, order, items } = build({ pieces: 400 });
     Object.assign(items[1], { quantity: '1000.00', unitPrice: '0.13', lineTotal: '125.00' });

@@ -472,6 +472,19 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   **Güncelle** (yalnız dosyada dolu alanlar). Yinelenen kontrolü: müşteri/tedarikçide vergi no, telefon (ikisi de
   yoksa ad); malzemede stok kodu. En çok 2000 satır ve 5 MB; formüller ve makrolar yok sayılır.
 
+<a id="stok-gecmisi"></a>
+### 4.6 Stok geçmişi: ne girdi, ne kestim?
+
+Menüde **🕘 Stok geçmişi** (Stok ekranında da düğmesi var). Satırlar gün gün dizilir; **Hepsi / Girenler / Kesilenler /
+Satılanlar** düğmeleri, tarih ve arama (malzeme, müşteri, teklif no) ile daraltırsınız.
+
+- **Kesilenler:** malzeme, kesilen ölçü ve adet, müşteri, teklif no. **Girenler:** miktar, varsa tedarikçi, giren kişi.
+- Satıra dokununca ilgili teklif, iş föyü ya da o günün alımı açılır. İptal edilen iş ve satış listede görünmez.
+- **Girişi sil** (yalnız işletme yöneticisi): önce ne kadarının silineceğini gösterir; onaylayınca yalnız **kullanılmamış**
+  mal stoktan çıkar. Mal alımla girdiyse alım ve tedarikçi borcu da düzelir. Satır üstü çizili kalır, kimin ne zaman
+  sildiği yazar. İşletmeler arası gelen mal buradan silinmez.
+- Kesim ve satış buradan silinmez; işin ya da satışın kendisinden iptal edilir.
+
 ---
 
 <a id="teklif"></a>

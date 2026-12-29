@@ -282,3 +282,64 @@ export async function fetchOwnerMaterials(customerId: string): Promise<OwnerMate
   const { data } = await api.get<OwnerMaterials>(`/stock/owners/${customerId}/materials`);
   return data;
 }
+
+// ── Stok geçmişi ──
+export type HistoryKind = 'in' | 'cut' | 'sold';
+
+/** Geçmişin bir satırı (backend: stock/stock-history.service.ts). */
+export interface StockHistoryRow {
+  id: string;
+  kind: HistoryKind | 'other';
+  day: string;
+  at: string;
+  plateId: string;
+  name: string;
+  label: string;
+  quantity: number;
+  unit: string | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  lengthM: number | null;
+  customer: string | null;
+  quoteNo: string | null;
+  supplier: string | null;
+  by: string | null;
+  note: string | null;
+  refType: string | null;
+  refId: string | null;
+  removed: { quantity: number; by: string | null; at: string } | null;
+  removable: boolean;
+}
+
+export interface HistoryFilters {
+  kind?: HistoryKind | '';
+  search?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchStockHistory(f: HistoryFilters): Promise<Paginated<StockHistoryRow>> {
+  const { data } = await api.get<Paginated<StockHistoryRow>>(`/stock/history${qs(f)}`);
+  return data;
+}
+
+export interface EntryRemovalPreview {
+  name: string;
+  unit: 'sheet' | 'length' | 'piece';
+  quantity: number;
+  returnable: number;
+  used: string[];
+  purchase: boolean;
+}
+
+export async function fetchEntryRemoval(id: string): Promise<EntryRemovalPreview> {
+  const { data } = await api.get<EntryRemovalPreview>(`/stock/entries/${id}/removal`);
+  return data;
+}
+
+export async function removeStockEntry(id: string, expected: number): Promise<{ removed: number }> {
+  const { data } = await api.post<{ removed: number }>(`/stock/entries/${id}/removal`, { expected });
+  return data;
+}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -14,12 +14,19 @@ import {
 } from './dto/stock.dto';
 import { CountActor, StockCountsService } from './stock-counts.service';
 import { OwnerMaterialsService } from './owner-materials.service';
+import { QueryStockHistoryDto, RemoveEntryDto } from './dto/stock-history.dto';
+import { StockEntryRemovalService } from './stock-entry-removal.service';
+import { StockHistoryService } from './stock-history.service';
 import { StockLedgerService } from './stock-ledger.service';
 
 const actorOf = (shop: ShopAccessInfo, user: AuthenticatedUser): CountActor => ({
   userId: user.id,
   isAdmin: shop.isAdmin || shop.isOwner,
 });
+
+function assertManager(shop: ShopAccessInfo): void {
+  if (!shop.isOwner && !shop.isAdmin) throw new ForbiddenException('Stok girişini yalnız işletme yöneticisi silebilir.');
+}
 
 /** Stok hareket defteri ve stok sayımı (docs/STOK.md). Okuma/yazma izni "Stok ve depo" alanından. */
 @ApiTags('stock')
@@ -31,6 +38,8 @@ export class StockController {
     private readonly ledger: StockLedgerService,
     private readonly counts: StockCountsService,
     private readonly owners: OwnerMaterialsService,
+    private readonly history: StockHistoryService,
+    private readonly removal: StockEntryRemovalService,
   ) {}
 
   @Get('movements')
@@ -46,6 +55,27 @@ export class StockController {
       'Content-Disposition': 'attachment; filename="stok-hareketleri.csv"',
     });
     return csv;
+  }
+
+  /** Ne girdi, ne kesildi, ne satıldı; gün gün, müşterisi ve teklifiyle. */
+  @Get('history')
+  stockHistory(@Query() q: QueryStockHistoryDto) {
+    return this.history.list(q);
+  }
+
+  /** Giriş silinirse ne kadarı stoktan çıkar? Hiçbir şey değiştirmez. */
+  @Get('entries/:id/removal')
+  removalPreview(@Param('id', ParseUUIDPipe) id: string, @CurrentShop() shop: ShopAccessInfo) {
+    assertManager(shop);
+    return this.removal.preview(id);
+  }
+
+  /** Yanlış girişi siler: kullanılmamış mal stoktan çıkar, alımla girdiyse alım da düzelir. */
+  @Post('entries/:id/removal')
+  @HttpCode(200)
+  removeEntry(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RemoveEntryDto, @CurrentShop() shop: ShopAccessInfo) {
+    assertManager(shop);
+    return this.removal.remove(id, dto.expected);
   }
 
   /** Müşterinin sizdeki malzemesi: kalan ve hareketler (tutar yok). */

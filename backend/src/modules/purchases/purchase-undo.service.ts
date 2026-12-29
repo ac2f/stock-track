@@ -11,7 +11,7 @@ import { reopenUnsettled } from '../suppliers/supplier-accounts.service';
 import { MovementMeta } from '../stock/stock-ledger';
 import { PurchaseOrderItem } from './entities/purchase-order-item.entity';
 import { PurchaseOrder } from './entities/purchase-order.entity';
-import { assignSheets, SheetState, sheetUsed } from './purchase-stock';
+import { assignSheets, loadSheetStates, SheetState, sheetUsed } from './purchase-stock';
 import { applyPurchaseTotals, lineUnitPrice } from './purchase-totals';
 
 export interface UndoLine {
@@ -69,15 +69,17 @@ export class PurchaseUndoService {
     private readonly audit: AuditService,
   ) {}
 
-  async preview(id: string): Promise<UndoPreview> {
+  /** `plateIds` verilirse yalnız o malın satırları (stok geçmişinden tek girişi silme). */
+  async preview(id: string, plateIds?: string[]): Promise<UndoPreview> {
     const order = await this.dataSource.manager.findOne(PurchaseOrder, { where: { id }, loadEagerRelations: false });
     if (!order) throw new NotFoundException('Satın alma kaydı bulunamadı.');
     await assertNotTransfer(this.dataSource.manager, id);
-    return toPreview(await this.inspect(this.dataSource.manager, order, false));
+    const lines = await this.inspect(this.dataSource.manager, order, false);
+    return toPreview(plateIds ? lines.filter((l) => lineHas(l, plateIds)) : lines);
   }
 
   /** `expected`: ekranda görülen geri alınabilir miktar; arada satış ya da kesim olduysa hiçbir şey yapılmaz. */
-  async undo(id: string, expected: number): Promise<{ removed: boolean }> {
+  async undo(id: string, expected: number, plateIds?: string[]): Promise<{ removed: boolean }> {
     const { summary, removed } = await stockTransaction(this.dataSource, async (manager) => {
       const order = await manager.findOne(PurchaseOrder, {
         where: { id },
@@ -86,7 +88,9 @@ export class PurchaseUndoService {
       });
       if (!order) throw new NotFoundException('Satın alma kaydı bulunamadı.');
       await assertNotTransfer(manager, id);
-      const lines = await this.inspect(manager, order, true);
+      const all = await this.inspect(manager, order, true);
+      // Seçilmeyen satırların malı yerinde kalır.
+      const lines = plateIds ? all.map((l) => (lineHas(l, plateIds) ? l : { ...l, returnable: 0, free: [], kept: [...l.kept, ...l.free] })) : all;
       const { returnable, full } = toPreview(lines);
       if (returnable <= 0) {
         throw new BadRequestException('Bu alımdan stokta geri alınacak mal kalmamış.');
@@ -287,36 +291,11 @@ export class PurchaseUndoService {
     );
     if (!ids.length) return [];
     // Kilitten SONRA okunur: beklerken biten satış ya da kesim görülsün.
-    const rows: Record<string, unknown>[] = await manager.query(
-      `SELECT p.id, p.sku, p.template_id, p.width_mm, p.height_mm, p.quantity_in_stock, p.deleted_at,
-              z.width_mm AS size_w, z.height_mm AS size_h,
-              EXISTS (SELECT 1 FROM sale_items i JOIN sales s ON s.id = i.sale_id AND s.deleted_at IS NULL
-                       WHERE i.plate_id = p.id AND i.deleted_at IS NULL) AS sold,
-              EXISTS (SELECT 1 FROM processing_jobs j
-                       WHERE j.plate_id = p.id AND j.deleted_at IS NULL AND j.status <> 'cancelled') AS job,
-              EXISTS (SELECT 1 FROM quote_items i JOIN quotes q ON q.id = i.quote_id AND q.deleted_at IS NULL
-                       WHERE i.plate_id = p.id AND i.deleted_at IS NULL AND q.status IN ('draft', 'sent', 'accepted')) AS quoted
-         FROM material_plates p LEFT JOIN material_sizes z ON z.id = p.size_id
-        WHERE p.id = ANY($1)`,
-      [ids.map((r) => r.id)],
-    );
-    const num = (v: unknown) => (v == null ? null : Number(v));
-    return rows.map((r) => ({
-      id: r.id as string,
-      sku: (r.sku as string | null) ?? null,
-      templateId: r.template_id as string,
-      widthMm: Number(r.width_mm ?? 0),
-      heightMm: Number(r.height_mm ?? 0),
-      sizeWidthMm: num(r.size_w),
-      sizeHeightMm: num(r.size_h),
-      quantity: Number(r.quantity_in_stock),
-      deleted: !!r.deleted_at,
-      sold: !!r.sold,
-      job: !!r.job,
-      quoted: !!r.quoted,
-    }));
+    return loadSheetStates(manager, ids.map((r) => r.id));
   }
 }
+
+const lineHas = (l: PurchaseLine, plateIds: string[]) => [l.item.plateId, ...l.free, ...l.kept].some((id) => plateIds.includes(id));
 
 function toPreview(lines: PurchaseLine[]): UndoPreview {
   const returnable = round2(lines.reduce((s, l) => s + l.returnable, 0));

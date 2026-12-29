@@ -1,3 +1,5 @@
+import { EntityManager } from 'typeorm';
+
 /** Alımla gelen malın bugünkü durumu: ne kadarı hâlâ dokunulmadan stokta, kalanı nerede kullanıldı. */
 
 /** Alımın açtığı bir tabakanın bugünkü hali. */
@@ -64,4 +66,37 @@ export function sheetUsed(line: Pick<SheetLine, 'widthMm' | 'heightMm'>, s: Shee
   if (!same(s.quantity, 1)) return 'işletme stoğunda değil';
   if (s.quoted) return 'açık bir teklifte';
   return null;
+}
+
+/** Tabakaların bugünkü hali. */
+export async function loadSheetStates(manager: EntityManager, ids: string[]): Promise<SheetState[]> {
+  if (!ids.length) return [];
+  const rows: Record<string, unknown>[] = await manager.query(
+    `SELECT p.id, p.sku, p.template_id, p.width_mm, p.height_mm, p.quantity_in_stock, p.deleted_at,
+            z.width_mm AS size_w, z.height_mm AS size_h,
+            EXISTS (SELECT 1 FROM sale_items i JOIN sales s ON s.id = i.sale_id AND s.deleted_at IS NULL
+                     WHERE i.plate_id = p.id AND i.deleted_at IS NULL) AS sold,
+            EXISTS (SELECT 1 FROM processing_jobs j
+                     WHERE j.plate_id = p.id AND j.deleted_at IS NULL AND j.status <> 'cancelled') AS job,
+            EXISTS (SELECT 1 FROM quote_items i JOIN quotes q ON q.id = i.quote_id AND q.deleted_at IS NULL
+                     WHERE i.plate_id = p.id AND i.deleted_at IS NULL AND q.status IN ('draft', 'sent', 'accepted')) AS quoted
+       FROM material_plates p LEFT JOIN material_sizes z ON z.id = p.size_id
+      WHERE p.id = ANY($1)`,
+    [ids],
+  );
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  return rows.map((r) => ({
+    id: r.id as string,
+    sku: (r.sku as string | null) ?? null,
+    templateId: r.template_id as string,
+    widthMm: Number(r.width_mm ?? 0),
+    heightMm: Number(r.height_mm ?? 0),
+    sizeWidthMm: num(r.size_w),
+    sizeHeightMm: num(r.size_h),
+    quantity: Number(r.quantity_in_stock),
+    deleted: !!r.deleted_at,
+    sold: !!r.sold,
+    job: !!r.job,
+    quoted: !!r.quoted,
+  }));
 }

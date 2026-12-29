@@ -18,5 +18,6 @@ import { PurchasesService } from './purchases.service';
   ],
   controllers: [PurchasesController],
   providers: [PurchasesService, PurchaseUndoService],
+  exports: [PurchaseUndoService], // stok geçmişinden alım girişini silme
 })
 export class PurchasesModule {}

@@ -46,6 +46,7 @@ const ShopTransfersPage = lazyPage(
   () => import('./features/shop-transfers/ShopTransfersPage'),
   'ShopTransfersPage',
 );
+const StockHistoryPage = lazyPage(() => import('./features/stock/StockHistoryPage'), 'StockHistoryPage');
 const StockToolsPage = lazyPage(() => import('./features/stock/StockToolsPage'), 'StockToolsPage');
 const SetupWizardPage = lazyPage(() => import('./features/setup/SetupWizardPage'), 'SetupWizardPage');
 const SettingsPage = lazyPage(() => import('./features/settings/SettingsPage'), 'SettingsPage');
@@ -361,6 +362,14 @@ export default function App() {
         {/* Kullanım rehberi: her oturum açan görür (kapalı özelliklerin bölümleri sayfada gizlenir). */}
         <Route path="/help" element={<HelpPage />} />
         {/* Stok hareketleri, sayım, toplu içe aktarma; ilk kurulum sihirbazı (sunucu da yetkiyi denetler). */}
+        <Route
+          path="/stock-history"
+          element={
+            <Can module="stock" fallback={<NoAccess what="Stok geçmişi" />}>
+              <StockHistoryPage />
+            </Can>
+          }
+        />
         <Route
           path="/stock-tools"
           element={

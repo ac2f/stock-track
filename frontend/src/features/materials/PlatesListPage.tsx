@@ -2634,6 +2634,9 @@ export function PlatesListPage() {
         actions={
           <>
             <QrScanButton />
+            <Link to="/stock-history" className="btn-secondary btn-sm">
+              Stok geçmişi
+            </Link>
             <Can module="catalog">
               <Link to="/catalog" className="btn-secondary btn-sm">
                 Katalog

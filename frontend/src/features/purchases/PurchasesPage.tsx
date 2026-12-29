@@ -733,9 +733,15 @@ export function PurchasesPage() {
   // Alım geçmişi sayfalı (eskiden yalnız son 50 alım görünüyordu).
   const [pageSize, setPageSize] = usePageSize('purchases', 20);
   const [page, setPage] = useState(1);
+  // Stok geçmişinden gelindiyse yalnız o günün alımları.
+  const [day, setDay] = useState('');
+  useUrlParam('day', (value) => {
+    setDay(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '');
+    setPage(1);
+  });
   const { data, isLoading } = useQuery({
-    queryKey: ['purchases', page, pageSize],
-    queryFn: () => fetchPurchases({ page, limit: pageSize }),
+    queryKey: ['purchases', page, pageSize, day],
+    queryFn: () => fetchPurchases({ page, limit: pageSize, ...(day && { from: day, to: day }) }),
     placeholderData: keepPreviousData,
   });
   // Boş durum mesajı için: tedarikçi var mı? (Aynı sorgu, önbellekten gelir.)
@@ -794,7 +800,14 @@ export function PurchasesPage() {
       <SuppliersSection newRequest={supplierReq} />
 
       <div className="flex items-baseline justify-between gap-2 pt-2">
-        <h2 className="text-sm font-semibold text-slate-600">Alım geçmişi</h2>
+        <h2 className="text-sm font-semibold text-slate-600">
+          {day ? `${formatDate(day)} alımları` : 'Alım geçmişi'}
+          {day && (
+            <button type="button" className="btn-ghost btn-sm ml-2" onClick={() => setDay('')}>
+              Bütün alımlar
+            </button>
+          )}
+        </h2>
         {!!data?.items.length && (
           <span className="text-xs text-slate-500">{data.meta?.total ?? data.items.length} alım</span>
         )}

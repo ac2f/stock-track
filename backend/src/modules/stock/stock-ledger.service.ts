@@ -31,6 +31,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   shop_transfer: 'İşletmeler arası işlem',
   stock_count: 'Sayım',
   import: 'İçe aktarma',
+  stock_entry: 'Silinen giriş',
 };
 
 /** Stok miktarının birimi. Tabakada miktar tabaka sayısıdır: 6 m²'lik bir tabakanın girişi "1 m2" yazmasın. */

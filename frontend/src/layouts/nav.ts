@@ -38,6 +38,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/payments', label: 'Tahsilat', title: 'Ödemeler / Tahsilat', icon: '💵', module: 'payments', keywords: 'ödeme kasa nakit' },
       { to: '/field-board', label: 'Pano', title: 'İş Panosu (aşamalar)', icon: '🧭', module: 'processing', keywords: 'aşama tasarım onay üretim montaj teslim kanban saha iş emri' },
       { to: '/schedule', label: 'Takvim', title: 'Keşif / Montaj Takvimi', icon: '📅', module: 'processing', keywords: 'randevu keşif montaj teslim takvim bugünkü işlerim saha' },
+      { to: '/stock-history', label: 'Stok geçmişi', title: 'Stok geçmişi', icon: '🕘', module: 'stock', keywords: 'ne girdi ne kestim kesilen satılan giren malzeme hareket tarih girişi sil' },
       { to: '/stock-tools', label: 'Sayım / Geçmiş', title: 'Stok hareketleri, sayım ve içe aktarma', icon: '🧮', module: 'stock', keywords: 'stok sayım hareket geçmiş defter içe aktar excel csv toplu aktarım şablon kurulum' },
     ],
   },
