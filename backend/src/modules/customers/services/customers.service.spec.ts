@@ -324,3 +324,36 @@ describe('CustomersService.remove (KVKK / mali kayıt korunumu)', () => {
     expect(calls.filter((c) => c.op !== 'sql')).toEqual([{ op: 'delete', entity: 'Customer', arg: { id: 'abcdef12-0000' } }]);
   });
 });
+
+describe('CustomersService.applyDiscount', () => {
+  function build(debt: number) {
+    const applyCredit = jest.fn((_m: unknown, _i: { amount: number }) => Promise.resolve(0));
+    const service = new CustomersService(
+      { findOne: jest.fn(() => Promise.resolve({ id: 'c1' })) } as never,
+      {} as never,
+      { lockBalance: jest.fn(() => Promise.resolve(debt)), applyCredit } as never,
+      {} as never,
+      { transaction: (cb: (m: unknown) => unknown) => cb({ findOneOrFail: async () => ({ id: 'c1' }) }) } as never,
+    );
+    return { service, applyCredit };
+  }
+
+  it('küsuratı indirim olarak yazar', async () => {
+    const { service, applyCredit } = build(12347.6);
+    await service.applyDiscount('c1', { amount: 47.6, expectedBalance: 12347.6 });
+    expect(applyCredit.mock.calls[0][1]).toMatchObject({ amount: 47.6, sourceType: LedgerSourceType.DISCOUNT, description: 'İndirim' });
+  });
+
+  it('borcu aşan, borçsuz müşteriye ya da değişmiş bakiyeye yazılmaz', async () => {
+    for (const [debt, dto] of [
+      [100, { amount: 100.01 }],
+      [0, { amount: 1 }],
+      [-50, { amount: 1 }],
+      [90, { amount: 5, expectedBalance: 100 }],
+    ] as const) {
+      const { service, applyCredit } = build(debt);
+      await expect(service.applyDiscount('c1', dto)).rejects.toThrow();
+      expect(applyCredit).not.toHaveBeenCalled();
+    }
+  });
+});

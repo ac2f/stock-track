@@ -46,6 +46,7 @@ export interface ProfitLoss {
   purchaseCostOther: { currency: string; amount: number }[];
   income: number; // işleme geliri + satış kârı
   expense: number; // gider kayıtları (kira, elektrik …)
+  discounts: number; // cariye yapılan indirimler
   net: number;
 }
 
@@ -199,6 +200,7 @@ export class FinancialReportsService {
       purchaseCostOther: purchases.other,
       income: roundMoney(t.processingRevenue + salesMargin),
       expense: t.expenses,
+      discounts: t.discounts,
       net: t.netProfit,
     };
   }

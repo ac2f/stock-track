@@ -666,6 +666,7 @@ export class TelegramScreensService {
         [
           row('Gelir (işleme + satış kârı)', Number(pl.income ?? 0)),
           row('Giderler', Number(pl.expense ?? 0)),
+          row('Yapılan indirimler', Number(pl.discounts ?? 0)),
           row('Net kâr', Number(pl.net ?? 0)),
         ].join('\n'),
       keyboard: [

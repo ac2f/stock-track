@@ -6,6 +6,7 @@ import { fetchCustomer } from '../../api/customers.api';
 import { CustomerPicker } from '../../components/CustomerPicker';
 import { Can } from '../../components/Can';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { DiscountPanel } from '../customers/DiscountPanel';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PAYMENT_NOTE_HINT } from '../../lib/disclaimer';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -356,6 +357,7 @@ export function PaymentsPage() {
             )}
           </div>
         )}
+        {displayBalance != null && <DiscountPanel key={customerId} customerId={customerId} balance={displayBalance} />}
       </section>
 
       {/* Adım 2 — tutar, yöntem ve çalışan */}

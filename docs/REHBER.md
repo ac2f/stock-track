@@ -938,7 +938,7 @@ yerine geçmez.
 - **Borç kapa:** tahsilattan sonra kalan borç **indirim** olarak yazılır, borç sıfırlanır. Düğme **Tahsil Et ve
   Borcu Kapat** olur.
 - Seçili müşterinin son ödemeleri listelenir; yanlış girilen ödeme **geri al** ile silinir (borç kapamaysa yazılan
-  indirim de geri alınır). **📄 Ekstre** ile müşterinin ekstresine geçilir.
+  indirim de geri alınır). **📄 Ekstre** ile müşterinin ekstresine geçilir, **✂️ İndirim yap** ile [indirim](#ekstre) yazılır.
 
 <a id="ekstre"></a>
 ### 6.3 Cari ve ekstre
@@ -953,6 +953,9 @@ Müşteri satırından:
   seç…*. **📄 PDF** ekstreyi sayfada gösterir (*İndir*, *Yazdır*, *Yeni sekme*); **CSV** Excel için.
 - **Elle hareket:** geçmiş tarihli borç ya da alacak ekleme (*Tür*, *Tutar*, *Tarih*, *Açıklama*) — sisteme geçmeden
   önceki işler için.
+- **✂️ İndirim yap:** tahsilat ya da alacak girmeden borcu düşürür. **Küsuratı sil** düğmeleri kuruşu siler ya da borcu 10'a,
+  50'ye, 100'e **aşağı** indirir; ya da *Tutar*, *Yüzde* veya *Şu tutara indir* yazarsınız. Kaydedince **📄 Ekstreyi aç** ile
+  müşteriye yeni borcu gösterirsiniz. Ekstrede "İndirim" satırı olarak durur, kasaya girmez, borçtan fazla olamaz.
 - **Borç kapatma:** tahsil edilen tutarı ve yöntemini girin; kalan fark "İndirim" olarak yazılır. Borç
   siz ekrana bakarken değiştiyse kapatılmaz, yeni bakiye gösterilir. Hiç para almadan
   kapatmak için tutarı boş/0 bırakın.
@@ -1055,6 +1058,8 @@ güne kadar):
   Tedarikçi payı tutarın altında yazar; dövizli tedarikçi borcu toplama katılmaz, ayrıca gösterilir.
 - **Tahsilat:** Bugün tahsilat, dönem tahsilatı. **Stok:** Kritik stok sayısı.
 - **Ciro ve kâr:** dönem işleme cirosu, satış cirosu, satış kârı.
+- **📈 Kâr analizi:** ciro, maliyet, giderler, **yapılan indirimler** ve net kâr. İndirim, ekstredeki tarihine göre (borç
+  kapatırken yazılan fark dahil) net kârdan ve o müşterinin kârından düşer.
 - **♻️ Fire:** dönemde kendi tabakalarınızdan stoktan düşen, satılan ya da işlenen ve boşa giden metrekare; boşa
   gidenin parası son alış fiyatınızla. Örnek: 1500×3000 tabakadan 1000×2000 kesince 3 m² düşer, 2 m² kullanılır,
   "1 m² fire" yazar. Kârdan düşülmez, ayrı gösterilir. İş bitirirken stoğa eklediğiniz kalan parça fire sayılmaz.
@@ -1072,7 +1077,7 @@ güne kadar):
 - **Cari Yaşlandırma:** borçların kaç gündür ödenmediği (en eski borca göre).
 - Dışa aktarma: **🖨 Yazdır / PDF** (mali rapor), **⬇ Yaşlandırma**, **Kâr-zarar**, **Stok değeri** (Excel).
   Mali rapor ve Kâr-zarar ekranda seçili dönemi (boşsa bu ayı) kapsar ve ekrandaki kâr analiziyle aynı hesabı kullanır:
-  satış − satılan malın alış maliyeti + işleme geliri − giderler. Dönemde aldığınız malzeme ayrıca bilgi olarak yazılır.
+  satış − satılan malın alış maliyeti + işleme geliri − giderler − yapılan indirimler. Dönemde aldığınız malzeme ayrıca bilgi olarak yazılır.
 
 ---
 

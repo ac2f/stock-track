@@ -233,6 +233,8 @@ export async function deleteCustomerLedgerEntry(
 
 export interface DiscountInput {
   amount: number;
+  /** Ekranda görülen borç: bu arada değiştiyse sunucu yazmaz. */
+  expectedBalance?: number;
   description?: string;
   occurredAt?: string;
 }

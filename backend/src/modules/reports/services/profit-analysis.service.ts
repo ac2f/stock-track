@@ -15,6 +15,8 @@ export interface ProfitRow {
   profit: number;
   /** Maliyeti bilinmeyen (alış kaydı olmayan) satış tutarı. */
   unknownCostRevenue: number;
+  /** Cariye yapılan indirim; kârdan düşülür (yalnız müşteri dökümünde). */
+  discount: number;
 }
 
 export interface ProfitAnalysis {
@@ -28,6 +30,8 @@ export interface ProfitAnalysis {
     grossProfit: number;
     grossMarginPct: number | null;
     expenses: number;
+    /** Cariye yapılan indirimler (borç kapatma indirimi dahil). */
+    discounts: number;
     netProfit: number;
     unknownCostRevenue: number;
   };
@@ -95,8 +99,9 @@ export function saleCost(r: SaleCostRow, unitCosts: Record<string, { unitCost: n
 
 class Acc {
   private map = new Map<string, ProfitRow>();
-  add(key: string, name: string, revenue: number, cost: number | null) {
-    const r = this.map.get(key) ?? { key, name, revenue: 0, cost: 0, profit: 0, unknownCostRevenue: 0 };
+  add(key: string, name: string, revenue: number, cost: number | null, discount = 0) {
+    const r = this.map.get(key) ?? { key, name, revenue: 0, cost: 0, profit: 0, unknownCostRevenue: 0, discount: 0 };
+    r.discount += discount;
     r.revenue += revenue;
     if (cost == null) r.unknownCostRevenue += revenue;
     else r.cost += cost;
@@ -109,8 +114,9 @@ class Acc {
         revenue: roundMoney(r.revenue),
         cost: roundMoney(r.cost),
         unknownCostRevenue: roundMoney(r.unknownCostRevenue),
+        discount: roundMoney(r.discount),
         // maliyeti bilinmeyen satış kâra sayılmaz (yanıltmasın)
-        profit: roundMoney(r.revenue - r.unknownCostRevenue - r.cost),
+        profit: roundMoney(r.revenue - r.unknownCostRevenue - r.cost - r.discount),
       }))
       .sort((a, b) => b.profit - a.profit)
       .slice(0, limit);
@@ -206,6 +212,19 @@ export class ProfitAnalysisService {
       [shopId, todayIn('Europe/Istanbul', from), todayIn('Europe/Istanbul', to)],
     );
     const expenses = Number(exp?.v ?? 0);
+    // Alacaktan vazgeçilen tutar: ekstredeki "İndirim" satırları (doğrudan indirim ve borç kapatma farkı).
+    const cuts: { cid: string; cname: string | null; v: string }[] = await this.ds.query(
+      `SELECT e.customer_id AS cid, c.name AS cname, SUM(CASE WHEN e.entry_type = 'credit' THEN e.amount ELSE -e.amount END) AS v
+         FROM customer_ledger_entries e LEFT JOIN customers c ON c.id = e.customer_id
+        WHERE e.shop_id = $1 AND e.deleted_at IS NULL AND e.source_type = 'discount' AND e.occurred_at >= $2 AND e.occurred_at < $3
+        GROUP BY e.customer_id, c.name`,
+      [shopId, from, to],
+    );
+    let discounts = 0;
+    for (const d of cuts) {
+      discounts += Number(d.v) || 0;
+      byCustomer.add(d.cid, d.cname ?? 'Müşterisiz', 0, 0, Number(d.v) || 0);
+    }
     const revenue = salesRevenue + processingRevenue;
     const gross = revenue - unknown - materialCost;
     const known = revenue - unknown;
@@ -220,7 +239,8 @@ export class ProfitAnalysisService {
         grossProfit: roundMoney(gross),
         grossMarginPct: known > 0 ? Math.round((gross / known) * 1000) / 10 : null,
         expenses: roundMoney(expenses),
-        netProfit: roundMoney(gross - expenses),
+        discounts: roundMoney(discounts),
+        netProfit: roundMoney(gross - expenses - discounts),
         unknownCostRevenue: roundMoney(unknown),
       },
       byCustomer: byCustomer.rows(15),

@@ -67,6 +67,7 @@ export class ExportService {
       ['Satış kârı', pl.salesMargin],
       ['Gelir (işleme + satış kârı)', pl.income],
       ['Giderler', pl.expense],
+      ['Yapılan indirimler', pl.discounts],
       ['Net kâr', pl.net],
       ['Dönemdeki satın almalar (bilgi)', pl.purchaseCost],
       ...pl.purchaseCostOther.map((o): [string, number] => [`Kuru bulunamayan alım (${o.currency}, toplama katılmadı)`, o.amount]),

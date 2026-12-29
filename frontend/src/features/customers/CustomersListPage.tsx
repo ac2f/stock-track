@@ -50,6 +50,7 @@ import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { nameSlug, statementFileName } from '../../lib/statementFileName';
 import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
+import { DiscountPanel } from './DiscountPanel';
 import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
 import type { Customer, CustomerLedgerEntry, CustomerSegment, PaymentMethod } from '../../types';
@@ -1571,6 +1572,8 @@ function CustomerStatement({
             ?.message ?? 'Hareket geri alınamadı.'}
         </p>
       )}
+
+      <DiscountPanel customerId={customerId} balance={currentBalance} onOpenStatement={() => setPdfOpen(true)} />
 
       {/* Geçmiş tarihli borç/ödeme ekle */}
       <div className="space-y-2 border-t border-slate-200 pt-3">

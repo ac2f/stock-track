@@ -47,6 +47,8 @@ export interface ProfitRow {
   cost: number;
   profit: number;
   unknownCostRevenue: number;
+  /** Cariye yapılan indirim (yalnız müşteri dökümünde). */
+  discount?: number;
 }
 
 export interface ProfitAnalysis {
@@ -60,6 +62,8 @@ export interface ProfitAnalysis {
     grossProfit: number;
     grossMarginPct: number | null;
     expenses: number;
+    /** Cariye yapılan indirimler; net kârdan düşülür. */
+    discounts: number;
     netProfit: number;
     unknownCostRevenue: number;
   };

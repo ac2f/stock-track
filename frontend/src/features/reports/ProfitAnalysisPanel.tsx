@@ -40,6 +40,7 @@ function Table({ title, rows }: { title: string; rows: ProfitRow[] }) {
                 <p className="text-xs text-slate-500 tabular-nums">
                   ciro {formatMoney(r.revenue)} · maliyet {formatMoney(r.cost)}
                   {m != null && ` · marj %${m}`}
+                  {!!r.discount && ` · indirim ${formatMoney(r.discount)}`}
                   {r.unknownCostRevenue > 0 && ` · maliyetsiz ${formatMoney(r.unknownCostRevenue)}`}
                 </p>
               </li>
@@ -84,11 +85,12 @@ export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: st
           <p className="text-sm text-slate-500">Kâr analizi yüklenemedi.</p>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
               {stat('Ciro', t.revenue)}
               {stat('Malzeme maliyeti', t.materialCost)}
               {stat(`Brüt kâr${t.grossMarginPct != null ? ` · %${t.grossMarginPct}` : ''}`, t.grossProfit, 'text-emerald-700 dark:text-emerald-400')}
               {stat('Giderler', t.expenses)}
+              {stat('Yapılan indirimler', t.discounts)}
               {stat('Net kâr', t.netProfit, t.netProfit < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400')}
             </div>
             {t.unknownCostRevenue > 0 && (
@@ -101,7 +103,8 @@ export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: st
               <Table title="Ürün türü / hizmete göre" rows={data.byCategory} />
             </div>
             <p className="text-xs text-slate-500">
-              Satış maliyeti son alış fiyatından; konsinye satışta sahibin payıdır. İşleme/hizmet gelirinde malzeme maliyeti yoktur. Giderler gider kayıtlarından.
+              Satış maliyeti son alış fiyatından; konsinye satışta sahibin payıdır. İşleme/hizmet gelirinde malzeme maliyeti yoktur. Giderler gider kayıtlarından,
+              indirimler cari ekstrelerinden (borç kapatma indirimi dahil) gelir.
             </p>
           </>
         ))}

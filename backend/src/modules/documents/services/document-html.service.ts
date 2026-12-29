@@ -333,6 +333,7 @@ export class DocumentHtmlService {
       ['Satış kârı', pl.salesMargin],
       ['Gelir (işleme + satış kârı)', pl.income],
       ['Giderler', pl.expense],
+      ['Yapılan indirimler', pl.discounts],
     ];
 
     const sections: Section[] = [

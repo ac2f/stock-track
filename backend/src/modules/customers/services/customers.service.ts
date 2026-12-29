@@ -509,15 +509,20 @@ export class CustomersService {
    */
   async applyDiscount(
     id: string,
-    dto: { amount: number; description?: string; occurredAt?: string },
+    dto: { amount: number; expectedBalance?: number; description?: string; occurredAt?: string },
   ): Promise<Customer> {
     await this.findOne(id);
+    const amount = roundMoney(dto.amount);
     return this.dataSource.transaction(async (manager) => {
+      const debt = await this.accountService.lockBalance(manager, id);
+      if (debt <= 0) throw new BadRequestException('Müşterinin borcu yok; indirim yapılamaz.');
+      closingDifference(debt, amount, dto.expectedBalance); // bakiye değiştiyse 409
+      if (amount > debt) throw new BadRequestException('İndirim müşterinin borcundan fazla olamaz.');
       await this.accountService.applyCredit(manager, {
         customerId: id,
-        amount: dto.amount,
+        amount,
         sourceType: LedgerSourceType.DISCOUNT,
-        description: dto.description?.trim() || 'İndirim (borç kapatma)',
+        description: dto.description?.trim() || 'İndirim',
         occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : ShopContext.now(),
       });
       return manager.findOneOrFail(Customer, { where: { id } });

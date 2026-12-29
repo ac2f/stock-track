@@ -60,6 +60,8 @@ Kararlar ve sınırlar:
 - **Kâr, ciro ve maliyet KDV'sizdir** (29.12.2026): raporlar kalemin matrahını (`net_amount`), alış maliyeti matrahı kullanır; KDV dahil
   belgede sahip payının KDV'si de ayrılır (`netSaleSql`, `businessMarginOf`). Cari, tahsilat ve belge toplamları KDV dahil kalır.
   Giderde KDV alanı yoktur, girilen tutar olduğu gibi düşülür. Bu tarihten önce yazılmış satışın satırındaki kâr eski hesaptır.
+- **İndirim net kârdan düşer:** ekstredeki `discount` satırları (doğrudan indirim, küsurat, borç kapatma farkı) indirimin
+  tarihindeki döneme yazılır (`ProfitAnalysisService`, `discounts`). İçindeki KDV payı ayrılmaz.
 - İşleme ve hizmet kalemleri tamamlanınca faturalandığında (kuyruk işi) **KDV'siz** cariye yazılır; KDV yalnız
   teklif toplamında ve satış kalemlerinde görünür. Kuyruk işlerine KDV bu pakette eklenmedi.
 - İşletmeler arası işlemde satış KDV'siz yazılır (`vatMode: none`): alıcının onayladığı tutar, satıcının carisi ve alıcının

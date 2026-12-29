@@ -8,7 +8,7 @@ const SHOP = '0f8fad5b-d9cb-469f-a165-70867728950e';
 describe('FinancialReportsService.profitLoss', () => {
   function build(alimlar = [{ cur: 'TRY', day: '2026-08-05', v: '600.00' }]) {
     const analyze = jest.fn(async (_from: Date, _to: Date) => ({
-      totals: { salesRevenue: 200, processingRevenue: 500, materialCost: 120, unknownCostRevenue: 30, expenses: 40, netProfit: 510 },
+      totals: { salesRevenue: 200, processingRevenue: 500, materialCost: 120, unknownCostRevenue: 30, expenses: 40, discounts: 15, netProfit: 495 },
     }));
     const qb: Record<string, unknown> = { getRawMany: async () => alimlar };
     for (const m of ['select', 'addSelect', 'where', 'andWhere', 'groupBy', 'addGroupBy']) qb[m] = () => qb;
@@ -37,7 +37,8 @@ describe('FinancialReportsService.profitLoss', () => {
       purchaseCost: 600,
       income: 550,
       expense: 40,
-      net: 510,
+      discounts: 15,
+      net: 495,
     });
   });
 
@@ -61,6 +62,20 @@ describe('FinancialReportsService.profitLoss', () => {
     expect(from.getTime()).toBe(0);
     expect(to.getTime()).toBeGreaterThan(Date.now());
     expect(to.getTime()).toBeLessThanOrEqual(Date.now() + 86_400_000);
+  });
+});
+
+describe('kâr analizi — indirimler', () => {
+  it('cariye yapılan indirim net kârdan ve müşterinin kârından düşer; ciro değişmez', async () => {
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM processing_jobs')) return [{ v: '1000', cid: 'c1', cname: 'Ali', cat: null, svc: 'Kesim' }];
+      if (sql.includes('customer_ledger_entries')) return [{ cid: 'c1', cname: 'Ali', v: '47.60' }];
+      return sql.includes('FROM expenses') ? [{ v: '100' }] : [];
+    });
+    const svc = new ProfitAnalysisService({ query } as never, { forPlates: async () => ({}) } as never);
+    const r = await ShopContext.forShop(SHOP, () => svc.analyze(new Date('2026-10-01'), new Date('2026-11-01')));
+    expect(r.totals).toMatchObject({ revenue: 1000, grossProfit: 1000, discounts: 47.6, netProfit: 852.4 });
+    expect(r.byCustomer).toEqual([expect.objectContaining({ key: 'c1', revenue: 1000, discount: 47.6, profit: 952.4 })]);
   });
 });
 

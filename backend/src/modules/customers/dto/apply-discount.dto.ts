@@ -6,18 +6,25 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 
-/** Cariye indirim (borç kapatma/yuvarlama) — CREDIT olarak işlenir. */
+/** Cariye doğrudan indirim (küsurat silme dahil) — CREDIT olarak işlenir; borcu aşamaz. */
 export class ApplyDiscountDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
 
+  /** İndirimi yapanın ekranda gördüğü bakiye: bu arada değiştiyse yazılmaz. */
+  @IsOptional()
+  @IsNumber()
+  expectedBalance?: number;
+
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   description?: string;
 
   @IsOptional()
