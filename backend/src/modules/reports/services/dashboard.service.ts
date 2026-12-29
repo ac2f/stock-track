@@ -13,6 +13,7 @@ import { ExpensesService } from '../../expenses/expenses.service';
 import { reportPeriod, todayPeriod } from '../report-period';
 import { roundMoney } from '../../../common/utils/area.util';
 import { SupplierAccountsService } from '../../suppliers/supplier-accounts.service';
+import { netSaleSql } from '../../sales/sale-calc.util';
 import { ProfitAnalysisService } from './profit-analysis.service';
 
 export interface DashboardSummary {
@@ -72,7 +73,7 @@ export class DashboardService {
       .andWhere('CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= :periodStart', { periodStart });
     const salesQb = this.salesRepo
       .createQueryBuilder('s')
-      .select('COALESCE(SUM(s.base_sale_total), 0)', 'turnover')
+      .select(`COALESCE(SUM(${netSaleSql('s')}), 0)`, 'turnover')
       .where('s.sale_date >= :periodStart', { periodStart });
     if (periodEnd) {
       processingQb.andWhere('CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END < :periodEnd', { periodEnd });

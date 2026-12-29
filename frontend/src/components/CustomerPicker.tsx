@@ -32,7 +32,7 @@ export function CustomerPicker({
   const search = useDebounced(term.trim());
   const { data, isFetching, isPlaceholderData, isError } = useQuery({
     queryKey: ['customer-search', search],
-    queryFn: () => fetchCustomers({ search, page: 1, limit: 20, sort: 'name' }),
+    queryFn: () => fetchCustomers({ search, page: 1, limit: 20, sort: 'name', status: 'active' }),
     enabled: !picked && search.length >= 1,
     placeholderData: keepPreviousData,
   });

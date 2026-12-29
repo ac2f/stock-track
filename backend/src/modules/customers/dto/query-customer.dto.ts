@@ -31,6 +31,11 @@ export class QueryCustomerDto extends PaginationDto {
   @IsDateString()
   to?: string;
 
+  /** Pasife alınmışlar: 'active' gizler, 'inactive' yalnız onları verir. Boşsa hepsi. */
+  @IsOptional()
+  @IsIn(['active', 'inactive'])
+  status?: 'active' | 'inactive';
+
   @IsOptional()
   @IsIn(['name', 'balance', 'recent'])
   sort?: 'name' | 'balance' | 'recent' = 'name';

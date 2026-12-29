@@ -157,6 +157,7 @@ export class CustomersService {
         }),
       );
     });
+    if (query.status) qb.andWhere('customer.is_active = :act', { act: query.status === 'active' });
     if (query.hasDebt) {
       qb.andWhere('customer.current_balance > 0');
     }
@@ -208,6 +209,19 @@ export class CustomersService {
     if ('phone' in patch) patch.phoneNormalized = normalizePhone(patch.phone);
     if (creditLimit !== undefined && (await this.creditLimitAllowed())) patch.creditLimit = creditLimit;
     if (Object.keys(patch).length) await this.customersRepo.update(id, patch);
+    return this.findOne(id);
+  }
+
+  /** Pasife alma / yeniden açma: kayıtları ve bakiyesi durur, seçim listelerinden ve cari müşteri limitinden çıkar. */
+  async setActive(id: string, isActive: boolean): Promise<Customer> {
+    const customer = await this.findOne(id);
+    if (customer.anonymizedAt) throw new BadRequestException('Bilgileri silinmiş müşteri yeniden açılamaz.');
+    if (customer.isActive !== isActive) {
+      await this.dataSource.transaction(async (manager) => {
+        if (isActive) await this.limits?.assertCanAdd(ShopContext.requireShopId(), 'customer', 1, manager);
+        await manager.update(Customer, { id }, { isActive });
+      });
+    }
     return this.findOne(id);
   }
 

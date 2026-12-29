@@ -179,7 +179,7 @@ export class FinancialReportsService {
       .createQueryBuilder('po')
       .select('po.currency', 'cur')
       .addSelect(`to_char(po.purchase_date AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD')`, 'day')
-      .addSelect('SUM(po.total_amount)', 'v')
+      .addSelect("SUM(CASE WHEN po.vat_mode IN ('included', 'excluded') THEN po.net_total ELSE po.total_amount END)", 'v')
       .where('1 = 1')
       .groupBy('cur')
       .addGroupBy('day');

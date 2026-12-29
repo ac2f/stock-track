@@ -20,6 +20,7 @@ import {
   fetchCustomer,
   fetchCustomerStatement,
   fetchCustomers,
+  setCustomerActive,
   issuePortalLink,
   revokePortalLink,
   settleCustomerDebt,
@@ -272,8 +273,8 @@ export function CustomersListPage() {
   // Sorgulanan filtreler adres çubuğunda (run=1 ile): yenileyince / geri gelince / paylaşınca aynı liste
   // yeniden sorgulanır; adreste yoksa liste "Sorgula" denene kadar boştur.
   const [inUrl, setInUrl] = useUrlState<CustomerFilters & { run?: boolean }>(
-    { page: 1, limit: pageSize, sort: 'balance' },
-    { keys: ['search', 'hasDebt', 'minDebt', 'from', 'to', 'sort', 'page', 'run'], numbers: ['minDebt'] },
+    { page: 1, limit: pageSize, sort: 'balance', status: 'active' },
+    { keys: ['search', 'status', 'hasDebt', 'minDebt', 'from', 'to', 'sort', 'page', 'run'], numbers: ['minDebt'] },
   );
   const applied = useMemo<CustomerFilters | null>(() => {
     if (!inUrl.run) return null;
@@ -282,7 +283,7 @@ export function CustomersListPage() {
   }, [inUrl]);
   const setApplied = (v: CustomerFilters | null | ((f: CustomerFilters | null) => CustomerFilters | null)) => {
     const next = typeof v === 'function' ? v(applied) : v;
-    setInUrl(next ? { ...next, run: true } : { page: 1, limit: pageSize, sort: 'balance' });
+    setInUrl(next ? { ...next, run: true } : { page: 1, limit: pageSize, sort: 'balance', status: 'active' });
   };
   const [draft, setDraft] = useState<CustomerFilters>(() => {
     const { run: _run, ...f } = inUrl;
@@ -319,9 +320,9 @@ export function CustomersListPage() {
   //   ?q=Ad&open=<id>   → adı arar ve o müşterinin ekstresini açar
   //   ?debt=1           → yalnızca borçlular, borca göre
   useUrlParam('new', () => setShowForm(true));
-  useUrlParam('q', (q) => runQuery({ search: q || undefined }));
+  useUrlParam('q', (q) => runQuery({ search: q || undefined, status: undefined }));
   useUrlParam('open', (id) => setOpenId(id));
-  useUrlParam('debt', () => runQuery({ hasDebt: true, sort: 'balance' }));
+  useUrlParam('debt', () => runQuery({ hasDebt: true, sort: 'balance', status: undefined }));
 
   // Yalnız ?open geldiyse (arama yoksa) müşterinin adıyla sorgula.
   useEffect(() => {
@@ -329,7 +330,7 @@ export function CustomersListPage() {
     let cancelled = false;
     fetchCustomer(openId)
       .then((c) => {
-        if (!cancelled) runQuery({ search: c.name });
+        if (!cancelled) runQuery({ search: c.name, status: undefined });
       })
       .catch(() => {
         if (!cancelled) setOpenId(null);
@@ -357,6 +358,7 @@ export function CustomersListPage() {
   const activeCount =
     (draft.from || draft.to ? 1 : 0) +
     (draft.hasDebt ? 1 : 0) +
+    (draft.status !== 'active' ? 1 : 0) +
     (draft.sort && draft.sort !== 'balance' ? 1 : 0);
   // Filtreleri sıfırla (arama metni kalır). Liste zaten sorgulanmışsa yeni
   // hali hemen görünsün; sorgulanmamışsa yine Sorgula beklenir.
@@ -365,6 +367,7 @@ export function CustomersListPage() {
       from: undefined,
       to: undefined,
       hasDebt: undefined,
+      status: 'active',
       sort: 'balance',
     };
     if (applied) runQuery(patch);
@@ -433,6 +436,18 @@ export function CustomersListPage() {
             Yalnızca borçlular
           </label>
           <label className="block min-w-[10rem]">
+            <span className="label">Durum</span>
+            <select
+              className="input"
+              value={draft.status ?? ''}
+              onChange={(e) => set({ status: (e.target.value || undefined) as CustomerFilters['status'] })}
+            >
+              <option value="active">Kullanılanlar</option>
+              <option value="inactive">Pasife alınanlar</option>
+              <option value="">Hepsi</option>
+            </select>
+          </label>
+          <label className="block min-w-[10rem]">
             <span className="label">Sıralama</span>
             <select
               className="input"
@@ -475,6 +490,7 @@ export function CustomersListPage() {
               page: 1,
               limit: pageSize,
               sort: 'balance',
+              status: 'active',
             };
             setDraft(cleared);
             setApplied(null);
@@ -496,7 +512,7 @@ export function CustomersListPage() {
           action={
             <button
               className="btn-secondary btn-sm"
-              onClick={() => runQuery({ hasDebt: true, sort: 'balance' })}
+              onClick={() => runQuery({ hasDebt: true, sort: 'balance', status: undefined })}
             >
               ⚠ Borçluları listele
             </button>
@@ -609,6 +625,13 @@ function EditCustomerForm({
     },
   });
   const { isShopAdmin, hasFeature } = useAuth();
+  const activeMut = useMutation({
+    mutationFn: () => setCustomerActive(customer.id, customer.isActive === false),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['customers'] });
+      onDone();
+    },
+  });
   const delMut = useMutation({
     mutationFn: () => deleteCustomer(customer.id),
     onSuccess: () => {
@@ -787,6 +810,21 @@ function EditCustomerForm({
         </button>
       </div>
 
+      {!customer.anonymizedAt && (
+        <Can module="customers" level="write">
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-xs text-slate-500">
+              {customer.isActive === false
+                ? 'Bu müşteri pasif: teklif ve satışta seçilemez, müşteri limitinden düşülmüştür. Kayıtları ve bakiyesi durur.'
+                : 'Artık çalışmadığınız müşteriyi pasife alın: listelerde ve seçimlerde görünmez, müşteri limitinizde yer açılır. Hiçbir kaydı silinmez; istediğinizde geri açarsınız.'}
+            </p>
+            <button className="btn-secondary btn-sm" disabled={activeMut.isPending} onClick={() => activeMut.mutate()}>
+              {customer.isActive === false ? 'Yeniden kullanıma aç' : 'Pasife al'}
+            </button>
+          </div>
+        </Can>
+      )}
+
       {/* #3 Tehlikeli bölge: müşteriyi kalıcı sil (iki onay). */}
       <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900/60 dark:bg-red-950/30">
         <p className="text-xs font-semibold text-red-700 dark:text-red-300">⚠ Tehlikeli bölge</p>
@@ -961,6 +999,10 @@ function CustomerRow({
     };
   }, [flash]);
 
+  const passive = customer.isActive === false && (
+    <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-xs font-normal text-slate-700 dark:bg-slate-700 dark:text-slate-200">Pasif</span>
+  );
+
   const actions = (
     <div className={`flex flex-wrap items-center gap-2 ${mini ? '' : 'mt-3'}`}>
       <button
@@ -1021,6 +1063,7 @@ function CustomerRow({
           <div className="min-w-[10rem] flex-1">
             <h3 className="truncate font-semibold">
               {customer.name}
+              {passive}
               {customer.companyName ? (
                 <span className="ml-2 text-xs font-normal text-slate-500">
                   {customer.companyName}
@@ -1044,7 +1087,10 @@ function CustomerRow({
         <>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h3 className="break-words font-semibold">{customer.name}</h3>
+              <h3 className="break-words font-semibold">
+                {customer.name}
+                {passive}
+              </h3>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
                 {customer.companyName && (
                   <span className="min-w-0 break-words">🏢 {customer.companyName}</span>

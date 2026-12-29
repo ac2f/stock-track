@@ -28,6 +28,8 @@ import { MeasurementType } from '../../common/enums/measurement-type.enum';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import {
   businessMarginOf,
+  netOwnerSql,
+  netSaleSql,
   ownerShareCommission,
   ownerShareManual,
 } from './sale-calc.util';
@@ -193,7 +195,7 @@ export class SalesService {
     const ownerAmount = roundMoney(
       computedItems.reduce((s, i) => s + i.ownerAmount, 0),
     );
-    const businessMargin = businessMarginOf(saleTotal, ownerAmount);
+    const businessMargin = businessMarginOf(saleTotal, ownerAmount, vat);
 
     // Baz para çevrimleri.
     const base = this.currencyService.baseCurrency;
@@ -397,7 +399,7 @@ export class SalesService {
         ownerCustomerId,
         baseSaleTotal,
         baseOwnerAmount,
-        businessMargin: roundMoney(baseSaleTotal - baseOwnerAmount),
+        businessMargin: roundMoney(businessMargin * exchangeRate),
       },
     };
   }
@@ -683,7 +685,7 @@ export class SalesService {
       .createQueryBuilder('s')
       .select('COUNT(*)', 'count')
       .addSelect('COALESCE(SUM(s.base_sale_total), 0)', 'saleTotal')
-      .addSelect('COALESCE(SUM(s.base_sale_total - s.base_owner_amount), 0)', 'businessMargin');
+      .addSelect(`COALESCE(SUM(${netSaleSql('s')} - ${netOwnerSql('s')}), 0)`, 'businessMargin');
     if (query.buyerCustomerId) {
       qb.andWhere('s.buyer_customer_id = :buyer', { buyer: query.buyerCustomerId });
     }

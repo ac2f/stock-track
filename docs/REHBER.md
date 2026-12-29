@@ -261,6 +261,9 @@ Kabul edilmiş teklifte onaylanan indirim kalır: paketi sonradan değiştirmeni
 
 Teklif formunda yeni müşteri açılmaz; müşteri önce burada eklenir, teklifte adıyla aranıp seçilir.
 
+**Artık çalışmadığınız müşteri:** *Düzenle › Pasife al*. Seçim listelerinde görünmez ve müşteri limitinizde yer açılır; kayıtları
+ve bakiyesi durur. Pasifleri *Filtreler › Durum* ile görür, aynı yerden yeniden açarsınız.
+
 <!-- göster: network -->
 **Aynı telefon başka işletmede kayıtlıysa** (müşteri ağı açıksa): ad, firma, e-posta, adres önerilir (değiştirip
 farklı kaydedebilirsiniz); müşteri başka işletmeye borçluysa kırmızı uyarı çıkar — işletme adı ve borcun yaşı
@@ -285,7 +288,7 @@ Satışlar · Müşteriler · Ödemeler ve cari · Giderler · Banka ve mutabaka
 Dükkân ayarları.
 
 > Okuma ve yazma ayrıdır: yalnız yazma izni olan kayıt ekler ama listeyi göremez. Depo, banka hesabı, makine gibi
-> formlarda seçilen kısa listeler dükkânın her üyesine açıktır.
+> formlarda seçilen kısa listeler dükkânın her üyesine açıktır; tedarikçinin telefonu, bankanın IBAN'ı ve kâr oranı yetki ister.
 
 <!-- göster: sahip -->
 **Sistem sahibi** ekip ekranında **+ Yeni dükkân** ile şube açar ("Hazır bilgileri şu dükkândan al" ile ayarları
@@ -435,7 +438,7 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   kalınlık, ebat, renk **çipleri** çıkar. (Basit kipte marka/renk süzgeci yoktur.)
 - **İstif:** birebir aynı parçalar tek kartta **×N** görünür; karta dokunmak parçaları tek tek açar.
 - Miktar rozeti: **kırmızı** bitti, **sarı** az kaldı (düşük stok uyarı seviyesinde ya da altında), **yeşil** yeterli.
-  Tabakada uyarı seviyesi aynı maldan duran **bütün** tabakaların sayısına bakar; birinde değiştirince ötekilere de
+  Tabakada uyarı seviyesi aynı maldan duran **bütün** tabakalara alanıyla bakar (yarısı kalan tabaka 0,5 sayılır); birinde değiştirince ötekilere de
   geçer. Azalan tabakalar **Satın Alma › Azalan stok** bölümünde görünür.
 - Kalemin kartında: **Düzenle** (ebat, tarih, perakende fiyatı …), son alış ve fiyat çatısı bilgisi, tedarikçi
   fiyatları (yalnız piyasa karşılaştırması içindir), **Stoktan çıkar**.

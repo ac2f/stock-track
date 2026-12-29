@@ -186,6 +186,7 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
   quote_requests: { customer_id: 'customers', quote_id: 'quotes' },
   installment_plans: { sale_id: 'sales' },
   installments: { payment_id: 'payments' },
+  installment_payments: { payment_id: 'payments' },
   cheques: { bank_account_id: 'bank_accounts' },
   customer_notice_log: { customer_id: 'customers' },
 };

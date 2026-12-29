@@ -23,6 +23,7 @@ import { UpdateCustomerDto } from '../dto/update-customer.dto';
 import { QueryCustomerDto } from '../dto/query-customer.dto';
 import { CurrentShop } from '../../../common/decorators/current-shop.decorator';
 import { undoRole } from '../services/payments.service';
+import { SetCustomerActiveDto } from '../dto/set-customer-active.dto';
 import { CreateLedgerEntryDto } from '../dto/create-ledger-entry.dto';
 import { ApplyDiscountDto, SettleDebtDto } from '../dto/apply-discount.dto';
 import { QueryStatementDto } from '../dto/query-statement.dto';
@@ -56,6 +57,11 @@ export class CustomersController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.customersService.findOne(id);
+  }
+
+  @Patch(':id/active')
+  setActive(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetCustomerActiveDto) {
+    return this.customersService.setActive(id, dto.isActive);
   }
 
   // Cari hareket dökümü (tüm geçmiş).

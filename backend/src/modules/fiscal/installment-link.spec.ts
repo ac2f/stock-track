@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { InstallmentsService } from './installments.service';
 import { adjustInstallment } from './installment-link';
-import { InstallmentPlan } from './entities/installment.entity';
+import { InstallmentPayment, InstallmentPlan } from './entities/installment.entity';
 
 /** Taksit ile tahsilatı birlikte değişir: çift basış ikinci tahsilat yazmaz, silinen tahsilatın taksiti yeniden açılır. */
 describe('taksit ↔ tahsilat bağı', () => {
@@ -9,7 +9,7 @@ describe('taksit ↔ tahsilat bağı', () => {
     const updates: unknown[] = [];
     const qb = { where: () => qb, andWhere: () => qb, getCount: async () => unpaidLeft };
     const manager = {
-      findOne: jest.fn(async (e: unknown) => (e === InstallmentPlan ? { id: 'pl' } : row)),
+      findOne: jest.fn(async (e: unknown) => (e === InstallmentPlan ? { id: 'pl' } : e === InstallmentPayment ? null : row)),
       findOneOrFail: jest.fn(async () => row),
       save: jest.fn(async (x: unknown) => x),
       createQueryBuilder: () => qb,

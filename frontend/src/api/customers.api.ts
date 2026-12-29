@@ -10,6 +10,8 @@ import type {
 export interface CustomerFilters {
   search?: string;
   hasDebt?: boolean;
+  /** Pasife alınmışlar: 'active' gizler, 'inactive' yalnız onlar; boş = hepsi. */
+  status?: 'active' | 'inactive';
   minDebt?: number;
   from?: string; // kayıt tarihi aralığı (YYYY-MM-DD)
   to?: string;
@@ -49,6 +51,11 @@ export async function createCustomer(
   input: CreateCustomerInput,
 ): Promise<Customer> {
   const { data } = await api.post<Customer>('/customers', input);
+  return data;
+}
+
+export async function setCustomerActive(id: string, isActive: boolean): Promise<Customer> {
+  const { data } = await api.patch<Customer>(`/customers/${id}/active`, { isActive });
   return data;
 }
 

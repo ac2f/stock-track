@@ -70,6 +70,11 @@ export function saleMeasure(unit: string | null, qty: number, w: number | null, 
   return Math.max(0, qty || 0);
 }
 
+/** Kalemin KDV'siz tutarı ve sahip payı: KDV müşteriden alınıp devlete verilir, ciro ve kâr değildir. */
+const NET_LINE = `COALESCE(si.net_amount, si.line_total)`;
+const NET_OWNER = `CASE WHEN s.vat_mode = 'included' AND si.net_amount + si.vat_amount > 0
+                   THEN si.owner_amount * si.net_amount / (si.net_amount + si.vat_amount) ELSE si.owner_amount END`;
+
 interface SaleCostRow {
   plate_id: string | null;
   stock_source: string | null;
@@ -140,7 +145,7 @@ export class ProfitAnalysisService {
       cname: string | null;
       cat: string | null;
     }[] = await this.ds.query(
-      `SELECT si.plate_id, si.stock_source, si.line_total, si.owner_amount, si.quantity,
+      `SELECT si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity,
               si.width_mm, si.height_mm, COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit,
               s.exchange_rate AS rate, s.buyer_customer_id AS cid, c.name AS cname, cat.name AS cat
          FROM sale_items si
@@ -235,7 +240,7 @@ export class ProfitAnalysisService {
       { id: string; name: string; deleted: boolean }[],
     ] = await Promise.all([
       this.ds.query(
-        `SELECT si.plate_id, si.stock_source, si.line_total, si.owner_amount, si.quantity, si.width_mm, si.height_mm,
+        `SELECT si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity, si.width_mm, si.height_mm,
                 COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit, s.exchange_rate AS rate,
                 si.machine_id, q.id AS quote_id
            FROM sale_items si

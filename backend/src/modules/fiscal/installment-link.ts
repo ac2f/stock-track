@@ -2,7 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { ShopContext } from '../../common/shop/shop-context';
 import { toKurus } from '../../common/money/vat-calc';
 import { roundMoney } from '../../common/utils/area.util';
-import { Installment, InstallmentPlan } from './entities/installment.entity';
+import { Installment, InstallmentPayment, InstallmentPlan } from './entities/installment.entity';
 
 /** Taksidin ödeneni değişince "ödendi" günü ve planın bitmişliği yeniden belirlenir; iptal edilmiş plan iptal kalır. */
 export async function saveInstallmentPaid(manager: EntityManager, row: Installment, paidAmount: number): Promise<void> {
@@ -19,14 +19,33 @@ export async function saveInstallmentPaid(manager: EntityManager, row: Installme
   else await manager.update(InstallmentPlan, { id: row.planId, status: 'completed' }, { status: 'active' });
 }
 
+/** Tahsilatı taksite bağlar; önceki tahsilatları (bu tablodan önce yazılmış son tahsilat dahil) korur. */
+export async function linkInstallmentPayment(manager: EntityManager, row: Installment, paymentId: string): Promise<void> {
+  const earlier = row.paymentId;
+  if (earlier && !(await manager.findOne(InstallmentPayment, { where: { installmentId: row.id, paymentId: earlier } }))) {
+    await manager.save(manager.create(InstallmentPayment, { installmentId: row.id, paymentId: earlier }));
+  }
+  await manager.save(manager.create(InstallmentPayment, { installmentId: row.id, paymentId }));
+  row.paymentId = paymentId;
+}
+
 /**
  * Taksit tahsilatı silinince ya da tutarı düzeltilince taksidin ödeneni de değişir; değişmezse para geri alındığı halde
  * taksit "ödendi" görünür, vadesi gelenlerden düşerdi. Çağıran müşteri satırını önceden kilitler.
- * Taksit yalnız SON tahsilatını bilir: parça parça ödenmiş taksidin önceki tahsilatları buradan izlenemez.
  */
 export async function adjustInstallment(manager: EntityManager, paymentId: string, change: number, removed: boolean): Promise<void> {
-  const row = await manager.findOne(Installment, { where: { paymentId }, lock: { mode: 'for_no_key_update' } });
+  const link = await manager.findOne(InstallmentPayment, { where: { paymentId } });
+  const row = await manager.findOne(Installment, {
+    where: link ? { id: link.installmentId } : { paymentId },
+    lock: { mode: 'for_no_key_update' },
+  });
   if (!row) return;
-  if (removed) row.paymentId = null;
+  if (removed) {
+    if (link) await manager.delete(InstallmentPayment, { id: link.id });
+    if (row.paymentId === paymentId) {
+      const last = link && (await manager.findOne(InstallmentPayment, { where: { installmentId: row.id }, order: { createdAt: 'DESC' } }));
+      row.paymentId = last?.paymentId ?? null;
+    }
+  }
   await saveInstallmentPaid(manager, row, Number(row.paidAmount) + change);
 }

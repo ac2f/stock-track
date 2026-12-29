@@ -69,7 +69,23 @@ export class Installment extends ShopScopedEntity {
   @Column({ name: 'paid_at', type: 'timestamptz', nullable: true })
   paidAt?: Date | null;
 
-  /** Tahsilatın kaydı (cari ödeme). */
+  /** Son tahsilatın kaydı (cari ödeme); parça parça ödenmişse hepsi InstallmentPayment'ta. */
   @Column({ name: 'payment_id', type: 'uuid', nullable: true })
   paymentId?: string | null;
+}
+
+/** Taksidin tahsilatları: parça parça ödenen taksitte her tahsilat ayrı durur, biri silinince ötekiler etkilenmez. */
+@Entity('installment_payments')
+export class InstallmentPayment extends ShopScopedEntity {
+  @ManyToOne(() => Installment, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'installment_id' })
+  installment?: Installment;
+
+  @Index()
+  @Column({ name: 'installment_id' })
+  installmentId: string;
+
+  @Index()
+  @Column({ name: 'payment_id', type: 'uuid' })
+  paymentId: string;
 }

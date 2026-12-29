@@ -425,7 +425,7 @@ export class QuoteRepriceService {
       await manager.update(Sale, sale.id, {
         saleTotal,
         ownerAmount,
-        businessMargin: businessMarginOf(saleTotal, ownerAmount),
+        businessMargin: businessMarginOf(saleTotal, ownerAmount, vat),
         baseSaleTotal,
         baseOwnerAmount: baseOwner,
         netTotal: vat ? vat.netTotal : 0,

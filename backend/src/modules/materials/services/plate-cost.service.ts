@@ -28,6 +28,8 @@ export interface PlateCost {
 interface PurchaseRow {
   key: string;
   unit_price: string;
+  /** KDV dahil girilen alışta fiyatın KDV'siz payı (maliyete KDV girmez). */
+  net_ratio: string;
   currency: string;
   purchase_date: Date;
   supplier: string | null;
@@ -53,7 +55,9 @@ type PlateRow = Pick<MaterialPlate, 'id' | 'templateId' | 'measurementType' | 'w
 };
 
 /** Alış satırının ortak sütunları (poi: alış kalemi, po: alış, pl: alınan kalem, sz: ebadı, s: tedarikçi). */
-const ROW = `${lineUnitPriceSql('poi')} AS unit_price, po.currency, po.purchase_date, s.name AS supplier, pl.width_mm, pl.height_mm,
+const ROW = `${lineUnitPriceSql('poi')} AS unit_price,
+              CASE WHEN po.vat_mode = 'included' AND poi.net_amount + poi.vat_amount > 0
+                   THEN poi.net_amount / (poi.net_amount + poi.vat_amount) ELSE 1 END AS net_ratio, po.currency, po.purchase_date, s.name AS supplier, pl.width_mm, pl.height_mm,
               COALESCE(poi.width_mm, sz.width_mm) AS sheet_width_mm, COALESCE(poi.height_mm, sz.height_mm) AS sheet_height_mm`;
 const JOINS = `JOIN material_plates pl ON pl.id = poi.plate_id
          LEFT JOIN material_sizes sz ON sz.id = pl.size_id
@@ -120,7 +124,7 @@ export class PlateCostService {
       const unit = (p.measurementType ?? MeasurementType.AREA) as MeasurementType;
       const price = Number(row.unit_price);
       const cur = (row.currency || this.currency.baseCurrency).toUpperCase();
-      const base = await this.toBase(price, cur, row.purchase_date);
+      const base = await this.toBase(price * Number(row.net_ratio ?? 1), cur, row.purchase_date);
       let unitCost: number | null = base;
       if (base != null && unit === MeasurementType.AREA) {
         // Alınan tabakanın alanı: alındığı ebat, bilinmiyorsa ürün türünün standart tabakası, o da yoksa bugünkü ölçü.

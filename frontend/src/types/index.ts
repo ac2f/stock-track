@@ -335,6 +335,9 @@ export interface PriceRow {
 export interface Customer {
   id: string;
   name: string;
+  /** false: pasife alınmış (ya da bilgileri silinmiş). */
+  isActive?: boolean;
+  anonymizedAt?: string | null;
   /** Silinmiş müşteri (yalnız eski kayıtların içinde gelir). */
   deletedAt?: string | null;
   /** Bu cari başka bir dükkânı temsil eder (dükkânlar arası satış). */

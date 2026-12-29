@@ -8,7 +8,7 @@ import { toKurus } from '../../common/money/vat-calc';
 import { CustomersService } from '../customers/services/customers.service';
 import { PaymentsService } from '../customers/services/payments.service';
 import { Installment, InstallmentPlan } from './entities/installment.entity';
-import { saveInstallmentPaid } from './installment-link';
+import { linkInstallmentPayment, saveInstallmentPaid } from './installment-link';
 import { buildSchedule } from './installment-schedule';
 import {
   CreateInstallmentPlanDto,
@@ -84,7 +84,22 @@ export class InstallmentsService {
   async findOne(id: string): Promise<InstallmentPlan> {
     const p = await this.plans.findOne({ where: { id } });
     if (!p) throw new NotFoundException('Taksit planı bulunamadı.');
-    return sortInstallments(p);
+    sortInstallments(p);
+    // Her taksidin tahsilatları (tarih sırasıyla). Bu tablodan önce ödenmiş taksitte yalnız son tahsilat bilinir.
+    const paid: { iid: string; id: string; amount: string; at: Date; method: string }[] = await this.rows.query(
+      `SELECT DISTINCT i.id AS iid, y.id, y.base_amount AS amount, y.payment_date AS at, y.method
+         FROM installments i
+         LEFT JOIN installment_payments l ON l.installment_id = i.id AND l.deleted_at IS NULL
+         JOIN payments y ON (y.id = l.payment_id OR y.id = i.payment_id) AND y.deleted_at IS NULL
+        WHERE i.plan_id = $1 AND i.shop_id = $2 ORDER BY y.payment_date`,
+      [id, ShopContext.requireShopId()],
+    );
+    return Object.assign(p, {
+      installments: p.installments.map((i) => ({
+        ...i,
+        payments: paid.filter((x) => x.iid === i.id).map((x) => ({ id: x.id, amount: Number(x.amount), paymentDate: x.at, method: x.method })),
+      })),
+    });
   }
 
   /** Vadesi gelmiş (ya da `until` gününe kadar) ödenmemiş taksitler — tahsilat takibi için. */
@@ -144,7 +159,7 @@ export class InstallmentsService {
             }
           },
           attach: async (manager, payment) => {
-            row.paymentId = payment.id;
+            await linkInstallmentPayment(manager, row, payment.id);
             await saveInstallmentPaid(manager, row, Number(row.paidAmount) + amount);
           },
         },

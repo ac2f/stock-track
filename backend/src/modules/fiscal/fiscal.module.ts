@@ -7,7 +7,7 @@ import { ChequesService } from './cheques.service';
 import { FiscalService } from './fiscal.service';
 import { InstallmentsService } from './installments.service';
 import { Cheque } from './entities/cheque.entity';
-import { Installment, InstallmentPlan } from './entities/installment.entity';
+import { Installment, InstallmentPayment, InstallmentPlan } from './entities/installment.entity';
 
 /**
  * Mali belgeler (docs/MALI.md): KDV/tevkifat hesabı, belge numarası, vade, kredi limiti,
@@ -15,7 +15,7 @@ import { Installment, InstallmentPlan } from './entities/installment.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Cheque, InstallmentPlan, Installment]),
+    TypeOrmModule.forFeature([Cheque, InstallmentPlan, Installment, InstallmentPayment]),
     SettingsModule,
     CustomersModule,
   ],
