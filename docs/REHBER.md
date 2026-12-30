@@ -1414,18 +1414,6 @@ Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere a
 
 Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet yokken) dosya yüklenemez, aşama ve randevu çalışır.
 
-<a id="olay-bildirimi"></a>
-### 11.8.1 Bana gelen bildirimler (🔔 ve telefon)
-
-Müşteri teklifi **açınca** (ilk açılış ve teklif değiştikten sonraki ilk açılış), **onaylayınca**, **değişiklik isteyince**, **reddedince**, **not yazınca** ya da teklif
-yanıtsız kalınca üstteki **🔔** kutusuna düşer; sayı okunmamışları gösterir. Bildirime dokununca ilgili teklif açılır.
-
-- **Telefonun bildirim çubuğu:** 🔔 kutusunda ya da *Ayarlar › Bana gelen bildirimler*'de **Bu cihazda telefon bildirimi › Aç** deyin ve izin verin. Uygulama kapalıyken de gelir.
-  iPhone'da önce *Paylaş › Ana Ekrana Ekle* deyip uygulamayı oradan açmanız gerekir. Yalnız https adreste çalışır. Çıkış yapınca o cihaza bildirim gitmez.
-- **Aç/kapat:** *Ayarlar › Bana gelen bildirimler*'de her olay için **Uygulama** ve **Telegram** ayrı seçilir.
-- Teklif kartında **son görüntüleme** zamanı yazar; üstüne gelince kaç kez açıldığı görünür. **Önizle** ile kendi açışınız sayılmaz.
-- Teklifler sayfasının üstündeki toplamın **dönemini** ve **hangi toplam** olduğunu seçebilirsiniz; seçim o cihazda kalır.
-
 <a id="yeni-bildirim"></a>
 ### 11.8 Müşteri bildirimleri (e-posta ve WhatsApp)
 
@@ -1447,6 +1435,18 @@ Aynı olay için aynı müşteriye iki kez ileti gitmez.
 
 **Kurulum sihirbazı ne zaman kendiliğinden açılır?** Yalnız işletme yöneticisine, işletme hesabı **14 günden yeniyse**, kurulum tamamlanmamış/ertelenmemişse ve **"Bir daha gösterme"** seçilmemişse (hem sunucuda hem bu cihazda).
 14 günden eski hesapta kendiliğinden hiç açılmaz; yalnız siz tıklarsanız (Ayarlar › Kurulum sihirbazı) açılır.
+
+<a id="olay-bildirimi"></a>
+### 11.8.1 Bana gelen bildirimler (🔔 ve telefon)
+
+Müşteri teklifi **açınca** (ilk açılış ve teklif değiştikten sonraki ilk açılış), **onaylayınca**, **değişiklik isteyince**, **reddedince**, **not yazınca** ya da teklif
+yanıtsız kalınca üstteki **🔔** kutusuna düşer; sayı okunmamışları gösterir. Bildirime dokununca ilgili teklif açılır.
+
+- **Telefonun bildirim çubuğu:** 🔔 kutusunda ya da *Ayarlar › Bana gelen bildirimler*'de **Bu cihazda telefon bildirimi › Aç** deyin ve izin verin. Uygulama kapalıyken de gelir.
+  iPhone'da önce *Paylaş › Ana Ekrana Ekle* deyip uygulamayı oradan açmanız gerekir. Yalnız https adreste çalışır. Çıkış yapınca o cihaza bildirim gitmez.
+- **Aç/kapat:** *Ayarlar › Bana gelen bildirimler*'de her olay için **Uygulama** ve **Telegram** ayrı seçilir.
+- Teklif kartında **son görüntüleme** zamanı yazar; üstüne gelince kaç kez açıldığı görünür. **Önizle** ile kendi açışınız sayılmaz.
+- Teklifler sayfasının üstündeki toplamın **dönemini** ve **hangi toplam** olduğunu seçebilirsiniz; seçim o cihazda kalır.
 
 <a id="yeni-yakinda"></a>
 ### 11.9 Yakında gelecekler
