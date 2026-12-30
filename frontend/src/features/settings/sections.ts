@@ -1,5 +1,5 @@
 /**
- * Ayarlar ekranının bölümleri: hızlı geçiş şeridi, arama ve kart başlıkları.
+ * Ayarlar ekranının bölümleri: soldaki menü, arama ve kart başlıkları.
  * Ayrı dosyadadır — hızlı arama (Ctrl+K) Ayarlar ekranının parçasını
  * yüklemeden bölümleri listeleyebilsin.
  */
@@ -29,7 +29,7 @@ export interface SectionMeta {
   id: SectionId;
   icon: string;
   title: string;
-  /** Şeritteki kısa ad. */
+  /** Hızlı aramadaki kısa ad. */
   short: string;
   /** Başlığın altındaki tek satırlık açıklama. */
   description: string;
@@ -209,3 +209,11 @@ export function visibleSections(
     (s) => (!s.ownerOnly || isOwner) && (!s.adminOnly || isOwner || isShopAdmin) && (!s.feature || hasFeature(s.feature)),
   );
 }
+
+/** Ayarlar menüsünün grupları (soldaki sıra). Her bölüm tam bir gruptadır. */
+export const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
+  { title: 'İşletme ve belgeler', ids: ['isletme', 'gorunum', 'mali'] },
+  { title: 'Fiyatlar', ids: ['fiyatlandirma', 'musteri-gruplari', 'fiyat-duzeltme'] },
+  { title: 'Bildirimler', ids: ['olay-bildirimleri', 'musteri-bildirimleri', 'telegram', 'sabah-ozeti', 'bildirimler'] },
+  { title: 'Sistem', ids: ['kilit', 'katalog', 'corel', 'yerel-sunucu', 'yedek', 'bakim'] },
+];

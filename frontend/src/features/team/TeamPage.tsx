@@ -1,6 +1,7 @@
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   addMember,
   createShop,
@@ -18,6 +19,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SectionLayout } from '../../components/ui/SectionLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { PERMISSION_PRESETS, SHOP_MODULES, emptyPermissions } from '../../lib/shop';
@@ -87,14 +89,20 @@ function samePerms(a: ShopPermissions, b: ShopPermissions): boolean {
  * ekibini, kendisinde olan izinler kadarıyla düzenler.
  */
 export function TeamPage() {
-  const { isOwner, refreshMe } = useAuth();
+  const { isOwner, refreshMe, shops: myShops } = useAuth();
+  const ownsOne = myShops.some((s) => s.relation === 'own');
   const qc = useQueryClient();
   const { data: shops, isLoading } = useQuery({ queryKey: ['managed-shops'], queryFn: fetchManagedShops });
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   // Hızlı aramadan /team?new=1 → seçili dükkânda "Kişi ekle" formu açılır.
   const [addRequest, setAddRequest] = useState(false);
-  useUrlParam('new', () => setAddRequest(true));
+  const [arrived, setArrived] = useState(false);
+  const [params, setParams] = useSearchParams();
+  useUrlParam('new', () => {
+    setAddRequest(true);
+    setArrived(true);
+  });
 
   useEffect(() => {
     if (!selected && shops?.length) setSelected(shops[0].id);
@@ -102,49 +110,7 @@ export function TeamPage() {
 
   const current = shops?.find((s) => s.id === selected) ?? null;
 
-  return (
-    <div className="space-y-4">
-      <PageHeader
-        icon="👥"
-        title="Ekip ve yetkiler"
-        subtitle="Her dükkânın deposu, müşterileri, teklifleri ve ödemeleri ayrıdır. Kimin hangi dükkânda neyi görüp (okuma) neyi değiştirebileceğini (yazma) buradan ayarlayın."
-        actions={
-          isOwner &&
-          !creating && (
-            <button className="btn-secondary" onClick={() => setCreating(true)}>
-              + Yeni dükkân
-            </button>
-          )
-        }
-      />
-
-      {creating && (
-        <NewShopForm
-          shops={shops ?? []}
-          onDone={async (id) => {
-            setCreating(false);
-            await qc.invalidateQueries({ queryKey: ['managed-shops'] });
-            await refreshMe();
-            if (id) setSelected(id);
-          }}
-        />
-      )}
-
-      {isLoading && <LoadingBlock rows={2} />}
-
-      {!isLoading && shops?.length === 0 && (
-        <EmptyState
-          icon="🏪"
-          title="Yönetebileceğiniz bir dükkân yok"
-          hint={
-            isOwner
-              ? 'Sağ üstteki “+ Yeni dükkân” ile ilk dükkânı açın; ardından ekibini buradan ekleyin.'
-              : 'Bir dükkânın yöneticisi olduğunuzda ekibini buradan düzenleyebilirsiniz.'
-          }
-        />
-      )}
-
-      {!!shops?.length && (
+  const picker = !!shops && shops.length > 1 && (
         <div>
           <div className="mb-1.5 text-xs font-medium text-slate-500">
             Dükkân seçin <span className="text-slate-400">({shops.length})</span>
@@ -183,22 +149,85 @@ export function TeamPage() {
             })}
           </div>
         </div>
-      )}
+      );
 
-      {current && <AccountPanel key={`acc-${current.id}`} shopId={current.id} />}
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        icon="👥"
+        title="Ekip ve yetkiler"
+        subtitle="Her dükkânın deposu, müşterileri, teklifleri ve ödemeleri ayrıdır. Kimin hangi dükkânda neyi görüp (okuma) neyi değiştirebileceğini (yazma) buradan ayarlayın."
+        actions={
+          isOwner ? (
+            !creating && (
+              <button className="btn-secondary" onClick={() => setCreating(true)}>
+                + Yeni dükkân
+              </button>
+            )
+          ) : (
+            ownsOne && (
+              <Link className="btn-secondary" to="/yeni-isletme">
+                + Yeni işletme
+              </Link>
+            )
+          )
+        }
+      />
 
-      {current && (
-        <ShopPanel
-          key={current.id}
-          shop={current}
-          startAdding={addRequest}
-          onStartedAdding={() => setAddRequest(false)}
+      {creating && (
+        <NewShopForm
+          shops={shops ?? []}
+          onDone={async (id) => {
+            setCreating(false);
+            await qc.invalidateQueries({ queryKey: ['managed-shops'] });
+            await refreshMe();
+            if (id) setSelected(id);
+          }}
         />
       )}
 
-      <MySessionsCard />
+      {isLoading && <LoadingBlock rows={2} />}
 
-      {isOwner && <AccountsSection />}
+      {!isLoading && shops?.length === 0 && (
+        <EmptyState
+          icon="🏪"
+          title="Yönetebileceğiniz bir dükkân yok"
+          hint={
+            isOwner
+              ? 'Sağ üstteki “+ Yeni dükkân” ile ilk dükkânı açın; ardından ekibini buradan ekleyin.'
+              : 'Bir dükkânın yöneticisi olduğunuzda ekibini buradan düzenleyebilirsiniz.'
+          }
+        />
+      )}
+
+      <SectionLayout
+        groups={[
+          {
+            items: [
+              ...(shops?.length ? [{ id: 'ekip', label: 'Kişiler ve yetkiler', hint: 'Kim neyi görür, neyi değiştirir' }] : []),
+              ...(shops?.length ? [{ id: 'paket', label: 'Paket ve cihazlar', hint: 'Kullanım, limitler, açık cihazlar' }] : []),
+              { id: 'oturum', label: 'Benim oturumlarım', hint: 'Hesabınızın açık olduğu cihazlar' },
+              ...(isOwner ? [{ id: 'hesaplar', label: 'Bütün hesaplar', hint: 'Sistemdeki bütün kullanıcılar' }] : []),
+            ],
+          },
+        ]}
+        value={params.get('bolum') ?? (arrived ? 'ekip' : '')}
+        onChange={(id) => {
+          setArrived(false);
+          setParams(id ? { bolum: id } : {});
+        }}
+        label="Ekip"
+      >
+        {(id) => (
+          <div className="space-y-4">
+            {(id === 'ekip' || id === 'paket') && picker}
+            {id === 'paket' && current && <AccountPanel key={`acc-${current.id}`} shopId={current.id} />}
+            {id === 'ekip' && current && <ShopPanel key={current.id} shop={current} startAdding={addRequest} onStartedAdding={() => setAddRequest(false)} />}
+            {id === 'oturum' && <MySessionsCard />}
+            {id === 'hesaplar' && isOwner && <AccountsSection />}
+          </div>
+        )}
+      </SectionLayout>
     </div>
   );
 }

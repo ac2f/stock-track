@@ -1161,7 +1161,7 @@ Telefon numarası farklı yazılsa da (`0532 …`, `+90 532 …`) aynı numara s
 <a id="vitrin"></a>
 ### 8.4 Profil ve vitrin: herkese açık işletme sayfası
 
-Menü: **🪪 İşletme Profili › Profil ve vitrin** sekmesi (yalnız **işletme yöneticisi** görür ve değiştirir; çalışan göremez).
+Menü: **🪪 İşletme Profili › Vitrin** bölümü (yalnız **işletme yöneticisi** görür ve değiştirir; çalışan göremez).
 Vitrin **herkese açık** bir sayfadır: müşteriler ve diğer işletmeler oturum açmadan **/vitrin** adresinde işletmeleri
 il/ilçe/iş kolu ve arama ile bulur, sizin sayfanız **/i/kisa-adiniz** adresinde açılır.
 
@@ -1292,7 +1292,7 @@ Paket ve sistem sahibinin işletmenize özel verdiği değer yoksa öntanımlı 
   (kabul/ret edilen sayılmaz); aktif cari = silinmemiş, anonimleştirilmemiş müşteri. Hak dolunca ilgili ekleme ekranında
   sebep ve çözüm yazar (kalemi silin, teklifi sonuçlandırın, cariyi silin ya da paket yükseltin).
 - **Vitrinde öne çıkarma** hakkı **şube başınadır** (öntanımlı 1): her şube kendi hakkını kullanır, toplamı paylaşmaz.
-  Kalan hakkınız *İşletme Profili › Profil ve vitrin* sekmesinde görünür (bkz. 8.4).
+  Kalan hakkınız *İşletme Profili › Vitrin* bölümünde görünür (bkz. 8.4).
 - **Fiyat stratejisi** hakkı (öntanımlı 1) ana dükkân ve şubelerin toplamıdır; başka işletmeden aldığınız kopya da sayılır.
   Hak sonradan düşerse fazlası silinmez, yalnız yenisi oluşturulamaz.
 - Bu hakları yalnız **sistem sahibi** değiştirir (Platform › Lisans); işletme yöneticisi de değiştiremez.

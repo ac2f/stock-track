@@ -97,7 +97,7 @@ export function SectionLayout({
 export function SaveBar({ show, busy, onSave, onCancel }: { show: boolean; busy?: boolean; onSave: () => void; onCancel: () => void }) {
   if (!show) return null;
   return (
-    <div className="animate-slide-up sticky bottom-[4.5rem] z-20 mt-4 flex items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-800 md:bottom-2">
+    <div className="animate-slide-up sticky bottom-0 z-20 mt-4 flex items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-800">
       <span className="mr-auto pl-2 text-sm text-slate-600 dark:text-slate-300">Kaydedilmedi</span>
       <button type="button" className="btn-secondary" disabled={busy} onClick={onCancel}>
         Vazgeç

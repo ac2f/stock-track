@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { SECTIONS, visibleSections } from './sections';
+import { SECTION_GROUPS, SECTIONS, visibleSections } from './sections';
 import { defaultFeatures, resolveFeatures } from '../../lib/shop';
 import type { ShopFeatureKey } from '../../types';
 
 const has = (on: ShopFeatureKey[]) => (f: ShopFeatureKey) => on.includes(f);
 
 describe('Ayarlar bölümleri', () => {
+  it('her bölüm menüde tam bir grupta', () => {
+    expect(SECTION_GROUPS.flatMap((g) => g.ids).sort()).toEqual(SECTIONS.map((s) => s.id).sort());
+  });
+
   it('Corel kapalı işletme Corel bölümünü hiç görmez (ne bölüm ne arama sözcüğü)', () => {
     const ids = visibleSections(false, has([])).map((s) => s.id);
     expect(ids).not.toContain('corel');

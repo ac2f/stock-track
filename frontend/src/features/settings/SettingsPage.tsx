@@ -1,4 +1,3 @@
-import { slideTabs } from '../../components/motion/slideTabs';
 import { CustomerPricingPanel } from './CustomerPricingPanel';
 import { RunnerPanel } from '../../components/RunnerStatus';
 import { useAuth } from '../../context/AuthContext';
@@ -11,9 +10,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchBusinessSettings,
@@ -73,6 +72,7 @@ import { useLock } from '../../context/LockContext';
 import { API_URL } from '../../api/client';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SaveBar, SectionLayout } from '../../components/ui/SectionLayout';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner, SkeletonLines } from '../../components/ui/Loading';
@@ -82,7 +82,7 @@ import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib
 import { SetupReopenCard } from '../setup/SetupReopenCard';
 import { CustomerNoticesPanel } from './CustomerNoticesPanel';
 import { AlertPrefsPanel } from '../alerts/AlertPrefsPanel';
-import { SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
+import { SECTION_GROUPS, SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
 import {
   createReplica,
   deleteReplica,
@@ -148,21 +148,21 @@ function sectionMatches(s: SectionMeta, query: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-/** Aramayla görünür kalan bölümler; gizlenen kart DOM'da kalır (yazılan form kaybolmaz). */
+/** Açık bölüm; gizlenen kart DOM'da kalır (yazılan form kaybolmaz). */
 const VisibleSections = createContext<Set<SectionId> | null>(null);
 
 /**
  * Kartın verisi istensin mi? Kart ekrana yaklaşınca (bir kez görününce açık
- * kalır) ve aramayla gizlenmemişken true. Böylece sayfa açılınca bütün
+ * kalır) ve bölümü açıkken true. Böylece sayfa açılınca bütün
  * kartların sorguları (katalog kopya taraması, yedekler, bildirimler …)
- * aynı anda gitmez; aşağı kaydırdıkça ya da bölüme gidildikçe yüklenir.
+ * aynı anda gitmez; bölüme gidildikçe yüklenir.
  */
 function useSectionActive(id: SectionId): boolean {
   const visible = useContext(VisibleSections);
-  const hiddenBySearch = visible ? !visible.has(id) : false;
+  const isHidden = visible ? !visible.has(id) : false;
   const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
   useEffect(() => {
-    if (seen || hiddenBySearch) return;
+    if (seen || isHidden) return;
     const el = document.getElementById(sectionDomId(id));
     if (!el) return;
     const io = new IntersectionObserver(
@@ -177,8 +177,8 @@ function useSectionActive(id: SectionId): boolean {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [id, seen, hiddenBySearch]);
-  return seen && !hiddenBySearch;
+  }, [id, seen, isHidden]);
+  return seen && !isHidden;
 }
 
 /** Bütün ayar kartlarının ortak çerçevesi: simge + başlık + tek satır açıklama. */
@@ -226,114 +226,6 @@ function OnOffBadge({ on, onText = 'Açık', offText = 'Kapalı' }: { on: boolea
     <span className={`badge ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
       {on ? onText : offText}
     </span>
-  );
-}
-
-/**
- * Yapışkan bölüm şeridi: sayfa kaydırılırken üstte kalır, dokunulan bölüme
- * kayar; ekranda olan bölümün çipi vurgulanır. Telefonda şerit yana kayar.
- */
-function SectionNav({ sections, readOnly }: { sections: SectionMeta[]; readOnly: boolean }) {
-  const [active, setActive] = useState<SectionId | null>(null);
-  const navRef = useRef<HTMLElement>(null);
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  // Çipe tıklanınca yumuşak kaydırma bitene kadar gözlemci vurguyu değiştirmesin.
-  const lockRef = useRef(0);
-  const key = sections.map((s) => s.id).join(',');
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const els = key
-      .split(',')
-      .filter(Boolean)
-      .map((id) => document.getElementById(sectionDomId(id as SectionId)))
-      .filter((el): el is HTMLElement => !!el);
-    if (!els.length) return;
-    const seen = new Map<Element, boolean>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const en of entries) seen.set(en.target, en.isIntersecting);
-        if (Date.now() < lockRef.current) return;
-        const first = els.find((el) => seen.get(el));
-        if (first) setActive(first.id.slice(SECTION_PREFIX.length) as SectionId);
-      },
-      // Şeridin hemen altından ekranın üst yarısına kadarki bant "şu an okunan" bölümdür.
-      { root: navRef.current?.closest('main') ?? null, rootMargin: '-100px 0px -55% 0px' },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [key]);
-
-  // Vurgulanan çip telefonda şeridin görünen kısmına kaysın.
-  useEffect(() => {
-    const row = rowRef.current;
-    const chip = active ? row?.querySelector<HTMLElement>(`[data-section="${active}"]`) : null;
-    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
-    row.scrollTo?.({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
-  }, [active]);
-
-  const go = (e: ReactMouseEvent<HTMLAnchorElement>, id: SectionId) => {
-    // Ctrl/⌘ ile yeni sekmede açmak serbest.
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    const el = document.getElementById(sectionDomId(id));
-    if (!el) return;
-    lockRef.current = Date.now() + 1000;
-    setActive(id);
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-    el.focus({ preventScroll: true });
-    try {
-      window.history.replaceState(window.history.state, '', `#${sectionDomId(id)}`);
-    } catch {
-      /* adres güncellenemezse kaydırma yine de çalışır */
-    }
-  };
-
-  if (!sections.length && !readOnly) return null;
-
-  return (
-    <nav
-      ref={navRef}
-      aria-label="Ayar bölümleri"
-      className="no-print sticky top-0 z-20 -mx-3 border-b border-slate-200 bg-slate-50/95 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 md:-mx-6 md:px-6 dark:bg-slate-900/95"
-    >
-      <div
-        ref={(el) => {
-          rowRef.current = el;
-          slideTabs(el);
-        }}
-        className="relative flex gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible">
-        {readOnly && (
-          <span
-            className="badge min-h-[36px] shrink-0 bg-amber-100 px-3 text-amber-800"
-            title="Bu dükkânın ayarlarında yazma izniniz yok."
-          >
-            🔒 Salt okunur
-          </span>
-        )}
-        {sections.map((s) => {
-          const on = active === s.id;
-          return (
-            <a
-              key={s.id}
-              href={`#${sectionDomId(s.id)}`}
-              data-section={s.id}
-              aria-current={on ? 'location' : undefined}
-              onClick={(e) => go(e, s.id)}
-              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition ${
-                on
-                  ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              <span aria-hidden>{s.icon}</span>
-              {s.short}
-            </a>
-          );
-        })}
-      </div>
-    </nav>
   );
 }
 
@@ -393,16 +285,21 @@ export function SettingsPage() {
     () => visibleSections(isOwner, hasFeature, isShopAdmin).filter((s) => sectionMatches(s, query)),
     [isOwner, hasFeature, isShopAdmin, query],
   );
-  const shownIds = useMemo(() => new Set(shown.map((s) => s.id)), [shown]);
-
-  // Adresteki #ayar-… bölümüne git (sayfa yüklendikten sonra).
-  useEffect(() => {
-    if (isLoading) return;
-    const target = decodeURIComponent(window.location.hash.slice(1));
-    if (!target.startsWith(SECTION_PREFIX)) return;
-    const t = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }), 150);
-    return () => window.clearTimeout(t);
-  }, [isLoading]);
+  // Açık bölüm adreste durur (/settings#ayar-telegram); telefonda seçim yoksa liste görünür.
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const wanted = decodeURIComponent(hash.slice(1)).replace(SECTION_PREFIX, '');
+  const groups = SECTION_GROUPS.map((g) => ({
+    title: g.title,
+    items: g.ids.flatMap((id) => {
+      const m = shown.find((x) => x.id === id);
+      return m ? [{ id: m.id, label: m.title, hint: m.description }] : [];
+    }),
+  })).filter((g) => g.items.length);
+  const current = (shown.find((x) => x.id === wanted)?.id ?? groups[0]?.items[0]?.id) as SectionId | undefined;
+  const visibleNow = useMemo(() => new Set(current ? [current] : []), [current]);
+  const infoBase = pendingInfo.data?.info ? saved : loaded;
+  const infoDirty = !!infoBase && Object.keys(changedFields(infoBase, form)).length > 0;
 
   if (isLoading) return <LoadingBlock rows={4} />;
 
@@ -412,15 +309,6 @@ export function SettingsPage() {
         icon="⚙️"
         title={`Dükkân ayarları${shop ? ` — ${shop.name}` : ''}`}
         subtitle="Buradaki ad ve bilgiler bu dükkânın PDF/yazdırma belgelerinde (teklif, fiş, ekstre, raporlar) ve uygulama başlığında kullanılır. Her dükkânın ayarları ayrıdır."
-        actions={
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="Ayar ara… (telegram, fiyat, PIN)"
-            aria-label="Ayar ara"
-            className="w-full sm:w-72"
-          />
-        }
       />
       {!canWrite && (
         <div
@@ -434,23 +322,21 @@ export function SettingsPage() {
         </div>
       )}
 
-      <SectionNav sections={shown} readOnly={!canWrite} />
-      <SetupReopenCard />
-
-      {shown.length === 0 && (
-        <EmptyState always
-          icon="🔎"
-          title="Eşleşen ayar yok"
-          hint={`“${query}” için bir bölüm bulunamadı. Başka bir sözcük deneyin: telegram, fiyat, PIN, kâr…`}
-          action={
-            <button className="btn-secondary btn-sm" onClick={() => setQuery('')}>
-              Aramayı temizle
-            </button>
-          }
-        />
-      )}
-
-      <VisibleSections.Provider value={shownIds}>
+      <SectionLayout
+        groups={groups}
+        value={wanted}
+        onChange={(id) => navigate({ hash: id ? `${SECTION_PREFIX}${id}` : '' })}
+        label="Ayarlar"
+        top={
+          <div className="mb-3">
+            <SearchInput value={query} onChange={setQuery} placeholder="Ayar ara…" aria-label="Ayar ara" />
+          </div>
+        }
+      >
+        {() => (
+      <div className="space-y-4">
+      <VisibleSections.Provider value={visibleNow}>
+        {current === 'isletme' && <SetupReopenCard />}
         <SettingsSection id="isletme">
           <PendingBanner request={pendingInfo.data?.info ?? data?.pendingChange} what="İşletme bilgisi değişikliği" />
           {!isOwner && (
@@ -511,15 +397,7 @@ export function SettingsPage() {
             </p>
           )}
 
-          <button
-            className="btn-primary"
-            disabled={mut.isPending || !canWrite}
-            title={canWrite ? undefined : 'Yazma izniniz yok'}
-            onClick={() => mut.mutate(form)}
-          >
-            {mut.isPending && <Spinner />}
-            Kaydet
-          </button>
+          <SaveBar show={infoDirty && canWrite} busy={mut.isPending} onSave={() => mut.mutate(form)} onCancel={() => infoBase && setForm(infoBase)} />
         </SettingsSection>
 
         <DisplaySettingsCard />
@@ -542,6 +420,22 @@ export function SettingsPage() {
         {isOwner && <MaintenanceSection />}
         <NotificationsHistory />
       </VisibleSections.Provider>
+      </div>
+        )}
+      </SectionLayout>
+      {shown.length === 0 && (
+        <EmptyState always
+          icon="🔎"
+          title="Eşleşen ayar yok"
+          hint={`“${query}” için bir bölüm bulunamadı. Başka bir sözcük deneyin: telegram, fiyat, PIN, kâr…`}
+          action={
+            <button className="btn-secondary btn-sm" onClick={() => setQuery('')}>
+              Aramayı temizle
+            </button>
+          }
+        />
+      )}
+
     </div>
   );
 }
@@ -772,23 +666,17 @@ function FinanceCard() {
           suffix="gün"
           hint="Müşteride ve belgede vade yazılmamışsa kullanılır; 0 = peşin / vadesiz."
         />
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            disabled={!dirty || mut.isPending}
-            onClick={() =>
-              mut.mutate({
-                vatDefaultRate: Number(rate),
-                defaultPaymentTermDays: Math.max(0, Math.round(Number(term) || 0)),
-              })
-            }
-          >
-            Kaydet
-          </button>
-          {mut.isError && <span className="text-xs text-red-600">Ayar kaydedilemedi.</span>}
-        </div>
+        {mut.isError && <p className="text-xs text-red-600">Ayar kaydedilemedi.</p>}
       </SubBox>
+      <SaveBar
+        show={dirty}
+        busy={mut.isPending}
+        onSave={() => mut.mutate({ vatDefaultRate: Number(rate), defaultPaymentTermDays: Math.max(0, Math.round(Number(term) || 0)) })}
+        onCancel={() => {
+          setRate(String(data!.vatDefaultRate));
+          setTerm(String(data!.defaultPaymentTermDays));
+        }}
+      />
     </SettingsSection>
   );
 }
@@ -914,7 +802,7 @@ function PricingCard() {
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
   });
 
-  // Veri gelene kadar bölüm yerini korur (hızlı geçiş şeridi onu bulabilsin).
+  // Veri gelene kadar bölüm yerini korur (menüden seçilince boş kalmasın).
   if (!f) {
     return (
       <SettingsSection id="fiyatlandirma">
@@ -1006,10 +894,7 @@ function PricingCard() {
         </SubBox>
       )}
 
-      <button className="btn-primary" disabled={mut.isPending} onClick={() => mut.mutate()}>
-        {mut.isPending && <Spinner />}
-        Kaydet
-      </button>
+      <SaveBar show={!!opened && Object.keys(changedFields(opened, f)).length > 0} busy={mut.isPending} onSave={() => mut.mutate()} onCancel={() => setF(opened)} />
     </SettingsSection>
   );
 }

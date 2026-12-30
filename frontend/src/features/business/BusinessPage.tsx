@@ -1,7 +1,6 @@
-import { SlideIn } from '../../components/motion/SlideIn';
-import { slideTabs } from '../../components/motion/slideTabs';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   createMachine,
   deleteMachine,
@@ -23,13 +22,13 @@ import { MachineTypeSelect, sizeLabel } from '../../components/network/MachineTy
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SaveBar, SectionLayout, type SectionItem } from '../../components/ui/SectionLayout';
 import { useAuth } from '../../context/AuthContext';
 import { LogoCard } from '../changeRequests/LogoCard';
 import { MyRequestsCard } from '../changeRequests/MyRequestsCard';
 import { PendingBanner } from '../changeRequests/PendingBanner';
 import { changedFields } from '../../lib/changedFields';
 import { apiErrorMessage, toast } from '../../lib/toast';
-import { useUrlField } from '../../hooks/useUrlState';
 import { ShowcaseTab } from './ShowcaseTab';
 import { useSeed } from '../../hooks/useSeed';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -52,50 +51,42 @@ function Field({ label, children, hint, className = '' }: { label: string; child
  */
 export function BusinessPage() {
   const { can, isShopAdmin } = useAuth();
-  const [tab, setTab] = useUrlField<'profile' | 'showcase'>('tab', 'profile', ['profile', 'showcase']);
-  // "Profil ve vitrin" yalnız işletme yöneticisinindir (sunucu da yöneticiye sınırlar).
-  const showcaseTab = isShopAdmin && tab === 'showcase';
+  const [params, setParams] = useSearchParams();
+  const items: SectionItem[] = [
+    ...(can('settings')
+      ? [
+          { id: 'profile', label: 'Profil', hint: 'Ad, iletişim, adres, iş kolu, paylaşım' },
+          { id: 'logo', label: 'Logo', hint: 'Belgelerde ve vitrinde görünen logo' },
+        ]
+      : []),
+    ...(can('catalog') ? [{ id: 'machines', label: 'Makineler', hint: 'Türü ve çalışma alanı' }] : []),
+    // Vitrin yalnız işletme yöneticisinindir (sunucu da yöneticiye sınırlar).
+    ...(isShopAdmin ? [{ id: 'showcase', label: 'Vitrin', hint: 'Müşterilerin gördüğü sayfa, fotoğraflar, yorumlar' }] : []),
+    { id: 'requests', label: 'Onay isteklerim', hint: 'Sistem yöneticisine gönderilen değişiklikler' },
+  ];
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         icon="🪪"
         title="İşletme profili ve makineler"
         subtitle="Diğer işletmeler sizi il/ilçe, iş kolu ve makinelerinize göre bulabilir. Neyin görüneceğini siz belirlersiniz."
       />
-      {isShopAdmin && (
-        <div ref={slideTabs} className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
-          {(
-            [
-              ['profile', '🪪 Profil ve makineler'],
-              ['showcase', '🌐 Profil ve vitrin'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={(id === 'showcase') === showcaseTab}
-              onClick={() => setTab(id)}
-              className={`min-h-[40px] shrink-0 rounded-lg px-4 text-sm font-medium transition ${
-                (id === 'showcase') === showcaseTab ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <SlideIn index={showcaseTab ? 1 : 0} className="space-y-6">
-        {showcaseTab ? (
-          <ShowcaseTab />
-        ) : (
-          <>
-            {can('settings') && <ProfileCard />}
-            {can('settings') && <LogoCard />}
-            <MyRequestsCard />
-            {can('catalog') && <MachinesCard />}
-          </>
+      <SectionLayout groups={[{ items }]} value={params.get('tab') ?? ''} onChange={(id) => setParams(id ? { tab: id } : {})} label="İşletme">
+        {(id) => (
+          <div className="space-y-6">
+            {/* Yazılan bilgi bölüm değişince kaybolmasın diye profil açık kalır, yalnız gizlenir. */}
+            {can('settings') && (
+              <div hidden={id !== 'profile'}>
+                <ProfileCard />
+              </div>
+            )}
+            {id === 'logo' && <LogoCard />}
+            {id === 'machines' && <MachinesCard />}
+            {id === 'showcase' && <ShowcaseTab />}
+            {id === 'requests' && <MyRequestsCard />}
+          </div>
         )}
-      </SlideIn>
+      </SectionLayout>
     </div>
   );
 }
@@ -296,18 +287,7 @@ function ProfileCard() {
       </div>
       )}
 
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(form)}>
-            {save.isPending && <Spinner />} Kaydet
-          </button>
-          {dirty && (
-            <button className="btn-secondary" onClick={() => setForm(toForm(profile))} disabled={save.isPending}>
-              Değişiklikleri geri al
-            </button>
-          )}
-        </div>
-      )}
+      <SaveBar show={canEdit && dirty} busy={save.isPending} onSave={() => save.mutate(form)} onCancel={() => setForm(toForm(profile))} />
     </section>
   );
 }
