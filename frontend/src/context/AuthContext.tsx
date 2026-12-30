@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchMe, login as loginApi, loginSecondStep, logout as logoutApi, type LoginOptions } from '../api/auth.api';
-import { isOfflineError, tokenStore } from '../api/client';
+import { tokenStore } from '../api/client';
 import { getActiveShopId, resolveFeatures, setActiveShopId } from '../lib/shop';
 import { clearUserCache } from '../offline/cache';
 import { setSessionUser } from '../offline/session';
@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // yoksa ya da geçici bir hata verdiyse son oturum bilgisiyle açılır.
         const status = (err as { response?: { status?: number } }).response?.status;
         const cached = readCachedMe();
-        if (status === 401 || (!cached && !isOfflineError(err))) {
+        if (status === 401) {
           tokenStore.clear();
           writeCachedMe(null);
         } else if (cached) {

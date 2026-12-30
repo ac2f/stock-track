@@ -92,7 +92,8 @@ api.interceptors.request.use((config: StConfig) => {
 });
 
 // Başarılı yanıtlarda zarfı (envelope) açarak doğrudan data döndür.
-let refreshing: Promise<string | null> | null = null;
+type RefreshResult = { access: string } | { temporary: AxiosError | null };
+let refreshing: Promise<RefreshResult> | null = null;
 
 api.interceptors.response.use(
   (response: AxiosResponse<ApiEnvelope<unknown>>) => {
@@ -104,18 +105,24 @@ api.interceptors.response.use(
     announceSuccess(response);
     return response;
   },
-  async (error: AxiosError) => {
+  async (failure: AxiosError) => {
+    let error = failure;
     const original = error.config as StConfig | undefined;
 
     // 401 → access token süresi dolmuş olabilir; bir kez yenilemeyi dene.
     if (original && error.response?.status === 401 && !original._retry && tokenStore.refresh) {
       original._retry = true;
-      refreshing ??= refreshAccessToken();
-      const newAccess = await refreshing;
-      refreshing = null;
-      if (newAccess) {
-        original.headers.Authorization = `Bearer ${newAccess}`;
+      refreshing ??= refreshAccessToken().finally(() => (refreshing = null));
+      const result = await refreshing;
+      if ('access' in result) {
+        original.headers.Authorization = `Bearer ${result.access}`;
         return api(original);
+      }
+      // Yenileme geçici bir nedenle olmadı (bağlantı yok, sunucu açılıyor, çok istek): asıl 401 yerine o hata
+      // iletilir. 401 iletilince açılışta oturum geçersiz sanılıp siliniyordu.
+      if (result.temporary) {
+        error = result.temporary;
+        error.config = original;
       }
     }
 
@@ -282,19 +289,28 @@ export function newId(): string {
   });
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+/** Yenileme yanıtı oturumun gerçekten bittiğini mi söylüyor? Yalnız 401 (ve bozuk belge: 400) öyledir. */
+export function isSessionOver(error: unknown): boolean {
+  const status = (error as AxiosError)?.response?.status;
+  return status === 401 || status === 400;
+}
+
+async function refreshAccessToken(): Promise<RefreshResult> {
+  const used = tokenStore.refresh;
   try {
-    const res = await axios.post(`${API_URL}/auth/refresh`, {
-      refreshToken: tokenStore.refresh,
-    });
+    const res = await axios.post(`${API_URL}/auth/refresh`, { refreshToken: used });
     const data = res.data?.data ?? res.data;
-    tokenStore.set(data.accessToken, data.refreshToken ?? tokenStore.refresh!);
-    return data.accessToken;
+    // Yanıt beklenirken çıkış yapıldıysa eski oturum geri yazılmaz.
+    if (tokenStore.refresh === used) tokenStore.set(data.accessToken, data.refreshToken ?? used!);
+    return { access: data.accessToken };
   } catch (err) {
-    // Sunucu yoksa oturum düşmez: bağlantı gelince yeniden denenir.
-    if (isOfflineError(err)) return null;
+    // Oturum yalnız sunucu "geçersiz" derse düşer; öteki hatalarda bir sonraki istek yeniden dener.
+    if (!isSessionOver(err)) return { temporary: err as AxiosError };
+    // Bu arada başka sekmede yeniden giriş yapıldıysa yeni oturum silinmez.
+    const access = tokenStore.access;
+    if (access && tokenStore.refresh !== used) return { access };
     tokenStore.clear();
     window.location.href = loginPath(window.location.pathname + window.location.search);
-    return null;
+    return { temporary: null };
   }
 }

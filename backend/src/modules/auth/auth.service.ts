@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -36,6 +36,12 @@ export interface TwoFactorChallenge {
   twoFactorRequired: true;
   /** Kısa ömürlü (5 dk), tek kullanımlık ara belirteç. Oturum değildir; hiçbir uca girmez. */
   twoFactorToken: string;
+}
+
+/** Belgenin kendisi mi geçersiz (imza, süre, kapatılmış oturum, silinmiş kullanıcı), yoksa sunucu mu yanıt veremedi? */
+function isRefusal(err: unknown): boolean {
+  if (err instanceof HttpException) return err.getStatus() < 500;
+  return ['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes((err as Error)?.name);
 }
 
 @Injectable()
@@ -181,8 +187,11 @@ export class AuthService {
       } else {
         sid = (await this.sessions.open(user, meta)).id;
       }
-      return this.signTokens(user, sid);
-    } catch {
+      return await this.signTokens(user, sid);
+    } catch (err) {
+      // Veritabanı kesintisi, yeniden başlama gibi geçici hatalar "belge geçersiz" sayılmaz: 401 dönünce cihaz
+      // oturumu siliyor, kişi durup dururken giriş ekranına düşüyordu.
+      if (!isRefusal(err)) throw err;
       throw new UnauthorizedException('Yenileme token geçersiz veya süresi dolmuş.');
     }
   }
