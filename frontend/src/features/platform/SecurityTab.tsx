@@ -23,7 +23,7 @@ export function PlatformSecurityBanners() {
       )}
       {noMail && (
         <div role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
-          ✉️ E-posta gönderimi yapılandırılmamış (SMTP_HOST yok): şifre sıfırlama, doğrulama ve yeni cihaz uyarı e-postaları gönderilemez. Ayrıntı: Hesap güvenliği sekmesi.
+          ✉️ E-posta gönderimi yapılandırılmamış (SMTP_HOST yok): şifre sıfırlama, doğrulama ve yeni cihaz uyarı e-postaları gönderilemez. Ayrıntı: Hesap güvenliği bölümü.
         </div>
       )}
     </div>

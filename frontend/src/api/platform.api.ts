@@ -31,6 +31,20 @@ export interface BusinessRow {
   features: ShopFeatures;
   adminNote: string | null;
   admins: { fullName: string; email: string; phone: string | null }[];
+  parentShopId?: string | null;
+  legalName: string | null;
+  contactPerson: string | null;
+  website: string | null;
+  addressLine: string | null;
+  owner: { id: string; name: string; kind: string; status: string; phone: string | null; email: string | null } | null;
+  /** Ekibinden biri son 20 dakikada programı kullandı. */
+  online: boolean;
+  lastSeenAt: string | null;
+  lastLoginAt: string | null;
+  lastActivityAt: string | null;
+  removedAt: string | null;
+  /** Silinen işletmenin verisinin kalıcı silineceği an. */
+  purgeAt: string | null;
 }
 
 export interface PlatformStats {
@@ -41,9 +55,15 @@ export interface PlatformStats {
   expiringSoon: number;
   expired: number;
   visibleInDirectory: number;
+  online: number;
+  removed: number;
+  ownersToReview: number;
 }
 
 export interface BusinessQuery {
+  /** Silinenler (30 gün içinde geri alınabilir). */
+  removed?: boolean;
+  online?: boolean;
   status?: BusinessStatus;
   search?: string;
   province?: string;

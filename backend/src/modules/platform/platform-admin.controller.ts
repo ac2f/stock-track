@@ -4,13 +4,17 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { NoShop } from '../../common/shop/shop-access.decorator';
 import { PrimaryOnly } from '../sync/sync.decorators';
+import { BusinessProfileService } from './business-profile.service';
+import { BusinessRemovalService } from './business-removal.service';
 import { BusinessesService } from './businesses.service';
 import {
   CreateLabelDto,
   CreateMachineTypeDto,
   CreateMachineTypeSizeDto,
   QueryBusinessesDto,
+  RemoveBusinessDto,
   UpdateBusinessAdminDto,
+  UpdateBusinessProfileDto,
   UpdateLabelDto,
   UpdateMachineTypeDto,
   UpdateMachineTypeSizeDto,
@@ -37,6 +41,8 @@ export class PlatformAdminController {
     private readonly machineTypes: MachineTypesService,
     private readonly businesses: BusinessesService,
     private readonly settings: PlatformSettingsService,
+    private readonly profile: BusinessProfileService,
+    private readonly removal: BusinessRemovalService,
   ) {}
 
   // ── Ayarlar ──
@@ -69,6 +75,35 @@ export class PlatformAdminController {
   @Patch('businesses/:id')
   updateBusiness(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBusinessAdminDto) {
     return this.businesses.update(id, dto);
+  }
+
+  /** Ad, iletişim, adres, iş kolu: sistem sahibi onaysız düzeltir. */
+  @Patch('businesses/:id/info')
+  async updateInfo(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBusinessProfileDto) {
+    await this.profile.update(id, dto, true);
+    return this.businesses.get(id);
+  }
+
+  /** İşletmeye panelden girildi: yalnız denetim kaydına düşsün diye vardır. */
+  @Post('businesses/:id/enter')
+  @HttpCode(200)
+  enter(@Param('id', ParseUUIDPipe) id: string) {
+    return this.businesses.get(id);
+  }
+
+  /** Hemen kapanır; 30 gün geri alınabilir. */
+  @Post('businesses/:id/remove')
+  @HttpCode(200)
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RemoveBusinessDto) {
+    await this.removal.remove(id, dto.name);
+    return this.businesses.get(id);
+  }
+
+  @Post('businesses/:id/restore')
+  @HttpCode(200)
+  async restore(@Param('id', ParseUUIDPipe) id: string) {
+    await this.removal.restore(id);
+    return this.businesses.get(id);
   }
 
   @Post('businesses/:id/approve')

@@ -291,7 +291,7 @@ function NewShopForm({ shops, onDone }: { shops: ManagedShop[]; onDone: (id?: st
 
 // ── Dükkân paneli ───────────────────────────────────────────────────────
 
-function ShopPanel({
+export function ShopPanel({
   shop,
   startAdding,
   onStartedAdding,

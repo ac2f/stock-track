@@ -29,6 +29,12 @@ const TR_MAP: Record<string, string> = {
 
 const UNIT_WORDS = new Set(['mm', 'cm', 'm', 'x', 'm2', 'm²', 'adet', 'mt', 'lik', 'luk']);
 
+/** Onay kutusuna yazılan ad aynı mı? (büyük/küçük harf, Türkçe harf ve boşluk farkı önemsiz; son kararı sunucu verir) */
+export const sameName = (a: string, b: string): boolean => {
+  const n = (t: string) => t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+  return !!n(a) && n(a) === n(b);
+};
+
 /** Küçük harf, Türkçe karaktersiz, ondalıklar sade ("2.80" → "2.8", "1220.00" → "1220"). */
 export function fold(text: string | null | undefined): string {
   return (text ?? '')

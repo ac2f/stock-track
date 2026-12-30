@@ -8,6 +8,7 @@ import { defaultFeatures, mergeFeatures, resolveFeatures, ShopFeature, ShopFeatu
 import { Shop } from '../shops/entities/shop.entity';
 import { BranchPatch, syncBranches } from '../licensing/branch-sync';
 import { PlansService } from '../licensing/plans.service';
+import { RESTORE_DAYS } from './business-removal.service';
 import { PlatformSettingsService } from './platform-settings.service';
 import { QueryBusinessesDto, UpdateBusinessAdminDto } from './dto/platform.dto';
 
@@ -38,6 +39,20 @@ export interface BusinessRow {
   adminNote: string | null;
   /** Yöneticiler (hesap sahibi): ad, e-posta, telefon. */
   admins: { fullName: string; email: string; phone: string | null }[];
+  legalName: string | null;
+  contactPerson: string | null;
+  website: string | null;
+  addressLine: string | null;
+  owner: { id: string; name: string; kind: string; status: string; phone: string | null; email: string | null } | null;
+  /** Ekibinden biri son 20 dakikada programı kullandı. */
+  online: boolean;
+  lastSeenAt: string | null;
+  lastLoginAt: string | null;
+  /** Ekibin son kaydettiği değişiklik (denetim kaydından; sistem sahibininkiler sayılmaz). */
+  lastActivityAt: string | null;
+  removedAt: string | null;
+  /** Silinen işletmenin verisinin kalıcı silineceği an. */
+  purgeAt: string | null;
 }
 
 export interface PlatformStats {
@@ -48,9 +63,18 @@ export interface PlatformStats {
   expiringSoon: number;
   expired: number;
   visibleInDirectory: number;
+  online: number;
+  removed: number;
+  /** Onay bekleyen ya da bakılmamış (taslak) sahip kaydı. */
+  ownersToReview: number;
 }
 
 const DAY = 86_400_000;
+/** İşletmenin ekibi: kendisinin ve şubelerinin üyeleri ile sahibinin hesabı. `s`: işletme satırı. */
+const TEAM = `(SELECT m.user_id FROM shop_members m JOIN shops b ON b.id = m.shop_id WHERE b.id = s.id OR b.parent_shop_id = s.id
+  UNION SELECT o.user_id FROM business_owners o WHERE o.id = s.owner_id AND o.user_id IS NOT NULL)`;
+/** Çevrimiçi: açık program en geç 15 dakikada bir oturumunu yeniler. */
+const ONLINE = `EXISTS (SELECT 1 FROM user_sessions us WHERE us.revoked_at IS NULL AND us.issued_at > now() - interval '20 minutes' AND us.user_id IN ${TEAM})`;
 /** Özelliğin varsayılanı açık mı? (süzgeçte yazılmamış değer buna göre sayılır) */
 const defaultsOn = (feature: ShopFeature): boolean => defaultFeatures()[feature];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -100,8 +124,11 @@ export class BusinessesService {
                                AND subscription_until >= CURRENT_DATE AND subscription_until <= CURRENT_DATE + 7) AS expiring,
               COUNT(*) FILTER (WHERE status = 'active' AND subscription_until IS NOT NULL
                                AND subscription_until < CURRENT_DATE) AS expired,
+              COUNT(*) FILTER (WHERE ${ONLINE}) AS online,
+              (SELECT COUNT(*) FROM shops r WHERE r.deleted_at IS NOT NULL AND r.purged_at IS NULL) AS removed,
+              (SELECT COUNT(*) FROM business_owners o WHERE o.deleted_at IS NULL AND o.status <> 'approved') AS owners,
               COUNT(*) FILTER (WHERE directory_visible AND status = 'active') AS visible
-         FROM shops WHERE deleted_at IS NULL`,
+         FROM shops s WHERE deleted_at IS NULL`,
     );
     return {
       total: Number(r.total),
@@ -111,13 +138,18 @@ export class BusinessesService {
       expiringSoon: Number(r.expiring),
       expired: Number(r.expired),
       visibleInDirectory: Number(r.visible),
+      online: Number(r.online),
+      removed: Number(r.removed),
+      ownersToReview: Number(r.owners),
     };
   }
 
   async list(q: QueryBusinessesDto): Promise<PaginatedResult<BusinessRow>> {
-    const where: string[] = ['s.deleted_at IS NULL'];
+    const where: string[] = [q.removed ? 's.deleted_at IS NOT NULL AND s.purged_at IS NULL' : 's.deleted_at IS NULL'];
     const params: unknown[] = [];
     const add = (v: unknown) => (params.push(v), `$${params.length}`);
+    if (q.online) where.push(ONLINE);
+    if (q.ownerId) where.push(`s.owner_id = ${add(q.ownerId)}::uuid`);
     if (q.status) where.push(`s.status = ${add(q.status)}`);
     if (q.province) where.push(`${sqlFold('s.province')} = ${add(foldTr(q.province))}`);
     if (q.district) where.push(`${sqlFold('s.district')} = ${add(foldTr(q.district))}`);
@@ -142,7 +174,8 @@ export class BusinessesService {
       where.push(
         `(${sqlFold('s.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.legal_name')} LIKE ${p} ESCAPE '\\'
           OR ${sqlFold('s.email')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.phone')} LIKE ${p} ESCAPE '\\'
-          OR ${sqlFold('s.province')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.district')} LIKE ${p} ESCAPE '\\')`,
+          OR ${sqlFold('s.province')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.district')} LIKE ${p} ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM business_owners o WHERE o.id = s.owner_id AND o.deleted_at IS NULL AND (${sqlFold('o.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('o.phone')} LIKE ${p} ESCAPE '\\')))`,
       );
     }
     const cond = where.join(' AND ');
@@ -224,7 +257,7 @@ export class BusinessesService {
 
   private async decorate(ids: string[]): Promise<BusinessRow[]> {
     if (!ids.length) return [];
-    const [shops, members, machines, labels, admins] = await Promise.all([
+    const [shops, members, machines, labels, admins, activity] = await Promise.all([
       this.dataSource.query(`SELECT *, subscription_until::text AS subscription_until_text FROM shops WHERE id = ANY($1)`, [ids]) as Promise<Record<string, unknown>[]>,
       this.dataSource.query(
         `SELECT shop_id, COUNT(*) AS n FROM shop_members WHERE shop_id = ANY($1) GROUP BY shop_id`,
@@ -246,7 +279,20 @@ export class BusinessesService {
           WHERE m.shop_id = ANY($1) AND m.is_admin ORDER BY u.full_name`,
         [ids],
       ) as Promise<{ shop_id: string; full_name: string; email: string; phone: string | null }[]>,
+      this.dataSource.query(
+        `SELECT s.id, ${ONLINE} AS online, l.seen, l.login, a.at AS activity,
+                CASE WHEN o.id IS NOT NULL THEN jsonb_build_object('id', o.id, 'name', o.name, 'kind', o.kind, 'status', o.status, 'phone', o.phone, 'email', o.email) END AS owner
+           FROM shops s
+           LEFT JOIN business_owners o ON o.id = s.owner_id AND o.deleted_at IS NULL
+           LEFT JOIN LATERAL (SELECT max(us.issued_at) AS seen, max(us.created_at) AS login FROM user_sessions us WHERE us.user_id IN ${TEAM}) l ON true
+           LEFT JOIN LATERAL (SELECT x.created_at AS at FROM audit_logs x WHERE x.shop_id = s.id AND x.user_id IS NOT NULL AND (x.actor_role <> 'owner' OR x.user_id = o.user_id)
+                               ORDER BY x.created_at DESC LIMIT 1) a ON true
+          WHERE s.id = ANY($1)`,
+        [ids],
+      ) as Promise<{ id: string; online: boolean; seen: Date | null; login: Date | null; activity: Date | null; owner: BusinessRow['owner'] }[]>,
     ]);
+    const act = new Map(activity.map((r) => [r.id, r]));
+    const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
     const platform = await this.settings.get();
     const group = <T extends { shop_id: string }>(rows: T[]) => {
       const m = new Map<string, T[]>();
@@ -286,6 +332,17 @@ export class BusinessesService {
           features: resolveFeatures(s.features, { advancedFinance: platform.advancedFinance }),
           adminNote: (s.admin_note as string) ?? null,
           admins: (adm.get(String(s.id)) ?? []).map((a) => ({ fullName: a.full_name, email: a.email, phone: a.phone })),
+          legalName: (s.legal_name as string) ?? null,
+          contactPerson: (s.contact_person as string) ?? null,
+          website: (s.website as string) ?? null,
+          addressLine: (s.address_line as string) ?? null,
+          owner: act.get(String(s.id))?.owner ?? null,
+          online: !!act.get(String(s.id))?.online && !s.deleted_at,
+          lastSeenAt: iso(act.get(String(s.id))?.seen),
+          lastLoginAt: iso(act.get(String(s.id))?.login),
+          lastActivityAt: iso(act.get(String(s.id))?.activity),
+          removedAt: iso(s.deleted_at),
+          purgeAt: s.deleted_at ? new Date(new Date(s.deleted_at as string).getTime() + RESTORE_DAYS * DAY).toISOString() : null,
         };
       });
   }

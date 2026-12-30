@@ -23,6 +23,7 @@ import { getBrand, setBrand } from '../lib/brand';
 import { CurrencyTicker } from '../components/CurrencyTicker';
 import { LockProvider, useLock } from '../context/LockContext';
 import { ShopChip, ShopColorBar, ShopSwitcher, useShopShortcuts } from '../components/ShopSwitcher';
+import { EnteredBusinessBar } from '../features/platform/useEnterBusiness';
 import { loginPath } from '../lib/returnPath';
 import { LoadFailedBar } from '../components/LoadFailedBar';
 import { OfflineBar } from '../components/OfflineBar';
@@ -268,6 +269,7 @@ export function ResponsiveLayout() {
         {/* İçerik sütunu — min-h-0: flex çocuğu küçülebilsin ki main kayabilsin. */}
         <div className="flex min-h-0 flex-1 flex-col">
           <ShopColorBar />
+          <EnteredBusinessBar />
           <ExpiredBar />
           <ExpiringBar />
           <EmailVerifyBanner />

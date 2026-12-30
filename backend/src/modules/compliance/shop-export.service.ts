@@ -49,7 +49,7 @@ export const EXTRA_TABLES: ExportTable[] = [
 ];
 
 /** İşletme kaydında yalnız sistem sahibinin gördüğü alanlar (işletme hakkındaki gizli not). */
-const OWNER_ONLY = new Set(['admin_note']);
+const OWNER_ONLY = new Set(['admin_note', 'owner_id']);
 
 /**
  * İşletmenin (tenant) tüm verisini akışla dışa aktarır. Tablolar kod listesi değil

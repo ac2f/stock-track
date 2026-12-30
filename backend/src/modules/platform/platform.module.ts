@@ -11,6 +11,8 @@ import { User } from '../users/entities/user.entity';
 import { ChangeRequestsModule } from '../change-requests/change-requests.module';
 import { SettingsModule } from '../settings/settings.module';
 import { BusinessApprovalAppliers } from './business-approval.appliers';
+import { BackupsModule } from '../backups/backups.module';
+import { BusinessRemovalService } from './business-removal.service';
 import { BusinessProfileController } from './business-profile.controller';
 import { BusinessProfileService } from './business-profile.service';
 import { BusinessesService } from './businesses.service';
@@ -53,6 +55,7 @@ import { RegistrationService } from './registration.service';
     AuthModule,
     ChangeRequestsModule,
     SettingsModule,
+    BackupsModule,
   ],
   controllers: [
     PlatformAdminController,
@@ -72,6 +75,7 @@ import { RegistrationService } from './registration.service';
     DirectoryService,
     RegistrationService,
     OwnersService,
+    BusinessRemovalService,
   ],
   exports: [MachineTypesService, LabelsService, PlatformSettingsService],
 })

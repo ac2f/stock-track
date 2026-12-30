@@ -69,6 +69,14 @@ export class Shop extends BaseEntity {
   @Column({ name: 'owner_id', type: 'uuid', nullable: true })
   ownerId?: string | null;
 
+  /** Silinmeden önce açık mıydı (geri alınınca aynı hâle döner). */
+  @Column({ name: 'removed_was_active', type: 'boolean', nullable: true })
+  removedWasActive?: boolean | null;
+
+  /** Silinen işletmenin verisi kalıcı temizlendi (bkz. platform/business-removal.service.ts); satır yalnız adıyla kalır. */
+  @Column({ name: 'purged_at', type: 'timestamptz', nullable: true })
+  purgedAt?: Date | null;
+
   /**
    * İşletmeye özel limitler (paketin limitini ezer): { branches?, employees?, devices? }; anahtar yoksa paketten,
    * null ise sınırsız. Yalnız sistem sahibi yazar. Şubede kullanılmaz (ana dükkânınki geçer).

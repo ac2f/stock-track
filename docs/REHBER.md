@@ -1334,7 +1334,7 @@ Bazı değişiklikler **hemen uygulanmaz**; talep olarak sistem sahibine gider. 
 - Ayrıntılı kipte tür eksik olduğu için bir stok girişi durursa kalem onaydan önce **stoksuz (adla)** sürdürülebilir;
   stok girişini onaydan sonra tekrarlarsınız.
 - Bu işler merkezde yapılır; yerel sunucuda çevrimdışıyken talep açılmaz.
-- Sistem sahibi **Platform › Onay bekleyenler** sekmesinde farkı görür; onaylar ya da (not yazarak) reddeder. Onay
+- Sistem sahibi **Platform › Onaylar** bölümünde farkı görür; onaylar ya da (not yazarak) reddeder. Onay
   anında veri bu arada değişmişse çakışma uyarısı çıkar ve **yine de uygula** ya da ret seçilir. Sistem sahibi kendi
   değişikliklerini onaysız, anında yapar.
 
@@ -1454,6 +1454,20 @@ yanıtsız kalınca üstteki **🔔** kutusuna düşer; sayı okunmamışları g
 - **Aç/kapat:** *Ayarlar › Bana gelen bildirimler*'de her olay için **Uygulama** ve **Telegram** ayrı seçilir.
 - Teklif kartında **son görüntüleme** zamanı yazar; üstüne gelince kaç kez açıldığı görünür. **Önizle** ile kendi açışınız sayılmaz.
 - Teklifler sayfasının üstündeki toplamın **dönemini** ve **hangi toplam** olduğunu seçebilirsiniz; seçim o cihazda kalır.
+
+<!-- göster: sahip -->
+<a id="platform-paneli"></a>
+### 11.8.3 Platform paneli (sistem sahibi)
+
+Soldaki menüde **Genel bakış, Sahipler, İşletmeler, Onaylar, Paketler** ve altında **Sistem** ayarları vardır. Telefonda önce liste gelir.
+
+- **Genel bakış** sizi bekleyenleri, şu an çevrimiçi işletmeleri ve süresi bitmek üzere olanları gösterir. Çevrimiçi (yeşil nokta), ekibinden birinin son 20 dakikada programı kullandığı anlamına gelir.
+- **Sahipler** kişi ve firmaların telefon, e-posta ve işletmelerini tutar. "Bakılmadı" yazanlar var olan işletmelerden kendiliğinden oluşturulmuştur: bilgiyi düzeltip onaylayın, aynı kişinin iki kaydı varsa birleştirin.
+- **İşletmeler** listesinde sahip, paket, kalan süre, son giriş ve son işlem görünür. Bir işletmeye dokununca bilgileri, sahibi, kullanıcıları, paketi ve limitleri, özellikleri ve açık cihazları tek sayfadan düzenlenir.
+- **İşletmeye gir**, programı o işletmeyle açar; stok, teklif, cari gibi bütün kayıtlarını düzeltebilirsiniz. Üstte turuncu bir şerit durur, yaptıklarınızın kaydı tutulur. İşiniz bitince **Panele dön**.
+- **Pasife al**: ekibi giremez, verisi durur, tek dokunuşla geri açılır.
+- **İşletmeyi sil**: işletmenin adını yazmanız istenir. İşletme ve şubeleri hemen kapanır. 30 gün boyunca **Silinen** süzgecinden **Geri al** ile dönebilirsiniz. Sonra yedek alınır ve kayıtları kalıcı silinir; yedek alınamazsa silme yapılmaz.
+<!-- /göster -->
 
 <a id="yeni-yakinda"></a>
 ### 11.9 Yakında gelecekler

@@ -58,7 +58,7 @@ export function LimitBadges({ row, onEdit }: { row: BusinessLimitRow | undefined
   );
 }
 
-/** Limit düzenleme (işletmeye özel değer) ve etkin cihaz listesi. */
+/** Limit düzenleme (işletmeye özel değer). */
 export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Record<LimitKey, string>>(
@@ -67,7 +67,6 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
         KEYS.map((k) => [k, row.override[k] === undefined ? '' : row.override[k] === null ? '∞' : String(row.override[k])]),
       ) as Record<LimitKey, string>,
   );
-  const sessions = useQuery({ queryKey: ['platform', 'sessions', row.shopId], queryFn: () => fetchBusinessSessions(row.shopId) });
   const plans = useQuery({ queryKey: ['platform', 'plans'], queryFn: fetchPlans });
   const planLimits = plans.data?.find((p) => p.key === row.plan)?.limits;
   const planText = (k: LimitKey) => {
@@ -76,7 +75,6 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
   };
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['platform', 'limits'] });
-    void qc.invalidateQueries({ queryKey: ['platform', 'sessions', row.shopId] });
   };
   const save = useMutation({
     mutationFn: () => {
@@ -94,26 +92,9 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
     },
     onError: (e) => toast.error('Kaydedilemedi', apiErrorMessage(e)),
   });
-  const revoke = useMutation({
-    mutationFn: (id: string) => revokeBusinessSession(row.shopId, id),
-    onSuccess: () => {
-      toast.success('Oturum kapatıldı');
-      refresh();
-    },
-    onError: (e) => toast.error('Kapatılamadı', apiErrorMessage(e)),
-  });
-  const revokeAll = useMutation({
-    mutationFn: () => revokeAllBusinessSessions(row.shopId),
-    onSuccess: (n) => {
-      toast.success(`${n} oturum kapatıldı`);
-      refresh();
-    },
-    onError: (e) => toast.error('Kapatılamadı', apiErrorMessage(e)),
-  });
-
   return (
     <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-      <legend className="px-1 text-sm font-semibold">Bu işletmeye özel limitler ve cihazlar</legend>
+      <legend className="px-1 text-sm font-semibold">Bu işletmeye özel limitler</legend>
       <p className="text-xs text-slate-500">
         Paket: <b>{row.planName ?? row.plan}</b>. Buraya yazdığınız sayı yalnız bu işletmeye uygulanır ve paketin değerinin yerine geçer;
         paket değişse de korunur. Kutuyu boş bırakırsanız paketin değeri geçer; <b>∞</b> sınırsız demektir. Kullanım limitin üstündeyse var
@@ -150,24 +131,52 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
           Kutuları boşalt (kaydedince pakete döner)
         </button>
       )}
-
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <h4 className="text-sm font-semibold">Açık cihazlar</h4>
-          <button
-            className="btn-danger-soft btn-sm"
-            disabled={revokeAll.isPending || !sessions.data?.length}
-            onClick={async () => {
-              if (await confirmDialog({ title: 'Tüm oturumlar kapatılsın mı?', message: 'İşletmenin bütün kullanıcıları yeniden giriş yapmak zorunda kalır.', confirmText: 'Hepsini kapat', danger: true })) {
-                revokeAll.mutate();
-              }
-            }}
-          >
-            Hepsini kapat
-          </button>
-        </div>
-        {sessions.isLoading ? <SkeletonLines /> : <SessionList sessions={sessions.data ?? []} busyId={revoke.isPending ? revoke.variables : null} onRevoke={(s) => revoke.mutate(s.id)} />}
-      </div>
     </fieldset>
+  );
+}
+
+/** İşletmenin açık oturumları: hangi cihaz, kim, ne zaman; tek tek ya da toplu kapatılır. */
+export function BusinessDevices({ shopId }: { shopId: string }) {
+  const qc = useQueryClient();
+  const sessions = useQuery({ queryKey: ['platform', 'sessions', shopId], queryFn: () => fetchBusinessSessions(shopId) });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['platform', 'limits'] });
+    void qc.invalidateQueries({ queryKey: ['platform', 'sessions', shopId] });
+  };
+  const revoke = useMutation({
+    mutationFn: (id: string) => revokeBusinessSession(shopId, id),
+    onSuccess: () => {
+      toast.success('Oturum kapatıldı');
+      refresh();
+    },
+    onError: (e) => toast.error('Kapatılamadı', apiErrorMessage(e)),
+  });
+  const revokeAll = useMutation({
+    mutationFn: () => revokeAllBusinessSessions(shopId),
+    onSuccess: (n) => {
+      toast.success(`${n} oturum kapatıldı`);
+      refresh();
+    },
+    onError: (e) => toast.error('Kapatılamadı', apiErrorMessage(e)),
+  });
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <h4 className="text-sm font-semibold">Açık cihazlar</h4>
+        <button
+          className="btn-danger-soft btn-sm"
+          disabled={revokeAll.isPending || !sessions.data?.length}
+          onClick={async () => {
+            if (await confirmDialog({ title: 'Tüm oturumlar kapatılsın mı?', message: 'İşletmenin bütün kullanıcıları yeniden giriş yapmak zorunda kalır.', confirmText: 'Hepsini kapat', danger: true })) {
+              revokeAll.mutate();
+            }
+          }}
+        >
+          Hepsini kapat
+        </button>
+      </div>
+      {sessions.isLoading ? <SkeletonLines /> : <SessionList sessions={sessions.data ?? []} busyId={revoke.isPending ? revoke.variables : null} onRevoke={(s) => revoke.mutate(s.id)} />}
+    </div>
   );
 }

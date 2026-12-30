@@ -402,6 +402,22 @@ export class QueryBusinessesDto extends PaginationDto {
   @IsIn(['pending', 'active', 'suspended'])
   status?: 'pending' | 'active' | 'suspended';
 
+  /** Silinenler (30 gün içinde geri alınabilir). */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  removed?: boolean;
+
+  /** Yalnız şu an çevrimiçi olanlar. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  online?: boolean;
+
+  @IsOptional()
+  @IsUUID()
+  ownerId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -479,6 +495,13 @@ export class UpdateBusinessAdminDto {
   @IsObject()
   @Validate(FeaturesPatchConstraint)
   features?: Partial<Record<ShopFeature, boolean>>;
+}
+
+/** Silmeyi onaylamak için işletmenin adı yazılır. */
+export class RemoveBusinessDto {
+  @IsString()
+  @MaxLength(160)
+  name: string;
 }
 
 export class UpdatePlatformSettingsDto {

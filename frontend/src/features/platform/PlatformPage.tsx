@@ -1,85 +1,136 @@
-import { SlideIn } from '../../components/motion/SlideIn';
-import { slideTabs } from '../../components/motion/slideTabs';
-import { useUrlField } from '../../hooks/useUrlState';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { approveBusiness, fetchBusinesses, fetchPlatformStats } from '../../api/platform.api';
+import { SkeletonLines } from '../../components/ui/Loading';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SectionLayout, type SectionGroup } from '../../components/ui/SectionLayout';
+import { apiErrorMessage, toast } from '../../lib/toast';
+import { BusinessDetail } from './BusinessDetail';
 import { BusinessesTab } from './BusinessesTab';
+import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
 import { CustomerAccountsTab } from './CustomerAccountsTab';
+import { ErrorsTab } from './ErrorsTab';
 import { LabelsTab } from './LabelsTab';
-import { MachineTypesTab } from './MachineTypesTab';
+import { LegalTab } from './LegalTab';
 import { LicenseTab } from './LicenseTab';
+import { MachineTypesTab } from './MachineTypesTab';
+import { OverviewTab } from './OverviewTab';
+import { OwnersTab } from './OwnersTab';
 import { PlansTab } from './PlansTab';
 import { PlatformSettingsTab } from './PlatformSettingsTab';
-import { LegalTab } from './LegalTab';
-import { ChangeRequestsTab, usePendingRequestCount } from './ChangeRequestsTab';
-import { ShowcaseModerationTab } from './ShowcaseModerationTab';
-import { ErrorsTab } from './ErrorsTab';
 import { PlatformSecurityBanners, SecurityTab } from './SecurityTab';
+import { ShowcaseModerationTab } from './ShowcaseModerationTab';
 
-type Tab = 'businesses' | 'approvals' | 'customers' | 'plans' | 'labels' | 'machines' | 'settings' | 'showcase' | 'license' | 'legal' | 'security' | 'errors';
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'businesses', label: '🏭 İşletmeler' },
-  { id: 'customers', label: '🧑‍💼 Müşteri hesapları' },
-  { id: 'approvals', label: '✅ Onay bekleyenler' },
-  { id: 'plans', label: '📦 Paketler' },
-  { id: 'labels', label: '🏷️ İş kolu etiketleri' },
-  { id: 'machines', label: '⚙️ Makine türleri' },
-  { id: 'settings', label: '🛠️ Kayıt ve sistem' },
-  { id: 'showcase', label: '⭐ Yorumlar ve vitrin' },
-  { id: 'license', label: '🔑 Lisans ve marka' },
-  { id: 'legal', label: '⚖️ Yasal metinler' },
-  { id: 'security', label: '🔐 Hesap güvenliği' },
-  { id: 'errors', label: '🐞 Son hatalar' },
-];
+const count = (n: number | undefined) =>
+  n ? <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">{n}</span> : undefined;
 
 /**
- * Platform yönetimi (yalnız sistem sahibi): sistemi kiraladığınız işletmeleri
- * onaylayın, kiralama sürelerini yönetin; iş kolu etiketlerini ve makine
- * türlerini (alt kategoriler, standart ebatlar) tanımlayın.
+ * Platform yönetimi (yalnız sistem sahibi): sahipler, işletmeler, onaylar, paketler ve sistem ayarları. Solda menü, sağda tek
+ * bölüm; telefonda önce liste. Bölüm ve açık işletme adreste durur (?tab=…&b=…).
  */
 export function PlatformPage() {
-  const pendingCount = usePendingRequestCount();
-  const [tab, setTab] = useUrlField<Tab>('tab', 'businesses', ['businesses', 'customers', 'approvals', 'plans', 'labels', 'machines', 'settings', 'showcase', 'license', 'legal', 'security', 'errors']);
+  const requests = usePendingRequestCount();
+  const stats = useQuery({ queryKey: ['platform', 'stats'], queryFn: fetchPlatformStats, refetchInterval: 60_000 });
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') ?? '';
+  const open = params.get('b');
+  const go = (next: string, extra: Record<string, string> = {}) => setParams(next ? { tab: next, ...extra } : {});
+
+  const groups: SectionGroup[] = [
+    {
+      items: [
+        { id: 'overview', label: 'Genel bakış', hint: 'Bekleyenler ve çevrimiçi işletmeler' },
+        { id: 'owners', label: 'Sahipler', hint: 'Şahıs ve firmalar, işletmeleri', badge: count(stats.data?.ownersToReview) },
+        { id: 'businesses', label: 'İşletmeler', hint: 'Paket, süre, ekip, özellik, cihaz' },
+        { id: 'approvals', label: 'Onaylar', hint: 'Yeni işletmeler ve değişiklik istekleri', badge: count(requests + (stats.data?.pending ?? 0)) },
+        { id: 'plans', label: 'Paketler', hint: 'Fiyat, süre ve limitler' },
+      ],
+    },
+    {
+      title: 'Sistem',
+      items: [
+        { id: 'settings', label: 'Kayıt ve sistem' },
+        { id: 'customers', label: 'Müşteri hesapları' },
+        { id: 'labels', label: 'İş kolu etiketleri' },
+        { id: 'machines', label: 'Makine türleri' },
+        { id: 'showcase', label: 'Yorumlar ve vitrin' },
+        { id: 'license', label: 'Lisans ve marka' },
+        { id: 'legal', label: 'Yasal metinler' },
+        { id: 'security', label: 'Hesap güvenliği' },
+        { id: 'errors', label: 'Son hatalar' },
+      ],
+    },
+  ];
+
   return (
     <div>
-      <PageHeader
-        icon="🛰️"
-        title="Platform yönetimi"
-        subtitle="Kiralanan işletmeler, onay bekleyen değişiklikler, iş kolu etiketleri, makine türleri ve kayıt ayarları."
-      />
+      <PageHeader icon="🛰️" title="Platform yönetimi" subtitle="Programı kiraladığınız işletmeler, sahipleri, paketleri ve sistemin ortak ayarları." />
       <PlatformSecurityBanners />
-      <div ref={slideTabs} className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`min-h-[40px] shrink-0 rounded-lg px-4 text-sm font-medium transition ${
-              tab === t.id ? 'bg-white shadow-sm dark:bg-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-            }`}
-          >
-            {t.label}
-            {t.id === 'approvals' && pendingCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white">{pendingCount}</span>
-            )}
-          </button>
-        ))}
-      </div>
-      <SlideIn index={TABS.findIndex((t) => t.id === tab)}>
-        {tab === 'businesses' && <BusinessesTab />}
-        {tab === 'customers' && <CustomerAccountsTab />}
-        {tab === 'approvals' && <ChangeRequestsTab />}
-        {tab === 'plans' && <PlansTab />}
-        {tab === 'labels' && <LabelsTab />}
-        {tab === 'machines' && <MachineTypesTab />}
-      </SlideIn>
-      {tab === 'settings' && <PlatformSettingsTab />}
-      {tab === 'showcase' && <ShowcaseModerationTab />}
-      {tab === 'license' && <LicenseTab />}
-      {tab === 'legal' && <LegalTab />}
-      {tab === 'security' && <SecurityTab />}
-      {tab === 'errors' && <ErrorsTab />}
+      <SectionLayout groups={groups} value={tab} onChange={(id) => go(id)} label="Platform" hideBack={tab === 'businesses' && !!open}>
+        {(id) => (
+          <>
+            {id === 'overview' && <OverviewTab pendingRequests={requests} go={go} />}
+            {id === 'owners' && <OwnersTab openBusiness={(b) => go('businesses', { b, sayfa: 'sahip' })} />}
+            {id === 'businesses' && (open ? <BusinessDetail key={open} id={open} onBack={() => go('businesses')} /> : <BusinessesTab onOpen={(b) => go('businesses', { b })} />)}
+            {id === 'approvals' && <ApprovalsTab openBusiness={(b) => go('businesses', { b })} />}
+            {id === 'plans' && <PlansTab />}
+            {id === 'settings' && <PlatformSettingsTab />}
+            {id === 'customers' && <CustomerAccountsTab />}
+            {id === 'labels' && <LabelsTab />}
+            {id === 'machines' && <MachineTypesTab />}
+            {id === 'showcase' && <ShowcaseModerationTab />}
+            {id === 'license' && <LicenseTab />}
+            {id === 'legal' && <LegalTab />}
+            {id === 'security' && <SecurityTab />}
+            {id === 'errors' && <ErrorsTab />}
+          </>
+        )}
+      </SectionLayout>
+    </div>
+  );
+}
+
+/** Yeni işletmeler ve işletmelerin değişiklik istekleri tek yerde. */
+function ApprovalsTab({ openBusiness }: { openBusiness: (id: string) => void }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['platform', 'businesses', 'pending'], queryFn: () => fetchBusinesses({ status: 'pending', limit: 50 }), refetchInterval: 60_000 });
+  const approve = useMutation({
+    mutationFn: approveBusiness,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform'] }),
+    onError: (e) => toast.error('Onaylanamadı', apiErrorMessage(e)),
+  });
+  return (
+    <div className="space-y-5">
+      <section>
+        <h2 className="mb-2 font-semibold">Yeni işletmeler</h2>
+        <div className="card">
+          {!list.data ? (
+            <SkeletonLines rows={2} />
+          ) : list.data.items.length ? (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+              {list.data.items.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                  <button type="button" onClick={() => openBusiness(b.id)} className="min-w-0 flex-1 basis-56 text-left hover:underline">
+                    <span className="font-medium">{b.name}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      {[b.owner?.name, b.owner?.phone ?? b.phone, [b.district, b.province].filter(Boolean).join(', '), b.labels.join(', ')].filter(Boolean).join(' · ')}
+                    </span>
+                  </button>
+                  <button type="button" className="btn-success btn-sm" disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
+                    Onayla
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500 dark:text-slate-400">Onay bekleyen işletme yok.</p>
+          )}
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-2 font-semibold">Değişiklik istekleri</h2>
+        <ChangeRequestsTab />
+      </section>
     </div>
   );
 }
