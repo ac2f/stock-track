@@ -6,7 +6,7 @@ import { fetchLegalCurrent } from '../../api/legal.api';
 import { LegalText } from '../legal/LegalText';
 import { LabelChips } from '../../components/network/LabelChips';
 import { LocationPicker } from '../../components/network/LocationPicker';
-import { Spinner } from '../../components/ui/Loading';
+import { Spinner, LoadingBlock } from '../../components/ui/Loading';
 import { CustomerRegisterForm } from './CustomerRegisterForm';
 import { apiErrorMessage } from '../../lib/toast';
 import { passwordProblem } from '../../lib/passwordPolicy';
@@ -150,9 +150,7 @@ export function RegisterPage() {
       </div>
 
       {isLoading && (
-        <p className="card text-center text-sm text-slate-500">
-          <Spinner /> Yükleniyor…
-        </p>
+        <LoadingBlock rows={4} />
       )}
       {isError && (
         <p role="alert" className="card text-sm text-red-700">

@@ -71,7 +71,7 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_SECRET: Joi.string().min(8).required(),
   JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
   JWT_REFRESH_SECRET: Joi.string().min(8).required(),
-  JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+  JWT_REFRESH_EXPIRES_IN: Joi.string().default('30d'),
 
   DEFAULT_CURRENCY: Joi.string().length(3).default('TRY'),
   DEFAULT_RATE_PER_M2: Joi.number().positive().default(75),

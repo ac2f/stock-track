@@ -311,9 +311,9 @@ async function publicFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (json?.data ?? json) as T;
 }
 
-export const fetchPublicQuote = (token: string) => publicFetch<PublicQuote>(`/public/quotes/${token}`);
+export const fetchPublicQuote = (token: string, preview = false) => publicFetch<PublicQuote>(`/public/quotes/${token}${preview ? '?preview=1' : ''}`);
 
-export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' | 'revision', note?: string, name?: string, seen?: string) =>
+export const respondPublicQuote = (token: string, decision: 'accept' | 'reject' | 'revision' | 'note', note?: string, name?: string, seen?: string) =>
   publicFetch<PublicQuote>(`/public/quotes/${token}/${decision}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

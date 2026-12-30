@@ -10,6 +10,7 @@ import { applyFontScale, getFontScale } from './lib/fontScale';
 import { Toaster } from './components/Toaster';
 import { ConfirmHost } from './components/ConfirmDialog';
 import { installClientErrorReporting } from './lib/clientErrors';
+import { installErrorShake } from './lib/errorShake';
 import { startSync } from './offline/sync';
 import './styles/index.css';
 import { installSpotlight } from './components/motion/pointerEffects';
@@ -31,6 +32,8 @@ installClientErrorReporting();
 // İmleç ışığı (06): masaüstünde kartlarda.
 installSpotlight();
 installPrintTheme();
+// Hatalı alan ve geri çevrilen düğme titrer.
+installErrorShake();
 
 // Çevrimdışı mod: kuyruğu bağlantı gelince gönderir, sağlığı izler.
 startSync(queryClient);

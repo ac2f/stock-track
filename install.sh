@@ -73,6 +73,8 @@ if [ ! -f backend/.env ]; then
   ok "backend/.env üretildi (güçlü JWT secret'ları ve sistem sahibi parolası atandı)."
 else
   ok "backend/.env zaten var — korunuyor."
+  # Oturum süresi eski varsayılandaysa (7 gün) yeni varsayılana (30 gün) geçer; elle verilmiş başka değer korunur.
+  [ "$(get_env backend/.env JWT_REFRESH_EXPIRES_IN)" = "7d" ] && set_env backend/.env JWT_REFRESH_EXPIRES_IN 30d
   # Eski kurulumlarda örnek parola kalmış olabilir: uyar (değiştirilmesi sistem sahibine kalır).
   if [ "$(get_env backend/.env SEED_OWNER_PASSWORD)" = "Owner123!" ]; then
     warn "SEED_OWNER_PASSWORD hâlâ örnek değer (Owner123!). Giriş yapıp Ekip ekranından sistem sahibi parolasını değiştirin."

@@ -94,4 +94,11 @@ export class SystemSetting extends BaseEntity {
   /** Yorum ana anahtarı: kapalıyken yorum yazılamaz ve yorumlar/puanlar herkese açık sayfalarda gizlenir. */
   @Column({ name: 'reviews_enabled', default: true })
   reviewsEnabled: boolean;
+
+  // ── Telefon bildirimi (Web Push) anahtarları: ilk kullanımda üretilir, gizli yarısı şifrelidir ──
+  @Column({ name: 'vapid_public', type: 'varchar', length: 200, default: '' })
+  vapidPublic: string;
+
+  @Column({ name: 'vapid_private', type: 'varchar', length: 300, default: '' })
+  vapidPrivate: string;
 }

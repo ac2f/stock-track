@@ -6,6 +6,7 @@ import { PaymentDirection } from '../../../common/enums/payment-direction.enum';
 import { Customer } from '../../customers/entities/customer.entity';
 import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
+import { AlertInput, AlertsService } from '../alerts.service';
 import { NotificationTopic } from '../enums/notification-topic';
 import { formatMoney } from '../customer/customer-notice.util';
 import { saleQuantityUnit } from '../../quotes/quote-measure';
@@ -42,6 +43,7 @@ export interface StockLowEvent {
 export class NotificationListeners {
   constructor(
     private readonly notifications: NotificationsService,
+    private readonly alerts: AlertsService,
     @InjectRepository(Customer)
     private readonly customersRepo: Repository<Customer>,
   ) {}
@@ -180,16 +182,10 @@ export class NotificationListeners {
 
   /** Müşteri hesabından gelen talep/yanıt: işletmenin bağlamında, satış konusuna. */
   @OnEvent('customer-portal.activity')
-  async onCustomerPortalActivity(e: { shopId: string; subject: string; body: string; relatedId?: string }): Promise<void> {
-    await ShopContext.forShop(e.shopId, () =>
-      this.notifications.notify({
-        type: NotificationType.GENERIC,
-        subject: e.subject,
-        body: e.body,
-        topic: NotificationTopic.SALES,
-        relatedType: 'customer-request',
-        relatedId: e.relatedId,
-      }),
+  async onCustomerPortalActivity(e: { shopId: string } & Partial<Pick<AlertInput, 'event'>> & Omit<AlertInput, 'event'>): Promise<void> {
+    const { shopId, ...alert } = e;
+    await ShopContext.forShop(shopId, () =>
+      this.alerts.raise({ link: '/customer-requests', ...alert, event: alert.event ?? 'customer_request' }),
     );
   }
 

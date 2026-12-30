@@ -73,6 +73,8 @@ export const IGNORED_TABLES: ReadonlySet<string> = new Set([
   'replica_state',
   'notifications',
   'customer_notice_log',
+  'push_subscriptions',
+  'notification_reads',
   'corel_runners',
   'exchange_rates',
   'typeorm_metadata',

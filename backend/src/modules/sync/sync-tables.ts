@@ -18,6 +18,9 @@ export const NO_CAPTURE_TABLES = new Set([
   'shop_counters',
   // Oturum (cihaz) kayıtları: her sunucu kendi oturumlarını tutar; cihaz limiti yalnız merkezde sayılır.
   'user_sessions',
+  // Telefon bildirimi abonelikleri ve 🔔 okundu bilgisi: yalnız merkezde.
+  'push_subscriptions',
+  'notification_reads',
   // Müşteri talebi ekleri (dosya içeriği): merkezde kalır; günlüğe yazılmaz (tetikleyici dosyayı JSON'a çevirmesin).
   'quote_request_attachments',
   // Teklif/iş ekleri ve provalar (dosya içeriği): merkezde kalır, yerel sunucuya gitmez (uçlar yalnız merkezde).

@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
-import { Spinner } from '../../components/ui/Loading';
+import { Spinner, SkeletonLines } from '../../components/ui/Loading';
 import type { Quote } from '../../types';
 import { useSeed } from '../../hooks/useSeed';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -182,7 +182,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-          {isLoading && <Spinner />}
+          {isLoading && <SkeletonLines rows={5} />}
           {quote && (
             <>
               <p className="text-xs text-slate-500">

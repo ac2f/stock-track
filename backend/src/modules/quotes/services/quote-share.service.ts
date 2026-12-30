@@ -28,6 +28,9 @@ import { lineMaterialName } from '../../materials/line-name';
 
 export type PublicDecision = 'accepted' | 'rejected' | 'revision';
 
+/** Bildirimden teklife giden uygulama içi adres. */
+export const quoteLink = (quoteNo: string) => `/quotes?q=${encodeURIComponent(quoteNo)}`;
+
 export const LOST_REASON_LABELS: Record<string, string> = {
   price: 'Fiyat yüksek',
   time: 'Teslim süresi',
@@ -149,12 +152,49 @@ export class QuoteShareService {
     return quote;
   }
 
+  /**
+   * Müşteri teklifi açtı (bağlantı ya da müşteri paneli). İlk açılışta ve teklif değiştikten sonraki ilk açılışta
+   * işletmeye bildirilir. `updated_at` değişmez (hatırlatma sayacı ona bakar). Bir dakika içindeki yenilemeler sayılmaz.
+   */
+  async recordView(quoteId: string): Promise<void> {
+    const [rows]: [{ quote_no: string; shop_id: string; name: string | null; version: number; fresh: boolean; again: boolean; status: string }[], number] =
+      await this.ds.query(
+        `WITH old AS (SELECT id, version, customer_viewed_version AS v, customer_viewed_at AS first_at, customer_last_viewed_at AS last_at
+                        FROM quotes WHERE id = $1 AND deleted_at IS NULL FOR UPDATE)
+         UPDATE quotes q SET customer_viewed_at = COALESCE(q.customer_viewed_at, now()), customer_last_viewed_at = now(),
+                customer_viewed_version = q.version,
+                customer_view_count = q.customer_view_count + CASE WHEN old.last_at > now() - interval '1 minute' THEN 0 ELSE 1 END
+           FROM old WHERE q.id = old.id
+         RETURNING q.quote_no, q.shop_id, q.status, q.version,
+                   (SELECT c.name FROM customers c WHERE c.id = q.buyer_customer_id) AS name,
+                   (old.first_at IS NULL OR (old.v IS NOT NULL AND old.v < q.version)) AS fresh, (old.first_at IS NOT NULL) AS again`,
+        [quoteId],
+      );
+    const r = rows[0];
+    if (!r?.fresh || r.status !== 'sent') return;
+    this.events.emit('customer-portal.activity', {
+      event: 'quote_viewed',
+      shopId: r.shop_id,
+      subject: r.again ? 'Müşteri teklifin yeni hâlini açtı' : 'Müşteri teklifi görüntüledi',
+      body: `${r.name ?? 'Müşteri'}, ${r.quote_no} teklifini${r.again ? `n ${r.version}. hâlini` : ''} açtı.`,
+      relatedId: quoteId,
+      link: quoteLink(r.quote_no),
+    });
+  }
+
+  /** Bağlantı açıldı: `preview` işletmenin kendi önizlemesidir, görüntülenme sayılmaz. */
+  async visit(token: string, preview: boolean) {
+    const view = await this.publicView(token);
+    if (!preview) {
+      const q = await this.resolve(token);
+      await this.recordView(q.id).catch((err: Error) => this.logger.warn(`Görüntülenme yazılamadı: ${err.message}`));
+    }
+    return view;
+  }
+
   /** Müşterinin gördüğü teklif: yalnız müşteriye yazılan bilgiler (iç kimlik, sahiplik, maliyet yok). */
   async publicView(token: string) {
     const q = await this.resolve(token);
-    if (!q.customerViewedAt) {
-      await this.quotesRepo.update(q.id, { customerViewedAt: ShopContext.now() });
-    }
     const full = await this.quotes.findOne(q.id);
     const business = await this.settings.getBusiness();
     const expired = validityPassed(full.validUntil);
@@ -252,11 +292,32 @@ export class QuoteShareService {
           : 'için değişiklik istedi';
     this.events.emit('customer-portal.activity', {
       shopId: q.shopId,
+      event: `quote_${decision}`,
+      link: quoteLink(q.quoteNo),
       subject: decision === 'accepted' ? 'Teklif online onaylandı' : decision === 'rejected' ? 'Teklif reddedildi' : 'Teklifte değişiklik istendi',
       body: `${who}, ${q.quoteNo} teklifini bağlantıdan ${label}.${cleanNote ? ` Not: ${cleanNote}` : ''}`,
       relatedId: q.id,
     });
     return this.publicView(token);
+  }
+
+  /** Müşteri yanıt vermeden not/soru bıraktı: teklif yanıt beklemeye devam eder. */
+  async addNote(token: string, note?: string, name?: string) {
+    const q = await this.resolve(token);
+    const text = note?.trim();
+    if (!text) throw new BadRequestException('Not boş olamaz.');
+    if (q.status !== QuoteStatus.SENT) throw new ConflictException('Bu teklif artık yanıt beklemiyor; işletmeyi arayın.');
+    await this.quotes.addRevisionRequest(q.id, { at: ShopContext.now().toISOString(), decision: 'note', note: text, name: name?.trim() || null });
+    const view = await this.publicView(token);
+    this.events.emit('customer-portal.activity', {
+      event: 'quote_note',
+      shopId: q.shopId,
+      subject: 'Müşteri teklife not yazdı',
+      body: `${name?.trim() || view.customerName || 'Müşteri'}, ${q.quoteNo}: ${text}`,
+      relatedId: q.id,
+      link: quoteLink(q.quoteNo),
+    });
+    return view;
   }
 
   // ── Hatırlatma (işletmeye: yanıtsız teklifler) ───────────────────
@@ -284,6 +345,8 @@ export class QuoteShareService {
       await this.writeReminded(r.id, new Date(now));
       this.events.emit('customer-portal.activity', {
         shopId,
+        event: 'quote_unanswered',
+        link: quoteLink(r.quote_no),
         subject: `Teklif ${due} gündür yanıtsız`,
         body: `${r.quote_no} (${r.name ?? 'müşteri'}, ${num(r.total).toFixed(2)}) ${due} gündür yanıt bekliyor. Müşteriyi arayın ya da tekliflerden "Hatırlat" ile WhatsApp'tan yazın.`,
         relatedId: r.id,

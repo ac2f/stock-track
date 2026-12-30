@@ -75,12 +75,13 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { LoadingBlock, Spinner, SkeletonLines } from '../../components/ui/Loading';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format';
 import { SetupReopenCard } from '../setup/SetupReopenCard';
 import { CustomerNoticesPanel } from './CustomerNoticesPanel';
+import { AlertPrefsPanel } from '../alerts/AlertPrefsPanel';
 import { SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
 import {
   createReplica,
@@ -533,6 +534,7 @@ export function SettingsPage() {
         <ScreenLockSettings />
         <TelegramSettings />
         {/* Müşteriye giden e-posta/WhatsApp bildirimleri: yalnız işletme yöneticisi (çalışana bölüm de görünmez). */}
+        <AlertPrefsCard />
         {(isOwner || isShopAdmin) && <CustomerNoticesCard />}
         <MorningSummaryCard />
         {/* Yedek bütün veritabanını kapsar: yalnız sistem sahibi. */}
@@ -541,6 +543,16 @@ export function SettingsPage() {
         <NotificationsHistory />
       </VisibleSections.Provider>
     </div>
+  );
+}
+
+/** Ayarlar › Bana gelen bildirimler (içerik features/alerts'te). */
+function AlertPrefsCard() {
+  const active = useSectionActive('olay-bildirimleri');
+  return (
+    <SettingsSection id="olay-bildirimleri">
+      <AlertPrefsPanel active={active} />
+    </SettingsSection>
   );
 }
 
@@ -1948,9 +1960,7 @@ function TelegramSettings() {
   if (isLoading || !data) {
     return (
       <SettingsSection id="telegram">
-        <p className="flex items-center gap-2 text-sm text-slate-400">
-          <Spinner /> Telegram ayarları yükleniyor…
-        </p>
+        <SkeletonLines rows={4} label="Telegram ayarları yükleniyor…" />
       </SettingsSection>
     );
   }
@@ -2695,9 +2705,7 @@ function DecryptionKeyPanel() {
             açılamaz. Şifreleme (public) anahtarı sunucuda ayrı bir dosyada tutulur.
           </p>
           {isLoading && (
-            <p className="flex items-center gap-2 text-xs text-slate-400">
-              <Spinner className="h-3.5 w-3.5" /> Yükleniyor…
-            </p>
+            <SkeletonLines rows={2} />
           )}
           {isError && (
             <p className="text-xs text-red-600">Anahtar alınamadı.</p>

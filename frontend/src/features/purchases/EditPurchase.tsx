@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../../components/ui/Loading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { fetchAuditLogs } from '../../api/audit.api';
@@ -232,7 +233,7 @@ export function PurchaseHistory({ id }: { id: string }) {
     queryKey: ['audit', 'purchases', id],
     queryFn: () => fetchAuditLogs({ entity: 'purchases', entityId: id, action: 'update', limit: 50 }),
   });
-  if (isLoading) return <p className="text-xs text-slate-400">Yükleniyor…</p>;
+  if (isLoading) return <SkeletonLines />;
   if (isError) return <p className="text-xs text-red-600">Geçmiş alınamadı.</p>;
   if (!data?.items.length) return <p className="text-xs text-slate-500">Bu alımda düzeltme yapılmamış.</p>;
   return (

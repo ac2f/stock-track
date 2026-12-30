@@ -1,6 +1,7 @@
+import { LoadingBlock } from '../../components/ui/Loading';
 import { shareQuoteNote } from '../../lib/disclaimer';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPublicQuote, respondPublicQuote } from '../../api/quotes.api';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -13,15 +14,20 @@ import { SheetDiagram } from '../../components/SheetDiagram';
  */
 export function PublicQuotePage() {
   const { token = '' } = useParams();
+  // İşletmenin kendi önizlemesi müşteri görüntülemesi sayılmaz.
+  const preview = new URLSearchParams(useLocation().search).has('onizleme');
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['public-quote', token], queryFn: () => fetchPublicQuote(token), retry: false });
-  const [mode, setMode] = useState<null | 'reject' | 'revision'>(null);
+  const q = useQuery({ queryKey: ['public-quote', token], queryFn: () => fetchPublicQuote(token, preview), retry: false, refetchOnWindowFocus: false });
+  const [mode, setMode] = useState<null | 'reject' | 'revision' | 'note'>(null);
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
+  const [noteSent, setNoteSent] = useState(false);
   const mut = useMutation({
-    mutationFn: (d: 'accept' | 'reject' | 'revision') => respondPublicQuote(token, d, note, name, q.data?.revision),
-    onSuccess: (data) => {
+    mutationFn: (d: 'accept' | 'reject' | 'revision' | 'note') => respondPublicQuote(token, d, note, name, q.data?.revision),
+    onSuccess: (data, d) => {
       qc.setQueryData(['public-quote', token], data);
+      setNoteSent(d === 'note');
+      if (d === 'note') setNote('');
       setMode(null);
     },
     // Teklif bu sırada değişmiş ya da yanıtlanmış olabilir: sayfa güncel hâlini göstersin.
@@ -29,7 +35,7 @@ export function PublicQuotePage() {
   });
 
   if (q.isLoading) {
-    return <div className="flex min-h-screen items-center justify-center text-slate-500">Teklif yükleniyor…</div>;
+    return <div className="mx-auto min-h-screen max-w-2xl p-4"><LoadingBlock rows={4} label="Teklif yükleniyor…" /></div>;
   }
   if (q.isError || !q.data) {
     return (
@@ -119,6 +125,7 @@ export function PublicQuotePage() {
           </div>
         </div>
 
+        {noteSent && !mode && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">💬 Notunuz işletmeye iletildi. Teklifi yine onaylayabilirsiniz.</div>}
         {done && <div className={`rounded-2xl border p-4 text-sm ${done.tone}`}>{done.text}</div>}
         {d.expired && !done && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -129,7 +136,7 @@ export function PublicQuotePage() {
         {mode && (
           <div className="space-y-2 rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-800">
             <label className="block">
-              <span className="label">{mode === 'revision' ? 'Ne değişsin?' : 'Neden? (isteğe bağlı)'}</span>
+              <span className="label">{mode === 'revision' ? 'Ne değişsin?' : mode === 'note' ? 'Notunuz ya da sorunuz' : 'Neden? (isteğe bağlı)'}</span>
               <textarea className="input min-h-[80px]" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
             </label>
             <label className="block">
@@ -142,13 +149,18 @@ export function PublicQuotePage() {
               </button>
               <button
                 className={mode === 'reject' ? 'btn-danger flex-1' : 'btn-primary flex-1'}
-                disabled={mut.isPending || (mode === 'revision' && !note.trim())}
+                disabled={mut.isPending || (mode !== 'reject' && !note.trim())}
                 onClick={() => mut.mutate(mode)}
               >
                 {mode === 'reject' ? 'Reddet' : 'Gönder'}
               </button>
             </div>
           </div>
+        )}
+        {!done && !mode && d.status === 'sent' && (
+          <button className="btn-ghost w-full" onClick={() => setMode('note')}>
+            💬 Not ya da soru yaz
+          </button>
         )}
         {mut.isError && <p className="text-sm text-red-600">{(mut.error as Error).message}</p>}
         <p className="px-2 text-center text-xs leading-snug text-slate-400">{shareQuoteNote(d.business.name || 'işletme')}</p>

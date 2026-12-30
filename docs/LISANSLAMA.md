@@ -130,7 +130,7 @@ Denetim kaydı (`AuditService`): `license.create|revise|revoke|installation.crea
 
 ## Bilinen sınırlar
 
-- Cihaz limiti oturum kaydına dayanır; tarayıcıyı kapatıp açmak (çıkış yapmadan) oturumu açık bırakır, süresi dolana (refresh ömrü, öntanımlı 7 gün) ya da kapatılana dek sayılır.
+- Cihaz limiti oturum kaydına dayanır; tarayıcıyı kapatıp açmak (çıkış yapmadan) oturumu açık bırakır, süresi dolana (refresh ömrü, öntanımlı 30 gün) ya da kapatılana dek sayılır.
 - Şube yalnız bir düzeydir (şubenin şubesi olmaz).
 - Şube ana işletmenin kiralamasını izler: ana işletmenin bitişi, paketi, özellikleri değişince (Platform ya da lisans) şubelere de yazılır. Askıya alma/açma yalnız ana işletmeyle aynı durumdaki şubelere geçer. Bu düzeltmeden önce geride kalmış şube, ana işletmenin bir sonraki uzatmasında eşitlenir.
 - Lisans salt okunurken herkese açık (oturumsuz) yazma uçları (ör. müşteri portalı) çalışır; yalnız oturumlu yazma engellenir.

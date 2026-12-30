@@ -1308,7 +1308,7 @@ Ekip ekranındaki Haklarınız kartında işletmenin tüm açık oturumlarını 
 
 Cihaz hakkı doluyken giriş yaparsanız sistem durmaz: giriş ekranında **Kapatılacak oturumları seçin** listesi çıkar;
 bir ya da birkaç oturumu işaretleyip **Seçilenleri kapat ve giriş yap**'a basarsınız (parolanız doğru olmalıdır).
-Çıkış yapmadan tarayıcıyı kapatmak oturumu açık bırakır; oturum süresi (öntanımlı 7 gün) dolana ya da siz kapatana
+Çıkış yapmadan tarayıcıyı kapatmak oturumu açık bırakır; oturum süresi (öntanımlı 30 gün) dolana ya da siz kapatana
 kadar hakkınızı harcar, o yüzden işiniz bitince **Çıkış** yapın. Birden çok işletmeye üye iseniz her işletmenin cihaz
 hakkı ayrı sayılır.
 
@@ -1413,6 +1413,18 @@ Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere a
   (kayıt engellenmez). Çalışan yalnız kendisine atanan randevunun zamanını, notunu ve durumunu düzenler; atamayı ve silmeyi yönetici yapar.
 
 Dosya ve prova içeriği yalnız merkez sunucudadır; yerel sunucuda (internet yokken) dosya yüklenemez, aşama ve randevu çalışır.
+
+<a id="olay-bildirimi"></a>
+### 11.8.1 Bana gelen bildirimler (🔔 ve telefon)
+
+Müşteri teklifi **açınca** (ilk açılış ve teklif değiştikten sonraki ilk açılış), **onaylayınca**, **değişiklik isteyince**, **reddedince**, **not yazınca** ya da teklif
+yanıtsız kalınca üstteki **🔔** kutusuna düşer; sayı okunmamışları gösterir. Bildirime dokununca ilgili teklif açılır.
+
+- **Telefonun bildirim çubuğu:** 🔔 kutusunda ya da *Ayarlar › Bana gelen bildirimler*'de **Bu cihazda telefon bildirimi › Aç** deyin ve izin verin. Uygulama kapalıyken de gelir.
+  iPhone'da önce *Paylaş › Ana Ekrana Ekle* deyip uygulamayı oradan açmanız gerekir. Yalnız https adreste çalışır. Çıkış yapınca o cihaza bildirim gitmez.
+- **Aç/kapat:** *Ayarlar › Bana gelen bildirimler*'de her olay için **Uygulama** ve **Telegram** ayrı seçilir.
+- Teklif kartında **son görüntüleme** zamanı yazar; üstüne gelince kaç kez açıldığı görünür. **Önizle** ile kendi açışınız sayılmaz.
+- Teklifler sayfasının üstündeki toplamın **dönemini** ve **hangi toplam** olduğunu seçebilirsiniz; seçim o cihazda kalır.
 
 <a id="yeni-bildirim"></a>
 ### 11.8 Müşteri bildirimleri (e-posta ve WhatsApp)

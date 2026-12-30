@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RateLimit } from '../../common/cache/rate-limit';
 import { Public } from '../../common/decorators/public.decorator';
@@ -18,8 +18,8 @@ export class PublicQuoteController {
   @Public()
   @RateLimit(READ_LIMIT)
   @Get(':token')
-  view(@Param('token') token: string) {
-    return this.share.publicView(token);
+  view(@Param('token') token: string, @Query('preview') preview?: string) {
+    return this.share.visit(token, preview === '1');
   }
 
   @Public()
@@ -28,6 +28,7 @@ export class PublicQuoteController {
   @Post(':token/:decision')
   @HttpCode(200)
   decide(@Param('token') token: string, @Param('decision') decision: string, @Body() dto: PublicQuoteDecisionDto) {
+    if (decision === 'note') return this.share.addNote(token, dto.note, dto.name);
     const d = decision === 'accept' ? 'accepted' : decision === 'reject' ? 'rejected' : decision === 'revision' ? 'revision' : null;
     if (!d) return this.share.publicView(token);
     return this.share.decide(token, d, dto.note, dto.name, dto.seen);

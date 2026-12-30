@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../../components/ui/Loading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -212,7 +213,7 @@ export function CategoriesPanel({
 
       <ul className="space-y-px">
         <li className="flex items-center">{row('', 'Tümü', total)}</li>
-        {isLoading && <li className="px-2 py-1 text-xs text-slate-400">Yükleniyor…</li>}
+        {isLoading && <li className="px-2"><SkeletonLines rows={6} /></li>}
         {categories?.map((c) => (
           <li key={c.id}>
             {editingId === c.id ? (

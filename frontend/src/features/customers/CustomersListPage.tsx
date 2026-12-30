@@ -41,7 +41,7 @@ import { Pagination } from '../../components/Pagination';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { LoadingBlock, Spinner, SkeletonLines } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
@@ -1538,9 +1538,7 @@ function CustomerStatement({
           : ''}
       </p>
       {statementLoading && (
-        <p className="py-4 text-center text-sm text-slate-400">
-          <Spinner className="mr-2 align-middle" /> Ekstre yükleniyor…
-        </p>
+        <SkeletonLines rows={6} label="Ekstre yükleniyor…" />
       )}
       {/* Gün → teklif → malzeme türü → kalem; indirilen PDF/CSV aynı düzende. */}
       {statement && (

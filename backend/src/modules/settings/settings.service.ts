@@ -1,3 +1,4 @@
+import { AlertChoice, AlertPrefs, isAlertEvent, resolveAlerts } from '../notifications/enums/alert-events';
 import { DocDetail, docDetailOf } from '../../common/utils/doc-detail';
 import {
   CustomerPricingSettings,
@@ -376,6 +377,25 @@ export class SettingsService {
       if (dto.quoteDetail) s.quoteDetail = dto.quoteDetail;
     });
     return this.getDisplay();
+  }
+
+  // ── Olay bildirimleri ───────────────────────────────────────────────
+
+  /** Müşteri olaylarının hangisi uygulamaya, hangisi Telegram'a gider? */
+  async getAlerts(): Promise<AlertPrefs> {
+    return resolveAlerts((await this.getOrCreate()).alertPrefs);
+  }
+
+  async updateAlerts(patch: Record<string, Partial<AlertChoice>>): Promise<void> {
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      const next = resolveAlerts(s.alertPrefs);
+      for (const [key, v] of Object.entries(patch)) {
+        if (!isAlertEvent(key)) continue;
+        if (typeof v?.app === 'boolean') next[key].app = v.app;
+        if (typeof v?.telegram === 'boolean') next[key].telegram = v.telegram;
+      }
+      s.alertPrefs = next;
+    });
   }
 
   // ── Fiyatlandırma ───────────────────────────────────────────────────

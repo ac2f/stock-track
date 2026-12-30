@@ -13,6 +13,11 @@ import { SubscriptionReminder } from './entities/subscription-reminder.entity';
 import { SubscriptionReminderScheduler } from './schedulers/subscription-reminder.scheduler';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { AlertsController } from './alerts.controller';
+import { AlertsService } from './alerts.service';
+import { NotificationRead } from './push/notification-read.entity';
+import { PushSubscriptionRow } from './push/push-subscription.entity';
+import { PushService } from './push/push.service';
 import { LogChannel } from './channels/log.channel';
 import { TelegramChannel } from './channels/telegram.channel';
 import { WhatsappChannel } from './channels/whatsapp.channel';
@@ -48,6 +53,8 @@ import { CustomerNoticeService } from './customer/customer-notice.service';
       CustomerNoticeSetting,
       CustomerNoticeLog,
       ShopWhatsappConfig,
+      PushSubscriptionRow,
+      NotificationRead,
     ]),
     SettingsModule,
     // Sabah özeti: vadesi gelen tedarikçi ödemeleri.
@@ -55,9 +62,11 @@ import { CustomerNoticeService } from './customer/customer-notice.service';
     // E-posta (abonelik hatırlatması).
     IdentityModule,
   ],
-  controllers: [NotificationsController, CustomerNoticeController, CustomerNoticePublicController, NotificationChannelsController],
+  controllers: [NotificationsController, AlertsController, CustomerNoticeController, CustomerNoticePublicController, NotificationChannelsController],
   providers: [
     NotificationsService,
+    AlertsService,
+    PushService,
     LogChannel,
     TelegramChannel,
     WhatsappChannel,

@@ -1,3 +1,5 @@
+import { AlertBell } from '../features/alerts/AlertBell';
+import { touchPush } from '../lib/push';
 import { QuickAdd } from '../components/motion/QuickAdd';
 import { BurgerIcon } from '../components/motion/SlideIn';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -12,7 +14,7 @@ import { useDensity } from '../context/DensityContext';
 import { useBusinessSettings } from '../hooks/useReferenceData';
 import { fetchQueueCount } from '../api/processing.api';
 import { fetchPendingTransferCount } from '../api/shop-transfers.api';
-import { PageFallback } from '../components/ui/Loading';
+import { PageFallback, AppSkeleton } from '../components/ui/Loading';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { preloadPages } from '../lib/lazyPage';
 import { applyTheme, resolveInitialTheme, type Theme } from '../lib/theme';
@@ -71,6 +73,24 @@ function usePendingTransferCount(enabled: boolean, shopId?: string): number {
   return data?.awaitingMe ?? 0;
 }
 
+/** Telefon bildirimi: cihaz bu oturuma bağlanır; bildirime dokununca ekran açılır, 🔔 hemen tazelenir. */
+function usePushMessages(): void {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  useEffect(() => {
+    void touchPush().catch(() => undefined);
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === 'alert') void qc.invalidateQueries({ queryKey: ['alerts'] });
+      if (d?.type === 'open' && d.url?.startsWith('/bildirim')) navigate(d.url);
+    };
+    sw.addEventListener('message', onMessage);
+    return () => sw.removeEventListener('message', onMessage);
+  }, [navigate, qc]);
+}
+
 /** Gelen müşteri talepleri ve bağlanma istekleri (menü rozeti). */
 function useIncomingCount(enabled: boolean, shopId?: string): number {
   const { data } = useQuery({
@@ -126,6 +146,7 @@ export function ResponsiveLayout() {
     nav: flat,
   });
   useShopShortcuts();
+  usePushMessages();
 
   // İşletme adı → marka + sekme başlığı (Ayarlar ekranından düzenlenir).
   const { data: business } = useBusinessSettings();
@@ -208,6 +229,13 @@ export function ResponsiveLayout() {
             </button>
           </div>
 
+          <div className="px-2.5 pt-1.5">
+            <AlertBell
+              label={collapsed ? undefined : 'Bildirimler'}
+              className={`flex w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:border-slate-300 hover:bg-slate-50 ${collapsed ? 'justify-center px-0' : ''}`}
+            />
+          </div>
+
           <nav className="mt-1 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2" aria-label="Ana menü">
             {groups.map((g) => (
               <div key={g.label} className="mt-2">
@@ -254,6 +282,7 @@ export function ResponsiveLayout() {
               {shop && <ShopChip compact className="max-w-full" />}
             </div>
             <CurrencyTicker compact />
+            <AlertBell className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" />
             <button
               className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg"
               onClick={() => setPaletteOpen(true)}
@@ -732,11 +761,7 @@ export function Protected({ children }: { children: ReactNode }) {
   const entered = useRef(false);
   if (user) entered.current = true;
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center text-slate-400">
-        <span className="animate-pulse">Yükleniyor…</span>
-      </div>
-    );
+    return <AppSkeleton />;
   }
   if (!user) {
     // Kendi isteğiyle çıkanın yerine giren kişi onun sayfasında başlamasın.

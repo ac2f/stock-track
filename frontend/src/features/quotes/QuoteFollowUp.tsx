@@ -1,7 +1,8 @@
 import { linesToTemplate } from '../../lib/quoteTemplate';
 import { flipList } from '../../components/motion/flipList';
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PERIODS, periodStart, readChoice, TOTALS, writeChoice, type SummaryChoice, type SummaryPeriod, type SummaryTotal } from './quoteSummary';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteQuoteTemplate,
   fetchQuoteStats,
@@ -17,7 +18,7 @@ import {
   type LostReason,
   type QuoteTemplate,
 } from '../../api/quotes.api';
-import { formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote, QuoteItemInput } from '../../types';
@@ -63,7 +64,11 @@ export function QuoteFollowBadges({ q }: { q: Quote }) {
           {dec.text}
         </span>
       )}
-      {!dec && q.status === 'sent' && q.customerViewedAt && <span className="badge bg-sky-100 text-sky-800">👁 müşteri gördü</span>}
+      {(q.customerLastViewedAt ?? q.customerViewedAt) && q.status !== 'draft' && (
+        <span className="badge bg-sky-100 text-sky-800" title={q.customerViewCount ? `${q.customerViewCount} kez açtı · ilk: ${formatDateTime(q.customerViewedAt)}` : undefined}>
+          👁 {q.customerViewedVersion && q.customerViewedVersion < (q.version ?? 1) ? 'son değişikliği görmedi · ' : ''}son görüntüleme {formatDateTime(q.customerLastViewedAt ?? q.customerViewedAt)}
+        </span>
+      )}
       {days != null && days >= 3 && <span className="badge bg-orange-100 text-orange-800">⏰ {days} gündür yanıtsız</span>}
       {lost && (
         <span className="badge bg-slate-100 text-slate-600" title={q.lostNote ?? undefined}>
@@ -131,7 +136,7 @@ export function ShareQuoteButton({ q, className = 'btn-secondary btn-sm' }: { q:
               <a className="btn-success flex-1" href={waLink(q.buyerCustomer?.phone, shareText(q, url))} target="_blank" rel="noreferrer">
                 WhatsApp ile gönder
               </a>
-              <a className="btn-ghost" href={url} target="_blank" rel="noreferrer">
+              <a className="btn-ghost" href={`${url}?onizleme=1`} target="_blank" rel="noreferrer">
                 Önizle
               </a>
             </div>
@@ -217,14 +222,47 @@ export function RejectQuoteDialog({ q, onClose }: { q: Quote; onClose: () => voi
   );
 }
 
-/** Teklif dönüşüm özeti (son 90 gün): oran, kazanılan/kaybedilen, kayıp nedenleri. */
+/** Teklif özeti: seçilen dönemin seçilen toplamı, dönüşüm oranı ve kayıp nedenleri. Seçim cihazda kalır. */
 export function QuoteStatsPanel() {
-  const { data } = useQuery({ queryKey: ['quotes', 'stats'], queryFn: () => fetchQuoteStats(), staleTime: 60_000 });
-  if (!data || data.total === 0) return null;
+  const [choice, setChoice] = useState(readChoice);
+  const from = periodStart(choice.period);
+  const { data } = useQuery({ queryKey: ['quotes', 'stats', from], queryFn: () => fetchQuoteStats(from), staleTime: 60_000, placeholderData: keepPreviousData });
+  const pick = (patch: Partial<SummaryChoice>) => {
+    const next = { ...choice, ...patch };
+    writeChoice(next);
+    setChoice(next);
+  };
+  if (!data || (data.total === 0 && choice.period === 'all')) return null;
+  const amount = choice.total === 'all' ? data.won.amount + data.open.amount + data.lost.amount : data[choice.total].amount;
+  const count = choice.total === 'all' ? data.won.count + data.open.count + data.lost.count : data[choice.total].count;
   return (
-    <details className="card group">
+    <div className="card space-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-500">
+            {TOTALS.find((t) => t.key === choice.total)?.label} teklif toplamı · {count} teklif
+          </div>
+          <div className="text-xl font-bold tabular-nums">{formatMoney(amount)}</div>
+        </div>
+        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+          <select className="input min-w-0 flex-1" aria-label="Özet dönemi" value={choice.period} onChange={(e) => pick({ period: e.target.value as SummaryPeriod })}>
+            {PERIODS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <select className="input min-w-0 flex-1" aria-label="Gösterilecek toplam" value={choice.total} onChange={(e) => pick({ total: e.target.value as SummaryTotal })}>
+            {TOTALS.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <details className="group">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span className="font-semibold">📈 Son 90 gün</span>
         <span>
           Dönüşüm <b>{data.conversionRate != null ? `%${data.conversionRate}` : '—'}</b>
         </span>
@@ -259,7 +297,8 @@ export function QuoteStatsPanel() {
           <p className="mt-1">Reddederken neden seçin; rapor bu nedenlerle oluşur.</p>
         </div>
       </div>
-    </details>
+      </details>
+    </div>
   );
 }
 

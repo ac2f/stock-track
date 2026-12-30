@@ -465,7 +465,36 @@ html:not(.dark) .text-slate-400 {
   animation: st-countdown linear forwards;
 }
 
+/* Hata titremesi (lib/errorShake.ts): alan, hata yazısı ve geri çevrilen düğme. */
+@keyframes st-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+.st-shake,
+form [role='alert'],
+[role='dialog'] [role='alert'] {
+  animation: st-shake 0.35s ease-in-out;
+}
+.input[data-st-invalid],
+.input[aria-invalid='true'] {
+  @apply border-red-500 ring-2 ring-red-500/20 dark:border-red-500;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .st-shake,
+  form [role='alert'],
+  [role='dialog'] [role='alert'],
+  .skeleton,
   .animate-pop,
   .animate-fade,
   .animate-slide-up,

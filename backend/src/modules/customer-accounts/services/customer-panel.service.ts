@@ -27,6 +27,7 @@ import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } fro
 import { maskQuoteItem } from '../../../common/utils/doc-detail';
 import { SettingsService } from '../../settings/settings.service';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
+import { quoteLink } from '../../quotes/services/quote-share.service';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { utf8Name, ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
 import { CreateQuoteRequestDto, RequestLinkDto } from '../dto/customer-account.dto';
@@ -51,6 +52,8 @@ export const MAX_OPEN_REQUESTS_TOTAL = 30;
 /** Bildirim olayı: işletmenin Telegram grubuna (satış konusu) gider. */
 export interface CustomerPortalActivityEvent {
   shopId: string;
+  event?: string;
+  link?: string;
   subject: string;
   body: string;
   relatedId?: string;
@@ -470,6 +473,8 @@ export class CustomerPanelService {
     const who = acc.companyName || acc.fullName;
     const label = action === 'accepted' ? 'onayladı' : action === 'rejected' ? 'reddetti' : 'için revizyon istedi';
     this.notify({
+      event: `quote_${action}`,
+      link: quoteLink(quote.quoteNo),
       shopId: quote.shop.id,
       subject: action === 'accepted' ? 'Teklif onaylandı' : action === 'rejected' ? 'Teklif reddedildi' : 'Revizyon istendi',
       body: `${who}, ${quote.quoteNo} teklifini ${label}.${note ? ` Not: ${note}` : ''}`,

@@ -1,3 +1,4 @@
+import { SkeletonLines } from '../../components/ui/Loading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -188,7 +189,7 @@ export function SupplierStatement({ supplierId, canWrite, canDelete }: { supplie
     },
   });
   if (isError) return <p role="alert" className="w-full text-sm text-red-600">Hesap yüklenemedi.</p>;
-  if (!rows) return <p className="w-full text-sm text-slate-500">Yükleniyor…</p>;
+  if (!rows) return <SkeletonLines />;
   return (
     <div className="w-full space-y-2 border-t border-slate-200 pt-2 dark:border-slate-700">
       {opening ? (

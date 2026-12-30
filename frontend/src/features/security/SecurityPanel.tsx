@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { security } from '../../api/security.api';
-import { Spinner } from '../../components/ui/Loading';
+import { Spinner, LoadingBlock } from '../../components/ui/Loading';
 import { useAuth } from '../../context/AuthContext';
 import { groupSecret, passwordChecks, passwordProblem, PASSWORD_RULE_TEXT } from '../../lib/passwordPolicy';
 import { apiErrorMessage, toast } from '../../lib/toast';
@@ -313,7 +313,7 @@ export function SecurityPanel({ devicesLink = false }: { devicesLink?: boolean }
   const { data, isLoading, isError } = useQuery({ queryKey: ['security'], queryFn: security.status, retry: false });
   return (
     <div className="space-y-4">
-      {isLoading && <p className="text-sm text-slate-500">Yükleniyor…</p>}
+      {isLoading && <LoadingBlock rows={2} />}
       {isError && <p className="text-sm text-red-600">Güvenlik durumu okunamadı (çevrimdışı olabilirsiniz).</p>}
       {data && <EmailCard email={data.email} verified={data.emailVerified} />}
       <PasswordCard />

@@ -13,7 +13,7 @@ import {
   type LimitKey,
 } from '../../api/licensing.api';
 import { useAuth } from '../../context/AuthContext';
-import { Spinner } from '../../components/ui/Loading';
+import { Spinner, SkeletonLines } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { SessionList } from '../platform/SessionList';
 
@@ -157,7 +157,7 @@ export function MySessionsCard() {
           Diğer cihazlarda çıkış yap
         </button>
       </div>
-      {isLoading ? <Spinner /> : <SessionList sessions={data ?? []} showUser={false} busyId={one.isPending ? one.variables : null} onRevoke={(s) => one.mutate(s.id)} />}
+      {isLoading ? <SkeletonLines /> : <SessionList sessions={data ?? []} showUser={false} busyId={one.isPending ? one.variables : null} onRevoke={(s) => one.mutate(s.id)} />}
     </section>
   );
 }

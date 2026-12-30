@@ -175,6 +175,16 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'customer_viewed_at', type: 'timestamptz', nullable: true })
   customerViewedAt?: Date | null;
 
+  /** Müşterinin teklifi en son açtığı an, kaç kez açtığı ve açtığı hâl (`version`). */
+  @Column({ name: 'customer_last_viewed_at', type: 'timestamptz', nullable: true })
+  customerLastViewedAt?: Date | null;
+
+  @Column({ name: 'customer_view_count', type: 'int', default: 0 })
+  customerViewCount: number;
+
+  @Column({ name: 'customer_viewed_version', type: 'int', nullable: true })
+  customerViewedVersion?: number | null;
+
   /** Kaçıncı hâl: müşteriye gönderilmiş hâl her değiştiğinde artar; eskileri `quote_versions`'ta. */
   @Column({ type: 'int', default: 1 })
   version: number;

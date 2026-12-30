@@ -12,6 +12,7 @@ const ANSWER: Record<QuoteAnswer['decision'], string> = {
   accepted: '✅ Müşteri onayladı',
   rejected: '✖ Müşteri reddetti',
   revision: '✏️ Müşteri değişiklik istedi',
+  note: '💬 Müşteri not yazdı',
 };
 
 /** Kart rozeti: kaçıncı hâl ve geçmişi açan düğme; değişmemiş, yanıtlanmamış teklifte görünmez. */

@@ -39,6 +39,7 @@ import { IdentityService } from '../../identity/identity.service';
 import { ProofResponseDto } from '../../field/dto/field.dto';
 import { CustomerScope, FieldCustomerService } from '../../field/services/field-customer.service';
 import { CustomerAccountsService } from '../services/customer-accounts.service';
+import { QuoteShareService } from '../../quotes/services/quote-share.service';
 import { CustomerPanelService } from '../services/customer-panel.service';
 
 /**
@@ -58,6 +59,7 @@ export class CustomerPanelController {
     private readonly panel: CustomerPanelService,
     private readonly identity: IdentityService,
     private readonly field: FieldCustomerService,
+    private readonly share: QuoteShareService,
   ) {}
 
   /** Prova/iş dosyası uçlarının kapsamı: yalnız oturumdaki etkin hesap (kimlik jetondan gelir). */
@@ -172,7 +174,9 @@ export class CustomerPanelController {
 
   @Get('quotes/:id')
   async getQuote(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.panel.getQuote(await this.accounts.requireActive(u.id), id);
+    const quote = await this.panel.getQuote(await this.accounts.requireActive(u.id), id);
+    await this.share.recordView(id).catch(() => undefined);
+    return quote;
   }
 
   @SyncSkip()

@@ -13,7 +13,7 @@ import {
   type LimitKey,
 } from '../../api/licensing.api';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { Spinner } from '../../components/ui/Loading';
+import { Spinner, SkeletonLines } from '../../components/ui/Loading';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { SessionList } from './SessionList';
 import { parseNumber } from '../../lib/numberText';
@@ -166,7 +166,7 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
             Hepsini kapat
           </button>
         </div>
-        {sessions.isLoading ? <Spinner /> : <SessionList sessions={sessions.data ?? []} busyId={revoke.isPending ? revoke.variables : null} onRevoke={(s) => revoke.mutate(s.id)} />}
+        {sessions.isLoading ? <SkeletonLines /> : <SessionList sessions={sessions.data ?? []} busyId={revoke.isPending ? revoke.variables : null} onRevoke={(s) => revoke.mutate(s.id)} />}
       </div>
     </fieldset>
   );

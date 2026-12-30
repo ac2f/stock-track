@@ -28,6 +28,9 @@ export interface NotifyParams {
   channels?: NotificationChannel[];
   /** Telegram konusu; verilmezse tipten (satış → sales ...). */
   topic?: NotificationTopic | null;
+  /** 🔔 kutusuna düşecek olay ve dokununca açılacak adres. */
+  event?: string;
+  link?: string;
 }
 
 @Injectable()
@@ -89,6 +92,8 @@ export class NotificationsService {
           body: params.body,
           relatedType: params.relatedType,
           relatedId: params.relatedId,
+          event: channel.channel === NotificationChannel.LOG ? params.event : undefined,
+          link: params.link,
         }),
       );
 

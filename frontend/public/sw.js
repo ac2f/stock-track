@@ -143,3 +143,49 @@ function syncAssets() {
   })();
   return syncing;
 }
+
+/* ── Telefon bildirimi ── */
+
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = {};
+  }
+  event.waitUntil(
+    (async () => {
+      await self.registration.showNotification(d.title || 'Yeni bildirim', {
+        body: d.body || '',
+        icon: '/icon-192.png',
+        badge: '/badge-96.png',
+        tag: d.tag || undefined,
+        renotify: !!d.tag,
+        lang: 'tr',
+        data: { shop: d.shop, link: d.link },
+      });
+      // Açık ekranlardaki 🔔 sayısı hemen tazelensin.
+      for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'alert' });
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { shop, link } = event.notification.data || {};
+  const q = new URLSearchParams();
+  if (shop) q.set('shop', shop);
+  if (link) q.set('to', link);
+  const url = `/bildirim?${q}`;
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: 'window' });
+      if (open) {
+        await open.focus();
+        open.postMessage({ type: 'open', url });
+        return;
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});

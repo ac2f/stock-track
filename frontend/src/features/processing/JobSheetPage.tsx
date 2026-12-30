@@ -1,3 +1,4 @@
+import { LoadingBlock } from '../../components/ui/Loading';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { fetchProcessingJob, setProcessingStatus } from '../../api/processing.api';
@@ -101,7 +102,7 @@ export function JobSheetPage() {
     if (ok) mut.mutate('completed');
   };
 
-  if (result.isLoading) return <p className="p-6 text-sm text-slate-500">Yükleniyor…</p>;
+  if (result.isLoading) return <div className="p-6"><LoadingBlock rows={3} /></div>;
   if (!job) {
     const absent = (result.error as { response?: { status?: number } } | null)?.response?.status === 404;
     const others = shops.filter((s) => s.id !== shop?.id && s.isActive);

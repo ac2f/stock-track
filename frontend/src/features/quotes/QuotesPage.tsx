@@ -103,7 +103,7 @@ import { QuoteFollowBadges, QuoteStatsPanel, QuoteTemplateBar, RejectQuoteDialog
 import { OffcutHint } from './OffcutHint';
 import { CustomerDiscountBanner, discounted } from './CustomerDiscountBanner';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { LoadingBlock, Spinner } from '../../components/ui/Loading';
+import { LoadingBlock, Spinner, SkeletonLines } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { DATE_PRESETS, DateRangeFilter } from '../../components/ui/DateRangeFilter';
@@ -482,9 +482,7 @@ function SalePlatePicker({
 
       <div className="max-h-72 space-y-2 overflow-y-auto overscroll-contain">
         {isFetching && !all.length && (
-          <p className="flex items-center justify-center gap-2 py-2 text-xs text-slate-500">
-            <Spinner /> Malzemeler yükleniyor…
-          </p>
+          <SkeletonLines rows={4} label="Malzemeler yükleniyor…" />
         )}
         {groups.map((g) => (
           <div key={g.category}>

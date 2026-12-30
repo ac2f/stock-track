@@ -31,6 +31,7 @@ const PortalPage = lazyPage(() => import('./features/portal/PortalPage'), 'Porta
 const PlateLabelsPage = lazyPage(() => import('./features/labels/PlateLabelsPage'), 'PlateLabelsPage');
 const JobSheetPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetPage');
 const JobSheetsPrintPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetsPrintPage');
+const OpenAlertPage = lazyPage(() => import('./features/alerts/OpenAlertPage'), 'OpenAlertPage');
 const PublicQuotePage = lazyPage(() => import('./features/quotes/PublicQuotePage'), 'PublicQuotePage');
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
@@ -267,6 +268,7 @@ export default function App() {
         }
       >
         <Route index element={<HomeRedirect />} />
+        <Route path="/bildirim" element={<OpenAlertPage />} />
         <Route
           path="/plates"
           element={

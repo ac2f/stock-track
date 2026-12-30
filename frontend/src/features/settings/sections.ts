@@ -18,6 +18,7 @@ export type SectionId =
   | 'katalog'
   | 'kilit'
   | 'telegram'
+  | 'olay-bildirimleri'
   | 'musteri-bildirimleri'
   | 'sabah-ozeti'
   | 'yedek'
@@ -138,6 +139,14 @@ export const SECTIONS: SectionMeta[] = [
     short: 'Telegram',
     description: 'Bildirim ve hatırlatmaların gittiği Telegram grubu (botu grubunuza eklersiniz).',
     keywords: 'bot grup sohbet chat id bildirim test mesaj',
+  },
+  {
+    id: 'olay-bildirimleri',
+    icon: '🔔',
+    title: 'Bana gelen bildirimler',
+    short: 'Bana bildirim',
+    description: 'Müşteri teklifi açınca, onaylayınca, değişiklik isteyince ya da not yazınca nereye haber gelsin.',
+    keywords: 'bildirim telefon push teklif görüntüledi onay ret değişiklik not telegram aç kapat',
   },
   {
     id: 'musteri-bildirimleri',

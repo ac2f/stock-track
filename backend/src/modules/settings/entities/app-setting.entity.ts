@@ -264,6 +264,10 @@ export class AppSetting extends ShopScopedEntity {
   @Column({ name: 'quote_detail', type: 'varchar', length: 10, default: 'full' })
   quoteDetail: string;
 
+  /** Olay bildirimleri: olay → { app, telegram }; yazılmamış olan varsayılanındadır (bkz. alert-events.ts). */
+  @Column({ name: 'alert_prefs', type: 'jsonb', default: () => "'{}'" })
+  alertPrefs: Record<string, { app?: boolean; telegram?: boolean }>;
+
   // ── Mali belgeler (docs/MALI.md) ──
   /** KDV açık mı? VARSAYILAN KAPALI: kapalıyken bütün toplamlar ve belgeler eskisi gibidir. */
   @Column({ name: 'vat_enabled', default: false })

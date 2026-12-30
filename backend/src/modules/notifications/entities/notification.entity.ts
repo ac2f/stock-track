@@ -41,4 +41,12 @@ export class Notification extends ShopScopedEntity {
 
   @Column({ name: 'related_id', nullable: true })
   relatedId?: string;
+
+  /** 🔔 kutusunda görünen müşteri olayı (alert-events.ts); boşsa yalnız gönderim geçmişindedir. */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  event?: string | null;
+
+  /** Bildirime dokununca açılan uygulama içi adres. */
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  link?: string | null;
 }

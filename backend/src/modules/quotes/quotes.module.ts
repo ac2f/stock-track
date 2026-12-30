@@ -38,6 +38,6 @@ import { PublicQuoteController } from './public-quote.controller';
   ],
   controllers: [QuotesController, PublicQuoteController],
   providers: [QuotesService, QuoteRepriceService, QuoteShareService],
-  exports: [QuotesService],
+  exports: [QuotesService, QuoteShareService],
 })
 export class QuotesModule {}
