@@ -8,6 +8,7 @@
  * (veri kaybı olmaz).
  */
 import { unitPriceFormat } from '../../../common/utils/unit-price';
+import { DocDetail, maskDetailText } from '../../../common/utils/doc-detail';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { roundMoney } from '../../../common/utils/area.util';
 
@@ -179,6 +180,114 @@ export function buildStatementDays(
     }
   }
   return days;
+}
+
+// ── Ayrıntı düzeyi ─────────────────────────────────────────────────────
+
+/** Kalemlerden düzeyin göstermediği ölçü ve birim fiyatı çıkarır (adet her düzeyde kalır). */
+export function maskDetails(
+  details: Record<string, StatementEntryDetail>,
+  detail: DocDetail,
+): Record<string, StatementEntryDetail> {
+  if (detail === 'full') return details;
+  const line = (l: StatementLine): StatementLine => ({
+    ...l,
+    unitPrice: null,
+    ...(detail === 'total' && l.unit !== 'adet' ? { measure: null, unit: null } : {}),
+  });
+  return Object.fromEntries(Object.entries(details).map(([id, d]) => [id, { ...d, lines: d.lines.map(line) }]));
+}
+
+/** Satış ve işleme hareketinin kayıtlı açıklaması da düzeye uyar (kayıt değişmez). */
+export function maskEntryText(sourceType: string, text: string | null | undefined, detail: DocDetail): string | null {
+  if (!text) return null;
+  return sourceType === LedgerSourceType.SALE || sourceType === LedgerSourceType.PROCESSING ? maskDetailText(text, detail) : text;
+}
+
+// ── Basit görünüm ──────────────────────────────────────────────────────
+
+/** Bir günün özeti: önceki bakiye + iş + diğer − tahsilat − indirim = gün sonu bakiyesi. */
+export interface StatementDailyRow {
+  date: string;
+  /** "Satış ve işleme"; iş yoksa boş. */
+  workLabel: string;
+  work: number;
+  /** "Nakit, Kart"; tahsilat yoksa boş. */
+  paidLabel: string;
+  paid: number;
+  discount: number;
+  /** Açılış, elle eklenen borç/alacak, iptal, müşteriye ödeme (borcu artıran +). */
+  other: number;
+  otherLabel: string;
+  balance: number;
+}
+
+const OTHER_LABELS: Record<string, string> = {
+  [LedgerSourceType.OPENING]: 'Açılış',
+  [LedgerSourceType.SALE]: 'Satış iadesi / payı',
+  [LedgerSourceType.PROCESSING]: 'İşleme iptali',
+  [LedgerSourceType.PAYMENT]: 'Müşteriye ödeme',
+  [LedgerSourceType.DISCOUNT]: 'Fazla ödeme',
+  [LedgerSourceType.MANUAL_ADJUSTMENT]: 'Elle eklenen',
+};
+
+export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow[] {
+  const rows: (StatementDailyRow & { kinds: Set<string>; methods: Set<string>; others: Set<string> })[] = [];
+  for (const e of entries) {
+    const date = statementDayOf(e.occurredAt);
+    let r = rows[rows.length - 1];
+    if (!r || r.date !== date) {
+      r = { date, workLabel: '', work: 0, paidLabel: '', paid: 0, discount: 0, other: 0, otherLabel: '', balance: 0, kinds: new Set(), methods: new Set(), others: new Set() };
+      rows.push(r);
+    }
+    const amount = n(e.amount);
+    const debit = e.entryType === 'debit';
+    const type = e.sourceType as LedgerSourceType;
+    if (debit && (type === LedgerSourceType.SALE || type === LedgerSourceType.PROCESSING)) {
+      r.work = roundMoney(r.work + amount);
+      r.kinds.add(type);
+    } else if (!debit && type === LedgerSourceType.PAYMENT) {
+      r.paid = roundMoney(r.paid + amount);
+      // Kayıtlı açıklama kanalla başlar: "Nakit tahsilat", "Kart (POS) tahsilat".
+      const method = /^(.{2,40}?) tahsilat/.exec(e.description ?? '')?.[1];
+      r.methods.add(method ?? 'Tahsilat');
+    } else if (!debit && type === LedgerSourceType.DISCOUNT) {
+      r.discount = roundMoney(r.discount + amount);
+    } else {
+      r.other = roundMoney(r.other + (debit ? amount : -amount));
+      r.others.add(OTHER_LABELS[type] ?? 'Diğer');
+    }
+    r.balance = roundMoney(n(e.balanceAfter));
+  }
+  return rows.map(({ kinds, methods, others, ...r }) => ({
+    ...r,
+    workLabel: kinds.size === 2 ? 'Satış ve işleme' : kinds.has(LedgerSourceType.SALE) ? 'Satış' : kinds.size ? 'İşleme' : '',
+    paidLabel: [...methods].join(', '),
+    otherLabel: [...others].join(', '),
+  }));
+}
+
+export interface DailyTable {
+  headers: string[];
+  rows: { cells: string[]; amounts: (number | null)[] }[];
+}
+
+/** Basit görünümün tablosu (PDF, yazdırma, CSV): İndirim ve Diğer sütunları yalnız varsa çıkar. */
+export function dailyTable(s: { daily: StatementDailyRow[]; hasEarlier: boolean; openingBalance: number }): DailyTable {
+  const discount = s.daily.some((r) => r.discount);
+  const other = s.daily.some((r) => r.other);
+  const z = (v: number) => v || null;
+  const line = (day: string, text: string, r?: StatementDailyRow, balance = r?.balance ?? 0) => ({
+    cells: [day, text],
+    amounts: [z(r?.work ?? 0), z(r?.paid ?? 0), ...(discount ? [z(r?.discount ?? 0)] : []), ...(other ? [z(r?.other ?? 0)] : []), balance],
+  });
+  return {
+    headers: ['Gün', 'Açıklama', 'Yapılan iş', 'Tahsilat', ...(discount ? ['İndirim'] : []), ...(other ? ['Diğer'] : []), 'Bakiye'],
+    rows: [
+      ...(s.hasEarlier ? [line('', 'Devir (önceki dönemden bakiye)', undefined, s.openingBalance)] : []),
+      ...s.daily.map((r) => line(dayLabel(r.date), [r.workLabel, r.paidLabel, r.discount ? 'İndirim' : '', r.otherLabel].filter(Boolean).join(' · '), r)),
+    ],
+  };
 }
 
 // ── Yazdırma / PDF / CSV için düz satırlar ─────────────────────────────

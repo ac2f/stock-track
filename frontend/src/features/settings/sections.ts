@@ -57,7 +57,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '👁️',
     title: 'Görünüm',
     short: 'Görünüm',
-    description: 'Ekranda hangi hassas düğmelerin görüneceği.',
+    description: 'Belgelerde ne kadar ayrıntı yazacağı ve ekrandaki hassas düğmeler.',
     keywords: 'geri al ekstre cari düğme gizle göster',
   },
   {

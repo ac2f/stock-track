@@ -21,6 +21,7 @@ import { Quote } from '../entities/quote.entity';
 import { QuoteTemplate } from '../entities/quote-template.entity';
 import { SaveQuoteTemplateDto } from '../dto/quote-share.dto';
 import { quoteLineMeasure } from '../quote-measure';
+import { maskQuoteItem } from '../../../common/utils/doc-detail';
 import { assertSeenRevision, quoteRevision } from '../quote-revision';
 import { QuotesService } from './quotes.service';
 import { lineMaterialName } from '../../materials/line-name';
@@ -196,7 +197,9 @@ export class QuoteShareService {
       decidedAt: full.customerDecidedAt ?? null,
       canRespond: full.status === QuoteStatus.SENT && !expired,
     };
-    return { ...view, revision: quoteRevision(view) };
+    // İz, gizlenmemiş hâlden alınır: ayar değişince müşterinin yanıtı geri çevrilmesin.
+    const detail = (await this.settings.getDisplay()).quoteDetail;
+    return { ...view, items: view.items.map((i) => maskQuoteItem(i, detail)), revision: quoteRevision(view) };
   }
 
   /**

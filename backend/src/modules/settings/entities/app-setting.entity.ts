@@ -256,6 +256,14 @@ export class AppSetting extends ShopScopedEntity {
   @Column({ name: 'show_ledger_undo', default: false })
   showLedgerUndo: boolean;
 
+  /** Ekstre, satış/iş özeti ve müşteri portalında ayrıntı (bkz. doc-detail.ts). VARSAYILAN: yalnız toplam. */
+  @Column({ name: 'statement_detail', type: 'varchar', length: 10, default: 'total' })
+  statementDetail: string;
+
+  /** Müşteriye giden teklifte (PDF, bağlantı, panel) ayrıntı. */
+  @Column({ name: 'quote_detail', type: 'varchar', length: 10, default: 'full' })
+  quoteDetail: string;
+
   // ── Mali belgeler (docs/MALI.md) ──
   /** KDV açık mı? VARSAYILAN KAPALI: kapalıyken bütün toplamlar ve belgeler eskisi gibidir. */
   @Column({ name: 'vat_enabled', default: false })

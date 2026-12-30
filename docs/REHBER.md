@@ -951,6 +951,12 @@ Müşteri satırından:
 
 - **Ekstre:** **Ekstre dönemi** — *Son borç kapatmadan bugüne* (öntanımlı), *Tüm hareketler*, *Tarih aralığı
   seç…*. **📄 PDF** ekstreyi sayfada gösterir (*İndir*, *Yazdır*, *Yeni sekme*); **CSV** Excel için.
+- **Detaylı / Basit (gün gün):** *Basit* her gün için tek satır gösterir: yapılan iş, tahsilat, bakiye. Son seçiminiz o
+  cihazda hatırlanır.
+- **Ayrıntı seçimi:** *Yalnız toplam* (ebat, adet, tutar), *Ölçü + toplam* (m² de yazar), *Tam detay* (birim fiyat da yazar).
+  Öntanımlısı **Ayarlar › Görünüm › Belge detayı**'ndadır; satış ve iş özeti, müşteri portalı ve paneli de ona uyar. Müşteriye
+  giden teklifin kendi seçimi vardır (öntanımlı: tam detay). Aldığınız PDF ve CSV ekrandaki görünümle çıkar.
+- Uzun ekstrede aşağı inince müşterinin adı, borcu ve **Tahsilat / İndirim yap / PDF / Kapat** düğmeleri üstte sabit kalır.
 - **Elle hareket:** geçmiş tarihli borç ya da alacak ekleme (*Tür*, *Tutar*, *Tarih*, *Açıklama*) — sisteme geçmeden
   önceki işler için.
 - **✂️ İndirim yap:** tahsilat ya da alacak girmeden borcu düşürür. **Küsuratı sil** düğmeleri kuruşu siler ya da borcu 10'a,

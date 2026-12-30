@@ -258,7 +258,7 @@ describe('Cari ekstre belgesi', () => {
     } as never,
     {} as never,
     {} as never,
-    { getBusinessWithLogo: jest.fn(() => Promise.resolve(business)) } as never,
+    { getDisplay: async () => ({ statementDetail: 'full', quoteDetail: 'full' }), getBusinessWithLogo: jest.fn(() => Promise.resolve(business)) } as never,
     {} as never,
   );
 

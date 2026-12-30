@@ -51,6 +51,9 @@ import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { nameSlug, statementFileName } from '../../lib/statementFileName';
 import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
 import { DiscountPanel } from './DiscountPanel';
+import { StatementDaily } from './StatementDaily';
+import { StickyCustomerBar, useStatementView, type StatementCommand } from './StickyCustomerBar';
+import { DOC_DETAIL_LABELS, type DocDetail } from '../../api/settings.api';
 import { StatementView } from './StatementView';
 import { toast } from '../../lib/toast';
 import type { Customer, CustomerLedgerEntry, CustomerSegment, PaymentMethod } from '../../types';
@@ -973,6 +976,7 @@ function CustomerRow({
   onAutoOpened?: () => void;
 }) {
   const [openStatement, setOpenStatement] = useState(false);
+  const [command, setCommand] = useState<StatementCommand>();
   const [openMaterials, setOpenMaterials] = useState(false);
   const [editing, setEditing] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
@@ -1124,13 +1128,26 @@ function CustomerRow({
       <Collapse open={editing}>
         <EditCustomerForm customer={customer} onDone={() => setEditing(false)} />
       </Collapse>
+      {openStatement && (
+        <StickyCustomerBar
+          card={rowRef}
+          customerId={customer.id}
+          name={customer.name}
+          balance={balance}
+          onCommand={(name) => setCommand((c) => ({ name, n: (c?.n ?? 0) + 1 }))}
+          onClose={() => {
+            setOpenStatement(false);
+            rowRef.current?.scrollIntoView({ block: 'start' });
+          }}
+        />
+      )}
       {(openStatement || editing) && customer.phone && (
         <div className="mt-3 empty:hidden">
           <CustomerNetworkWarnings customerId={customer.id} />
         </div>
       )}
       <Collapse open={openStatement}>
-        <CustomerStatement customerId={customer.id} customerName={customer.name} />
+        <CustomerStatement customerId={customer.id} customerName={customer.name} command={command} />
       </Collapse>
       <Collapse open={openMaterials}>
         <OwnerMaterialsPanel customer={customer} />
@@ -1195,9 +1212,12 @@ function undoBlockReason(
 function CustomerStatement({
   customerId,
   customerName,
+  command,
 }: {
   customerId: string;
   customerName: string;
+  /** Üstteki sabit çubuktan gelen istek (PDF aç, indirim yap). */
+  command?: StatementCommand;
 }) {
   const qc = useQueryClient();
   const { isShopAdmin } = useAuth();
@@ -1206,6 +1226,9 @@ function CustomerStatement({
   // Görünüm'den açılır.
   const { data: display } = useDisplaySettings();
   const showUndo = display?.showLedgerUndo === true;
+  // Ayrıntı düzeyi: seçilmezse işletme ayarı (Ayarlar › Görünüm); PDF/CSV de ekrandakiyle aynı çıkar.
+  const [detail, setDetail] = useState<DocDetail>();
+  const [view, setView] = useStatementView();
   const today = todayIso();
   const [entryType, setEntryType] = useState<'debit' | 'credit'>('debit');
   const [amount, setAmount] = useState('');
@@ -1224,16 +1247,20 @@ function CustomerStatement({
   const [customPicked, setCustomPicked] = useState(false);
   // Ekstre PDF penceresi (görüntüle / indir / yazdır).
   const [pdfOpen, setPdfOpen] = useState(false);
+  useEffect(() => {
+    if (command?.name === 'pdf') setPdfOpen(true);
+  }, [command]);
   const isCustom = customPicked || !!rangeFrom || !!rangeTo;
   const statementQuery = {
     ...(rangeFrom ? { from: rangeFrom } : {}),
     ...(rangeTo ? { to: rangeTo } : {}),
     ...(rangeFrom ? {} : { scope }),
+    ...(detail ? { detail } : {}),
   };
   // CSV/PDF bağlantıları da ekrandakiyle aynı dönemi çıkarsın.
   const statementParams = (() => {
     const params = new URLSearchParams(
-      Object.entries(statementQuery).filter(([, v]) => v) as [string, string][],
+      Object.entries({ ...statementQuery, view: view === 'daily' ? view : undefined }).filter(([, v]) => v) as [string, string][],
     );
     const qs = params.toString();
     return qs ? `?${qs}` : '';
@@ -1512,6 +1539,40 @@ function CustomerStatement({
       )}
       {/* Gün → teklif → malzeme türü → kalem; indirilen PDF/CSV aynı düzende. */}
       {statement && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex gap-1" role="group" aria-label="Ekstre görünümü">
+            {(['lines', 'daily'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                className={`${view === v ? 'btn-primary' : 'btn-secondary'} btn-sm`}
+                onClick={() => setView(v)}
+              >
+                {v === 'lines' ? 'Detaylı' : 'Basit (gün gün)'}
+              </button>
+            ))}
+          </div>
+          {view === 'lines' && (
+            <select
+              className="input !w-auto !py-1.5 text-sm"
+              aria-label="Kalemlerde gösterilecek ayrıntı"
+              value={detail ?? statement.detail ?? 'total'}
+              onChange={(e) => setDetail(e.target.value as DocDetail)}
+            >
+              {(Object.keys(DOC_DETAIL_LABELS) as DocDetail[]).map((d) => (
+                <option key={d} value={d}>
+                  {DOC_DETAIL_LABELS[d]}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+      {statement && view === 'daily' && computed.length > 0 && (
+        <StatementDaily rows={statement.daily ?? []} opening={statement.hasEarlier ? statement.openingBalance : undefined} />
+      )}
+      {statement && view === 'lines' && (
         <StatementView
           statement={statement}
           labels={SOURCE_LABELS}
@@ -1573,7 +1634,7 @@ function CustomerStatement({
         </p>
       )}
 
-      <DiscountPanel customerId={customerId} balance={currentBalance} onOpenStatement={() => setPdfOpen(true)} />
+      <DiscountPanel customerId={customerId} balance={currentBalance} onOpenStatement={() => setPdfOpen(true)} openSignal={command?.name === 'discount' ? command.n : 0} />
 
       {/* Geçmiş tarihli borç/ödeme ekle */}
       <div className="space-y-2 border-t border-slate-200 pt-3">

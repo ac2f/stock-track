@@ -2,6 +2,7 @@ import { unitPriceFormat } from '../../../common/utils/unit-price';
 import { billedMeasureOf } from '../../customers/services/statement-details';
 import {
   dayLabel,
+  dailyTable,
   flattenStatement,
   textWithoutTag,
 } from '../../customers/services/statement-view';
@@ -29,6 +30,7 @@ import { OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { ownerMaterialsDoc } from './owner-materials-doc';
 import { hasVat, vatFootRows } from './vat-rows';
 import { reportPeriod } from '../../reports/report-period';
+import { DocDetail } from '../../../common/utils/doc-detail';
 import { lineMaterialName } from '../../materials/line-name';
 
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
@@ -79,10 +81,11 @@ export class DocumentHtmlService {
     const business = await this.settings.getBusinessWithLogo();
     const sale = await this.salesService.findOne(saleId);
     const showDocNo = this.access ? await this.access.advancedFinanceOf(ShopContext.requireShopId()) : true;
+    const detail = (await this.settings.getDisplay()).statementDetail;
     const rows = (sale.items ?? []).map((it) => [
       it.plate || it.itemName ? lineMaterialName(it) : it.plateId?.slice(0, 8) ?? '—',
-      this.saleMeasure(it),
-      `${unitPriceFormat.format(Number(it.unitPrice))}`,
+      this.saleMeasure(it, detail),
+      ...(detail === 'full' ? [`${unitPriceFormat.format(Number(it.unitPrice))}`] : []),
       `${this.money.format(Number(it.lineTotal))}`,
     ]);
     // KDV kapalıysa (vatMode 'none') tek 'Toplam' satırı: belge eskisi gibi basılır.
@@ -115,7 +118,7 @@ export class DocumentHtmlService {
       parties: [this.partyOf('Müşteri', sale.buyerCustomer)],
       sections: [
         {
-          headers: ['Kalem', 'Miktar', 'Birim Fiyat', 'Tutar'],
+          headers: ['Kalem', 'Miktar', ...(detail === 'full' ? ['Birim Fiyat'] : []), 'Tutar'],
           rows,
           foot,
         },
@@ -132,6 +135,8 @@ export class DocumentHtmlService {
       ? await this.customersService.findOne(job.customerId)
       : null;
     const unit = UNIT_LABELS[job.billingUnit] ?? 'adet';
+    const detail = (await this.settings.getDisplay()).statementDetail;
+    const hideMeasure = detail === 'total' && job.billingUnit !== MeasurementType.PIECE;
     const foot: [string, string][] = [
       ['İşçilik', this.cur(Number(job.laborCost), job.currency)],
     ];
@@ -153,12 +158,14 @@ export class DocumentHtmlService {
       parties: customer ? [this.partyOf('Müşteri', customer)] : [],
       sections: [
         {
-          headers: ['Malzeme', 'Ölçü', 'Birim Fiyat', 'İşçilik'],
+          headers: ['Malzeme', hideMeasure ? 'Miktar' : 'Ölçü', ...(detail === 'full' ? ['Birim Fiyat'] : []), 'İşçilik'],
           rows: [
             [
               job.plate ? lineMaterialName(job) : job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
-              `${this.jobPieces(job)}${this.measureText(job.quantityValue)} ${unit}`,
-              `${this.money.format(Number(job.ratePerUnit))}/${unit}`,
+              hideMeasure
+                ? this.jobPieces(job).replace(/ · $/, '') || '1 adet'
+                : `${this.jobPieces(job)}${this.measureText(job.quantityValue)} ${unit}`,
+              ...(detail === 'full' ? [`${this.money.format(Number(job.ratePerUnit))}/${unit}`] : []),
               `${this.money.format(Number(job.laborCost))}`,
             ],
           ],
@@ -200,10 +207,10 @@ export class DocumentHtmlService {
     const customer = await this.customersService.findOne(customerId);
     // Varsayılan dönem: borcun en son kapandığı andan bugüne (kronolojik,
     // bakiyesi yeniden yürütülmüş). Dönem başı bakiyesi devir satırı olur.
-    const statement = await this.customersService.getStatement(
-      customerId,
-      query,
-    );
+    const statement = await this.customersService.getStatement(customerId, {
+      ...query,
+      detail: query.detail ?? (await this.settings.getDisplay()).statementDetail,
+    });
 
     // Gün → teklif/satış grubu → malzeme türü → kalem (ekrandakiyle aynı yapı).
     const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS, business.defaultCurrency);
@@ -225,6 +232,13 @@ export class DocumentHtmlService {
         .reduce((s, e) => s + Number(e.amount), 0);
     const cur = business.defaultCurrency;
 
+    const foot: [string, string][] = [
+      ['Dönem borç toplamı', this.cur(sum('debit'), cur)],
+      ['Dönem alacak toplamı', this.cur(sum('credit'), cur)],
+      ['Dönem sonu bakiye', this.cur(statement.closingBalance, cur)],
+    ];
+    const daily = query.view === 'daily' ? dailyTable(statement) : null;
+
     return {
       business,
       docTitle: 'CARİ HESAP EKSTRESİ',
@@ -234,7 +248,17 @@ export class DocumentHtmlService {
         ['Dönem', this.statementPeriodLabel(statement)],
       ],
       parties: [this.partyOf('Cari', customer)],
-      sections: [
+      sections: daily
+        ? [
+            {
+              headers: daily.headers,
+              aligns: daily.headers.map((_, i) => (i < 2 ? 'left' : 'right')),
+              rows: daily.rows.map((r) => [...r.cells, ...r.amounts.map(m)]),
+              emphasizeLast: true,
+              foot,
+            },
+          ]
+        : [
         {
           headers: ['Açıklama', 'Kalem', 'Borç', 'Alacak', 'Bakiye'],
           aligns: ['left', 'right', 'right', 'right', 'right'],
@@ -242,11 +266,7 @@ export class DocumentHtmlService {
           rowStyles,
           rowTags,
           emphasizeLast: true,
-          foot: [
-            ['Dönem borç toplamı', this.cur(sum('debit'), cur)],
-            ['Dönem alacak toplamı', this.cur(sum('credit'), cur)],
-            ['Dönem sonu bakiye', this.cur(statement.closingBalance, cur)],
-          ],
+          foot,
         },
       ],
     };
@@ -567,12 +587,13 @@ export class DocumentHtmlService {
   }
 
   /** Satış kaleminin faturalanan ölçüsü: miktar × birim fiyat = tutar tutsun (m² satışta adet değil alan). */
-  private saleMeasure(it: SaleItem): string {
+  private saleMeasure(it: SaleItem, detail: DocDetail = 'full'): string {
     const unit = it.billingUnit ?? it.plate?.measurementType ?? MeasurementType.PIECE;
     const qty = Number(it.quantity);
     const pieces = `${this.num(qty)} ${UNIT_LABELS[MeasurementType.PIECE]}`;
     const w = Number(it.widthMm) || 0;
     const h = Number(it.heightMm) || 0;
+    if (detail === 'total' && unit !== MeasurementType.PIECE) return unit === MeasurementType.AREA && w && h ? pieces : '';
     const { measure, minimum } = billedMeasureOf(it);
     const text = `${this.measureText(measure)} ${UNIT_LABELS[unit] ?? 'adet'}${minimum ? ' (asgari)' : ''}`;
     return unit === MeasurementType.AREA && w && h ? `${pieces} · ${text}` : text;

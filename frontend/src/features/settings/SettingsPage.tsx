@@ -45,6 +45,8 @@ import {
   sendMorningSummary,
   type SettingSource,
   type UpdateBusinessInput,
+  DOC_DETAIL_LABELS,
+  type DocDetail,
 } from '../../api/settings.api';
 import {
   cleanupBackups,
@@ -607,15 +609,41 @@ function DisplaySettingsCard() {
   });
 
   const mut = useMutation({
-    mutationFn: (showLedgerUndo: boolean) =>
-      updateDisplaySettings({ showLedgerUndo }),
+    mutationFn: updateDisplaySettings,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['settings', 'display'] }),
   });
 
   const on = data?.showLedgerUndo === true;
+  const detailSelect = (key: 'statementDetail' | 'quoteDetail', label: string, fallback: DocDetail) => (
+    <label className="block">
+      <span className="label">{label}</span>
+      <select
+        className="input"
+        value={data?.[key] ?? fallback}
+        disabled={!data || mut.isPending}
+        onChange={(e) => mut.mutate({ [key]: e.target.value as DocDetail })}
+      >
+        {(Object.keys(DOC_DETAIL_LABELS) as DocDetail[]).map((d) => (
+          <option key={d} value={d}>
+            {DOC_DETAIL_LABELS[d]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <SettingsSection id="gorunum">
+      <SubBox title="Belge detayı">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {detailSelect('statementDetail', 'Ekstre, satış ve iş özeti, müşteri portalı', 'total')}
+          {detailSelect('quoteDetail', 'Müşteriye giden teklif', 'full')}
+        </div>
+        <p className="text-xs text-slate-500">
+          <b>Yalnız toplam:</b> ebat, adet ve tutar. <b>Ölçü + toplam:</b> m², metre ya da süre de yazılır. <b>Tam detay:</b> birim
+          fiyat da yazılır. PDF, yazdırma ve müşterinin gördüğü ekranlar buna uyar; ekstrede o an için başka seviye seçilebilir.
+        </p>
+      </SubBox>
       <SubBox>
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -623,7 +651,7 @@ function DisplaySettingsCard() {
             className="mt-1 shrink-0"
             checked={on}
             disabled={!data || mut.isPending}
-            onChange={(e) => mut.mutate(e.target.checked)}
+            onChange={(e) => mut.mutate({ showLedgerUndo: e.target.checked })}
           />
           <span className="min-w-0">
             <span className="block text-sm font-medium">

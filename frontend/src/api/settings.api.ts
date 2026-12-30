@@ -213,6 +213,15 @@ export async function updateFinanceSettings(input: Partial<FinanceSettings>): Pr
   return data;
 }
 
+/** total: ebat, adet, toplam · measure: ölçü ve toplam · full: ölçü × birim fiyat. */
+export type DocDetail = 'total' | 'measure' | 'full';
+
+export const DOC_DETAIL_LABELS: Record<DocDetail, string> = {
+  total: 'Yalnız toplam',
+  measure: 'Ölçü + toplam',
+  full: 'Tam detay (birim fiyatlı)',
+};
+
 // ── Görünüm tercihleri ──────────────────────────────────────────────────
 export interface DisplaySettings {
   /**
@@ -220,6 +229,10 @@ export interface DisplaySettings {
    * ekran müşteriye gösterildiğinde yanlış anlaşılmasın diye.
    */
   showLedgerUndo: boolean;
+  /** Ekstre, satış/iş özeti ve portalda ayrıntı (varsayılan: yalnız toplam). */
+  statementDetail?: DocDetail;
+  /** Müşteriye giden teklifte ayrıntı (varsayılan: tam). */
+  quoteDetail?: DocDetail;
 }
 
 export async function fetchDisplaySettings(): Promise<DisplaySettings> {

@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { DOC_DETAILS, DocDetail } from '../../../common/utils/doc-detail';
 
 /** Arayüz görünüm tercihleri. */
 export class UpdateDisplayDto {
@@ -9,4 +10,14 @@ export class UpdateDisplayDto {
   @IsOptional()
   @IsBoolean()
   showLedgerUndo?: boolean;
+
+  /** Ekstre ve özet belgelerde ayrıntı. */
+  @IsOptional()
+  @IsIn(DOC_DETAILS)
+  statementDetail?: DocDetail;
+
+  /** Müşteriye giden teklifte ayrıntı. */
+  @IsOptional()
+  @IsIn(DOC_DETAILS)
+  quoteDetail?: DocDetail;
 }

@@ -119,6 +119,8 @@ export interface StatementQuery {
   to?: string;
   /** Varsayılan: son borç kapatmadan bugüne. 'all' → tüm geçmiş. */
   scope?: 'since-settlement' | 'all';
+  /** Verilmezse işletmenin ayarı (Ayarlar › Görünüm). */
+  detail?: 'total' | 'measure' | 'full';
 }
 
 export interface CustomerStatement {
@@ -137,6 +139,21 @@ export interface CustomerStatement {
   details?: Record<string, StatementEntryDetail>;
   /** Gün → teklif/satış grubu → malzeme türü görünümü. */
   days?: StatementDay[];
+  /** Basit görünüm: gün başına bir satır. */
+  daily?: StatementDailyRow[];
+  detail?: 'total' | 'measure' | 'full';
+}
+
+export interface StatementDailyRow {
+  date: string;
+  workLabel: string;
+  work: number;
+  paidLabel: string;
+  paid: number;
+  discount: number;
+  other: number;
+  otherLabel: string;
+  balance: number;
 }
 
 export interface StatementLine {

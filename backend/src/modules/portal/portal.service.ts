@@ -6,6 +6,7 @@ import { Customer } from '../customers/entities/customer.entity';
 import { Sale } from '../sales/entities/sale.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { CustomersService } from '../customers/services/customers.service';
+import { maskEntryText } from '../customers/services/statement-view';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { SettingsService } from '../settings/settings.service';
 import { ShopContext } from '../../common/shop/shop-context';
@@ -52,6 +53,7 @@ export class PortalService {
   async ledger(token: string) {
     const customer = await this.resolve(token);
     const entries = await this.accountService.listLedger(customer.id);
+    const detail = (await this.settingsService.getDisplay()).statementDetail;
     // Defter kronolojiktir (eskiden yeniye); son 50 hareketi sırasını bozmadan al.
     return entries.slice(-50).map((e) => ({
       date: e.occurredAt,
@@ -59,7 +61,7 @@ export class PortalService {
       sourceType: e.sourceType,
       amount: Number(e.amount),
       balanceAfter: Number(e.balanceAfter),
-      description: e.description ?? null,
+      description: maskEntryText(e.sourceType, e.description, detail),
     }));
   }
 

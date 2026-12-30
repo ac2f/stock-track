@@ -45,7 +45,7 @@ import {
 import { closingDifference } from './debt-close';
 import { CustomerAccountService } from './customer-account.service';
 import { loadStatementDetails } from './statement-details';
-import { buildStatementDays, StatementEntryDetail } from './statement-view';
+import { buildDailyRows, buildStatementDays, maskDetails, maskEntryText, StatementEntryDetail } from './statement-view';
 import {
   EDIT_WINDOW_DAYS,
   isUnrestrictedActor,
@@ -382,9 +382,15 @@ export class CustomersService {
     } catch {
       details = {};
     }
+    const detail = query.detail ?? 'full';
+    details = maskDetails(details, detail);
+    const shown =
+      detail === 'full'
+        ? entries
+        : entries.map((e) => ({ ...e, description: maskEntryText(e.sourceType, e.description, detail) ?? undefined }) as CustomerLedgerEntry);
 
     return {
-      entries,
+      entries: shown,
       openingBalance: roundMoney(openingBalance),
       closingBalance: roundMoney(closingBalance),
       lastSettledAt: lastSettledAt ? lastSettledAt.toISOString() : null,
@@ -394,7 +400,9 @@ export class CustomersService {
       hasEarlier: startIndex > 0,
       totalCount: all.length,
       details,
-      days: buildStatementDays(entries, details),
+      days: buildStatementDays(shown, details),
+      daily: buildDailyRows(shown),
+      detail,
     };
   }
 

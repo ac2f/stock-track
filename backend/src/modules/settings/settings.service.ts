@@ -1,3 +1,4 @@
+import { DocDetail, docDetailOf } from '../../common/utils/doc-detail';
 import {
   CustomerPricingSettings,
   normalizeSegmentDiscounts,
@@ -73,6 +74,8 @@ export interface DisplaySettings {
    * ekran müşteriye gösterildiğinde yanlış anlaşılmasın diye.
    */
   showLedgerUndo: boolean;
+  statementDetail: DocDetail;
+  quoteDetail: DocDetail;
 }
 
 /** Kesim fiyatlandırması (teklif + Corel fiyat tahmini). */
@@ -357,7 +360,11 @@ export class SettingsService {
   /** Arayüz görünüm tercihleri (ekstrede geri alma düğmeleri vb.). */
   async getDisplay(): Promise<DisplaySettings> {
     const s = await this.getOrCreate();
-    return { showLedgerUndo: !!s.showLedgerUndo };
+    return {
+      showLedgerUndo: !!s.showLedgerUndo,
+      statementDetail: docDetailOf(s.statementDetail, 'total'),
+      quoteDetail: docDetailOf(s.quoteDetail, 'full'),
+    };
   }
 
   async updateDisplay(dto: Partial<DisplaySettings>): Promise<DisplaySettings> {
@@ -365,6 +372,8 @@ export class SettingsService {
       if (dto.showLedgerUndo !== undefined) {
         s.showLedgerUndo = dto.showLedgerUndo;
       }
+      if (dto.statementDetail) s.statementDetail = dto.statementDetail;
+      if (dto.quoteDetail) s.quoteDetail = dto.quoteDetail;
     });
     return this.getDisplay();
   }

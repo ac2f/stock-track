@@ -43,6 +43,7 @@ describe('QuoteDocumentService — KDV dökümü', () => {
       { findOne: jest.fn(async () => q) } as never,
       {
         getBusiness: jest.fn(async () => ({ name: 'Atölye', phone: '', address: '' })),
+        getDisplay: async () => ({ statementDetail: 'full', quoteDetail: 'full' }),
         getBusinessWithLogo: jest.fn(async () => ({ name: 'Atölye', phone: '', address: '', logoPng: null })),
       } as never,
     );

@@ -1,5 +1,8 @@
 import {
+  buildDailyRows,
   buildStatementDays,
+  dailyTable,
+  maskDetails,
   dayLabel,
   flattenStatement,
   lineText,
@@ -152,5 +155,46 @@ describe('ekstre kalem adları', () => {
 
   it('serbest ad: ilk sözcük tür', () => {
     expect(freeNameParts('Branda 440 gr 2×3')).toEqual({ group: 'Branda', detail: '440 gr' });
+  });
+});
+
+describe('ekstre ayrıntı düzeyi ve basit görünüm', () => {
+  const details: Record<string, StatementEntryDetail> = {
+    s1: {
+      lines: [
+        line('Pleksi', 'Beyaz 3 mm', 8640, { size: '1500×1200', pieces: 2, measure: 3.6, unit: 'm²', unitPrice: 2400 }),
+        line('LED', '', 750, { measure: 3, unit: 'adet', unitPrice: 250 }),
+      ],
+    },
+  };
+  const texts = (d: 'total' | 'measure' | 'full') => maskDetails(details, d).s1.lines.map((l) => lineText(l));
+
+  it('yalnız toplam, ölçü + toplam, tam', () => {
+    expect(texts('total')).toEqual(['Malzeme: Beyaz 3 mm · 1500×1200 mm · 2 adet', 'Malzeme: LED · 3 adet']);
+    expect(texts('measure')).toEqual(['Malzeme: Beyaz 3 mm · 1500×1200 mm · 2 adet · 3,6 m²', 'Malzeme: LED · 3 adet']);
+    expect(texts('full')[0]).toContain('3,6 m² × 2.400,00');
+    expect(details.s1.lines[0].unitPrice).toBe(2400);
+  });
+
+  it('gün gün: iş, tahsilat, indirim ve diğer ayrı; bakiye tutar', () => {
+    const rows = buildDailyRows([
+      entry('a', '2026-12-12T08:00:00Z', 'debit', 'sale', 14000, 14000),
+      entry('b', '2026-12-12T09:00:00Z', 'debit', 'processing', 200, 14200),
+      entry('c', '2026-12-15T08:00:00Z', 'credit', 'payment', 5000, 9200, 'Nakit tahsilat'),
+      entry('d', '2026-12-15T09:00:00Z', 'credit', 'discount', 200, 9000, 'İndirim'),
+      entry('e', '2026-12-15T10:00:00Z', 'credit', 'processing', 100, 8900, 'İşleme iptali #1'),
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ date: '2026-12-12', workLabel: 'Satış ve işleme', work: 14200, paid: 0, balance: 14200 });
+    expect(rows[1]).toMatchObject({ paidLabel: 'Nakit', paid: 5000, discount: 200, other: -100, balance: 8900 });
+    let balance = 0;
+    for (const r of rows) {
+      balance += r.work + r.other - r.paid - r.discount;
+      expect(balance).toBe(r.balance);
+    }
+    const t = dailyTable({ daily: rows, hasEarlier: false, openingBalance: 0 });
+    expect(t.headers).toEqual(['Gün', 'Açıklama', 'Yapılan iş', 'Tahsilat', 'İndirim', 'Diğer', 'Bakiye']);
+    expect(t.rows[1].amounts).toEqual([null, 5000, 200, -100, 8900]);
+    expect(dailyTable({ daily: rows.slice(0, 1), hasEarlier: true, openingBalance: 50 }).headers).toHaveLength(5);
   });
 });

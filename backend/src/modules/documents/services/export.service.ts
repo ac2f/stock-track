@@ -1,6 +1,7 @@
 import { toCsv } from '../../../common/utils/csv.util';
 import { trDateText } from '../../../common/utils/tr-day.util';
-import { flattenStatement } from '../../customers/services/statement-view';
+import { SettingsService } from '../../settings/settings.service';
+import { dailyTable, flattenStatement } from '../../customers/services/statement-view';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { FinancialReportsService } from '../../reports/services/financial-reports.service';
@@ -30,7 +31,13 @@ export class ExportService {
     private readonly financialReports: FinancialReportsService,
     private readonly inventoryReports: InventoryReportsService,
     private readonly customersService: CustomersService,
+    private readonly settings: SettingsService,
   ) {}
+
+  private async statement(customerId: string, query: QueryStatementDto) {
+    const detail = query.detail ?? (await this.settings.getDisplay()).statementDetail;
+    return this.customersService.getStatement(customerId, { ...query, detail });
+  }
 
   async agingXlsx(customerId?: string, asOf?: Date): Promise<Buffer> {
     const rows = await this.financialReports.aging(customerId, asOf);
@@ -109,10 +116,7 @@ export class ExportService {
     query: QueryStatementDto = {},
   ): Promise<Buffer> {
     const customer = await this.customersService.findOne(customerId);
-    const statement = await this.customersService.getStatement(
-      customerId,
-      query,
-    );
+    const statement = await this.statement(customerId, query);
     const wb = new Workbook();
     const ws = wb.addWorksheet('Cari Ekstre');
     ws.columns = [
@@ -157,10 +161,17 @@ export class ExportService {
     query: QueryStatementDto = {},
   ): Promise<string> {
     const customer = await this.customersService.findOne(customerId);
-    const statement = await this.customersService.getStatement(
-      customerId,
-      query,
-    );
+    const statement = await this.statement(customerId, query);
+    if (query.view === 'daily') {
+      const t = dailyTable(statement);
+      const pad = (label: string, value: string | number = '') => [label, ...t.headers.slice(2).map(() => ''), value];
+      return toCsv([
+        t.headers,
+        ...t.rows.map((r) => [...r.cells, ...r.amounts.map((v) => v ?? '')]),
+        pad(`${customer.name} — Dönem sonu bakiye`, statement.closingBalance),
+        pad(DOC_DISCLAIMER),
+      ]);
+    }
     // Kalem başına bir satır: Excel'de teklif/malzemeye göre süzülebilir.
     const header = ['Tarih', 'Teklif', 'Malzeme', 'Açıklama', 'Kalem tutarı', 'Borç', 'Alacak', 'Bakiye'];
     const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS);

@@ -287,7 +287,7 @@ export interface PublicQuote {
   discountLabel: string | null;
   vatTotal: number;
   total: number;
-  items: { strategyCode?: string | null; name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number; lineTotal: number }[];
+  items: { strategyCode?: string | null; name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number | null; lineTotal: number }[];
   decision: 'accepted' | 'rejected' | 'revision' | null;
   decisionNote: string | null;
   decidedAt: string | null;

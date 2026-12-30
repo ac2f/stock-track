@@ -3,7 +3,7 @@ import { pricedMeasureOrNull } from '../../quotes/quote-measure';
 import { loadStatementDetails } from '../../customers/services/statement-details';
 import { validityPassed } from '../../../common/utils/tr-day.util';
 import { JOB_NAME_COLS, LineNameRow, loadLineNames, withJobNames } from '../../materials/line-name.loader';
-import { buildStatementDays, StatementEntryDetail } from '../../customers/services/statement-view';
+import { buildStatementDays, maskDetails, maskEntryText, StatementEntryDetail } from '../../customers/services/statement-view';
 import {
   BadRequestException,
   ConflictException,
@@ -23,6 +23,8 @@ import { CustomerAccountService as LedgerService } from '../../customers/service
 import { forOwnerEyes, OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { FieldCustomerService } from '../../field/services/field-customer.service';
 import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } from '../../quotes/quote-measure';
+import { maskQuoteItem } from '../../../common/utils/doc-detail';
+import { SettingsService } from '../../settings/settings.service';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
 import { QuotesService } from '../../quotes/services/quotes.service';
 import { utf8Name, ATTACHMENTS_PER_REQUEST, checkAttachment } from '../../../common/files/upload-check.util';
@@ -100,7 +102,13 @@ export class CustomerPanelService {
     private readonly events: EventEmitter2,
     private readonly field: FieldCustomerService,
     private readonly ownerMaterials: OwnerMaterialsService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /** İşletmenin belge ayrıntısı ayarı (hesap işletme bağlamı dışında çalışır). */
+  private displayOf(shopId: string) {
+    return ShopContext.forShop(shopId, () => this.settings.getDisplay());
+  }
 
   // ── İşletme rehberi (müşteri görünümü) ─────────────────────────────
 
@@ -423,7 +431,8 @@ export class CustomerPanelService {
       })),
       history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),
     };
-    return { ...view, revision: quoteRevision(view) };
+    const detail = (await this.displayOf(String(r.shop_id))).quoteDetail;
+    return { ...view, items: view.items.map((i) => maskQuoteItem(i, detail)), revision: quoteRevision(view) };
   }
 
   async decideQuote(
@@ -608,6 +617,8 @@ export class CustomerPanelService {
     } catch {
       details = {};
     }
+    const detail = (await this.displayOf(shopId)).statementDetail;
+    details = maskDetails(details, detail);
     return {
       shop: this.shopView(r, 'shop_'),
       balance: Number(r.current_balance),
@@ -620,7 +631,7 @@ export class CustomerPanelService {
         sourceType: e.sourceType,
         amount: Number(e.amount),
         balanceAfter: Number(e.balanceAfter),
-        description: e.description ?? null,
+        description: maskEntryText(e.sourceType, e.description, detail),
       })),
     };
   }

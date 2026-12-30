@@ -453,6 +453,8 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 function QuoteBody({ q }: { q: PanelQuote }) {
+  // İşletme birim fiyatı göstermiyorsa sütun hiç çizilmez.
+  const priced = q.items.some((i) => i.unitPrice != null);
   return (
     <div className="card space-y-3">
       <div className="flex items-start justify-between gap-2">
@@ -471,7 +473,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
             <tr className="border-b text-left text-xs text-slate-500">
               <th className="py-1 pr-2">Kalem</th>
               <th className="py-1 pr-2 text-right">Miktar</th>
-              <th className="py-1 pr-2 text-right">Birim</th>
+              {priced && <th className="py-1 pr-2 text-right">Birim</th>}
               <th className="py-1 text-right">Tutar</th>
             </tr>
           </thead>
@@ -484,7 +486,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
                   {i.strategyCode && <span className="block text-xs text-slate-500">Fiyat stratejisi: {i.strategyCode}</span>}
                 </td>
                 <td className="py-1 pr-2 text-right">{quoteLineMeasureText(i)}</td>
-                <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency, 4)}{perUnitText(i)}</td>
+                {priced && <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency, 4)}{perUnitText(i)}</td>}
                 <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>
               </tr>
             ))}

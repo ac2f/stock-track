@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { applyCustomerDiscount } from '../../api/customers.api';
 import { Can } from '../../components/Can';
@@ -19,12 +19,20 @@ interface Props {
   balance: number;
   /** Verilirse indirimden sonra "Ekstreyi aç" düğmesi çıkar. */
   onOpenStatement?: () => void;
+  /** Artınca panel açılır ve görünür alana gelir. */
+  openSignal?: number;
 }
 
 /** Cariye doğrudan indirim: tahsilat ya da alacak girmeden borcu düşürür, ekstrede "İndirim" yazar. */
-export function DiscountPanel({ customerId, balance, onOpenStatement }: Props) {
+export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal = 0 }: Props) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openSignal) return;
+    setOpen(true);
+    requestAnimationFrame(() => root.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }, [openSignal]);
   const [mode, setMode] = useState<DiscountMode>('amount');
   const [value, setValue] = useState('');
   // Küsurat düğmesiyle seçilen indirim; elle yazılınca bırakılır.
@@ -62,7 +70,7 @@ export function DiscountPanel({ customerId, balance, onOpenStatement }: Props) {
   const options = roundingOptions(balance);
   return (
     <Can module="payments" level="write">
-      <div className="space-y-2">
+      <div ref={root} className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {balance > 0 && (
             <button

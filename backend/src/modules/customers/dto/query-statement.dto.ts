@@ -1,6 +1,7 @@
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
-import type { StatementDay, StatementEntryDetail } from '../services/statement-view';
+import { DOC_DETAILS, DocDetail } from '../../../common/utils/doc-detail';
+import type { StatementDailyRow, StatementDay, StatementEntryDetail } from '../services/statement-view';
 
 /** Ekstrenin hangi dönemi kapsadığı. */
 export type StatementScope = 'since-settlement' | 'all' | 'custom';
@@ -23,6 +24,16 @@ export class QueryStatementDto {
   @IsOptional()
   @IsIn(['since-settlement', 'all'])
   scope?: 'since-settlement' | 'all';
+
+  /** Ayrıntı düzeyi; verilmezse uç noktalar işletme ayarını kullanır. */
+  @IsOptional()
+  @IsIn(DOC_DETAILS)
+  detail?: DocDetail;
+
+  /** Belgenin biçimi: 'daily' → gün başına bir satır (basit görünüm). */
+  @IsOptional()
+  @IsIn(['lines', 'daily'])
+  view?: 'lines' | 'daily';
 }
 
 /** Dönemlenmiş cari ekstre. */
@@ -47,4 +58,7 @@ export interface CustomerStatement {
   details: Record<string, StatementEntryDetail>;
   /** Gün → teklif/satış grubu → malzeme türü görünümü (ekran, PDF ve CSV aynı). */
   days: StatementDay[];
+  /** Basit görünüm: gün başına yapılan iş, tahsilat ve bakiye. */
+  daily: StatementDailyRow[];
+  detail: DocDetail;
 }

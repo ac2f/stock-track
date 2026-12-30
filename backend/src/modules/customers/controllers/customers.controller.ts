@@ -82,7 +82,9 @@ export class CustomersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: QueryStatementDto,
   ) {
-    return this.customersService.getStatement(id, query);
+    return this.settings
+      .getDisplay()
+      .then((d) => this.customersService.getStatement(id, { ...query, detail: query.detail ?? d.statementDetail }));
   }
 
   // #8b Cariye elle (geçmiş tarihli) borç/alacak hareketi ekle (yalnızca Sahip).
