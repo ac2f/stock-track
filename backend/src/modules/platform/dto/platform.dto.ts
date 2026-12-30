@@ -18,6 +18,7 @@ import {
   Min,
   MinLength,
   Validate,
+  ValidateIf,
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
@@ -308,6 +309,26 @@ export class RegisterBusinessDto {
   @MinLength(2)
   @MaxLength(120)
   ownerName: string;
+
+  /** Sahip şahıs mı firma mı? (Yazılmazsa şahıs: ad soyad.) */
+  @IsOptional()
+  @IsIn(['person', 'company'])
+  ownerKind?: 'person' | 'company';
+
+  /** Firmada ünvan; `ownerName` yetkili kişidir. */
+  @ValidateIf((o: RegisterBusinessDto) => o.ownerKind === 'company')
+  @Transform(trim)
+  @IsString()
+  @MinLength(2, { message: 'Firma ünvanını yazın.' })
+  @MaxLength(160)
+  companyName?: string;
+
+  /** İşletmenin telefonu sahibinkinden farklıysa. */
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(40)
+  businessPhone?: string | null;
 
   @Transform(trim)
   @IsEmail({}, { message: 'Geçerli bir e-posta adresi girin.' })

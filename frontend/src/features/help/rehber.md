@@ -1436,8 +1436,15 @@ Aynı olay için aynı müşteriye iki kez ileti gitmez.
 **Kurulum sihirbazı ne zaman kendiliğinden açılır?** Yalnız işletme yöneticisine, işletme hesabı **14 günden yeniyse**, kurulum tamamlanmamış/ertelenmemişse ve **"Bir daha gösterme"** seçilmemişse (hem sunucuda hem bu cihazda).
 14 günden eski hesapta kendiliğinden hiç açılmaz; yalnız siz tıklarsanız (Ayarlar › Kurulum sihirbazı) açılır.
 
+<a id="isletme-sahibi"></a>
+### 11.8.1 İşletme sahibi ve birden çok işletme
+
+- Kayıt iki adımdır: önce **sahip** (şahısta ad soyad, firmada ünvan ve yetkili kişi; telefon, e-posta), sonra **ilk işletme**. İkisi birlikte kaydedilir. Kimlik ya da vergi numarası istenmez.
+- Üstteki işletme adına dokununca liste **İşletmelerim** ve **Çalıştığım işletmeler** diye ayrılır. Sistem sahibi burada yalnız kendi işletmelerini görür; diğerlerine Platform ekranından girer.
+- Sahip aynı listeden **+ Yeni işletme ekle** diyebilir. Sahip onaylıysa, işletmelerinden hiçbiri askıda ya da süresi dolmuş değilse ve paketin şube hakkı yetiyorsa hemen açılır; değilse onaya gider. Yeni işletme ilk işletmenin paketini ve bitiş gününü alır.
+
 <a id="olay-bildirimi"></a>
-### 11.8.1 Bana gelen bildirimler (🔔 ve telefon)
+### 11.8.2 Bana gelen bildirimler (🔔 ve telefon)
 
 Müşteri teklifi **açınca** (ilk açılış ve teklif değiştikten sonraki ilk açılış), **onaylayınca**, **değişiklik isteyince**, **reddedince**, **not yazınca** ya da teklif
 yanıtsız kalınca üstteki **🔔** kutusuna düşer; sayı okunmamışları gösterir. Bildirime dokununca ilgili teklif açılır.

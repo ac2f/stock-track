@@ -32,6 +32,7 @@ const PlateLabelsPage = lazyPage(() => import('./features/labels/PlateLabelsPage
 const JobSheetPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetPage');
 const JobSheetsPrintPage = lazyPage(() => import('./features/processing/JobSheetPage'), 'JobSheetsPrintPage');
 const OpenAlertPage = lazyPage(() => import('./features/alerts/OpenAlertPage'), 'OpenAlertPage');
+const NewBusinessPage = lazyPage(() => import('./features/auth/NewBusinessPage'), 'NewBusinessPage');
 const PublicQuotePage = lazyPage(() => import('./features/quotes/PublicQuotePage'), 'PublicQuotePage');
 const DevicesPage = lazyPage(() => import('./features/team/DevicesPage'), 'DevicesPage');
 const TeamPage = lazyPage(() => import('./features/team/TeamPage'), 'TeamPage');
@@ -269,6 +270,7 @@ export default function App() {
       >
         <Route index element={<HomeRedirect />} />
         <Route path="/bildirim" element={<OpenAlertPage />} />
+        <Route path="/yeni-isletme" element={<NewBusinessPage />} />
         <Route
           path="/plates"
           element={

@@ -64,6 +64,11 @@ export class Shop extends BaseEntity {
   @Column({ name: 'parent_shop_id', type: 'uuid', nullable: true })
   parentShopId?: string | null;
 
+  /** İşletme sahibi (business_owners). Şubede ana dükkânınki yazılır. */
+  @Index()
+  @Column({ name: 'owner_id', type: 'uuid', nullable: true })
+  ownerId?: string | null;
+
   /**
    * İşletmeye özel limitler (paketin limitini ezer): { branches?, employees?, devices? }; anahtar yoksa paketten,
    * null ise sınırsız. Yalnız sistem sahibi yazar. Şubede kullanılmaz (ana dükkânınki geçer).

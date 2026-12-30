@@ -17,11 +17,14 @@ import { BusinessesService } from './businesses.service';
 import { DirectoryController } from './directory.controller';
 import { DirectoryService } from './directory.service';
 import { BusinessLabel } from './entities/business-label.entity';
+import { BusinessOwner } from './entities/business-owner.entity';
 import { MachineTypeSize } from './entities/machine-type-size.entity';
 import { MachineType } from './entities/machine-type.entity';
 import { ShopLabel } from './entities/shop-label.entity';
 import { LabelsService } from './labels.service';
 import { MachineTypesService } from './machine-types.service';
+import { MyBusinessesController, OwnersAdminController } from './owners.controller';
+import { OwnersService } from './owners.service';
 import { PlatformAdminController } from './platform-admin.controller';
 import { PlatformSettingsService } from './platform-settings.service';
 import { RegistrationController } from './registration.controller';
@@ -43,6 +46,7 @@ import { RegistrationService } from './registration.service';
       ShopLabel,
       MachineType,
       MachineTypeSize,
+      BusinessOwner,
     ]),
     GeoModule,
     LegalModule,
@@ -55,6 +59,8 @@ import { RegistrationService } from './registration.service';
     RegistrationController,
     DirectoryController,
     BusinessProfileController,
+    MyBusinessesController,
+    OwnersAdminController,
   ],
   providers: [
     PlatformSettingsService,
@@ -65,6 +71,7 @@ import { RegistrationService } from './registration.service';
     BusinessApprovalAppliers,
     DirectoryService,
     RegistrationService,
+    OwnersService,
   ],
   exports: [MachineTypesService, LabelsService, PlatformSettingsService],
 })

@@ -182,6 +182,7 @@ export class ShopsService {
       name,
       isActive: true,
       parentShopId: parent.id,
+      ownerId: parent.ownerId ?? null,
       status: parent.status,
       plan: parent.plan,
       subscriptionUntil: parent.subscriptionUntil ?? null,

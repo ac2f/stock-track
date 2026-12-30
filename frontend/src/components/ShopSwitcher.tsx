@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../lib/toast';
 import type { ShopAccess } from '../types';
@@ -23,10 +24,39 @@ export function shopColor(id: string | undefined): string {
   return COLORS[h % COLORS.length];
 }
 
-/** Seçilebilir dükkânlar: açık olanlar önce (sistem sahibi kapalıları da görür). */
+/**
+ * Seçilebilir işletmeler: önce kendi işletmeleri, sonra çalıştıkları; açık olanlar önce. Sistem sahibinin kendisine ait
+ * olmayanlar burada yoktur (Platform ekranından girer); o an içinde bulunduğu işletme yine görünür.
+ */
 export function useShopList(): ShopAccess[] {
-  const { shops } = useAuth();
-  return useMemo(() => [...shops].sort((a, b) => Number(b.isActive) - Number(a.isActive)), [shops]);
+  const { shops, shop } = useAuth();
+  return useMemo(() => {
+    const rank = (s: ShopAccess) => (isOpen(s) ? 0 : 1) + (s.relation === 'member' ? 2 : s.relation === 'platform' ? 4 : 0);
+    return shops.filter((s) => s.relation !== 'platform' || s.id === shop?.id).sort((a, b) => rank(a) - rank(b));
+  }, [shops, shop?.id]);
+}
+
+const isOpen = (s: ShopAccess) => s.isActive && s.status === 'active';
+const stateText = (s: ShopAccess) => (!s.isActive ? ' (kapalı)' : s.status === 'pending' ? ' (onay bekliyor)' : s.status === 'suspended' ? ' (askıda)' : '');
+
+/** "İşletmelerim" / "Çalıştığım işletmeler" başlıkları; tek tür varsa başlık tektir. */
+export function shopGroups(list: ShopAccess[]): { title: string; items: ShopAccess[] }[] {
+  return [
+    { title: 'İşletmelerim', items: list.filter((s) => s.relation === 'own') },
+    { title: 'Çalıştığım işletmeler', items: list.filter((s) => s.relation !== 'own' && s.relation !== 'platform') },
+    { title: 'Panelden girilen', items: list.filter((s) => s.relation === 'platform') },
+  ].filter((g) => g.items.length);
+}
+
+/** "Yeni işletme ekle": yalnız işletme sahibine. */
+function AddBusinessLink({ onClick, className = '' }: { onClick?: () => void; className?: string }) {
+  const { shops, isOwner } = useAuth();
+  if (!isOwner && !shops.some((s) => s.relation === 'own')) return null;
+  return (
+    <Link to="/yeni-isletme" onClick={onClick} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-blue-700 hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-700 ${className}`}>
+      <span aria-hidden>+</span> Yeni işletme ekle
+    </Link>
+  );
 }
 
 /** Dükkâna geç ve kısa bir bildirimle söyle. */
@@ -85,7 +115,7 @@ export function ShopSwitcher({
   /** Tek dükkânın adı bu ise (yan menüde işletme adıyla aynıysa) ikinci kez yazılmaz. */
   hideName?: string;
 }) {
-  const { shop } = useAuth();
+  const { shop, isOwner } = useAuth();
   const list = useShopList();
   const switchShop = useSwitchShop();
   if (!list.length) return null;
@@ -94,12 +124,12 @@ export function ShopSwitcher({
     const only = list[0];
     if (hideName && only.name.trim().toLocaleLowerCase('tr') === hideName.trim().toLocaleLowerCase('tr')) return null;
     return (
-      <div
-        className={`flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 dark:bg-slate-700/40 dark:text-slate-200 ${className}`}
-        title="Çalıştığınız dükkân"
-      >
-        <Dot id={only.id} />
-        <span className="truncate">{only.name}</span>
+      <div className={className}>
+        <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 dark:bg-slate-700/40 dark:text-slate-200" title="Çalıştığınız işletme">
+          <Dot id={only.id} />
+          <span className="truncate">{only.name}</span>
+        </div>
+        {layout === 'grid' && <AddBusinessLink />}
       </div>
     );
   }
@@ -114,22 +144,30 @@ export function ShopSwitcher({
           onChange={(e) => switchShop(e.target.value)}
           title="Çalıştığınız dükkân"
         >
-          {list.map((s) => (
-            <option key={s.id} value={s.id}>
-              🏪 {s.name}
-              {s.isActive ? '' : ' (kapalı)'}
-            </option>
+          {shopGroups(list).map((g) => (
+            <optgroup key={g.title} label={g.title}>
+              {g.items.map((s) => (
+                <option key={s.id} value={s.id} disabled={!isOpen(s) && !isOwner}>
+                  {s.name}
+                  {stateText(s)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
+        {layout === 'grid' && <AddBusinessLink />}
       </label>
     );
   }
 
   return (
     <div className={className} role="radiogroup" aria-label="Dükkân">
-      <div className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Dükkân</div>
+      {shopGroups(list).map((g) => (
+      <div key={g.title} className="mb-2">
+      <div className="mb-1 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{g.title}</div>
       <div className={layout === 'grid' ? 'grid grid-cols-2 gap-2' : 'space-y-1'}>
-        {list.map((s, i) => {
+        {g.items.map((s) => {
+          const i = list.indexOf(s);
           const current = s.id === shop?.id;
           return (
             <button
@@ -137,6 +175,7 @@ export function ShopSwitcher({
               type="button"
               role="radio"
               aria-checked={current}
+              disabled={!isOpen(s) && !isOwner}
               onClick={() => switchShop(s.id)}
               title={`${s.name} dükkânına geç${i < 9 ? ` (Alt+Shift+${i + 1})` : ''}`}
               className={`flex w-full items-center gap-2 rounded-xl border px-3 text-left text-sm transition ${
@@ -151,13 +190,16 @@ export function ShopSwitcher({
               {!current && <Dot id={s.id} />}
               <span className="min-w-0 flex-1 truncate">
                 {s.name}
-                {s.isActive ? '' : ' (kapalı)'}
+                {stateText(s)}
               </span>
               {current && <span aria-hidden>✓</span>}
             </button>
           );
         })}
       </div>
+      </div>
+      ))}
+      <AddBusinessLink />
     </div>
   );
 }
@@ -167,7 +209,7 @@ export function ShopSwitcher({
  * dokununca liste açılır, seçince geçilir; tek dükkânda yalnız ad.
  */
 export function ShopChip({ className = '', compact = false }: { className?: string; compact?: boolean }) {
-  const { shop } = useAuth();
+  const { shop, shops, isOwner } = useAuth();
   const list = useShopList();
   const switchShop = useSwitchShop();
   const [open, setOpen] = useState(false);
@@ -180,7 +222,8 @@ export function ShopChip({ className = '', compact = false }: { className?: stri
   }, [open]);
 
   if (!shop) return null;
-  const multi = list.length > 1;
+  // Tek işletmesi olan sahip de listeyi açabilir: "Yeni işletme ekle" oradadır.
+  const multi = list.length > 1 || isOwner || shops.some((s) => s.relation === 'own');
   const chip = (
     <span
       className={`inline-flex max-w-full items-center gap-1.5 rounded-full font-semibold text-white ${
@@ -220,12 +263,16 @@ export function ShopChip({ className = '', compact = false }: { className?: stri
             aria-label="Dükkân"
             className="animate-pop absolute left-0 top-full z-50 mt-2 w-60 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-800"
           >
-            {list.map((s, i) => (
+            {shopGroups(list).map((g) => (
+              <div key={g.title}>
+              <div className="px-3 pb-0.5 pt-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{g.title}</div>
+            {g.items.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 role="option"
                 aria-selected={s.id === shop.id}
+                disabled={!isOpen(s) && !isOwner}
                 onClick={() => {
                   setOpen(false);
                   switchShop(s.id);
@@ -237,11 +284,14 @@ export function ShopChip({ className = '', compact = false }: { className?: stri
                 <Dot id={s.id} />
                 <span className="min-w-0 flex-1 truncate">
                   {s.name}
-                  {s.isActive ? '' : ' (kapalı)'}
+                  {stateText(s)}
                 </span>
-                {s.id === shop.id ? <span aria-hidden>✓</span> : i < 9 && <span className="kbd hidden md:inline">⌥⇧{i + 1}</span>}
+                {s.id === shop.id ? <span aria-hidden>✓</span> : list.indexOf(s) < 9 && list.length > 1 && <span className="kbd hidden md:inline">⌥⇧{list.indexOf(s) + 1}</span>}
               </button>
             ))}
+              </div>
+            ))}
+            <AddBusinessLink onClick={() => setOpen(false)} />
           </div>
         </>
       )}

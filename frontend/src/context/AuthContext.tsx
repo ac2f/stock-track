@@ -77,7 +77,8 @@ function writeCachedMe(me: AuthUser | null): void {
 function pickShop(shops: ShopAccess[]): string | null {
   const stored = getActiveShopId();
   if (stored && shops.some((s) => s.id === stored)) return stored;
-  return shops.find((s) => s.isActive)?.id ?? shops[0]?.id ?? null;
+  const open = shops.filter((s) => s.isActive && s.status !== 'pending');
+  return (open.find((s) => s.relation !== 'platform') ?? open[0] ?? shops[0])?.id ?? null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

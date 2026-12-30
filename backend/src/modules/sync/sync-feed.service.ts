@@ -206,7 +206,7 @@ export class SyncFeedService {
     const hidden =
       table.name === 'users'
         ? `jsonb_build_object('password_hash', '!', 'email', t.id || '@yerel.invalid', 'phone', NULL, 'telegram_user_id', NULL, 'is_active', false)`
-        : `jsonb_build_object('admin_note', NULL, 'legal_name', NULL, 'contact_person', NULL, 'phone', NULL, 'email', NULL, 'address_line', NULL)`;
+        : `jsonb_build_object('admin_note', NULL, 'legal_name', NULL, 'contact_person', NULL, 'phone', NULL, 'email', NULL, 'address_line', NULL, 'owner_id', NULL)`;
     return `CASE WHEN ${this.ownRowSql(table, 't', `ANY(${param}::uuid[])`)} THEN to_jsonb(t) ELSE to_jsonb(t) || ${hidden} END`;
   }
 

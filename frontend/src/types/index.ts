@@ -165,6 +165,8 @@ export interface ShopAccess {
    * kullanılır ve görünür; marka/renk/kalınlık girilmez. `detailed`: ürün türleri ve bütün özellikler.
    */
   catalogMode?: CatalogMode;
+  /** own: kendi işletmesi · member: çalıştığı · platform: yalnız sistem sahibi olduğu için girebildiği. */
+  relation?: 'own' | 'member' | 'platform';
 }
 
 export type CatalogMode = 'simple' | 'detailed';

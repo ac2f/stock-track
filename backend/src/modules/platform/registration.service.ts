@@ -21,6 +21,12 @@ import { GeoService } from '../geo/geo.service';
 import { ShopMember } from '../shops/entities/shop-member.entity';
 import { Shop } from '../shops/entities/shop.entity';
 import { User } from '../users/entities/user.entity';
+import { canAdd } from '../../common/licensing/limits';
+import { LimitsService } from '../licensing/limits.service';
+import { isExpired, ShopAccessService, type ShopActor } from '../shops/shop-access.service';
+import type { AddBusinessDto } from './dto/owner.dto';
+import { BusinessOwner } from './entities/business-owner.entity';
+import { OwnersService } from './owners.service';
 import { RegisterBusinessDto } from './dto/platform.dto';
 import { ShopLabel } from './entities/shop-label.entity';
 import { LegalService } from '../legal/legal.service';
@@ -55,6 +61,18 @@ const todayPlus = (days: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/** Yeni işletme onaysız açılır mı? `mine`: sahibin bütün dükkânları (şubeler dahil); `limit`: paketin şube hakkı (null: sınırsız). */
+export function opensDirectly(
+  ownerStatus: string,
+  mine: Pick<Shop, 'status' | 'subscriptionUntil' | 'isActive'>[],
+  limit: number | null,
+): boolean {
+  if (ownerStatus !== 'approved' || !mine.length) return false;
+  if (mine.some((s) => s.status !== 'active' || isExpired(s.subscriptionUntil))) return false;
+  // İlk işletme sayılmaz; şubeler ve diğer işletmeler aynı hakkı kullanır.
+  return canAdd(limit, mine.length - 1);
+}
+
 /**
  * Herkese açık işletme kaydı: işletme kendi BOŞ sistemiyle başlar (kendi
  * deposu, kataloğu, ayarları, müşterileri) ve yalnız kendi verisini görür.
@@ -74,6 +92,8 @@ export class RegistrationService {
     private readonly events: EventEmitter2,
     private readonly license: LicenseService,
     private readonly legal: LegalService,
+    private readonly limits: LimitsService,
+    private readonly owners: OwnersService,
   ) {}
 
   async register(dto: RegisterBusinessDto): Promise<RegistrationResult> {
@@ -116,6 +136,18 @@ export class RegistrationService {
           }),
         );
         userId = user.id;
+        const company = dto.ownerKind === 'company';
+        const owner = await m.save(
+          m.create(BusinessOwner, {
+            kind: company ? 'company' : 'person',
+            name: company ? dto.companyName! : dto.ownerName,
+            contactPerson: company ? dto.ownerName : null,
+            phone: dto.phone,
+            email,
+            userId,
+            status: 'pending',
+          }),
+        );
         const shop = await m.save(
           m.create(Shop, {
             name: dto.businessName,
@@ -123,9 +155,10 @@ export class RegistrationService {
             status,
             plan: cfg.trialDays > 0 ? 'deneme' : 'standard',
             subscriptionUntil: cfg.trialDays > 0 ? todayPlus(cfg.trialDays) : null,
-            legalName: dto.businessName,
+            ownerId: owner.id,
+            legalName: dto.companyName || dto.businessName,
             contactPerson: dto.ownerName,
-            phone: dto.phone,
+            phone: dto.businessPhone || dto.phone,
             email,
             website: dto.website ?? null,
             province,
@@ -200,7 +233,83 @@ export class RegistrationService {
     };
   }
 
-  private async rollbackRegistration(shopId: string, userId: string): Promise<void> {
+  /**
+   * Sahibin yeni işletmesi (uygulama içinden). Sahip onaylı, işletmelerinden hiçbiri askıda ya da süresi dolmuş değil ve
+   * paketin şube hakkı yetiyorsa hemen açılır ve paketi/bitişi ilk işletmesininkidir (yeni deneme süresi verilmez);
+   * değilse sistem sahibinin onayını bekler.
+   */
+  async addBusiness(actor: ShopActor, dto: AddBusinessDto): Promise<RegistrationResult> {
+    const province = this.geo.canonicalProvince(dto.province);
+    if (!province) throw new BadRequestException('İl listeden seçilmelidir.');
+    const district = this.geo.canonicalDistrict(province, dto.district);
+    if (!district) throw new BadRequestException(`"${province}" iline ait bir ilçe seçin.`);
+    await this.labels.assertUsable(dto.labelIds);
+    const platform = ShopAccessService.isOwner(actor);
+
+    const { shop, owner } = await this.dataSource.transaction(async (m) => {
+      const owner = platform
+        ? await this.owners.forUser(m, actor.id, 'approved')
+        : await m.getRepository(BusinessOwner).findOne({ where: { userId: actor.id }, order: { createdAt: 'ASC' } });
+      if (!owner) throw new ForbiddenException('Yeni işletmeyi yalnız işletme sahibi açabilir.');
+      // Aynı anda iki istek hakkı aşmasın.
+      await m.query(`SELECT id FROM business_owners WHERE id = $1 FOR UPDATE`, [owner.id]);
+      const mine = await m.getRepository(Shop).find({ where: { ownerId: owner.id }, order: { createdAt: 'ASC' } });
+      const roots = mine.filter((s) => !s.parentShopId);
+      if (!platform && roots.some((s) => s.status === 'pending')) {
+        throw new ConflictException('Onay bekleyen bir işletmeniz var. Onaylanınca yenisini ekleyebilirsiniz.');
+      }
+      const ref = roots.find((s) => s.status === 'active' && s.isActive) ?? null;
+      const limit = ref ? (await this.limits.limitsOf({ plan: ref.plan, limits: ref.limits }, m)).branches : 0;
+      const status = platform || opensDirectly(owner.status, mine, limit) ? 'active' : 'pending';
+      await this.license.assertCanAddBusiness(m);
+      const shop = await m.save(
+        m.create(Shop, {
+          name: dto.businessName,
+          isActive: true,
+          status,
+          ownerId: owner.id,
+          plan: ref?.plan ?? 'standard',
+          subscriptionUntil: ref?.subscriptionUntil ?? null,
+          features: { ...(ref?.features ?? {}) },
+          ...(ref ? { catalogMode: ref.catalogMode } : {}),
+          legalName: owner.kind === 'company' ? owner.name : dto.businessName,
+          contactPerson: owner.contactPerson || owner.name,
+          phone: dto.businessPhone || owner.phone || null,
+          email: owner.email ?? null,
+          province,
+          district,
+          addressLine: dto.addressLine ?? null,
+          directoryVisible: true,
+          shareDebtInfo: true,
+          shareCustomerInfo: true,
+        }),
+      );
+      if (!platform) await m.save(m.create(ShopMember, { shopId: shop.id, userId: actor.id, isAdmin: true, permissions: fullPermissions() }));
+      for (const labelId of new Set(dto.labelIds)) await m.save(m.create(ShopLabel, { shopId: shop.id, labelId }));
+      return { shop, owner };
+    });
+    try {
+      await ShopContext.forShop(shop.id, () => seedShopDefaults(this.dataSource, { businessName: dto.businessName }));
+    } catch (err) {
+      this.logger.error(`İşletme varsayılanları kurulamadı (${dto.businessName}): ${(err as Error).message}`);
+      await this.rollbackRegistration(shop.id);
+      throw new InternalServerErrorException('İşletme açılamadı. Lütfen biraz sonra tekrar deneyin.');
+    }
+    const status = shop.status as 'pending' | 'active';
+    if (!platform) {
+      this.events.emit('business.registered', {
+        shopId: shop.id, shopName: shop.name, ownerName: owner.name, email: owner.email ?? '', phone: shop.phone ?? '', province, district, status,
+      } satisfies BusinessRegisteredEvent);
+    }
+    return {
+      status,
+      message: status === 'active' ? 'İşletmeniz açıldı.' : 'İşletmeniz kaydedildi. Yönetici onaylayınca listenizde açılır.',
+      shop: { id: shop.id, name: shop.name },
+    };
+  }
+
+  /** Yarım kalan işletmeyi (ve yeni kayıtta sahibini ve hesabını) geri alır. */
+  private async rollbackRegistration(shopId: string, userId?: string): Promise<void> {
     try {
       await ShopContext.unscoped(() =>
         this.dataSource.transaction(async (m) => {
@@ -212,6 +321,8 @@ export class RegistrationService {
           await m.delete(ShopLabel, { shopId });
           await m.delete(ShopMember, { shopId });
           await m.query(`DELETE FROM shops WHERE id = $1`, [shopId]);
+          if (!userId) return;
+          await m.query(`DELETE FROM business_owners WHERE user_id = $1`, [userId]);
           await m.query(`DELETE FROM users WHERE id = $1`, [userId]);
         }),
       );

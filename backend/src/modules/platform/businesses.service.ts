@@ -83,6 +83,10 @@ export class BusinessesService {
       }
     }
     await this.saveWithBranches(before, shop, branch);
+    // İşletmeyi onaylayan sahibini de görmüş ve onaylamıştır.
+    if (shop.ownerId) {
+      await this.dataSource.query(`UPDATE business_owners SET status = 'approved', updated_at = now() WHERE id = $1 AND status = 'pending'`, [shop.ownerId]);
+    }
     return this.get(id);
   }
 

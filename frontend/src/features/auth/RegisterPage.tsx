@@ -4,8 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchRegistrationOptions, registerBusiness, type RegisterInput } from '../../api/registration.api';
 import { fetchLegalCurrent } from '../../api/legal.api';
 import { LegalText } from '../legal/LegalText';
-import { LabelChips } from '../../components/network/LabelChips';
-import { LocationPicker } from '../../components/network/LocationPicker';
+import { BusinessFields, businessErrors, Field, invalid, type FieldErrors } from './BusinessFields';
 import { Spinner, LoadingBlock } from '../../components/ui/Loading';
 import { CustomerRegisterForm } from './CustomerRegisterForm';
 import { apiErrorMessage } from '../../lib/toast';
@@ -24,6 +23,7 @@ const EMPTY: RegisterInput = {
   website: '',
   labelIds: [],
   acceptTerms: false,
+  ownerKind: 'person',
 };
 
 /**
@@ -38,6 +38,8 @@ export function RegisterPage() {
     staleTime: 60_000,
   });
   const [form, setForm] = useState<RegisterInput>(EMPTY);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [tried, setTried] = useState<0 | 1 | 2>(0);
   const [showPassword, setShowPassword] = useState(false);
   const [kind, setKind] = useState<'business' | 'customer'>('business');
   // Yasal metinler (sistem sahibi yayımlar): zorunlular ayrı onay kutusuyla, isteğe bağlılar (pazarlama) ayrıca.
@@ -52,6 +54,8 @@ export function RegisterPage() {
     mutationFn: (input: RegisterInput) =>
       registerBusiness({
         ...input,
+        companyName: input.ownerKind === 'company' ? input.companyName?.trim() : undefined,
+        businessPhone: input.businessPhone?.trim() || undefined,
         addressLine: input.addressLine?.trim() || undefined,
         description: input.description?.trim() || undefined,
         website: input.website?.trim() || undefined,
@@ -66,21 +70,31 @@ export function RegisterPage() {
   const set = <K extends keyof RegisterInput>(key: K, value: RegisterInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const ready =
-    form.businessName.trim().length >= 2 &&
-    form.ownerName.trim().length >= 2 &&
-    /\S+@\S+\.\S+/.test(form.email) &&
-    form.phone.replace(/\D/g, '').length >= 7 &&
-    !passwordProblem(form.password) &&
-    !!form.province &&
-    !!form.district &&
-    form.labelIds.length > 0 &&
-    form.acceptTerms &&
-    legalDocs.every((d) => !d.required || legalOk[d.id]);
+  const company = form.ownerKind === 'company';
+  const ownerErrors: FieldErrors = {
+    ...(company && (form.companyName ?? '').trim().length < 2 ? { companyName: 'Firma ünvanını yazın.' } : {}),
+    ...(form.ownerName.trim().length < 2 ? { ownerName: company ? 'Yetkili kişiyi yazın.' : 'Adınızı ve soyadınızı yazın.' } : {}),
+    ...(form.phone.replace(/\D/g, '').length < 7 ? { phone: 'Telefon numarasını yazın.' } : {}),
+    ...(/\S+@\S+\.\S+/.test(form.email) ? {} : { email: 'Geçerli bir e-posta yazın.' }),
+    ...(passwordProblem(form.password) ? { password: passwordProblem(form.password)! } : {}),
+  };
+  const missingLegal = legalDocs.filter((d) => d.required && !legalOk[d.id]).map((d) => d.id);
+  const shopErrors: FieldErrors = {
+    ...businessErrors(form),
+    ...(form.acceptTerms ? {} : { acceptTerms: 'Devam etmek için onaylayın.' }),
+    ...(missingLegal.length ? { legal: 'Zorunlu metinleri onaylayın.' } : {}),
+  };
+  // Hatalar yalnız denendikten sonra görünür; alan düzelince kaybolur.
+  const errors = tried === step ? (step === 1 ? ownerErrors : shopErrors) : {};
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready && !mut.isPending) mut.mutate(form);
+    setTried(step);
+    if (Object.keys(step === 1 ? ownerErrors : shopErrors).length) return;
+    if (step === 1) {
+      setStep(2);
+      window.scrollTo({ top: 0 });
+    } else if (!mut.isPending) mut.mutate(form);
   };
 
   if (mut.data?.status === 'pending') {
@@ -165,151 +179,71 @@ export function RegisterPage() {
 
       {options?.open && (
         <form onSubmit={submit} className="card space-y-5 p-5 shadow-lg sm:p-6" noValidate>
-          <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-semibold">İşletme</legend>
-            <label className="block">
-              <span className="label">
-                İşletme adı <span className="text-red-600">*</span>
-              </span>
-              <input
-                className="input"
-                value={form.businessName}
-                onChange={(e) => set('businessName', e.target.value)}
-                autoComplete="organization"
-                autoFocus
-                maxLength={120}
-              />
-            </label>
-            <LocationPicker
-              province={form.province}
-              district={form.district}
-              required
-              idPrefix="reg"
-              onChange={(province, district) => setForm((f) => ({ ...f, province, district }))}
-            />
-            <label className="block">
-              <span className="label">Açık adres (ops.)</span>
-              <input
-                className="input"
-                value={form.addressLine ?? ''}
-                onChange={(e) => set('addressLine', e.target.value)}
-                autoComplete="street-address"
-                maxLength={300}
-              />
-            </label>
-          </fieldset>
+          <ol className="grid grid-cols-2 gap-2 text-sm" aria-label="Kayıt adımları">
+            {(['Sahip bilgileri', 'İşletme bilgileri'] as const).map((t, i) => (
+              <li key={t} aria-current={step === i + 1 ? 'step' : undefined} className={`border-b-2 pb-1.5 ${step === i + 1 ? 'border-blue-600 font-semibold' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>
+                {i + 1}. {t}
+              </li>
+            ))}
+          </ol>
 
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-semibold">
-              İş kolu <span className="text-red-600">*</span>
-            </legend>
-            <p className="text-xs text-slate-500">
-              Diğer işletmelerin sizi bulabilmesi için yaptığınız işleri seçin (en çok 8).
-            </p>
-            <LabelChips
-              labels={options.labels}
-              value={form.labelIds}
-              max={8}
-              onChange={(ids) => set('labelIds', ids)}
-            />
-            {options.labels.length === 0 && (
-              <p className="text-xs text-amber-700">Henüz tanımlı iş kolu yok; yönetici ekleyene kadar kayıt olunamaz.</p>
-            )}
-          </fieldset>
-
-          <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-semibold">Yetkili ve giriş bilgileri</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="label">
-                  Ad Soyad <span className="text-red-600">*</span>
-                </span>
-                <input
-                  className="input"
-                  value={form.ownerName}
-                  onChange={(e) => set('ownerName', e.target.value)}
-                  autoComplete="name"
-                  maxLength={120}
-                />
-              </label>
-              <label className="block">
-                <span className="label">
-                  Telefon <span className="text-red-600">*</span>
-                </span>
-                <input
-                  className="input"
-                  type="tel"
-                  inputMode="tel"
-                  value={form.phone}
-                  onChange={(e) => set('phone', e.target.value)}
-                  autoComplete="tel"
-                  placeholder="05xx xxx xx xx"
-                  maxLength={40}
-                />
-              </label>
-              <label className="block">
-                <span className="label">
-                  E-posta (giriş adı) <span className="text-red-600">*</span>
-                </span>
-                <input
-                  className="input"
-                  type="email"
-                  inputMode="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={form.email}
-                  onChange={(e) => set('email', e.target.value)}
-                  autoComplete="username"
-                  maxLength={160}
-                />
-              </label>
-              <label className="block">
-                <span className="label">
-                  Parola (en az 10 karakter, harf ve rakam) <span className="text-red-600">*</span>
-                </span>
-                <div className="relative">
-                  <input
-                    className="input pr-16"
-                    type={showPassword ? 'text' : 'password'}
-                    value={form.password}
-                    onChange={(e) => set('password', e.target.value)}
-                    autoComplete="new-password"
-                    maxLength={100}
-                  />
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-0 flex w-14 items-center justify-center text-xs font-medium text-slate-500 hover:text-slate-800"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? 'Gizle' : 'Göster'}
+          {step === 1 && (
+            <div className="space-y-3">
+              <div className="flex gap-2" role="radiogroup" aria-label="Sahip türü">
+                {(
+                  [
+                    ['person', 'Şahıs'],
+                    ['company', 'Firma'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={form.ownerKind === k} onClick={() => set('ownerKind', k)} className={`min-h-[40px] flex-1 rounded-lg border text-sm font-medium ${form.ownerKind === k ? 'border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200' : 'border-slate-200 dark:border-slate-700'}`}>
+                    {label}
                   </button>
-                </div>
-              </label>
+                ))}
+              </div>
+              {company && (
+                <Field label="Firma ünvanı" required error={errors.companyName}>
+                  <input className="input" value={form.companyName ?? ''} onChange={(e) => set('companyName', e.target.value)} autoComplete="organization" maxLength={160} {...invalid(errors.companyName)} />
+                </Field>
+              )}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label={company ? 'Yetkili kişi' : 'Ad soyad'} required error={errors.ownerName}>
+                  <input className="input" value={form.ownerName} onChange={(e) => set('ownerName', e.target.value)} autoComplete="name" maxLength={120} {...invalid(errors.ownerName)} />
+                </Field>
+                <Field label="Telefon" required error={errors.phone}>
+                  <input className="input" type="tel" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" placeholder="05xx xxx xx xx" maxLength={40} {...invalid(errors.phone)} />
+                </Field>
+                <Field label="E-posta (giriş adı)" required error={errors.email}>
+                  <input className="input" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="username" maxLength={160} {...invalid(errors.email)} />
+                </Field>
+                <Field label="Parola (en az 10 karakter, harf ve rakam)" required error={errors.password}>
+                  <div className="relative">
+                    <input className="input pr-16" type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" maxLength={100} {...invalid(errors.password)} />
+                    <button type="button" className="absolute inset-y-0 right-0 flex w-14 items-center justify-center text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword}>
+                      {showPassword ? 'Gizle' : 'Göster'}
+                    </button>
+                  </div>
+                </Field>
+              </div>
+              <button type="submit" className="btn-primary w-full">
+                Devam
+              </button>
             </div>
-            <label className="block">
-              <span className="label">Web sitesi (ops.)</span>
-              <input
-                className="input"
-                inputMode="url"
-                autoCapitalize="none"
-                value={form.website ?? ''}
-                onChange={(e) => set('website', e.target.value)}
-                maxLength={200}
-              />
-            </label>
-            <label className="block">
-              <span className="label">Kısa tanıtım (ops.) — rehberde görünür</span>
-              <textarea
-                className="input min-h-[72px] py-2"
-                value={form.description ?? ''}
-                onChange={(e) => set('description', e.target.value)}
-                maxLength={1000}
-              />
-            </label>
-          </fieldset>
+          )}
 
-          <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50">
+          {step === 2 && (
+            <>
+          <BusinessFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} labels={options.labels} errors={errors} />
+          <div className="grid grid-cols-1 gap-3">
+            <Field label="Web sitesi (isteğe bağlı)">
+              <input className="input" inputMode="url" autoCapitalize="none" value={form.website ?? ''} onChange={(e) => set('website', e.target.value)} maxLength={200} />
+            </Field>
+            <Field label="Kısa tanıtım (isteğe bağlı, rehberde görünür)">
+              <textarea className="input min-h-[72px] py-2" value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} maxLength={1000} />
+            </Field>
+          </div>
+
+          <label data-st-invalid={errors.acceptTerms ? '' : undefined} className={`flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50 ${errors.acceptTerms ? 'ring-2 ring-red-500' : ''}`}>
             <input
               type="checkbox"
               className="mt-0.5 h-5 w-5 shrink-0"
@@ -326,7 +260,7 @@ export function RegisterPage() {
           {legalDocs.map((d) => (
             <div key={d.id} className="space-y-1">
               <LegalText doc={d} />
-              <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50">
+              <label data-st-invalid={errors.legal && missingLegal.includes(d.id) ? '' : undefined} className={`flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50 ${errors.legal && missingLegal.includes(d.id) ? 'ring-2 ring-red-500' : ''}`}>
                 <input
                   type="checkbox"
                   className="mt-0.5 h-5 w-5 shrink-0"
@@ -346,19 +280,21 @@ export function RegisterPage() {
             </p>
           )}
 
-          <button type="submit" className="btn-primary w-full" disabled={!ready || mut.isPending}>
-            {mut.isPending ? (
-              <>
-                <Spinner /> Kaydediliyor…
-              </>
-            ) : (
-              'Kaydı tamamla'
-            )}
-          </button>
-          {!ready && !mut.isPending && (
-            <p className="text-center text-xs text-slate-500">
-              Zorunlu alanları (*), iş kolunu ve onay kutusunu doldurun.
-            </p>
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setStep(1)} disabled={mut.isPending}>
+              ‹ Geri
+            </button>
+            <button type="submit" className="btn-primary flex-1" disabled={mut.isPending}>
+              {mut.isPending ? (
+                <>
+                  <Spinner /> Kaydediliyor…
+                </>
+              ) : (
+                'Kaydı tamamla'
+              )}
+            </button>
+          </div>
+            </>
           )}
         </form>
       )}

@@ -68,7 +68,11 @@ export interface ShopSummary {
   permissions: ShopPermissions;
   features: ShopFeatures;
   catalogMode: CatalogMode;
+  /** own: kendi işletmesi · member: çalıştığı · platform: yalnız sistem sahibi olduğu için girebildiği. */
+  relation: ShopRelation;
 }
+
+export type ShopRelation = 'own' | 'member' | 'platform';
 
 /**
  * Kim hangi dükkâna, hangi izinle girebilir? Her istekte guard tarafından
@@ -191,8 +195,34 @@ export class ShopAccessService {
     return this.mask({ ...noFeatures(), advancedFinance: on }).advancedFinance;
   }
 
-  /** Kullanıcının girebildiği dükkânlar (sistem sahibi: hepsi). */
+  /** Dükkân → sahibi bu kullanıcı mı, sahibi hiç yazılmamış mı, üyesi mi? (Şubede ana dükkânın sahibi geçer.) */
+  private async relations(actor: ShopActor): Promise<(shopId: string) => ShopRelation> {
+    const platform = ShopAccessService.isOwner(actor);
+    try {
+      const rows: { id: string; own: boolean | null; orphan: boolean; member: boolean }[] = await this.shops.manager.query(
+        `SELECT s.id, o.user_id = $1 AS own, o.id IS NULL AS orphan,
+                EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id = s.id AND m.user_id = $1) AS member
+           FROM shops s LEFT JOIN shops p ON p.id = s.parent_shop_id
+           LEFT JOIN business_owners o ON o.id = COALESCE(p.owner_id, s.owner_id) AND o.deleted_at IS NULL
+          WHERE s.deleted_at IS NULL AND ($2 OR o.user_id = $1)`,
+        [actor.id, platform],
+      );
+      const map = new Map(rows.map((r) => [r.id, r]));
+      return (id) => {
+        const r = map.get(id);
+        if (!platform) return r?.own ? 'own' : 'member';
+        // Sahibi yazılmamış işletme (ör. yeni açılan, yerel sunucu) sistem sahibinindir.
+        if (!r || r.own || r.orphan) return 'own';
+        return r.member ? 'member' : 'platform';
+      };
+    } catch {
+      return () => (platform ? 'own' : 'member');
+    }
+  }
+
+  /** Kullanıcının girebildiği dükkânlar (sistem sahibi: hepsi; kendisinin olmayanlar `relation: 'platform'`). */
   async listFor(actor: ShopActor): Promise<ShopSummary[]> {
+    const relation = await this.relations(actor);
     if (ShopAccessService.isOwner(actor)) {
       const defaults = await this.platformDefaults();
       const all = await this.shops.find({ order: { createdAt: 'ASC' } });
@@ -213,6 +243,7 @@ export class ShopAccessService {
           advancedFinance: resolveFeatures(s.features, defaults).advancedFinance,
         }),
         catalogMode: normalizeCatalogMode(s.catalogMode),
+        relation: relation(s.id),
       }));
     }
     const defaults = await this.platformDefaults();
@@ -235,6 +266,7 @@ export class ShopAccessService {
         permissions: normalizePermissions(m.permissions),
         features: this.mask(resolveFeatures(m.shop!.features, defaults)),
         catalogMode: normalizeCatalogMode(m.shop!.catalogMode),
+        relation: relation(m.shopId),
       }));
   }
 
@@ -243,7 +275,7 @@ export class ShopAccessService {
    * seçim istenir. (Eski istemciler ve tek dükkânlı kurulumlar için.)
    */
   async implicitShopId(actor: ShopActor): Promise<string> {
-    const shops = (await this.listFor(actor)).filter((s) => s.isActive);
+    const shops = (await this.listFor(actor)).filter((s) => s.isActive && s.relation !== 'platform');
     if (shops.length === 1) return shops[0].id;
     if (!shops.length) throw new ForbiddenException('Hiçbir dükkâna erişiminiz yok.');
     throw new BadRequestException('Dükkân seçilmedi (X-Shop-Id başlığı).');

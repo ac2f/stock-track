@@ -20,6 +20,8 @@ export const NO_CAPTURE_TABLES = new Set([
   'user_sessions',
   // Telefon bildirimi abonelikleri ve 🔔 okundu bilgisi: yalnız merkezde.
   'push_subscriptions',
+  // İşletme sahipleri (kişisel iletişim bilgisi): yalnız merkezde.
+  'business_owners',
   'notification_reads',
   // Müşteri talebi ekleri (dosya içeriği): merkezde kalır; günlüğe yazılmaz (tetikleyici dosyayı JSON'a çevirmesin).
   'quote_request_attachments',

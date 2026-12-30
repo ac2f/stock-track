@@ -48,6 +48,7 @@ export const SHOP_TABLE_GROUPS: Record<string, readonly string[]> = {
 export const GLOBAL_TABLE_GROUPS: Record<string, readonly string[]> = {
   shops: [CacheGroup.ACCESS, CacheGroup.DIRECTORY],
   shop_members: [CacheGroup.ACCESS],
+  business_owners: [CacheGroup.ACCESS],
   users: [CacheGroup.USERS, CacheGroup.ACCESS],
   machines: [CacheGroup.DIRECTORY],
   business_labels: [CacheGroup.DIRECTORY, CacheGroup.PLATFORM],
