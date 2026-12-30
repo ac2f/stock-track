@@ -42,6 +42,9 @@ export class EInvoiceService {
     if (!sale.vatMode || sale.vatMode === 'none') {
       throw new BadRequestException("Bu satış KDV'siz kaydedilmiş; e-Fatura için KDV açık olmalıdır.");
     }
+    if (sale.inTotal) {
+      throw new BadRequestException('Bu satış toplam fiyatlı teklifin parçası: malzemenin ayrı fiyatı yoktur, e-Fatura taslağı çıkarılamaz.');
+    }
     const business = await this.settings.getBusiness();
     const buyer = sale.buyerCustomer;
     const at = new Date(sale.saleDate);

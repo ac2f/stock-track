@@ -226,10 +226,24 @@ const OTHER_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
   [LedgerSourceType.SALE]: 'Satış iadesi / payı',
   [LedgerSourceType.PROCESSING]: 'İşleme iptali',
+  [LedgerSourceType.QUOTE]: 'Teklif',
   [LedgerSourceType.PAYMENT]: 'Müşteriye ödeme',
   [LedgerSourceType.DISCOUNT]: 'Fazla ödeme',
   [LedgerSourceType.MANUAL_ADJUSTMENT]: 'Elle eklenen',
 };
+
+/** Cariye borç yazılan iş türleri (gün özetindeki adıyla). */
+const WORK_LABELS: Record<string, string> = {
+  [LedgerSourceType.SALE]: 'Satış',
+  [LedgerSourceType.PROCESSING]: 'İşleme',
+  [LedgerSourceType.QUOTE]: 'Teklif',
+};
+
+/** "Satış", "Satış ve işleme", "Satış, işleme ve teklif" */
+function workLabelOf(kinds: Set<string>): string {
+  const names = Object.keys(WORK_LABELS).filter((k) => kinds.has(k)).map((k, i) => (i ? WORK_LABELS[k].replace('İ', 'i').toLowerCase() : WORK_LABELS[k]));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ve ${names[names.length - 1]}` : names[0] ?? '';
+}
 
 export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow[] {
   const rows: (StatementDailyRow & { kinds: Set<string>; methods: Set<string>; others: Set<string> })[] = [];
@@ -243,7 +257,7 @@ export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow
     const amount = n(e.amount);
     const debit = e.entryType === 'debit';
     const type = e.sourceType as LedgerSourceType;
-    if (debit && (type === LedgerSourceType.SALE || type === LedgerSourceType.PROCESSING)) {
+    if (debit && WORK_LABELS[type]) {
       r.work = roundMoney(r.work + amount);
       r.kinds.add(type);
     } else if (!debit && type === LedgerSourceType.PAYMENT) {
@@ -261,7 +275,7 @@ export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow
   }
   return rows.map(({ kinds, methods, others, ...r }) => ({
     ...r,
-    workLabel: kinds.size === 2 ? 'Satış ve işleme' : kinds.has(LedgerSourceType.SALE) ? 'Satış' : kinds.size ? 'İşleme' : '',
+    workLabel: workLabelOf(kinds),
     paidLabel: [...methods].join(', '),
     otherLabel: [...others].join(', '),
   }));
@@ -432,7 +446,8 @@ export function flattenStatement(
           (e.sourceType === LedgerSourceType.SALE || e.sourceType === LedgerSourceType.PROCESSING)
             ? splitLegacyDescription(e.description)
             : null;
-        const text = legacy ? legacy.head : e.description ? `${label} · ${e.description}` : label;
+        // Toplam fiyatlı teklif: açıklama "Teklif 1042: …" diye başlar, etiket tekrar yazılmaz.
+        const text = e.sourceType === LedgerSourceType.QUOTE && e.description ? e.description : legacy ? legacy.head : e.description ? `${label} · ${e.description}` : label;
         row({ style: 'entry', text, debit: b.debit || null, credit: b.credit || null, balance: b.balanceAfter, date: day.date });
         for (const it of legacy?.items ?? []) 
           row({ style: 'sub', tag: e.sourceType === LedgerSourceType.SALE ? 'Malzeme' : 'İşleme', text: it, date: day.date });

@@ -134,6 +134,14 @@ export class Quote extends ShopScopedEntity {
   })
   baseTotal: number;
 
+  /** Toplam fiyatlı teklif: kalem fiyatı yok, müşteri yalnız içeriği ve toplamı görür (quote-total.ts). */
+  @Column({ name: 'total_only', default: false })
+  totalOnly: boolean;
+
+  /** Toplam fiyatlı teklifin işler bitince cariye yazılacak tutarı (ana para birimi); yazılınca 0. */
+  @Column({ name: 'total_pending', type: 'numeric', precision: 14, scale: 2, default: 0 })
+  totalPending: number;
+
   @Column({ name: 'converted_sale_id', type: 'uuid', nullable: true })
   convertedSaleId?: string | null;
 

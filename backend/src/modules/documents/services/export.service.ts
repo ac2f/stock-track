@@ -18,6 +18,7 @@ const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
   [LedgerSourceType.PROCESSING]: 'İşleme',
   [LedgerSourceType.SALE]: 'Satış',
+  [LedgerSourceType.QUOTE]: 'Teklif',
   [LedgerSourceType.PAYMENT]: 'Ödeme',
   [LedgerSourceType.DISCOUNT]: 'İndirim',
   [LedgerSourceType.MANUAL_ADJUSTMENT]: 'Manuel',

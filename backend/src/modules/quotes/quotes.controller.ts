@@ -140,13 +140,13 @@ export class QuotesController {
   /** Onaylı teklifte fiyat düzeltme önizlemesi (kaydetmez). */
   @Post(':id/reprice/preview')
   repricePreview(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto) {
-    return this.reprice.preview(id, dto.items);
+    return this.reprice.preview(id, dto.items, dto.totalPrice);
   }
 
   /** Onaylı teklifte fiyat düzeltme: teklif + satış + kuyruk işleri + cari. */
   @Post(':id/reprice')
   repriceApply(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RepriceQuoteDto, @CurrentUser('id') userId: string) {
-    return this.reprice.apply(id, dto.items, userId);
+    return this.reprice.apply(id, dto.items, userId, dto.totalPrice);
   }
   @Post()
   create(@Body() dto: CreateQuoteDto, @CurrentUser('id') userId: string) {

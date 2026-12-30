@@ -75,6 +75,10 @@ export class Sale extends ShopScopedEntity {
   @Column({ name: 'base_owner_amount', type: 'numeric', precision: 14, scale: 2, default: 0 })
   baseOwnerAmount: number;
 
+  /** Toplam fiyatlı teklifin satışı: tutarı iç paydır, alıcının borcu teklifin toplamıyla yazılır; müşteriye gösterilmez. */
+  @Column({ name: 'in_total', default: false })
+  inTotal: boolean;
+
   @Column({ type: 'text', nullable: true })
   note?: string;
 

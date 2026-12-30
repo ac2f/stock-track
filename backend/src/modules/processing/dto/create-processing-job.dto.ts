@@ -152,6 +152,9 @@ export class CreateProcessingJobDto {
   @IsBoolean()
   billOnCompletion?: boolean = false;
 
+  /** Yalnız içeriden (toplam fiyatlı teklif): dışarıdan gönderilemez. */
+  inTotal?: boolean;
+
   // Stoktan düşülsün mü (işlenen plaka adedi).
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)

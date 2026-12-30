@@ -26,7 +26,7 @@ import {
   buildPaginatedResult,
   PaginatedResult,
 } from '../../../common/dto/paginated-result';
-import { roundMoney } from '../../../common/utils/area.util';
+import { round, roundMoney } from '../../../common/utils/area.util';
 import { filterFrom, filterTo, trDay } from '../../../common/utils/tr-day.util';
 import { lineTotalOf } from '../../sales/sale-calc.util';
 import { FiscalService, dueDateOf } from '../../fiscal/fiscal.service';
@@ -43,7 +43,7 @@ import { PlateIntakeService } from '../../materials/services/plate-intake.servic
 import { CurrencyService } from '../../currency/currency.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { CustomerAccountService } from '../../customers/services/customer-account.service';
-import { SalesService } from '../../sales/sales.service';
+import { SalesService, TOTAL_NEEDS_OWN_STOCK } from '../../sales/sales.service';
 import { ProcessingService } from '../../processing/services/processing.service';
 import { SettingsService } from '../../settings/settings.service';
 import { LimitsService } from '../../licensing/limits.service';
@@ -75,6 +75,10 @@ import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
 import { pricedMeasure } from '../quote-measure';
 import { lineMaterialName } from '../../materials/line-name';
 
+import { PlateCostService } from '../../materials/services/plate-cost.service';
+import { saleMeasure } from '../../reports/services/profit-analysis.service';
+import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+import { settleQuoteTotal, splitTotal } from '../quote-total';
 import { appendAnswer, assertNotReplaced, assertReplaceable, closeReplaced, nextReplacementNo, NO_DECISION, NO_REPLY, REPLACED, replyLog, revisionPending } from '../quote-reply';
 
 export interface QuoteConversionResult {
@@ -129,6 +133,7 @@ export class QuotesService {
     configService: ConfigService,
     private readonly limits: LimitsService,
     private readonly strategies: PriceStrategiesService,
+    private readonly plateCosts: PlateCostService,
   ) {
     this.defaultCurrency =
       configService.get<string>('business.defaultCurrency') ?? 'TRY';
@@ -827,6 +832,7 @@ export class QuotesService {
         const s = await this.salesService.persist(manager, saleDto, soldById, {
           allowNegativeStock: true,
           credit: opts.credit ? { canOverride: opts.credit.canOverride } : undefined,
+          inTotal: quote.totalOnly,
         });
         saleId = s.result.sale.id;
         // Teklif yazıldıktan sonra devredilen malın sahibini satış belirler: klasör adına da o yazılır.
@@ -866,6 +872,7 @@ export class QuotesService {
           warehouseId: quote.warehouseId ?? undefined,
           // Dönüşen işler kuyruğa PENDING girer, tamamlanınca faturalanır.
           billOnCompletion: true,
+          inTotal: quote.totalOnly,
           quoteId: quote.id,
           // Kuyruk "Makineye göre" ve makine kazancı raporu için.
           machineId: l.machineId ?? quote.machineId ?? undefined,
@@ -908,6 +915,7 @@ export class QuotesService {
             discountAmount: share || undefined,
             currency: quote.currency,
             billOnCompletion: true,
+            inTotal: quote.totalOnly,
             quoteId: quote.id,
             machineId: l.machineId ?? quote.machineId ?? undefined,
             processedAt: lineDateIso(l.itemDate, quote.quoteDate),
@@ -935,6 +943,7 @@ export class QuotesService {
         convertedAt: ShopContext.now(),
         acceptedAt: quote.acceptedAt ?? ShopContext.now(),
       });
+      if (quote.totalOnly) await settleQuoteTotal(manager, this.accountService, quote.id);
 
       return { saleId, processingJobIds, processingDates };
     });
@@ -1000,6 +1009,10 @@ export class QuotesService {
         for (const customerId of affected) {
           await this.accountService.recomputeBalances(manager, customerId);
         }
+      }
+
+      if (quote.totalOnly && (await this.accountService.removeBySource(manager, LedgerSourceType.QUOTE, quote.id))) {
+        await this.accountService.recomputeBalances(manager, quote.buyerCustomerId);
       }
 
       // Yerine yeni teklif verilmiş/verilecek teklifle bağ kopar; hazırlanan yeni teklif silinirse eskisi yeniden yanıtlanır.
@@ -1153,11 +1166,13 @@ export class QuotesService {
       );
     }
 
+    const totalOnly = dto.totalPrice != null;
+    if (totalOnly) await this.spreadTotal(items, dto.totalPrice!);
     const subtotal = roundMoney(items.reduce((s, i) => s + Number(i.lineTotal), 0));
     // Hizmet kombinasyonu indirimi: paketteki hizmetlerin hepsi teklifteyse kendiliğinden (kullanıcı
     // bu teklifte kaldırmadıysa); ayrı satır olarak görünür.
     const discount =
-      !dto.discountOff && items.some((i) => i.serviceTypeId)
+      !totalOnly && !dto.discountOff && items.some((i) => i.serviceTypeId)
         ? bestBundle(await this.services.activeBundles(), items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: Number(i.lineTotal) })))
         : null;
     const discountAmount = discount?.amount ?? 0;
@@ -1214,6 +1229,7 @@ export class QuotesService {
         currency,
         exchangeRate: conv.rate,
         subtotal,
+        totalOnly,
         total,
         baseTotal: conv.amount,
         note: dto.note,
@@ -1232,6 +1248,35 @@ export class QuotesService {
       items: stampLines(items),
       buyer,
     };
+  }
+
+  /**
+   * Toplam fiyatı kalemlere dağıtır (yalnız iç raporlar için). Ağırlık: stoktaki malzemede alış maliyeti, maliyeti
+   * bilinmeyen malzeme, işleme ve hizmette formun önerdiği tutar; o da yoksa ötekilerin ortalaması (hiçbirinde yoksa eşit).
+   */
+  private async spreadTotal(items: QuoteItem[], total: number): Promise<void> {
+    if (items.some((i) => i.plateId && i.stockSource && i.stockSource !== SaleStockSource.BUSINESS)) {
+      throw new BadRequestException(TOTAL_NEEDS_OWN_STOCK);
+    }
+    const sold = items.filter((i) => i.lineKind === QuoteLineKind.SALE && i.plateId);
+    const costs = sold.length ? await this.plateCosts.forPlates(sold.map((i) => i.plateId!)) : {};
+    const weights = items.map((i) => {
+      const c = i.lineKind === QuoteLineKind.SALE && i.plateId ? costs[i.plateId] : undefined;
+      const cost = c?.unitCost
+        ? c.unitCost * saleMeasure(c.unit, Number(i.quantity), Number(i.widthMm) || null, Number(i.heightMm) || null)
+        : 0;
+      return cost > 0 ? cost : Number(i.lineTotal);
+    });
+    // Ne maliyeti ne önerilen fiyatı bilinen kalem ötekilerin ortalaması kadar pay alır (payı sıfır kalmasın).
+    const known = weights.filter((w) => w > 0);
+    const average = known.reduce((s, w) => s + w, 0) / (known.length || 1);
+    const shares = splitTotal(total, weights.map((w) => (w > 0 ? w : average)));
+    items.forEach((i, k) => {
+      i.lineTotal = shares[k];
+      const measure = pricedMeasure(i);
+      i.unitPrice = measure > 0 ? round(shares[k] / measure, 6) : 0;
+      i.strategy = null;
+    });
   }
 
   /**

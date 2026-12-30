@@ -8,7 +8,7 @@ import { QuoteVersion } from './entities/quote-version.entity';
 
 const FIELDS = [
   'buyerCustomerId', 'ownerCustomerId', 'machineId', 'currency', 'subtotal', 'total', 'discountAmount', 'discountLabel', 'discountOff',
-  'minimumOff', 'note', 'validUntil', 'quoteDate', 'vatMode', 'netTotal', 'vatTotal', 'withholdingTotal', 'paymentTermDays', 'dueDate',
+  'minimumOff', 'note', 'validUntil', 'quoteDate', 'vatMode', 'netTotal', 'vatTotal', 'withholdingTotal', 'paymentTermDays', 'dueDate', 'totalOnly',
 ] as const;
 
 export interface QuoteSnapshot {
@@ -55,9 +55,10 @@ export function sameForCustomer(a: QuoteSnapshot, b: QuoteSnapshot): boolean {
     JSON.stringify([
       s.fields.buyerCustomerId, s.fields.currency, num(s.fields.total), num(s.fields.discountAmount) || 0, num(s.fields.vatTotal) || 0,
       s.fields.note || null, s.fields.validUntil ? new Date(s.fields.validUntil as string).toISOString() : null,
+      !!s.fields.totalOnly,
       s.items.map((i) => [
         i.lineKind, i.displayName, i.description || null, num(i.quantity), i.billingUnit ?? null, num(i.widthMm), num(i.heightMm),
-        num(i.lengthMeters), num(i.durationMinutes), num(i.unitPrice), num(i.lineTotal),
+        num(i.lengthMeters), num(i.durationMinutes), s.fields.totalOnly ? null : num(i.unitPrice), s.fields.totalOnly ? null : num(i.lineTotal),
         (i.strategy as { code?: string } | null | undefined)?.code ?? null,
       ]),
     ]);

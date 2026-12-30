@@ -24,7 +24,7 @@ import { CustomerAccountService as LedgerService } from '../../customers/service
 import { forOwnerEyes, OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { FieldCustomerService } from '../../field/services/field-customer.service';
 import { JOB_QTY_COLS, jobQuantityUnit, quoteLineMeasure, saleQuantityUnit } from '../../quotes/quote-measure';
-import { maskQuoteItem } from '../../../common/utils/doc-detail';
+import { maskQuoteItem, withoutPrices } from '../../../common/utils/doc-detail';
 import { SettingsService } from '../../settings/settings.service';
 import { assertSeenRevision, quoteRevision } from '../../quotes/quote-revision';
 import { quoteLink } from '../../quotes/services/quote-share.service';
@@ -365,7 +365,7 @@ export class CustomerPanelService {
   async getQuote(acc: CustomerAccount, id: string) {
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT q.id, q.quote_no, q.status, q.total, q.subtotal, q.discount_amount, q.discount_label, q.currency,
-              q.valid_until, COALESCE(q.quote_date, q.created_at) AS date, q.note, q.updated_at, q.customer_decision,
+              q.valid_until, COALESCE(q.quote_date, q.created_at) AS date, q.note, q.updated_at, q.customer_decision, q.total_only,
               q.lost_reason, q.revision_reply, q.revision_reply_note, q.revision_replied_at,
               (SELECT o.quote_no FROM quotes o WHERE o.id = q.replaces_id AND o.deleted_at IS NULL) AS replaces_no,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
@@ -399,6 +399,7 @@ export class CustomerPanelService {
     );
     const view = {
       ...this.quoteSummary(r),
+      totalOnly: !!r.total_only,
       subtotal: Number(r.subtotal),
       discountAmount: Number(r.discount_amount ?? 0),
       discountLabel: (r.discount_label as string) ?? null,
@@ -436,7 +437,7 @@ export class CustomerPanelService {
         ),
         lineTotal: Number(i.line_total),
         strategyCode: (i.strategy_code as string) ?? null,
-      })),
+      })).map((i) => (r.total_only ? withoutPrices(i) : i)),
       history: actions.map((a) => ({ action: a.action as string, note: (a.note as string) ?? null, at: a.created_at as Date })),
     };
     const detail = (await this.displayOf(String(r.shop_id))).quoteDetail;
@@ -677,7 +678,7 @@ export class CustomerPanelService {
   async orders(acc: CustomerAccount) {
     const jobs: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT j.id, ${JOB_NAME_COLS}, j.status, j.quantity, j.width_mm, j.height_mm, ${JOB_QTY_COLS},
-              j.processed_at, j.completed_at, j.total_cost, j.currency, q.quote_no, st.name AS stage_name,
+              j.processed_at, j.completed_at, CASE WHEN j.in_total THEN NULL ELSE j.total_cost END AS total_cost, j.currency, q.quote_no, st.name AS stage_name,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
          FROM processing_jobs j
@@ -691,7 +692,7 @@ export class CustomerPanelService {
       [acc.id],
     );
     const sales: Record<string, unknown>[] = await this.dataSource.query(
-      `SELECT sa.id, sa.sale_date, sa.sale_total, sa.currency,
+      `SELECT sa.id, sa.sale_date, CASE WHEN sa.in_total THEN NULL ELSE sa.sale_total END AS sale_total, sa.currency,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district
          FROM sales sa
@@ -729,7 +730,8 @@ export class CustomerPanelService {
         heightMm: num(j.height_mm),
         date: j.processed_at as Date,
         completedAt: (j.completed_at as Date) ?? null,
-        total: Number(j.total_cost),
+        // Toplam fiyatlı teklifin işi: tutar teklifte tek yazılır.
+        total: num(j.total_cost),
         currency: j.currency as string,
         quoteNo: (j.quote_no as string) ?? null,
         // Müşteriye yalnız aşamanın ADI gider (iç not, geçmişi yazan, makine yok).
@@ -739,7 +741,7 @@ export class CustomerPanelService {
       sales: sales.map((s) => ({
         id: String(s.id),
         date: s.sale_date as Date,
-        total: Number(s.sale_total),
+        total: num(s.sale_total),
         currency: s.currency as string,
         items: (saleText.get(String(s.id)) ?? []).join(', '),
         shop: this.shopView(s, 'shop_'),

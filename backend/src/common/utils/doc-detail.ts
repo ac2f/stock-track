@@ -18,6 +18,9 @@ export function maskDetailText(text: string, detail: DocDetail): string {
   return noPrice.replace(/ \d[\d.,]* (?:m²|m|kg|dk|saat)(?: \(asgari\))?(?=$|[\s;])/g, '');
 }
 
+/** Toplam fiyatlı teklifin kalemi: müşteriye fiyat hiç gitmez. */
+export const withoutPrices = <T extends object>(it: T) => ({ ...it, unitPrice: null, lineTotal: null, strategyCode: null });
+
 /** Müşterinin gördüğü teklif kalemi: düzeyin göstermediği ölçü ve birim fiyat gönderilmez. */
 export function maskQuoteItem<T extends { quantity: number; unitPrice: number; measure?: { unit: string; value: number } | null }>(
   it: T,

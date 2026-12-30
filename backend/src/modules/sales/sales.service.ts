@@ -65,6 +65,10 @@ export interface SaleCreatedEvent {
   businessMargin: number;
 }
 
+/** Sahibin payı satış fiyatından hesaplanır; toplam fiyatta kalem fiyatı yoktur. */
+export const TOTAL_NEEDS_OWN_STOCK =
+  'Toplam fiyatlı teklifte müşteri malı satılamaz: sahibinin payı kalemin fiyatından hesaplanır. Teklifi kalem kalem fiyatlayın.';
+
 @Injectable()
 export class SalesService {
   private readonly defaultCurrency: string;
@@ -121,7 +125,8 @@ export class SalesService {
     dto: CreateSaleDto,
     soldById: string,
     // `credit`: kredi limiti denetimi istenirse (doğrudan satış, teklif dönüşümü); verilmezse denetlenmez.
-    opts: { allowNegativeStock?: boolean; credit?: { canOverride: boolean } } = {},
+    // `inTotal`: toplam fiyatlı teklifin satışı; alıcının borcunu teklif kendi toplamıyla yazar (quote-total.ts).
+    opts: { allowNegativeStock?: boolean; credit?: { canOverride: boolean }; inTotal?: boolean } = {},
   ): Promise<{ result: SaleResult; event: SaleCreatedEvent }> {
     const buyer = await this.customersService.findOne(dto.buyerCustomerId);
 
@@ -166,6 +171,10 @@ export class SalesService {
     }
     if (ownerCustomerId) {
       await this.customersService.findOne(ownerCustomerId);
+    }
+
+    if (opts.inTotal && saleItems.some((i) => i.stockSource && i.stockSource !== SaleStockSource.BUSINESS)) {
+      throw new BadRequestException(TOTAL_NEEDS_OWN_STOCK);
     }
 
     // Kalem hesapları (işlem para biriminde).
@@ -339,6 +348,7 @@ export class SalesService {
       businessMargin,
       baseSaleTotal,
       baseOwnerAmount,
+      inTotal: !!opts.inTotal,
       note: dto.note,
       items: stampLines(items),
       vatMode: vat ? vat.mode : 'none',
@@ -362,7 +372,7 @@ export class SalesService {
 
     // Alıcı borçlanır (DEBIT, baz tutarda). Açıklamaya kalem özetini (ürün,
     // miktar/m², birim fiyat) ekle ki cari ekstrede satış detayı görünsün (#4).
-    const buyerBalance = await this.accountService.applyDebit(manager, {
+    const buyerBalance = opts.inTotal ? Number(buyer.currentBalance) : await this.accountService.applyDebit(manager, {
       customerId: dto.buyerCustomerId,
       amount: baseReceivable,
       sourceType: LedgerSourceType.SALE,

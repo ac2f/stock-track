@@ -97,14 +97,14 @@ export class PortalService {
       sales: sales.map((s) => ({
         id: s.id,
         date: s.saleDate,
-        total: Number(s.saleTotal),
+        total: s.inTotal ? null : Number(s.saleTotal),
         currency: s.currency,
       })),
       processing: processing.map((j) => ({
         id: j.id,
         date: j.processedAt,
         item: j.plate?.name ?? j.title ?? null,
-        total: Number(j.totalCost),
+        total: j.inTotal ? null : Number(j.totalCost),
         currency: j.currency,
         status: j.status,
         stage: j.stageId ? (stageName.get(j.stageId) ?? null) : null,

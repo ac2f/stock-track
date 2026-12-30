@@ -21,7 +21,7 @@ import { Quote } from '../entities/quote.entity';
 import { QuoteTemplate } from '../entities/quote-template.entity';
 import { SaveQuoteTemplateDto } from '../dto/quote-share.dto';
 import { quoteLineMeasure } from '../quote-measure';
-import { maskQuoteItem } from '../../../common/utils/doc-detail';
+import { maskQuoteItem, withoutPrices } from '../../../common/utils/doc-detail';
 import { assertSeenRevision, quoteRevision } from '../quote-revision';
 import { QuotesService } from './quotes.service';
 import { lineMaterialName } from '../../materials/line-name';
@@ -213,6 +213,7 @@ export class QuoteShareService {
       currency: full.currency,
       customerName: full.buyerCustomer?.name ?? null,
       note: full.note ?? null,
+      totalOnly: full.totalOnly,
       subtotal: num(full.subtotal),
       discountAmount: num(full.discountAmount),
       discountLabel: full.discountLabel ?? null,
@@ -236,7 +237,8 @@ export class QuoteShareService {
           lineTotal: num(i.lineTotal),
           // Yalnız kimlik numarası: formül, sabit ve girdiler müşteriye gitmez.
           strategyCode: i.strategy?.code ?? null,
-        })),
+        }))
+        .map((i) => (full.totalOnly ? withoutPrices(i) : i)),
       decision: full.customerDecision ?? null,
       decisionNote: full.customerDecisionNote ?? null,
       decidedAt: full.customerDecidedAt ?? null,

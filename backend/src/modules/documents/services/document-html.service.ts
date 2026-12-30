@@ -39,6 +39,7 @@ const LEDGER_SOURCE_LABELS: Record<string, string> = {
   [LedgerSourceType.OPENING]: 'Açılış',
   [LedgerSourceType.PROCESSING]: 'İşleme',
   [LedgerSourceType.SALE]: 'Satış',
+  [LedgerSourceType.QUOTE]: 'Teklif',
   [LedgerSourceType.PAYMENT]: 'Ödeme',
   [LedgerSourceType.DISCOUNT]: 'İndirim',
   [LedgerSourceType.MANUAL_ADJUSTMENT]: 'Manuel',
@@ -51,6 +52,9 @@ const UNIT_LABELS: Record<string, string> = {
   [MeasurementType.WEIGHT]: 'kg',
   [MeasurementType.TIME]: 'saat',
 };
+
+/** Toplam fiyatlı teklifin satış/iş belgesinde tutar yerine yazılır. */
+const TOTAL_IN_QUOTE = 'Tutar teklifin toplamındadır';
 
 /**
  * Tüm belgeleri (satış özeti, iş emri özeti, cari ekstre, gider/işletme raporu)
@@ -87,11 +91,12 @@ export class DocumentHtmlService {
     const rows = (sale.items ?? []).map((it) => [
       it.plate || it.itemName ? lineMaterialName(it) : it.plateId?.slice(0, 8) ?? '—',
       this.saleMeasure(it, detail),
-      ...(detail === 'full' ? [`${unitPriceFormat.format(Number(it.unitPrice))}`] : []),
-      `${this.money.format(Number(it.lineTotal))}`,
+      ...(sale.inTotal ? [] : [...(detail === 'full' ? [`${unitPriceFormat.format(Number(it.unitPrice))}`] : []), `${this.money.format(Number(it.lineTotal))}`]),
     ]);
     // KDV kapalıysa (vatMode 'none') tek 'Toplam' satırı: belge eskisi gibi basılır.
-    const foot: [string, string][] = hasVat(sale)
+    const foot: [string, string][] = sale.inTotal
+      ? [[TOTAL_IN_QUOTE, '']]
+      : hasVat(sale)
       ? [
           ...vatFootRows(sale, (n) => this.cur(n, sale.currency)),
           ['Genel toplam', this.cur(Number(sale.saleTotal), sale.currency)],
@@ -120,7 +125,7 @@ export class DocumentHtmlService {
       parties: [this.partyOf('Müşteri', sale.buyerCustomer)],
       sections: [
         {
-          headers: ['Kalem', 'Miktar', ...(detail === 'full' ? ['Birim Fiyat'] : []), 'Tutar'],
+          headers: ['Kalem', 'Miktar', ...(sale.inTotal ? [] : [...(detail === 'full' ? ['Birim Fiyat'] : []), 'Tutar'])],
           rows,
           foot,
         },
@@ -148,6 +153,7 @@ export class DocumentHtmlService {
     const discount = Number(job.laborCost) + Number(job.extraCost) - Number(job.totalCost);
     if (discount > 0.004) foot.push(['İndirim', `−${this.cur(discount, job.currency)}`]);
     foot.push(['Genel toplam', this.cur(Number(job.totalCost), job.currency)]);
+    if (job.inTotal) foot.splice(0, foot.length, [TOTAL_IN_QUOTE, '']);
 
     return this.layout({
       business,
@@ -160,15 +166,16 @@ export class DocumentHtmlService {
       parties: customer ? [this.partyOf('Müşteri', customer)] : [],
       sections: [
         {
-          headers: ['Malzeme', hideMeasure ? 'Miktar' : 'Ölçü', ...(detail === 'full' ? ['Birim Fiyat'] : []), 'İşçilik'],
+          headers: ['Malzeme', hideMeasure ? 'Miktar' : 'Ölçü', ...(job.inTotal ? [] : [...(detail === 'full' ? ['Birim Fiyat'] : []), 'İşçilik'])],
           rows: [
             [
               job.plate ? lineMaterialName(job) : job.title ?? job.plateId?.slice(0, 8) ?? 'Hizmet',
               hideMeasure
                 ? this.jobPieces(job).replace(/ · $/, '') || '1 adet'
                 : `${this.jobPieces(job)}${this.measureText(job.quantityValue)} ${unit}`,
-              ...(detail === 'full' ? [`${this.money.format(Number(job.ratePerUnit))}/${unit}`] : []),
-              `${this.money.format(Number(job.laborCost))}`,
+              ...(job.inTotal
+                ? []
+                : [...(detail === 'full' ? [`${this.money.format(Number(job.ratePerUnit))}/${unit}`] : []), `${this.money.format(Number(job.laborCost))}`]),
             ],
           ],
           foot,

@@ -193,6 +193,10 @@ export class ProcessingJob extends ShopScopedEntity {
   @Column({ name: 'bill_on_completion', default: false })
   billOnCompletion: boolean;
 
+  /** Toplam fiyatlı teklifin işi: tutarı iç paydır, cariye işle değil teklifin toplamıyla yazılır; müşteriye gösterilmez. */
+  @Column({ name: 'in_total', default: false })
+  inTotal: boolean;
+
   /** Stok bu iş için düşüldü mü (tamamlama/iptalde mükerrerliği önler). */
   @Column({ name: 'stock_consumed', default: false })
   stockConsumed: boolean;

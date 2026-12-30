@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNumber, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
 
 export class RepriceLineDto {
   @IsUUID()
@@ -17,4 +17,10 @@ export class RepriceQuoteDto {
   @ValidateNested({ each: true })
   @Type(() => RepriceLineDto)
   items: RepriceLineDto[];
+
+  /** Toplam fiyatlı teklifte: yeni toplam (kalem fiyatı verilmez, paylar aynı oranda değişir). */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  totalPrice?: number;
 }

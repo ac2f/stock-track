@@ -31,6 +31,7 @@ import { WarehousesService } from "../../warehouses/warehouses.service";
 import { CurrencyService } from "../../currency/currency.service";
 import { SettingsService } from "../../settings/settings.service";
 import { CustomerAccountService } from "../../customers/services/customer-account.service";
+import { settleQuoteTotal } from "../../quotes/quote-total";
 import { MaterialPlate } from "../../materials/entities/material-plate.entity";
 import { MaterialSize } from '../../materials/entities/material-size.entity';
 import { StockLevel } from "../../materials/entities/stock-level.entity";
@@ -267,6 +268,7 @@ export class ProcessingService {
       baseTotalCost,
       isBilled: billNow,
       billOnCompletion: deferred,
+      inTotal: !!dto.inTotal,
       stockConsumed: consumeNow,
       consumedQuantity: consumeNow ? used : 0,
       quoteId: dto.quoteId ?? null,
@@ -517,6 +519,7 @@ export class ProcessingService {
         }
         if (
           !job.isBilled &&
+          !job.inTotal &&
           job.billOnCompletion &&
           job.customerId &&
           Number(job.baseTotalCost) > 0
@@ -577,7 +580,7 @@ export class ProcessingService {
           job.consumedQuantity = 0;
           job.stockConsumed = false;
         }
-        if (job.isBilled && job.customerId && Number(job.baseTotalCost) > 0) {
+        if (job.isBilled && !job.inTotal && job.customerId && Number(job.baseTotalCost) > 0) {
           await this.accountService.applyCredit(manager, {
             customerId: job.customerId,
             amount: Number(job.baseTotalCost),
@@ -593,7 +596,7 @@ export class ProcessingService {
       }
 
       job.status = status;
-      return manager.save(job);
+      return this.settleTotal(manager, await manager.save(job));
     });
 
     if (alreadyDone.value) return saved;
@@ -642,9 +645,17 @@ export class ProcessingService {
     return saved;
   }
 
+  /** Toplam fiyatlı teklifin işi değişti: teklifin tek cari hareketi yeniden kurulur. */
+  private async settleTotal(manager: EntityManager, job: ProcessingJob): Promise<ProcessingJob> {
+    if (!job.inTotal || !job.quoteId) return job;
+    const billed = await settleQuoteTotal(manager, this.accountService, job.quoteId);
+    job.isBilled = billed && job.status === ProcessingStatus.COMPLETED;
+    return job;
+  }
+
   /** Tamamlamanın etkileri (stok düşümü, borç) uygulanmış mı? */
   private effectsApplied(job: ProcessingJob): boolean {
-    const billed = job.isBilled || !job.billOnCompletion || !job.customerId || Number(job.baseTotalCost) <= 0;
+    const billed = job.isBilled || job.inTotal || !job.billOnCompletion || !job.customerId || Number(job.baseTotalCost) <= 0;
     return billed && (job.stockConsumed || !job.warehouseId);
   }
 
@@ -902,6 +913,7 @@ export class ProcessingService {
       // #1 Ekstre yansıması: işleme faturalanmışsa, bağlı cari hareketin
       // tarihini (ve sırasını) düzenlenen tarihe taşı; bakiyeleri yeniden
       // hesapla ki ekstre geçmiş işlemeyi güncel göster
+      if (job.inTotal) return this.settleTotal(manager, saved);
       if (job.isBilled && job.customerId) {
         const ledgerDate = job.completedAt ?? job.processedAt;
         await this.accountService.updateBySource(
@@ -979,6 +991,7 @@ export class ProcessingService {
       await this.reverseJobEffects(manager, job);
       await this.removeFieldRecords(manager, [job.id]);
       await manager.delete(ProcessingJob, { id: job.id });
+      await this.settleTotal(manager, job);
       // Cari hareketi kaldırıldıysa bakiyeyi yeniden hesapla (ekstreden düşsün).
       if (customerId) {
         await this.accountService.recomputeBalances(manager, customerId);

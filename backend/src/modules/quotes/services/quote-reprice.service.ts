@@ -27,6 +27,7 @@ import { AuditService } from '../../audit/audit.service';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { keepVersion, snapshotQuote } from '../quote-version';
+import { settleQuoteTotal, splitTotal } from '../quote-total';
 import { QuotesService } from './quotes.service';
 import { matchQuoteRecords } from '../quote-machine.util';
 import { lineMaterialName } from '../../materials/line-name';
@@ -51,6 +52,17 @@ export interface RepricePlan {
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
+
+/** Toplam fiyatlı teklifin yeni toplamı kalemlere eski paylarıyla dağıtılır. */
+function sharePrices(items: QuoteItem[], total: number): Map<string, number> {
+  const shares = splitTotal(total, items.map((i) => num(i.lineTotal)));
+  return new Map(
+    items.map((i, k) => {
+      const measure = i.lineKind === QuoteLineKind.SERVICE ? num(i.quantity) : pricedMeasure(i);
+      return [i.id, measure > 0 ? round(shares[k] / measure, 6) : 0];
+    }),
+  );
+}
 
 /** Satışın cari kayıtları: alıcının borcu ve sahibin payı. Müşteri kendi malını aldıysa ikisi de aynı carididir, türü ayırır. */
 export function saleEntries(entries: CustomerLedgerEntry[], sale: { buyerCustomerId: string; ownerCustomerId?: string | null }) {
@@ -105,12 +117,12 @@ export class QuoteRepriceService {
   ) {}
 
   /** Kaydetmeden önizleme (eski/yeni toplamlar ve cari etkisi). */
-  preview(id: string, lines: RepriceLineInput[]): Promise<RepricePlan> {
-    return this.run(id, lines, false);
+  preview(id: string, lines: RepriceLineInput[], totalPrice?: number): Promise<RepricePlan> {
+    return this.run(id, lines, false, undefined, totalPrice);
   }
 
-  apply(id: string, lines: RepriceLineInput[], userId?: string): Promise<RepricePlan> {
-    return this.quotes.withQuoteLock(id, () => this.run(id, lines, true, userId));
+  apply(id: string, lines: RepriceLineInput[], userId?: string, totalPrice?: number): Promise<RepricePlan> {
+    return this.quotes.withQuoteLock(id, () => this.run(id, lines, true, userId, totalPrice));
   }
 
   /** Teklif fiyatı düzeltilebilir mi (pencere açık + kapsam)? Gerekçeyle fırlatır. */
@@ -131,10 +143,13 @@ export class QuoteRepriceService {
     }
   }
 
-  private async run(id: string, lines: RepriceLineInput[], apply: boolean, userId?: string): Promise<RepricePlan> {
+  private async run(id: string, lines: RepriceLineInput[], apply: boolean, userId?: string, totalPrice?: number): Promise<RepricePlan> {
     const quote = await this.quotes.findOne(id);
     await this.assertEditable(quote);
-    const prices = new Map<string, number>();
+    if (quote.totalOnly ? !!lines?.length : totalPrice != null) {
+      throw new BadRequestException(quote.totalOnly ? 'Toplam fiyatlı teklifte yalnız toplam değiştirilir.' : 'Bu teklif kalem kalem fiyatlı; kalemlerin fiyatını düzeltin.');
+    }
+    const prices = quote.totalOnly && totalPrice != null ? sharePrices(quote.items, totalPrice) : new Map<string, number>();
     for (const l of lines ?? []) {
       if (!quote.items.some((i) => i.id === l.itemId)) {
         throw new BadRequestException('Kalem bu teklife ait değil.');
@@ -266,7 +281,7 @@ export class QuoteRepriceService {
         oldTotal,
         newTotal,
       });
-      if (job.isBilled) addDelta(job.customerId, roundMoney(newBase - oldBase));
+      if (job.isBilled && !quote.totalOnly) addDelta(job.customerId, roundMoney(newBase - oldBase));
       if (apply && (newTotal !== oldTotal || labor !== num(job.laborCost))) {
         await manager.update(ProcessingJob, job.id, {
           ratePerUnit: rate,
@@ -281,6 +296,13 @@ export class QuoteRepriceService {
           touched.add(job.customerId);
         }
       }
+    }
+
+    if (quote.totalOnly) {
+      // Cari tek kayıttır: yazılmışsa toplamla aynı oranda değişir (iptal edilen işin payı yine dışarıda kalır).
+      const entry = await manager.findOne(CustomerLedgerEntry, { where: { sourceType: LedgerSourceType.QUOTE, sourceId: quote.id } });
+      const old = num(quote.total);
+      if (entry && old > 0) addDelta(entry.customerId, roundMoney(num(entry.amount) * (total / old) - num(entry.amount)));
     }
 
     // ── Teklifin kendisi ──
@@ -311,6 +333,7 @@ export class QuoteRepriceService {
         withholdingTotal: vat ? vat.withholdingTotal : 0,
         priceEditedAt: ShopContext.now(),
       });
+      if (quote.totalOnly) await settleQuoteTotal(manager, this.accountService, quote.id);
       for (const c of touched) await this.accountService.recomputeBalances(manager, c);
     }
 
@@ -402,7 +425,7 @@ export class QuoteRepriceService {
       where: { sourceType: LedgerSourceType.SALE, sourceId: sale.id },
     });
     const { buyerEntry, ownerEntry } = saleEntries(entries, sale);
-    addDelta(sale.buyerCustomerId, roundMoney(baseReceivable - num(buyerEntry?.amount)));
+    if (!sale.inTotal) addDelta(sale.buyerCustomerId, roundMoney(baseReceivable - num(buyerEntry?.amount)));
     // Sahip payı alacaktır: pay artarsa sahibin bakiyesi (borcu) azalır.
     if (sale.ownerCustomerId) addDelta(sale.ownerCustomerId, -roundMoney(baseOwner - num(ownerEntry?.amount)));
 

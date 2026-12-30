@@ -1,10 +1,12 @@
-import { EntityManager, In } from 'typeorm';
+import { EntityManager, In, MoreThan } from 'typeorm';
+import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
 import { roundMoney } from '../../../common/utils/area.util';
 import { DocDetail } from '../../../common/utils/doc-detail';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
 import { Quote } from '../../quotes/entities/quote.entity';
+import { lineMaterialName } from '../../materials/line-name';
 import { jobLine } from './statement-details';
 import { lineText, maskDetails, statementDayOf } from './statement-view';
 
@@ -31,7 +33,7 @@ const OPEN = [ProcessingStatus.PENDING, ProcessingStatus.IN_PROGRESS];
 /** Müşterinin henüz borç yazılmamış açık işleri. Bakiyeye ve raporlara girmez; yalnız bilgi olarak gösterilir. */
 export async function loadPendingJobs(manager: EntityManager, customerId: string, detail: DocDetail = 'full'): Promise<PendingJobs> {
   const jobs = await manager.find(ProcessingJob, {
-    where: { customerId, isBilled: false, billOnCompletion: true, status: In(OPEN) },
+    where: { customerId, isBilled: false, billOnCompletion: true, inTotal: false, status: In(OPEN) },
     relations: ['plate', 'plate.template'],
     order: { processedAt: 'ASC', id: 'ASC' },
   });
@@ -55,6 +57,25 @@ export async function loadPendingJobs(manager: EntityManager, customerId: string
       amount: roundMoney(Number(j.baseTotalCost)),
     };
   });
+  // Toplam fiyatlı teklifler bütün olarak: içerik ve tek tutar, kalem payı yazılmaz.
+  const totals = await manager.find(Quote, {
+    where: { buyerCustomerId: customerId, totalOnly: true, totalPending: MoreThan(0) },
+    relations: { items: { plate: { template: { category: true } }, template: { category: true } } },
+    loadEagerRelations: false,
+    withDeleted: true,
+    order: { convertedAt: 'ASC', id: 'ASC' },
+  });
+  for (const q of totals) {
+    rows.push({
+      id: q.id,
+      date: statementDayOf(q.quoteDate ?? q.convertedAt ?? q.createdAt),
+      text: [...new Set(q.items.map((i) => lineMaterialName(i, 'Kalem') + (i.lineKind === QuoteLineKind.PROCESSING ? ' işleme' : '')))].join(', '),
+      quoteNo: q.quoteNo,
+      inProgress: false,
+      amount: roundMoney(Number(q.totalPending)),
+    });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date));
   return { rows, total: roundMoney(rows.reduce((s, r) => s + r.amount, 0)) };
 }
 
@@ -68,10 +89,14 @@ export const publicPending = (p: PendingJobs) => ({
 export async function pendingTotals(manager: EntityManager, shopId: string, customerIds: string[]): Promise<Map<string, number>> {
   if (!customerIds.length) return new Map();
   const rows: { id: string; v: string }[] = await manager.query(
-    `SELECT customer_id AS id, SUM(base_total_cost) AS v FROM processing_jobs
-      WHERE shop_id = $1 AND customer_id = ANY($2::uuid[]) AND deleted_at IS NULL AND is_billed = false
-        AND bill_on_completion = true AND status IN ('pending', 'in_progress') AND base_total_cost > 0
-      GROUP BY customer_id`,
+    `SELECT id, SUM(v) AS v FROM (
+       SELECT customer_id AS id, base_total_cost AS v FROM processing_jobs
+        WHERE shop_id = $1 AND customer_id = ANY($2::uuid[]) AND deleted_at IS NULL AND is_billed = false AND in_total = false
+          AND bill_on_completion = true AND status IN ('pending', 'in_progress') AND base_total_cost > 0
+       UNION ALL
+       SELECT buyer_customer_id, total_pending FROM quotes
+        WHERE shop_id = $1 AND buyer_customer_id = ANY($2::uuid[]) AND deleted_at IS NULL AND total_pending > 0
+     ) x GROUP BY id`,
     [shopId, customerIds],
   );
   return new Map(rows.map((r) => [r.id, roundMoney(Number(r.v))]));

@@ -283,6 +283,16 @@ export class CreateQuoteDto {
   @MaxLength(500)
   replyNote?: string;
 
+  /**
+   * Toplam fiyat: kalemlerin fiyatı yerine tek tutar (KDV biçimi kalemlerdeki gibi). Verilirse kalemlerin birim fiyatı
+   * yalnız iç paylaştırmanın ağırlığıdır ve müşteri kalem fiyatı görmez.
+   */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(999_999_999)
+  totalPrice?: number;
+
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın (kendiliğinden eklenen satır kaldırıldı). */
   @IsOptional()
   @IsBoolean()

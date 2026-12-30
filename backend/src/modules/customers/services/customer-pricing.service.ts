@@ -26,7 +26,7 @@ export class CustomerPricingService {
            SELECT SUM(amount) FILTER (WHERE entry_type = 'debit' AND occurred_at >= now() - interval '365 days') AS debit,
                   COALESCE(SUM(amount) FILTER (WHERE entry_type = 'credit'), 0) AS credit
              FROM customer_ledger_entries
-            WHERE shop_id = $1 AND customer_id = $2 AND deleted_at IS NULL AND source_type IN ('sale', 'processing')
+            WHERE shop_id = $1 AND customer_id = $2 AND deleted_at IS NULL AND source_type IN ('sale', 'processing', 'quote')
             GROUP BY source_type, COALESCE(source_id::text, id::text)
          ) s
         WHERE debit > 0`,

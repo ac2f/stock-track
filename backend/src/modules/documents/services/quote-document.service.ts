@@ -81,8 +81,9 @@ export class QuoteDocumentService {
 
     const discount = Number(q.discountAmount) || 0;
     const detail = (await this.settings.getDisplay()).quoteDetail;
+    const cols = q.totalOnly ? totalOnlyColumns : (html: string) => html;
     const rows = [
-      ...(q.items ?? []).map((it, i) => this.row(it, i + 1, detail)),
+      ...(q.items ?? []).map((it, i) => this.row(it, i + 1, detail, q.totalOnly)),
       // Hizmet kombinasyonu indirimi: kalemlerin altında ayrı satır.
       ...(discount > 0
         ? [
@@ -105,7 +106,7 @@ export class QuoteDocumentService {
       customerCompany: esc(c?.companyName ?? ''),
       customerPhone: esc(c?.phone ?? ''),
       rows,
-      vatRows: fitColumns(this.vatRows(q), detail),
+      vatRows: cols(fitColumns(this.vatRows(q), detail)),
       termLine: q.paymentTermDays
         ? `<div class="muted">Ödeme koşulu: ${q.paymentTermDays} gün vade</div>`
         : '',
@@ -115,7 +116,7 @@ export class QuoteDocumentService {
       note: esc(q.note ?? ''),
       disclaimer: esc(QUOTE_DISCLAIMER),
     };
-    return fitColumns(tpl, detail).replace(/{{(\w+)}}/g, (_, key: string) => map[key] ?? '');
+    return cols(fitColumns(tpl, detail)).replace(/{{(\w+)}}/g, (_, key: string) => map[key] ?? '');
   }
 
   /** Teklif kalemlerinin CSV (Excel'de açılabilir) tablo çıktısı. */
@@ -142,8 +143,8 @@ export class QuoteDocumentService {
         lineMaterialName(it, ''),
         UNIT_LABELS[m.unit],
         m.value,
-        Number(it.unitPrice),
-        Number(it.lineTotal),
+        q.totalOnly ? '' : Number(it.unitPrice),
+        q.totalOnly ? '' : Number(it.lineTotal),
         q.currency,
         ...(coded ? [it.strategy?.code ?? ''] : []),
       ];
@@ -177,7 +178,7 @@ export class QuoteDocumentService {
     return rows.join('');
   }
 
-  private row(it: QuoteItem, index: number, detail: DocDetail): string {
+  private row(it: QuoteItem, index: number, detail: DocDetail, totalOnly = false): string {
     const kind = KIND_LABELS[it.lineKind] ?? it.lineKind;
     const m = quoteLineMeasure(it);
     const desc = it.description ? ` — ${esc(it.description)}` : '';
@@ -201,8 +202,8 @@ export class QuoteDocumentService {
             `<td>${UNIT_LABELS[m.unit]}</td>`,
             `<td class="num">${qty(m.value)}${m.minimum ? ' <span class="muted">(asgari)</span>' : ''}</td>`,
           ]),
-      ...(detail === 'full' ? [`<td class="num">${unitPriceFormat.format(Number(it.unitPrice))}</td>`] : []),
-      `<td class="num">${this.money.format(Number(it.lineTotal))}</td>`,
+      ...(detail === 'full' && !totalOnly ? [`<td class="num">${unitPriceFormat.format(Number(it.unitPrice))}</td>`] : []),
+      ...(totalOnly ? [] : [`<td class="num">${this.money.format(Number(it.lineTotal))}</td>`]),
       '</tr>',
     ].join('');
   }
@@ -226,6 +227,15 @@ function fitColumns(html: string, detail: DocDetail): string {
   if (detail === 'full') return html;
   const out = html.replace(/<th class="num">\s*Birim Fiyat\s*<\/th>/, '').replace(/colspan="5"/g, `colspan="${DETAIL_COLS[detail] + 2}"`);
   return detail === 'measure' ? out : out.replace(/<th>\s*Birim\s*<\/th>/, '').replace(/>\s*Miktar\s*<\/th>/, '>Adet</th>');
+}
+
+/** Toplam fiyatlı teklif: kalem fiyatı ve tutarı sütunları çıkar, toplamlar son sütunda kalır. */
+function totalOnlyColumns(html: string): string {
+  const drop = /colspan="5"/.test(html) ? 2 : 1;
+  return html
+    .replace(/<th class="num">\s*Birim Fiyat\s*<\/th>/, '')
+    .replace(/<th class="num">\s*Tutar\s*<\/th>/, '')
+    .replace(/colspan="(\d)"/g, (_, n: string) => `colspan="${Number(n) - drop}"`);
 }
 
 function esc(s: string): string {
