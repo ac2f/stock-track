@@ -4,6 +4,7 @@ import type {
   PortalSummary,
 } from '../types';
 import { API_URL } from './client';
+import type { PendingJobs } from './customers.api';
 import type { CustomerJobFile, CustomerProof } from './field.api';
 
 // Portal uçları PUBLIC'tir: kimlik doğrulama yok → token'lı sade fetch kullanılır
@@ -58,6 +59,8 @@ export const fetchPortalSummary = (token: string) =>
 
 export const fetchPortalLedger = (token: string) =>
   pget<PortalLedgerEntry[]>(`/portal/${token}/ledger`);
+
+export const fetchPortalPending = (token: string) => pget<PendingJobs>(`/portal/${token}/pending`);
 
 export const fetchPortalDocuments = (token: string) =>
   pget<PortalDocuments>(`/portal/${token}/documents`);

@@ -7,6 +7,7 @@ import { Sale } from '../sales/entities/sale.entity';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { CustomersService } from '../customers/services/customers.service';
 import { maskEntryText } from '../customers/services/statement-view';
+import { loadPendingJobs, publicPending } from '../customers/services/pending-jobs';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { SettingsService } from '../settings/settings.service';
 import { ShopContext } from '../../common/shop/shop-context';
@@ -63,6 +64,13 @@ export class PortalService {
       balanceAfter: Number(e.balanceAfter),
       description: maskEntryText(e.sourceType, e.description, detail),
     }));
+  }
+
+  /** Bekleyen işler: borcu iş bitince yazılacak (bakiyeye girmez). */
+  async pending(token: string) {
+    const customer = await this.resolve(token);
+    const detail = (await this.settingsService.getDisplay()).statementDetail;
+    return publicPending(await loadPendingJobs(this.jobsRepo.manager, customer.id, detail));
   }
 
   async documents(token: string) {

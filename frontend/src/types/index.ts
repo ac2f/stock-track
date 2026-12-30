@@ -342,6 +342,8 @@ export interface Customer {
   deletedAt?: string | null;
   /** Bu cari başka bir dükkânı temsil eder (dükkânlar arası satış). */
   linkedShopId?: string | null;
+  /** Borcu iş bitince yazılacak açık işlerin toplamı (liste yanıtında). */
+  pendingJobsTotal?: number;
   companyName?: string;
   phone?: string;
   email?: string;

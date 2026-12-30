@@ -956,6 +956,9 @@ Müşteri satırından:
 - **Ayrıntı seçimi:** *Yalnız toplam* (ebat, adet, tutar), *Ölçü + toplam* (m² de yazar), *Tam detay* (birim fiyat da yazar).
   Öntanımlısı **Ayarlar › Görünüm › Belge detayı**'ndadır; satış ve iş özeti, müşteri portalı ve paneli de ona uyar. Müşteriye
   giden teklifin kendi seçimi vardır (öntanımlı: tam detay). Aldığınız PDF ve CSV ekrandaki görünümle çıkar.
+- **Bekleyen işler:** bitmemiş, borcu iş tamamlanınca yazılacak işler ekstrenin altında ayrı bölümde çıkar. Bu tutar bakiyeye,
+  tahsilata ve raporlara girmez; iş bitince normal borç satırı olur, iptal edilirse kaybolur. **Bekleyen işleri göster** kutusunu
+  kapatırsanız PDF ve CSV'de de çıkmaz. Müşteri portalında ve panelinde de görünür.
 - Uzun ekstrede aşağı inince müşterinin adı, borcu ve **Tahsilat / İndirim yap / PDF / Kapat** düğmeleri üstte sabit kalır.
 - **Elle hareket:** geçmiş tarihli borç ya da alacak ekleme (*Tür*, *Tutar*, *Tarih*, *Açıklama*) — sisteme geçmeden
   önceki işler için.

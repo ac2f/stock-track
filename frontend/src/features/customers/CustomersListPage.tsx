@@ -51,6 +51,7 @@ import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
 import { nameSlug, statementFileName } from '../../lib/statementFileName';
 import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
 import { DiscountPanel } from './DiscountPanel';
+import { PendingHint, PendingJobsCard, useShowPending } from './PendingJobsCard';
 import { StatementDaily } from './StatementDaily';
 import { StickyCustomerBar, useStatementView, type StatementCommand } from './StickyCustomerBar';
 import { DOC_DETAIL_LABELS, type DocDetail } from '../../api/settings.api';
@@ -1085,6 +1086,7 @@ function CustomerRow({
           </div>
           <span className={`whitespace-nowrap font-bold ${balanceTone(balance)}`}>
             <AnimatedNumber value={balance} format={formatMoney} />
+            <PendingHint total={customer.pendingJobsTotal} />
           </span>
           {actions}
         </div>
@@ -1117,6 +1119,7 @@ function CustomerRow({
                 <AnimatedNumber value={balance} format={formatMoney} />
               </div>
               <div className="text-xs text-slate-500">{balanceLabel(balance)}</div>
+              <PendingHint total={customer.pendingJobsTotal} />
             </div>
           </div>
           {actions}
@@ -1134,6 +1137,7 @@ function CustomerRow({
           customerId={customer.id}
           name={customer.name}
           balance={balance}
+          pending={customer.pendingJobsTotal}
           onCommand={(name) => setCommand((c) => ({ name, n: (c?.n ?? 0) + 1 }))}
           onClose={() => {
             setOpenStatement(false);
@@ -1229,6 +1233,7 @@ function CustomerStatement({
   // Ayrıntı düzeyi: seçilmezse işletme ayarı (Ayarlar › Görünüm); PDF/CSV de ekrandakiyle aynı çıkar.
   const [detail, setDetail] = useState<DocDetail>();
   const [view, setView] = useStatementView();
+  const [showPending, setShowPending] = useShowPending();
   const today = todayIso();
   const [entryType, setEntryType] = useState<'debit' | 'credit'>('debit');
   const [amount, setAmount] = useState('');
@@ -1260,7 +1265,7 @@ function CustomerStatement({
   // CSV/PDF bağlantıları da ekrandakiyle aynı dönemi çıkarsın.
   const statementParams = (() => {
     const params = new URLSearchParams(
-      Object.entries({ ...statementQuery, view: view === 'daily' ? view : undefined }).filter(([, v]) => v) as [string, string][],
+      Object.entries({ ...statementQuery, view: view === 'daily' ? view : undefined, pending: showPending ? undefined : 'hide' }).filter(([, v]) => v) as [string, string][],
     );
     const qs = params.toString();
     return qs ? `?${qs}` : '';
@@ -1634,6 +1639,17 @@ function CustomerStatement({
         </p>
       )}
 
+      {statement?.pending && (
+        <>
+          {statement.pending.rows.length > 0 && (
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" checked={showPending} onChange={(e) => setShowPending(e.target.checked)} />
+              Bekleyen işleri göster (PDF ve CSV'de de)
+            </label>
+          )}
+          {showPending && <PendingJobsCard pending={statement.pending} balance={currentBalance} compact={view === 'daily'} />}
+        </>
+      )}
       <DiscountPanel customerId={customerId} balance={currentBalance} onOpenStatement={() => setPdfOpen(true)} openSignal={command?.name === 'discount' ? command.n : 0} />
 
       {/* Geçmiş tarihli borç/ödeme ekle */}

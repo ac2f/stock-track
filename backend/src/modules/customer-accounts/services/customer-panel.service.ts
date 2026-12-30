@@ -1,5 +1,6 @@
 import { exactUnitPrice } from '../../../common/utils/unit-price';
 import { pricedMeasureOrNull } from '../../quotes/quote-measure';
+import { loadPendingJobs, publicPending } from '../../customers/services/pending-jobs';
 import { loadStatementDetails } from '../../customers/services/statement-details';
 import { validityPassed } from '../../../common/utils/tr-day.util';
 import { JOB_NAME_COLS, LineNameRow, loadLineNames, withJobNames } from '../../materials/line-name.loader';
@@ -619,7 +620,11 @@ export class CustomerPanelService {
     }
     const detail = (await this.displayOf(shopId)).statementDetail;
     details = maskDetails(details, detail);
+    const pending = await ShopContext.forShop(shopId, () =>
+      loadPendingJobs(this.dataSource.manager, String(r.customer_id), detail),
+    );
     return {
+      pending: publicPending(pending),
       shop: this.shopView(r, 'shop_'),
       balance: Number(r.current_balance),
       details,

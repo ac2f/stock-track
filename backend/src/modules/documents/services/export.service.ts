@@ -8,6 +8,7 @@ import type { ComparisonReport } from '../../reports/services/comparison.service
 import { FinancialReportsService } from '../../reports/services/financial-reports.service';
 import { InventoryReportsService } from '../../reports/services/inventory-reports.service';
 import { CustomersService } from '../../customers/services/customers.service';
+import { PENDING_TITLE } from '../../customers/services/pending-jobs';
 import { QueryStatementDto } from '../../customers/dto/query-statement.dto';
 import { DOC_DISCLAIMER } from './document-model';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
@@ -210,6 +211,7 @@ export class ExportService {
         t.headers,
         ...t.rows.map((r) => [...r.cells, ...r.amounts.map((v) => v ?? '')]),
         pad(`${customer.name} — Dönem sonu bakiye`, statement.closingBalance),
+        ...(statement.pending.total ? [pad(`${PENDING_TITLE}: ${statement.pending.rows.length} iş`, statement.pending.total)] : []),
         pad(DOC_DISCLAIMER),
       ]);
     }
@@ -230,6 +232,13 @@ export class ExportService {
         r.balance ?? '',
       ]);
     rows.push(['', '', '', `${customer.name} — Dönem sonu bakiye`, '', '', '', statement.closingBalance]);
+    if (statement.pending.rows.length) {
+      rows.push(['', '', '', PENDING_TITLE, '', '', '', '']);
+      for (const p of statement.pending.rows) {
+        rows.push([p.date.split('-').reverse().join('.'), p.quoteNo ?? '', '', `  ${p.text}`, p.amount, '', '', '']);
+      }
+      rows.push(['', '', '', 'Bekleyen toplam', statement.pending.total, '', '', '']);
+    }
     rows.push(['', '', '', DOC_DISCLAIMER, '', '', '', '']);
     return toCsv([header, ...rows]);
   }

@@ -7,12 +7,14 @@ import {
   fetchPortalDocuments,
   fetchPortalFiles,
   fetchPortalLedger,
+  fetchPortalPending,
   fetchPortalProofs,
   openPortalFile,
   respondPortalProof,
   fetchPortalSummary,
   PortalError,
 } from '../../api/portal.api';
+import { PendingJobsCard } from '../customers/PendingJobsCard';
 import { formatDate, formatMoney } from '../../lib/format';
 
 /**
@@ -54,6 +56,12 @@ export function PortalPage() {
       toast.success(v.decision === 'approve' ? 'Prova onaylandı' : 'Düzeltme isteğiniz iletildi');
     },
     onError: (e) => toast.error('İşlem tamamlanamadı', apiErrorMessage(e)),
+  });
+  const pendingQ = useQuery({
+    queryKey: ['portal', token, 'pending'],
+    queryFn: () => fetchPortalPending(token),
+    enabled: summaryQ.isSuccess,
+    retry: false,
   });
   const docsQ = useQuery({
     queryKey: ['portal', token, 'docs'],
@@ -227,6 +235,8 @@ export function PortalPage() {
           </>
         )}
       </div>
+
+      {pendingQ.data && <PendingJobsCard pending={pendingQ.data} balance={s.currentBalance} />}
 
       {!!proofsQ.data?.length && (
         <div className="card space-y-2">

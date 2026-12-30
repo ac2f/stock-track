@@ -30,6 +30,7 @@ import { OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { ownerMaterialsDoc } from './owner-materials-doc';
 import { hasVat, vatFootRows } from './vat-rows';
 import type { ComparisonReport } from '../../reports/services/comparison.service';
+import { PENDING_TITLE } from '../../customers/services/pending-jobs';
 import { reportPeriod } from '../../reports/report-period';
 import { DocDetail } from '../../../common/utils/doc-detail';
 import { lineMaterialName } from '../../materials/line-name';
@@ -249,7 +250,8 @@ export class DocumentHtmlService {
         ['Dönem', this.statementPeriodLabel(statement)],
       ],
       parties: [this.partyOf('Cari', customer)],
-      sections: daily
+      sections: [
+        ...((daily
         ? [
             {
               headers: daily.headers,
@@ -269,8 +271,34 @@ export class DocumentHtmlService {
           emphasizeLast: true,
           foot,
         },
+      ]) as Section[]),
+        ...this.pendingSections(statement, Number(customer.currentBalance), query.view === 'daily', cur),
       ],
     };
+  }
+
+  /** Bekleyen işler: borca girmeyen, iş bitince yazılacak tutarlar ayrı bölümde (yoksa bölüm çıkmaz). */
+  private pendingSections(s: CustomerStatement, balance: number, daily: boolean, cur: string): Section[] {
+    const { rows, total } = s.pending;
+    if (!rows.length) return [];
+    return [
+      {
+        title: PENDING_TITLE,
+        headers: ['Tarih', 'İş', 'Tutar'],
+        aligns: ['left', 'left', 'right'],
+        rows: daily
+          ? [['', `${rows.length} iş`, this.money.format(total)]]
+          : rows.map((r) => [
+              r.date.split('-').reverse().join('.'),
+              [r.text, r.quoteNo, r.inProgress ? 'yapılıyor' : ''].filter(Boolean).join(' · '),
+              this.money.format(r.amount),
+            ]),
+        foot: [
+          ['Bekleyen toplam', this.cur(total, cur)],
+          ['İşler bitince toplam bakiye', this.cur(balance + total, cur)],
+        ],
+      },
+    ];
   }
 
   /** Ekstre başlığında görünen dönem açıklaması. */

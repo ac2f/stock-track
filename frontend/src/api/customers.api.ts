@@ -142,6 +142,13 @@ export interface CustomerStatement {
   /** Basit görünüm: gün başına bir satır. */
   daily?: StatementDailyRow[];
   detail?: 'total' | 'measure' | 'full';
+  /** Borcu henüz yazılmamış açık işler (bakiyeye girmez). */
+  pending?: PendingJobs;
+}
+
+export interface PendingJobs {
+  total: number;
+  rows: { id?: string; date: string; text: string; quoteNo: string | null; inProgress: boolean; amount: number }[];
 }
 
 export interface StatementDailyRow {

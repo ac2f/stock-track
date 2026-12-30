@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useAuth } from '../../context/AuthContext';
+import { PendingHint } from './PendingJobsCard';
 import { formatMoney } from '../../lib/format';
 
 /** Çubuktan ekstreye giden istek; `n` her basışta artar. */
@@ -29,12 +30,13 @@ interface Props {
   customerId: string;
   name: string;
   balance: number;
+  pending?: number;
   onCommand: (name: StatementCommand['name']) => void;
   onClose: () => void;
 }
 
 /** Uzun ekstrede müşterinin başlığı ekrandan çıkınca üstte sabitlenen çubuk; yer kaplamaz, sayfayı kaydırmaz. */
-export function StickyCustomerBar({ card, customerId, name, balance, onCommand, onClose }: Props) {
+export function StickyCustomerBar({ card, customerId, name, balance, pending, onCommand, onClose }: Props) {
   const { can } = useAuth();
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -64,6 +66,7 @@ export function StickyCustomerBar({ card, customerId, name, balance, onCommand, 
             }`}
           >
             {formatMoney(balance)}
+            <PendingHint total={pending} />
           </span>
           {pay && (
             <Link className="btn-primary btn-sm whitespace-nowrap" to={`/payments?customer=${customerId}`}>

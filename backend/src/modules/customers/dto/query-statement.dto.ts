@@ -1,6 +1,7 @@
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { DOC_DETAILS, DocDetail } from '../../../common/utils/doc-detail';
+import type { PendingJobs } from '../services/pending-jobs';
 import type { StatementDailyRow, StatementDay, StatementEntryDetail } from '../services/statement-view';
 
 /** Ekstrenin hangi dönemi kapsadığı. */
@@ -34,6 +35,11 @@ export class QueryStatementDto {
   @IsOptional()
   @IsIn(['lines', 'daily'])
   view?: 'lines' | 'daily';
+
+  /** Bekleyen işler bölümü belgede çıksın mı? (varsayılan evet) */
+  @IsOptional()
+  @IsIn(['show', 'hide'])
+  pending?: 'show' | 'hide';
 }
 
 /** Dönemlenmiş cari ekstre. */
@@ -61,4 +67,6 @@ export interface CustomerStatement {
   /** Basit görünüm: gün başına yapılan iş, tahsilat ve bakiye. */
   daily: StatementDailyRow[];
   detail: DocDetail;
+  /** Borcu henüz yazılmamış açık işler: bakiyeye girmez, dönemden bağımsızdır. */
+  pending: PendingJobs;
 }

@@ -253,6 +253,7 @@ describe('Cari ekstre belgesi', () => {
           scope: 'all',
           hasEarlier: false,
           totalCount: 3,
+          pending: { rows: [], total: 0 },
         }),
       ),
     } as never,

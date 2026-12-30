@@ -1,6 +1,6 @@
 import type { OwnerMaterials } from './stock.api';
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
-import type { StatementDay, StatementEntryDetail } from './customers.api';
+import type { PendingJobs, StatementDay, StatementEntryDetail } from './customers.api';
 import { api } from './client';
 import type { Paginated } from '../types';
 import type { CustomerJobFile, CustomerProof } from './field.api';
@@ -107,6 +107,7 @@ export interface PanelStatement {
   /** Gün → teklif → malzeme türü görünümü (eski sürüm arka uçta yok). */
   details?: Record<string, StatementEntryDetail>;
   days?: StatementDay[];
+  pending?: PendingJobs;
 }
 
 export interface PanelOrders {

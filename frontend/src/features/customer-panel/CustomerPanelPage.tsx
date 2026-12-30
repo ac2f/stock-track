@@ -24,6 +24,7 @@ import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, requestLabel, r
 import { SecurityPanel } from '../security/SecurityPanel';
 import { EmailVerifyBanner } from '../security/EmailVerifyBanner';
 import { OwnerMaterialsList } from '../customers/OwnerMaterialsList';
+import { PendingJobsCard } from '../customers/PendingJobsCard';
 import { StatementView } from '../customers/StatementView';
 
 type Tab = 'requests' | 'quotes' | 'orders' | 'accounts' | 'profile';
@@ -731,6 +732,7 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
           badges={PANEL_SOURCE_BADGES}
         />
         {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
+        {data.pending && <PendingJobsCard pending={data.pending} balance={data.balance} />}
         <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
       </div>
     </section>

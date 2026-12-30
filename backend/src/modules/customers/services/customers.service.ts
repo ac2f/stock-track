@@ -44,6 +44,7 @@ import {
 } from '../dto/query-statement.dto';
 import { closingDifference } from './debt-close';
 import { CustomerAccountService } from './customer-account.service';
+import { loadPendingJobs, pendingTotals } from './pending-jobs';
 import { loadStatementDetails } from './statement-details';
 import { buildDailyRows, buildStatementDays, maskDetails, maskEntryText, StatementEntryDetail } from './statement-view';
 import {
@@ -189,7 +190,9 @@ export class CustomersService {
 
     qb.skip(query.skip).take(query.limit);
     const [items, total] = await qb.getManyAndCount();
-    return buildPaginatedResult(items, total, query.page, query.limit);
+    const pending = await pendingTotals(this.dataSource.manager, ShopContext.requireShopId(), items.map((c) => c.id));
+    const shown = items.map((c) => Object.assign(c, { pendingJobsTotal: pending.get(c.id) ?? 0 }));
+    return buildPaginatedResult(shown, total, query.page, query.limit);
   }
 
   async findOne(id: string): Promise<Customer> {
@@ -403,6 +406,7 @@ export class CustomersService {
       days: buildStatementDays(shown, details),
       daily: buildDailyRows(shown),
       detail,
+      pending: query.pending === 'hide' ? { rows: [], total: 0 } : await loadPendingJobs(this.dataSource.manager, id, detail),
     };
   }
 

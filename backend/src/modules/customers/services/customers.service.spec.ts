@@ -172,7 +172,7 @@ describe('CustomersService — ekstre dönemi', () => {
       {} as never,
       { listLedger: jest.fn(() => Promise.resolve(entries)) } as never,
       {} as never,
-      {} as never,
+      { manager: { find: jest.fn(async () => []) } } as never,
     );
     return service;
   }

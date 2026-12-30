@@ -49,6 +49,14 @@ export class PortalController {
     return this.portalService.ledger(token);
   }
 
+  /** Bitmemiş, borcu henüz yazılmamış işler. */
+  @Public()
+  @RateLimit(PORTAL_LIMIT)
+  @Get(':token/pending')
+  pending(@Param('token') token: string) {
+    return this.portalService.pending(token);
+  }
+
   @Public()
   @RateLimit(PORTAL_LIMIT)
   @Get(':token/documents')
