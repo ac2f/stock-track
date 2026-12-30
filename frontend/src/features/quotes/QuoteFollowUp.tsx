@@ -70,6 +70,8 @@ export function QuoteFollowBadges({ q }: { q: Quote }) {
         </span>
       )}
       {days != null && days >= 3 && <span className="badge bg-orange-100 text-orange-800">⏰ {days} gündür yanıtsız</span>}
+      {q.replacesNo && <span className="badge bg-indigo-100 text-indigo-800">↩ {q.replacesNo} yerine</span>}
+      {q.status === 'rejected' && q.replacedByNo && <span className="badge bg-indigo-100 text-indigo-800">→ yerine {q.replacedByNo} verildi</span>}
       {lost && (
         <span className="badge bg-slate-100 text-slate-600" title={q.lostNote ?? undefined}>
           Kayıp: {lost}
@@ -87,7 +89,18 @@ function shareText(q: Quote, url: string): string {
 }
 
 /** "🔗 Bağlantı": paylaşım bağlantısı oluşturur; kopyala / WhatsApp / iptal. */
-export function ShareQuoteButton({ q, className = 'btn-secondary btn-sm' }: { q: Quote; className?: string }) {
+export function ShareQuoteButton({
+  q,
+  className = 'btn-secondary btn-sm',
+  label = 'Bağlantı',
+  message,
+}: {
+  q: Quote;
+  className?: string;
+  label?: string;
+  /** WhatsApp mesajı; verilmezse "teklifiniz hazır". */
+  message?: (url: string) => string;
+}) {
   const qc = useQueryClient();
   const [url, setUrl] = useState<string | null>(null);
   const share = useMutation({
@@ -108,7 +121,7 @@ export function ShareQuoteButton({ q, className = 'btn-secondary btn-sm' }: { q:
   return (
     <>
       <button className={className} disabled={share.isPending} title="Teklifi bağlantıyla gönder: müşteri online onaylasın" onClick={() => share.mutate()}>
-        {share.isPending ? <Spinner /> : '🔗'} Bağlantı
+        {share.isPending ? <Spinner /> : '🔗'} {label}
       </button>
       {url && (
         <div className="animate-fade fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Teklif bağlantısı">
@@ -133,7 +146,7 @@ export function ShareQuoteButton({ q, className = 'btn-secondary btn-sm' }: { q:
               >
                 Kopyala
               </button>
-              <a className="btn-success flex-1" href={waLink(q.buyerCustomer?.phone, shareText(q, url))} target="_blank" rel="noreferrer">
+              <a className="btn-success flex-1" href={waLink(q.buyerCustomer?.phone, message ? message(url) : shareText(q, url))} target="_blank" rel="noreferrer">
                 WhatsApp ile gönder
               </a>
               <a className="btn-ghost" href={`${url}?onizleme=1`} target="_blank" rel="noreferrer">

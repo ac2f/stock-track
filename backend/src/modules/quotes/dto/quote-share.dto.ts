@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 /** Müşterinin bağlantıdan yanıtı (onay/ret/revizyon) — isteğe bağlı not ve ad. */
 export class PublicQuoteDecisionDto {
@@ -18,6 +18,14 @@ export class PublicQuoteDecisionDto {
   @IsString()
   @MaxLength(64)
   seen?: string;
+}
+
+/** Değişiklik isteğini reddederken müşteriye yazılan kısa neden. */
+export class RejectRevisionDto {
+  @IsString()
+  @Matches(/\S/, { message: 'İsteğin neden reddedildiğini yazın.' })
+  @MaxLength(500)
+  note: string;
 }
 
 export class SaveQuoteTemplateDto {

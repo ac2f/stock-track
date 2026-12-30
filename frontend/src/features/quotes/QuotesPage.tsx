@@ -94,6 +94,8 @@ import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { fetchMachines } from '../../api/businessProfile.api';
 import { CALC_HINT } from '../../lib/disclaimer';
 import { linesFromTemplate, withOwners } from '../../lib/quoteTemplate';
+import { isReplaced, revisionPending } from '../../lib/quoteReply';
+import { ReplySentBar, RevisionRequestPanel, type SentReply } from './RevisionReply';
 import { copyQuoteLines, unitFits, withoutSizeSuffix, type CopiedLine } from '../../lib/quoteCopy';
 import { CopiedLineNote } from './CopiedLineNote';
 import { mapLimit } from '../../lib/concurrency';
@@ -162,6 +164,8 @@ interface QuoteCopy {
   quote: Quote;
   items: FormItem[];
   plates: Plate[];
+  /** Müşterinin değişiklik istediği teklifin yerine verilecek yeni teklif. */
+  replaces?: Quote;
 }
 
 /**
@@ -914,8 +918,10 @@ export function QuotesPage() {
   // Teklifi kopyala: eski kalemler bugünkü malzeme, sahip ve hizmet kataloğuyla yeni bir teklif formuna gelir. Eski
   // teklife dokunulmaz; kayıt "Teklif Oluştur" ile yapılır.
   const [copy, setCopy] = useState<QuoteCopy | null>(null);
+  // Değişiklik isteğine verilen son yanıt: müşteriye haber verme satırı.
+  const [replied, setReplied] = useState<SentReply | null>(null);
   const copyMut = useMutation({
-    mutationFn: async ({ id, version }: { id: string; version?: QuoteVersion }): Promise<QuoteCopy> => {
+    mutationFn: async ({ id, version, replaces }: { id: string; version?: QuoteVersion; replaces?: Quote }): Promise<QuoteCopy> => {
       const [saved, catalog, machineList] = await Promise.all([
         qc.fetchQuery({ queryKey: ['quotes', 'detail', id], queryFn: () => fetchQuote(id), staleTime: 0 }),
         fetchServiceCatalog(true),
@@ -954,6 +960,7 @@ export function QuotesPage() {
         quote: { ...quote, machineId: quote.machineId && usable.has(quote.machineId) ? quote.machineId : null },
         items,
         plates,
+        replaces,
       };
     },
     onSuccess: setCopy,
@@ -1069,6 +1076,7 @@ export function QuotesPage() {
       {machineFor && <QuoteMachineDialog q={machineFor} onClose={() => setMachineFor(null)} />}
       {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
+      {replied && <ReplySentBar reply={replied} onClose={() => setReplied(null)} />}
       {convertMsg && (
         <div
           role="status"
@@ -1119,6 +1127,10 @@ export function QuotesPage() {
             onDone={(saved) => {
               setCopy(closeSaved((x) => x.key, copy.key));
               afterCreate(saved);
+              if (copy.replaces && saved?.status === 'draft') {
+                setReplied({ q: { ...saved, buyerCustomer: saved.buyerCustomer ?? copy.replaces.buyerCustomer }, kind: 'new_quote' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
             }}
             onCancel={() => setCopy(null)}
           />
@@ -1131,7 +1143,11 @@ export function QuotesPage() {
           <NewQuoteForm
             key={editingQuote.id}
             editQuote={editingQuote}
-            onDone={() => {
+            onDone={(saved) => {
+              if (saved?.revisionReply === 'accepted' && revisionPending(editingQuote)) {
+                setReplied({ q: { ...saved, buyerCustomer: saved.buyerCustomer ?? editingQuote.buyerCustomer }, kind: 'accepted' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
               setEditingQuote(closeSaved((x) => x.id, editingQuote.id));
               qc.invalidateQueries({ queryKey: ['quotes'] });
             }}
@@ -1253,7 +1269,7 @@ export function QuotesPage() {
             <span>Karara bağlanmamış teklifler en üstte</span>
           </p>
           {data.items.map((q) => {
-            const st = STATUS[q.status];
+            const st = isReplaced(q) ? { ...STATUS[q.status], label: 'Yenilendi' } : STATUS[q.status];
             const kindCounts = (
               [
                 ['sale', 'satış'],
@@ -1271,7 +1287,7 @@ export function QuotesPage() {
             // Kuyruğa düşen kalemler (işleme + hizmet).
             const procCount = q.items.filter((it) => it.lineKind !== 'sale').length;
             const undecided = q.status === 'draft' || q.status === 'sent';
-            const editable = undecided || q.status === 'rejected';
+            const editable = undecided || (q.status === 'rejected' && !isReplaced(q));
             const editing = editingQuote?.id === q.id;
             return (
               <div
@@ -1373,6 +1389,17 @@ export function QuotesPage() {
                 )}
                 {corel && !mini && <QuoteCutReport quote={q} />}
 
+                {revisionPending(q) && can('quotes', 'write') && (
+                  <RevisionRequestPanel
+                    q={q}
+                    busy={openingEdit === q.id || copyMut.isPending}
+                    onAccept={() => void startEdit(q)}
+                    onNewQuote={() => copyMut.mutate({ id: q.id, replaces: q })}
+                    onRejected={(saved) => setReplied({ q: saved, kind: 'rejected' })}
+                    onFind={setSearchText}
+                  />
+                )}
+
                 {/* Eylemler: sıradaki adım dolgulu, diğerleri ikincil, Sil en sonda. */}
                 <div
                   className={`flex flex-wrap items-center gap-2 ${
@@ -1382,11 +1409,11 @@ export function QuotesPage() {
                   {undecided && (
                     <>
                       <button
-                        className="btn-success btn-sm"
+                        className={revisionPending(q) ? 'btn-secondary btn-sm' : 'btn-success btn-sm'}
                         disabled={statusMut.isPending}
                         onClick={() => statusMut.mutate({ id: q.id, status: 'accepted', seenItemId: q.items[0]?.id })}
                       >
-                        Kabul
+                        {revisionPending(q) ? 'Teklifi kabul' : 'Kabul'}
                       </button>
                       <button
                         className="btn-secondary btn-sm hidden sm:inline-flex"
@@ -1493,7 +1520,7 @@ export function QuotesPage() {
                           ]
                         : []),
                       { label: 'Yazdır / PDF', onSelect: () => openPdf(`/quotes/${q.id}/print`) },
-                      { label: 'CSV indir', onSelect: () => downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo}.csv`) },
+                      { label: 'CSV indir', onSelect: () => downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo.replace('/', '-')}.csv`) },
                       { label: 'Sil', danger: true, disabled: deleteMut.isPending, onSelect: () => handleDeleteQuote(q.id, q.quoteNo) },
                     ]}
                   />
@@ -1508,7 +1535,7 @@ export function QuotesPage() {
                     className="btn-secondary btn-sm hidden sm:inline-flex"
                     title="Teklif kalemlerini CSV (tablo) olarak indir"
                     onClick={() =>
-                      downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo}.csv`)
+                      downloadFile(`/quotes/${q.id}/csv`, `teklif-${q.quoteNo.replace('/', '-')}.csv`)
                     }
                   >
                     CSV
@@ -1983,6 +2010,11 @@ function NewQuoteForm({
   const seed = editQuote ?? copyFrom?.quote;
   // Silinmiş müşteri kopyaya gelmez, alıcı yeniden seçilir.
   const seedBuyer = copyFrom && seed?.buyerCustomer?.deletedAt ? undefined : seed?.buyerCustomer;
+  // Müşterinin yanıt bekleyen değişiklik isteği: düzenlemede kabul edilir ya da yerine yeni teklif verilir.
+  const replaces = copyFrom?.replaces;
+  const request = replaces ?? (editQuote && revisionPending(editQuote) ? editQuote : undefined);
+  const [acceptRevision, setAcceptRevision] = useState(true);
+  const [replyNote, setReplyNote] = useState('');
   // Corel/klasör seçenekleri yalnız sistem sahibinin açtığı işletmede görünür.
   const corel = useAuth().hasFeature('corel');
   // Yeni teklifte ilk alana (alıcı arama) odaklan; düzenlemede odak değişmez.
@@ -2719,6 +2751,11 @@ function NewQuoteForm({
       finalize: !editQuote || backdated ? (finalizeMode === 'none' ? undefined : finalizeMode) : undefined,
       discountOff: discountOff || undefined,
       minimumOff: minimumOff || undefined,
+      ...(replaces
+        ? { replacesId: replaces.id, replyNote: replyNote.trim() || undefined }
+        : request && acceptRevision
+          ? { acceptRevision: true }
+          : {}),
       ...(finance?.vatEnabled
         ? { vatMode: vat.mode }
         : {}),
@@ -2741,7 +2778,7 @@ function NewQuoteForm({
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-slate-900">
-            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : copyFrom ? `Yeni teklif (${copyFrom.from} kopyası)` : 'Yeni teklif'}
+            {editQuote ? `${editQuote.quoteNo} düzenleniyor` : replaces ? `${replaces.quoteNo} yerine yeni teklif` : copyFrom ? `Yeni teklif (${copyFrom.from} kopyası)` : 'Yeni teklif'}
           </h2>
           <p className="text-sm text-slate-500">
             {items.length} kalem · tahmini toplam{' '}
@@ -2759,6 +2796,30 @@ function NewQuoteForm({
         </button>
       </div>
 
+      {request && (
+        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="text-xs font-semibold">✏️ Müşterinin isteği</p>
+          <p className="whitespace-pre-line break-words">“{request.customerDecisionNote || 'Not yazılmamış'}”</p>
+          {replaces ? (
+            <label className="block">
+              <span className="label">Müşteriye açıklama (isteğe bağlı)</span>
+              <input className="input" maxLength={500} value={replyNote} onChange={(e) => setReplyNote(e.target.value)} placeholder="Örn. 5 mm yerine 3 mm ile fiyatladık" />
+            </label>
+          ) : (
+            <label className="flex min-h-[36px] items-center gap-2">
+              <input type="checkbox" checked={acceptRevision} onChange={(e) => setAcceptRevision(e.target.checked)} />
+              Kaydedince müşteri “isteğiniz kabul edildi” yazısını görsün
+            </label>
+          )}
+        </div>
+      )}
+
+      {replaces ? (
+        <p className="text-sm">
+          <span className="label">Alıcı müşteri</span>
+          <b>{replaces.buyerCustomer?.name ?? '—'}</b>
+        </p>
+      ) : (
       <Field label="Alıcı müşteri (ara)" required>
         <CustomerPicker
           onChange={(id, name) => {
@@ -2768,6 +2829,7 @@ function NewQuoteForm({
           initialName={seedBuyer?.name}
         />
       </Field>
+      )}
 
       <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
 

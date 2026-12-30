@@ -23,7 +23,7 @@ import { RepriceQuoteDto } from './dto/reprice-quote.dto';
 import { MachineLoadService } from '../processing/services/machine-load.service';
 import { SuggestedDayQueryDto } from './dto/suggested-day.dto';
 import { QuoteShareService } from './services/quote-share.service';
-import { QuoteStatsQueryDto, SaveQuoteTemplateDto } from './dto/quote-share.dto';
+import { QuoteStatsQueryDto, RejectRevisionDto, SaveQuoteTemplateDto } from './dto/quote-share.dto';
 import { SettingsService } from '../settings/settings.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -182,6 +182,12 @@ export class QuotesController {
   @Patch(':id/machine')
   setMachine(@Param('id', ParseUUIDPipe) id: string, @Body() dto: QuoteMachineDto) {
     return this.quotesService.setMachine(id, dto);
+  }
+
+  /** Müşterinin değişiklik isteğini nedeniyle reddeder; teklif bu haliyle geçerli kalır. */
+  @Post(':id/revision/reject')
+  rejectRevision(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectRevisionDto) {
+    return this.quotesService.rejectRevision(id, dto.note);
   }
 
   @Patch(':id/status')

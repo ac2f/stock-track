@@ -1,3 +1,4 @@
+import { ReplyNotice } from '../../components/ReplyNotice';
 import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DOC_DISCLAIMER } from '../../lib/disclaimer';
@@ -365,7 +366,7 @@ function QuotesTab() {
             <button className="card w-full text-left" onClick={() => setOpenId(q.id)}>
               <div className="flex items-start justify-between gap-2">
                 <span className="font-medium">{q.quoteNo}</span>
-                <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{q.revisionPending ? 'Revizyon bekleniyor' : (QUOTE_STATUS[q.status]?.label ?? q.status)}</Badge>
+                <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{q.replaced ? 'Yerine yenisi verildi' : q.revisionPending ? 'Revizyon bekleniyor' : (QUOTE_STATUS[q.status]?.label ?? q.status)}</Badge>
               </div>
               <p className="text-sm">{formatMoney(q.total, q.currency)}</p>
               <p className="text-xs text-slate-500">
@@ -404,6 +405,7 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
         ← Tekliflerim
       </button>
+      {data.reply && data.status === 'sent' && !data.revisionPending && <ReplyNotice reply={data.reply} replacesNo={data.replacesNo} />}
       <QuoteBody q={data} />
       {data.status === 'sent' && (
         <div className="card space-y-2">
@@ -466,7 +468,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
             {q.validUntil ? ` · geçerlilik ${formatDate(q.validUntil)}` : ''}
           </p>
         </div>
-        <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{QUOTE_STATUS[q.status]?.label ?? q.status}</Badge>
+        <Badge tone={QUOTE_STATUS[q.status]?.tone ?? ''}>{q.replaced ? 'Yerine yenisi verildi' : (QUOTE_STATUS[q.status]?.label ?? q.status)}</Badge>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

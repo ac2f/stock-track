@@ -85,6 +85,11 @@ export class QuoteShareService {
     if (quote.status === QuoteStatus.REJECTED) {
       throw new BadRequestException('Reddedilmiş teklif paylaşılamaz; önce durumunu değiştirin.');
     }
+    // Eskisinin yerine verilen teklif: müşterideki bağlantı artık bunu açar.
+    if (quote.replacesId) {
+      await this.quotes.assertCanReplace(quote);
+      await this.quotes.takeOver(id);
+    }
     const row = await this.quotesRepo
       .createQueryBuilder('q')
       .select(['q.id', 'q.shareToken'])
@@ -235,6 +240,9 @@ export class QuoteShareService {
       decision: full.customerDecision ?? null,
       decisionNote: full.customerDecisionNote ?? null,
       decidedAt: full.customerDecidedAt ?? null,
+      // İşletmenin değişiklik isteğine yanıtı.
+      reply: full.revisionReply ? { kind: full.revisionReply, note: full.revisionReplyNote ?? null, at: full.revisionRepliedAt ?? null } : null,
+      replacesNo: full.replacesNo ?? null,
       canRespond: full.status === QuoteStatus.SENT && !expired,
     };
     // İz, gizlenmemiş hâlden alınır: ayar değişince müşterinin yanıtı geri çevrilmesin.
@@ -368,6 +376,7 @@ export class QuoteShareService {
                 FILTER (WHERE q.status IN ('accepted', 'converted')) AS avg_days
          FROM quotes q
         WHERE q.shop_id = $1 AND q.deleted_at IS NULL
+          AND q.lost_reason IS DISTINCT FROM 'replaced'
           AND COALESCE(q.quote_date, q.created_at) BETWEEN $2 AND $3
         GROUP BY q.status, q.lost_reason`,
       [shopId, f, t],

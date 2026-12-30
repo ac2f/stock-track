@@ -13,6 +13,7 @@ import {
   IsUUID,
   Length,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -265,6 +266,22 @@ export class CreateQuoteDto {
   @IsOptional()
   @IsUUID()
   seenItemId?: string;
+
+  /** Düzenlemede: müşterinin bekleyen değişiklik isteği bu kayıtla kabul edildi (müşteri bağlantıda görür). */
+  @IsOptional()
+  @IsBoolean()
+  acceptRevision?: boolean;
+
+  /** Yeni teklifte: müşterinin değişiklik istediği bu teklifin yerine verilir; numarası "eski/2" olur. */
+  @IsOptional()
+  @IsUUID()
+  replacesId?: string;
+
+  /** Yeni teklifle birlikte müşteriye yazılan kısa açıklama. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  replyNote?: string;
 
   /** Bu teklifte hizmet kombinasyonu indirimi uygulanmasın (kendiliğinden eklenen satır kaldırıldı). */
   @IsOptional()

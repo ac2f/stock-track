@@ -527,7 +527,7 @@ export interface QuoteItem extends Omit<QuoteItemInput, 'strategy' | 'newMateria
 /** Müşterinin teklife verdiği yanıt (bağlantıdan ya da müşteri panelinden). */
 export interface QuoteAnswer {
   at: string;
-  decision: 'accepted' | 'rejected' | 'revision' | 'note';
+  decision: 'accepted' | 'rejected' | 'revision' | 'note' | 'reply_accepted' | 'reply_rejected' | 'reply_new';
   note: string | null;
   name: string | null;
 }
@@ -580,6 +580,12 @@ export interface Quote {
   customerDecision?: 'accepted' | 'rejected' | 'revision' | null;
   customerDecisionNote?: string | null;
   customerDecidedAt?: string | null;
+  /** İşletmenin değişiklik isteğine son yanıtı. */
+  revisionReply?: 'accepted' | 'rejected' | 'new_quote' | null;
+  revisionReplyNote?: string | null;
+  /** Yerine geçtiği teklif ve yerine verilen teklif. */
+  replacesNo?: string | null;
+  replacedByNo?: string | null;
   customerViewedAt?: string | null;
   /** Müşterinin son açışı, açış sayısı ve en son açtığı hâl (`version`). */
   customerLastViewedAt?: string | null;

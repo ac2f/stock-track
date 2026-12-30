@@ -75,6 +75,8 @@ import { materialOwner, topLevelOwners } from '../../corel/corel-naming.util';
 import { pricedMeasure } from '../quote-measure';
 import { lineMaterialName } from '../../materials/line-name';
 
+import { appendAnswer, assertNotReplaced, assertReplaceable, closeReplaced, nextReplacementNo, NO_DECISION, NO_REPLY, REPLACED, replyLog, revisionPending } from '../quote-reply';
+
 export interface QuoteConversionResult {
   quote: Quote;
   saleId?: string;
@@ -173,6 +175,7 @@ export class QuotesService {
    */
   async create(dto: CreateQuoteDto, userId?: string): Promise<QuoteWithConversion> {
     // (yeni malzeme stoğa burada DEĞİL, teklif kabul edilince girer: materializePending)
+    if (dto.replacesId) return this.finalizeIfAsked(await this.createReplacement(dto.replacesId, dto), dto, userId);
     const built = await this.buildQuoteData(dto);
     // Numara sayacı kayıtla AYNI transaction'dadır: eşzamanlı iki teklif aynı numarayı alamaz.
     const saved = await this.dataSource.transaction(async (manager) => {
@@ -187,6 +190,73 @@ export class QuotesService {
       return manager.save(quote);
     });
     return this.finalizeIfAsked(saved, dto, userId);
+  }
+
+  /**
+   * Müşterinin değişiklik istediği teklifin yerine yeni teklif: numarası "eski/2". Eskisi yenisi gönderilene kadar
+   * yürürlükte kalır (closeReplaced).
+   */
+  private createReplacement(oldId: string, dto: CreateQuoteDto): Promise<Quote> {
+    return this.withQuoteLock(oldId, async () => {
+      const old = await this.findOne(oldId);
+      if (!revisionPending(old)) throw new ConflictException('Yanıt bekleyen değişiklik isteği yok. Sayfayı yenileyin.');
+      if (old.replacedById) throw new ConflictException(`Bu teklifin yerine ${old.replacedByNo ?? 'yeni teklif'} zaten hazırlandı.`);
+      if (dto.buyerCustomerId !== old.buyerCustomerId) {
+        throw new BadRequestException('Yerine verilen teklif aynı müşteriye olmalıdır.');
+      }
+      const built = await this.buildQuoteData(dto);
+      return this.dataSource.transaction(async (manager) => {
+        await this.limits.assertCanAdd(ShopContext.requireShopId(), 'quote', 1, manager);
+        const quote = await manager.save(
+          manager.create(Quote, {
+            ...built.fields,
+            quoteNo: await nextReplacementNo(manager, old.quoteNo),
+            status: QuoteStatus.DRAFT,
+            items: built.items,
+            replacesId: old.id,
+            revisionReply: 'new_quote',
+            revisionReplyNote: dto.replyNote?.trim() || null,
+            revisionRepliedAt: ShopContext.now(),
+          }),
+        );
+        await manager.update(Quote, old.id, { replacedById: quote.id });
+        quote.replacesNo = old.quoteNo;
+        return quote;
+      });
+    });
+  }
+
+  /** Yeni teklif gönderilmeden önce: eskisi bu arada onaylandıysa durdurur. */
+  async assertCanReplace(quote: Pick<Quote, 'replacesId'>): Promise<void> {
+    if (!quote.replacesId) return;
+    assertReplaceable(await this.quotesRepo.findOne({ where: { id: quote.replacesId }, loadEagerRelations: false }));
+  }
+
+  /** Yeni teklif gönderildi: eskisinin yerine geçer. Eski teklifin kilidini alır; yeni teklifin kilidi içindeyken çağrılmaz. */
+  async takeOver(id: string): Promise<void> {
+    const q = await this.quotesRepo.findOne({ where: { id }, loadEagerRelations: false });
+    if (!q?.replacesId) return;
+    const oldId = q.replacesId;
+    await this.withQuoteLock(oldId, () => this.dataSource.transaction((manager) => closeReplaced(manager, oldId, q)));
+  }
+
+  /** Değişiklik isteğini reddeder: teklif bu haliyle geçerli kalır, müşteri nedeni bağlantıda görür ve yine onaylayabilir. */
+  rejectRevision(id: string, note: string): Promise<Quote> {
+    return this.withQuoteLock(id, async () => {
+      const quote = await this.findOne(id);
+      if (!revisionPending(quote)) throw new ConflictException('Yanıt bekleyen değişiklik isteği yok. Sayfayı yenileyin.');
+      if (quote.replacedById) throw new ConflictException(`Bu teklifin yerine ${quote.replacedByNo ?? 'yeni teklif'} hazırlandı; önce onu silin.`);
+      await this.dataSource.transaction(async (manager) => {
+        await manager.update(Quote, id, {
+          ...NO_DECISION,
+          revisionReply: 'rejected',
+          revisionReplyNote: note.trim(),
+          revisionRepliedAt: ShopContext.now(),
+        });
+        await appendAnswer(manager, id, replyLog('reply_rejected', note));
+      });
+      return this.findOne(id);
+    });
   }
 
   /** Teklifi tümüyle yeniden yazar (DRAFT/SENT/REJECTED iken). */
@@ -205,11 +275,15 @@ export class QuotesService {
           'Kabul edilmiş veya dönüştürülmüş teklif düzenlenemez.',
         );
       }
+      assertNotReplaced(quote);
       assertSeenItem(quote, dto.seenItemId);
+      const accepting = !!dto.acceptRevision && revisionPending(quote);
       const built = await this.buildQuoteData(dto, quote.items);
       const before = snapshotQuote(quote);
       return this.dataSource.transaction(async (manager) => {
         await manager.delete(QuoteItem, { quoteId: quote.id });
+        // (yanıt, isteğin verildiği hâlin geçmişinde kalsın: keepVersion'dan önce)
+        if (accepting) await appendAnswer(manager, id, replyLog('reply_accepted'));
         // Düzenlenen teklif müşteriye yeniden yanıtlanabilir (önceki online yanıt sıfırlanır).
         const edit = {
           ...built.fields,
@@ -217,9 +291,13 @@ export class QuotesService {
           // sessizce yok sayılıyordu.
           buyerCustomer: built.buyer,
           items: built.items,
-          customerDecision: null,
-          customerDecisionNote: null,
-          customerDecidedAt: null,
+          ...NO_DECISION,
+          // Yeni verilen ya da isteği kabul edilmiş teklif sonra yine düzenlenirse yanıtı durur; ret yazısı eskir.
+          ...(accepting
+            ? { revisionReply: 'accepted', revisionReplyNote: null, revisionRepliedAt: ShopContext.now() }
+            : revisionPending(quote) || quote.revisionReply === 'rejected'
+              ? NO_REPLY
+              : {}),
         };
         // Yalnız düzenlenen alanlar gider: okunan teklif bütünüyle kaydedilince bu sırada yazılan paylaşma,
         // hatırlatma, müşterinin görmesi ve yanıtı eski hâline dönüyordu (müşteriye giden bağlantı taslağa düşüyordu).
@@ -246,12 +324,14 @@ export class QuotesService {
     if (!userId) {
       throw new BadRequestException('Dönüştürme için kullanıcı gerekli.');
     }
+    if (quote.replacesId) await this.assertCanReplace(quote);
     // Koşullu: kayıtla bu satır arasında başkası teklifi dönüştürdüyse ikinci satış açılmasın.
     const { affected } = await this.quotesRepo.update(
       { id: quote.id, status: In([QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.REJECTED]) },
       { status: QuoteStatus.ACCEPTED, acceptedAt: ShopContext.now() },
     );
     if (!affected) throw new ConflictException('Teklif kaydedildi ama bu arada başkası kabul etti ya da dönüştürdü. Sayfayı yenileyin.');
+    if (quote.replacesId) await this.takeOver(quote.id);
     const res = await this.convert(quote.id, userId, {
       completeProcessing: dto.finalize === 'complete',
       // Geriye dönük kayıt: müşteriye "iş kuyruğa alındı/hazır" bildirimi gitmez.
@@ -399,6 +479,7 @@ export class QuotesService {
       : [];
     const byId = new Map(full.map((q) => [q.id, q]));
     const ordered = rows.map((r) => byId.get(r.id) ?? r);
+    await this.linkNumbers(ordered);
 
     return buildPaginatedResult(ordered, total, query.page, query.limit);
   }
@@ -434,7 +515,20 @@ export class QuotesService {
       const pos = new Map(rows.map((r, i) => [r.id, i]));
       quote.items.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
+    await this.linkNumbers([quote]);
     return quote;
+  }
+
+  /** Yerine geçtiği / yerine verilen teklifin numarasını ekler. */
+  private async linkNumbers(quotes: Quote[]): Promise<void> {
+    const ids = [...new Set(quotes.flatMap((q) => [q.replacesId, q.replacedById]).filter((v): v is string => !!v))];
+    if (!ids.length) return;
+    const rows = await this.quotesRepo.find({ where: { id: In(ids) }, select: { id: true, quoteNo: true }, loadEagerRelations: false });
+    const no = new Map(rows.map((r) => [r.id, r.quoteNo]));
+    for (const q of quotes) {
+      q.replacesNo = (q.replacesId && no.get(q.replacesId)) || null;
+      q.replacedByNo = (q.replacedById && no.get(q.replacedById)) || null;
+    }
   }
 
   /**
@@ -487,14 +581,17 @@ export class QuotesService {
   }
 
   /** Durum değiştirir (CONVERTED hariç; o yalnızca convert ile ayarlanır). */
-  setStatus(
+  async setStatus(
     id: string,
     status: QuoteStatus,
     lost?: { lostReason?: string; lostNote?: string },
     answer?: CustomerAnswer,
     seenItemId?: string,
   ): Promise<Quote> {
-    return this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost, answer, seenItemId));
+    const opens = status === QuoteStatus.SENT || status === QuoteStatus.ACCEPTED;
+    const saved = await this.withQuoteLock(id, () => this.setStatusLocked(id, status, lost, answer, seenItemId));
+    if (opens && saved.replacesId) await this.takeOver(id);
+    return saved;
   }
 
   private async setStatusLocked(
@@ -505,6 +602,7 @@ export class QuotesService {
     seenItemId?: string,
   ): Promise<Quote> {
     const quote = await this.findOne(id);
+    assertNotReplaced(quote);
     assertSeenItem(quote, seenItemId);
     if (answer) {
       // Müşteri yanıtı: durum ve içerik kilit altında yeniden bakılır (aynı anda iki yanıt, bakarken değişen fiyat).
@@ -521,6 +619,7 @@ export class QuotesService {
         'CONVERTED durumu yalnızca dönüştürme (convert) ile ayarlanır.',
       );
     }
+    if (status === QuoteStatus.SENT || status === QuoteStatus.ACCEPTED) await this.assertCanReplace(quote);
     // Kabul: tarifi duran malzeme şimdi stoğa girer (teklif kaydedilirken girmez).
     if (status === QuoteStatus.ACCEPTED) {
       await this.materializePending(quote);
@@ -531,7 +630,7 @@ export class QuotesService {
       Object.assign(quote, answer.record);
     } else if (quote.status !== status && (status === QuoteStatus.SENT || status === QuoteStatus.DRAFT)) {
       // İşletme teklifi yeniden açtı: müşterinin eski yanıtı silinir ki bağlantıdan yeniden yanıtlayabilsin.
-      Object.assign(quote, { customerDecision: null, customerDecisionNote: null, customerDecidedAt: null });
+      Object.assign(quote, NO_DECISION);
     }
     quote.status = status;
     if (status === QuoteStatus.SENT) quote.sentAt ??= ShopContext.now();
@@ -553,6 +652,8 @@ export class QuotesService {
       .update()
       .set({
         ...record,
+        // Yeni istek: önceki isteğe verilen yanıt kalkar.
+        ...(record ? NO_REPLY : {}),
         customerAnswers: () => `COALESCE(customer_answers, '[]'::jsonb) || CAST(:answerLog AS jsonb)`,
       })
       .where('id = :id AND status = :sent', { id, sent: QuoteStatus.SENT })
@@ -901,6 +1002,10 @@ export class QuotesService {
         }
       }
 
+      // Yerine yeni teklif verilmiş/verilecek teklifle bağ kopar; hazırlanan yeni teklif silinirse eskisi yeniden yanıtlanır.
+      await manager.update(Quote, { replacesId: quote.id }, { replacesId: null });
+      await manager.update(Quote, { replacedById: quote.id, lostReason: REPLACED }, { lostReason: 'other' });
+      await manager.update(Quote, { replacedById: quote.id }, { replacedById: null });
       await manager.delete(QuoteVersion, { quoteId: quote.id });
       await manager.delete(QuoteItem, { quoteId: quote.id });
       await manager.delete(Quote, { id: quote.id });

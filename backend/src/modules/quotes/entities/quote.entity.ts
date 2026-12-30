@@ -197,8 +197,30 @@ export class Quote extends ShopScopedEntity {
   @Column({ name: 'customer_answers', type: 'jsonb', nullable: true })
   customerAnswers?: QuoteAnswer[] | null;
 
+  // ── Değişiklik isteğine yanıt (quote-reply.ts) ──
+  /** İşletmenin son değişiklik isteğine yanıtı: accepted | rejected | new_quote (bu teklif yeni teklif olarak verildi). */
+  @Column({ name: 'revision_reply', type: 'varchar', length: 12, nullable: true })
+  revisionReply?: string | null;
+
+  @Column({ name: 'revision_reply_note', type: 'text', nullable: true })
+  revisionReplyNote?: string | null;
+
+  @Column({ name: 'revision_replied_at', type: 'timestamptz', nullable: true })
+  revisionRepliedAt?: Date | null;
+
+  /** Bu teklif hangi teklifin yerine verildi / yerine hangisi verildi (gönderilene dek eskisi yürürlüktedir). */
+  @Column({ name: 'replaces_id', type: 'uuid', nullable: true })
+  replacesId?: string | null;
+
+  @Column({ name: 'replaced_by_id', type: 'uuid', nullable: true })
+  replacedById?: string | null;
+
+  /** Yanıtta: yerine geçtiği ve yerine verilen teklifin numarası (saklanmaz). */
+  replacesNo?: string | null;
+  replacedByNo?: string | null;
+
   // ── Takip ──
-  /** Kaybedilen (reddedilen) teklifin nedeni: price | time | competitor | no_need | no_answer | other. */
+  /** Kaybedilen (reddedilen) teklifin nedeni: price | time | competitor | no_need | no_answer | other; replaced = yerine yeni teklif verildi (kayıp sayılmaz). */
   @Column({ name: 'lost_reason', type: 'varchar', length: 20, nullable: true })
   lostReason?: string | null;
 

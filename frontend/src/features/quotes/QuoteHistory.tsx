@@ -13,6 +13,9 @@ const ANSWER: Record<QuoteAnswer['decision'], string> = {
   rejected: '✖ Müşteri reddetti',
   revision: '✏️ Müşteri değişiklik istedi',
   note: '💬 Müşteri not yazdı',
+  reply_accepted: '↩ İsteği kabul ettiniz',
+  reply_rejected: '↩ İsteği reddettiniz',
+  reply_new: '↩ Yerine yeni teklif gönderdiniz',
 };
 
 /** Kart rozeti: kaçıncı hâl ve geçmişi açan düğme; değişmemiş, yanıtlanmamış teklifte görünmez. */

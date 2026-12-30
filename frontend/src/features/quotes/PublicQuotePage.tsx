@@ -5,6 +5,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPublicQuote, respondPublicQuote } from '../../api/quotes.api';
 import { formatDate, formatMoney } from '../../lib/format';
+import { ReplyNotice } from '../../components/ReplyNotice';
 import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { SheetDiagram } from '../../components/SheetDiagram';
 
@@ -70,6 +71,7 @@ export function PublicQuotePage() {
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-3 p-4">
+        {d.reply && !done && d.status === 'sent' && <ReplyNotice reply={d.reply} replacesNo={d.replacesNo} />}
         <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-800">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-base font-semibold">Teklif {d.quoteNo}</h1>

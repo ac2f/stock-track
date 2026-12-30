@@ -1,3 +1,4 @@
+import type { QuoteReply } from '../lib/quoteReply';
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import { api, API_URL } from './client';
 import { customerOrigin } from './system.api';
@@ -84,6 +85,11 @@ export interface CreateQuoteInput {
    * 'complete' bunlara ek olarak işlemeleri kalem tarihleriyle tamamla.
    */
   finalize?: 'convert' | 'complete';
+  /** Düzenlemede: müşterinin bekleyen değişiklik isteği kabul edildi. */
+  acceptRevision?: boolean;
+  /** Yeni teklifte: bu teklifin yerine verilir (numarası "eski/2") ve müşteriye yazılan açıklama. */
+  replacesId?: string;
+  replyNote?: string;
   items: QuoteItemInput[];
 }
 
@@ -117,6 +123,12 @@ export async function setQuoteStatus(
   seenItemId?: string,
 ): Promise<Quote> {
   const { data } = await api.patch<Quote>(`/quotes/${id}/status`, { status, seenItemId });
+  return data;
+}
+
+/** Müşterinin değişiklik isteğini nedeniyle reddeder; teklif bu haliyle geçerli kalır. */
+export async function rejectQuoteRevision(id: string, note: string): Promise<Quote> {
+  const { data } = await api.post<Quote>(`/quotes/${id}/revision/reject`, { note });
   return data;
 }
 
@@ -292,6 +304,8 @@ export interface PublicQuote {
   decisionNote: string | null;
   decidedAt: string | null;
   canRespond: boolean;
+  reply?: QuoteReply | null;
+  replacesNo?: string | null;
   /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
   revision?: string;
 }

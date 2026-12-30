@@ -777,6 +777,14 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
   - Müşteri eski hâlleri görmez; bağlantıda ve panelinde yalnız son hâl vardır.
   - Kabul edilmiş teklifte **Fiyatları düzelt** kullanılırsa onaylanan hâl de geçmişte kalır.
   - Geçmiş bu özellikle başladı: daha önce değiştirdiğiniz tekliflerin eski hâli yoktur. Teklif silinince geçmişi de silinir.
+- **Müşteri değişiklik isterse** isteği teklif kartında yazar; üç yanıttan birini seçersiniz. Müşteri yanıtı aynı
+  bağlantıda ve panelinde görür, yanıttan sonra çıkan düğmeyle WhatsApp'tan haber de verebilirsiniz.
+  - **İsteği kabul et:** teklif düzenlemeye açılır. Kaydedince müşteri "isteğiniz kabul edildi" yazısını ve yeni hâli
+    görür, onaylayabilir. Yazıyı istemiyorsanız formdaki kutunun işaretini kaldırın.
+  - **Reddet:** kısa bir neden yazarsınız. Teklif bu haliyle geçerli kalır, müşteri yine onaylayabilir.
+  - **Yeni teklif ver:** teklifin kopyası **TKF-2026-0042/2** gibi bir numarayla açılır. **Müşteriye gönder** deyince
+    müşterinin elindeki bağlantı yeni teklifi gösterir, eskisi **Yenilendi** olarak geçmişte kalır ve kayıp teklif
+    sayılmaz. Gönderene kadar müşteri eskisini görür; bu arada eskisini onaylarsa yenisi gönderilmez.
 - **Kabul edilmiş** ya da **dönüştürülmüş** teklif değiştirilemez. Kabul edilmiş ama henüz dönüştürülmemiş teklifi
   değiştirmek gerekirse **Kopyala** ile yeni teklif açın; dönüştürülmüş teklifi geri almak için [teklifi silin](#teklif-silme).
 - **Kopyala** (telefonda kartın **⋯** menüsünde) her durumdaki teklifte vardır: aynı müşteri, kalemler, not ve

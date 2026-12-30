@@ -346,7 +346,7 @@ export class CustomerPanelService {
   async listQuotes(acc: CustomerAccount) {
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT q.id, q.quote_no, q.status, q.total, q.currency, q.valid_until, COALESCE(q.quote_date, q.created_at) AS date,
-              q.updated_at,
+              q.updated_at, q.customer_decision, q.lost_reason,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district,
               (SELECT a.action FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $1
@@ -365,7 +365,9 @@ export class CustomerPanelService {
   async getQuote(acc: CustomerAccount, id: string) {
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT q.id, q.quote_no, q.status, q.total, q.subtotal, q.discount_amount, q.discount_label, q.currency,
-              q.valid_until, COALESCE(q.quote_date, q.created_at) AS date, q.note, q.updated_at,
+              q.valid_until, COALESCE(q.quote_date, q.created_at) AS date, q.note, q.updated_at, q.customer_decision,
+              q.lost_reason, q.revision_reply, q.revision_reply_note, q.revision_replied_at,
+              (SELECT o.quote_no FROM quotes o WHERE o.id = q.replaces_id AND o.deleted_at IS NULL) AS replaces_no,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district,
               (SELECT a.action FROM customer_quote_actions a WHERE a.quote_id = q.id AND a.account_id = $2
@@ -402,6 +404,8 @@ export class CustomerPanelService {
       discountLabel: (r.discount_label as string) ?? null,
       // Teklifin notu yazdırılan teklifte de müşteriye görünür (iç not değildir).
       note: (r.note as string) ?? null,
+      reply: r.revision_reply ? { kind: r.revision_reply as string, note: (r.revision_reply_note as string) ?? null, at: r.revision_replied_at as Date } : null,
+      replacesNo: (r.replaces_no as string) ?? null,
       items: items.map((i, n) => ({
         name: itemNames[n],
         description: (i.description as string) ?? null,
@@ -460,7 +464,7 @@ export class CustomerPanelService {
     const answer = { log, guard: async () => assertSeenRevision(seen, (await this.getQuote(acc, id)).revision) };
     if (action === 'accepted') await this.quotes.setStatus(id, QuoteStatus.ACCEPTED, undefined, answer);
     if (action === 'rejected') await this.quotes.setStatus(id, QuoteStatus.REJECTED, undefined, answer);
-    if (action === 'revision') await this.quotes.addRevisionRequest(id, log);
+    if (action === 'revision') await this.quotes.addRevisionRequest(id, log, { customerDecision: 'revision', customerDecisionNote: log.note, customerDecidedAt: new Date(log.at) });
     await this.dataSource.getRepository(CustomerQuoteAction).save(
       this.dataSource.getRepository(CustomerQuoteAction).create({
         quoteId: id,
@@ -838,9 +842,10 @@ export class CustomerPanelService {
   private quoteSummary(r: Record<string, unknown>) {
     const lastAction = (r.last_action as string) ?? null;
     const lastActionAt = r.last_action_at ? new Date(r.last_action_at as string) : null;
-    // Revizyon isteğinden sonra işletme teklifi düzenlediyse istek karşılanmış sayılır.
+    // Yanıt bekleyen istek teklifte durur; eski kayıtlarda (yalnız burada yazılan istek) sonraki değişikliğe bakılır.
     const revisionPending =
-      lastAction === 'revision' && r.status === 'sent' && !!lastActionAt && new Date(r.updated_at as string) <= lastActionAt;
+      (r.customer_decision === 'revision' && r.status === 'sent') ||
+      (lastAction === 'revision' && r.status === 'sent' && !!lastActionAt && new Date(r.updated_at as string) <= lastActionAt);
     return {
       id: String(r.id),
       quoteNo: String(r.quote_no),
@@ -850,6 +855,8 @@ export class CustomerPanelService {
       validUntil: (r.valid_until as Date) ?? null,
       date: r.date as Date,
       revisionPending,
+      // Yerine yeni teklif verildi (müşteri reddetmedi).
+      replaced: r.status === 'rejected' && r.lost_reason === 'replaced',
       shop: this.shopView(r, 'shop_'),
     };
   }

@@ -5,7 +5,7 @@ import { Quote } from './quote.entity';
 /** Müşterinin bir teklif hâline verdiği yanıt (bağlantıdan ya da müşteri panelinden). */
 export interface QuoteAnswer {
   at: string;
-  decision: 'accepted' | 'rejected' | 'revision' | 'note';
+  decision: 'accepted' | 'rejected' | 'revision' | 'note' | 'reply_accepted' | 'reply_rejected' | 'reply_new';
   note: string | null;
   name: string | null;
 }

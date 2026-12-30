@@ -1,3 +1,4 @@
+import type { QuoteReply } from '../lib/quoteReply';
 import type { OwnerMaterials } from './stock.api';
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
 import type { PendingJobs, StatementDay, StatementEntryDetail } from './customers.api';
@@ -69,6 +70,8 @@ export interface PanelQuoteSummary {
   validUntil: string | null;
   date: string;
   revisionPending: boolean;
+  /** Yerine yeni teklif verildi. */
+  replaced?: boolean;
   shop: PanelShop;
 }
 
@@ -78,6 +81,8 @@ export interface PanelQuote extends PanelQuoteSummary {
   discountLabel: string | null;
   note: string | null;
   items: { strategyCode?: string | null; name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm?: number | null; heightMm?: number | null; unitPrice: number | null; lineTotal: number }[];
+  reply?: QuoteReply | null;
+  replacesNo?: string | null;
   /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
   revision?: string;
   history: { action: 'accepted' | 'rejected' | 'revision'; note: string | null; at: string }[];

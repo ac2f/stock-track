@@ -165,7 +165,7 @@ export const PLAIN_REFERENCES: Record<string, Record<string, string>> = {
   stock_movements: { owner_customer_id: 'customers', warehouse_id: 'warehouses' },
   stock_counts: { warehouse_id: 'warehouses', category_id: 'material_categories' },
   stock_count_lines: { warehouse_id: 'warehouses' },
-  quotes: { warehouse_id: 'warehouses', converted_sale_id: 'sales', discount_bundle_id: 'service_bundles', machine_id: 'machines' },
+  quotes: { replaces_id: 'quotes', replaced_by_id: 'quotes', warehouse_id: 'warehouses', converted_sale_id: 'sales', discount_bundle_id: 'service_bundles', machine_id: 'machines' },
   quote_items: {
     material_owner_id: 'customers',
     template_id: 'material_templates',
