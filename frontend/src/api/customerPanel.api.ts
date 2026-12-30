@@ -80,7 +80,7 @@ export interface PanelQuote extends PanelQuoteSummary {
   discountAmount: number;
   discountLabel: string | null;
   note: string | null;
-  items: { strategyCode?: string | null; name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm?: number | null; heightMm?: number | null; unitPrice: number | null; lineTotal: number }[];
+  items: { strategyCode?: string | null; name: string; description: string | null; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm?: number | null; heightMm?: number | null; unitPrice: number | null; lineTotal: number | null }[];
   reply?: QuoteReply | null;
   replacesNo?: string | null;
   /** Görülen hâlin izi; yanıtla geri gönderilir (eski sunucuda yok). */
@@ -116,8 +116,8 @@ export interface PanelStatement {
 }
 
 export interface PanelOrders {
-  jobs: { id: string; name: string; status: string; stage: string | null; quantity: number; quantityUnit?: string; date: string; completedAt: string | null; total: number; currency: string; quoteNo: string | null; shop: PanelShop }[];
-  sales: { id: string; date: string; total: number; currency: string; items: string; shop: PanelShop }[];
+  jobs: { id: string; name: string; status: string; stage: string | null; quantity: number; quantityUnit?: string; date: string; completedAt: string | null; total: number | null; currency: string; quoteNo: string | null; shop: PanelShop }[];
+  sales: { id: string; date: string; total: number | null; currency: string; items: string; shop: PanelShop }[];
 }
 
 export interface DirectoryShop extends PanelShop {

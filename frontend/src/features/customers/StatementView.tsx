@@ -232,7 +232,10 @@ function EntryRow({
             )}
           </>
         ) : entry.description ? (
-          <span className="break-words text-slate-600 dark:text-slate-300">{entry.description}</span>
+          <span className="break-words text-slate-600 dark:text-slate-300">
+            {/* Rozet zaten "Teklif" der. */}
+            {entry.sourceType === 'quote' ? entry.description.replace(/^Teklif /, '') : entry.description}
+          </span>
         ) : null}
       </div>
       <span

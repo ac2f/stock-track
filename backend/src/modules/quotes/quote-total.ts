@@ -2,6 +2,7 @@ import { EntityManager, Not } from 'typeorm';
 import { LedgerSourceType } from '../../common/enums/ledger-source-type.enum';
 import { ProcessingStatus } from '../../common/enums/processing-status.enum';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
+import type { VatDocResult, VatLineInput } from '../../common/money/vat-calc';
 import { roundMoney } from '../../common/utils/area.util';
 import type { CustomerAccountService } from '../customers/services/customer-account.service';
 import { CustomerLedgerEntry } from '../customers/entities/customer-ledger-entry.entity';
@@ -28,6 +29,31 @@ export function splitTotal(total: number, weights: number[]): number[] {
   const order = share.map((v, i) => ({ i, rest: v - out[i] })).sort((a, b) => b.rest - a.rest || a.i - b.i);
   for (let k = 0; left > 0; k++, left--) out[order[k % order.length].i]++;
   return out.map((v) => v / 100);
+}
+
+/**
+ * Toplam fiyatlı teklifin KDV'si tek tutar üzerinden hesaplanır (formda görünenle aynı): kalem kalem yuvarlansaydı
+ * 1.000 ₺ + KDV, 1.200,01 ₺ çıkabilirdi. Kalemlere düşen KDV sonradan paylaştırılır. Oranı farklı kalem varsa kalem kalem.
+ */
+export async function totalVat(
+  lines: VatLineInput[],
+  compute: (lines: VatLineInput[]) => Promise<VatDocResult | null>,
+): Promise<VatDocResult | null> {
+  const [first] = lines;
+  if (lines.some((l) => l.vatRate !== first.vatRate || (l.withholdingTenths || 0) !== (first.withholdingTenths || 0))) return compute(lines);
+  const amounts = lines.map((l) => l.amount);
+  const vat = await compute([{ ...first, amount: roundMoney(amounts.reduce((s, a) => s + a, 0)), discountable: true }]);
+  if (!vat) return null;
+  const shares = splitTotal(vat.vatTotal, amounts);
+  return {
+    ...vat,
+    lines: amounts.map((amount, i) => ({
+      ...vat.lines[0],
+      amount,
+      net: vat.mode === 'included' ? roundMoney(amount - shares[i]) : amount,
+      vat: shares[i],
+    })),
+  };
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -93,10 +119,16 @@ export async function settleQuoteTotal(manager: EntityManager, account: Customer
   const billed = ready && amount > 0;
   if (billed) {
     const live = jobs.filter((j) => j.status !== ProcessingStatus.CANCELLED);
-    const description = quoteContentText(quote.quoteNo, [
-      ...(sale?.items ?? []).map((i) => lineMaterialName(i, 'Malzeme')),
-      ...live.map((j) => j.title?.trim() || `${lineMaterialName(j, 'Malzeme')} işleme`),
-    ]);
+    // Tekliftekiyle aynı sırada (işler aynı işlemde açılır, kayıt zamanı sırayı vermez).
+    const rank = (plateId?: string | null, name?: string | null) => {
+      const at = (quote.items ?? []).findIndex((i) => (plateId ? i.plateId === plateId : i.itemName?.trim() === name?.trim()));
+      return at < 0 ? Infinity : at;
+    };
+    const parts = [
+      ...(sale?.items ?? []).map((i) => ({ at: rank(i.plateId, i.itemName), text: lineMaterialName(i, 'Malzeme') })),
+      ...live.map((j) => ({ at: rank(j.plateId, j.title), text: j.title?.trim() || `${lineMaterialName(j, 'Malzeme')} işleme` })),
+    ].sort((a, b) => (a.at === b.at ? 0 : a.at - b.at));
+    const description = quoteContentText(quote.quoteNo, parts.map((p) => p.text));
     const occurredAt = live.reduce<Date | null>((d, j) => {
       const at = j.completedAt ?? j.processedAt;
       return !d || at > d ? at : d;

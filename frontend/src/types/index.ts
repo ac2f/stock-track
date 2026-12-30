@@ -544,6 +544,8 @@ export interface Quote {
   currency: string;
   subtotal: number;
   total: number;
+  /** Toplam fiyatlı teklif: kalem tutarları yalnız iç dağılımdır, müşteri görmez. */
+  totalOnly?: boolean;
   /** KDV: 'none' (yok) | 'excluded' (fiyatlar KDV hariç) | 'included' (KDV dahil). */
   vatMode?: 'none' | 'excluded' | 'included';
   netTotal?: number | string;
@@ -655,6 +657,8 @@ export interface ProcessingJob {
   quantityValue: number;
   durationMinutes?: number | null;
   totalCost: number;
+  /** Toplam fiyatlı teklifin işi: kendi ücreti yoktur, tutarı teklifin toplamındadır. */
+  inTotal?: boolean;
   currency: string;
   processedAt: string;
   completedAt?: string | null;
@@ -695,12 +699,13 @@ export interface PortalLedgerEntry {
 }
 
 export interface PortalDocuments {
-  sales: { id: string; date: string; total: number; currency: string }[];
+  sales: { id: string; date: string; total: number | null; currency: string }[];
   processing: {
     id: string;
     date: string;
     item: string | null;
-    total: number;
+    /** Toplam fiyatlı teklifin işinde boş. */
+    total: number | null;
     currency: string;
     status: ProcessingStatus;
     /** Atölye aşamasının adı (yalnız ad; iç not yok). */

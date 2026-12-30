@@ -106,7 +106,7 @@ export function PublicQuotePage() {
                   />
                 )}
               </div>
-              <div className="shrink-0 font-semibold">{money(it.lineTotal)}</div>
+              {it.lineTotal != null && <div className="shrink-0 font-semibold">{money(it.lineTotal)}</div>}
             </div>
           ))}
           {d.discountAmount > 0 && (

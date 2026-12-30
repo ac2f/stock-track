@@ -74,6 +74,7 @@ import { useListDensity, DensityToggle } from '../../context/DensityContext';
 import { requestQuoteFolders, updateQuote, type QuoteVersion } from '../../api/quotes.api';
 import { fetchCustomer } from '../../api/customers.api';
 import { QuoteStrategyBadges, QuoteStrategyDialog } from '../price-strategies/StrategyBreakdown';
+import { QuotePriceMode, QuoteTotalSplit } from './QuotePriceMode';
 import { storedStrategy, strategyBlock, strategyInput, type LineStrategy } from '../../lib/lineStrategy';
 import { LineStrategyPanel } from './LineStrategyPanel';
 import { QuoteHistoryBadge, QuoteHistoryDialog } from './QuoteHistory';
@@ -1305,6 +1306,11 @@ export function QuotesPage() {
                       <QuoteFollowBadges q={q} />
                       <QuoteHistoryBadge q={q} onOpen={() => setHistoryOf(q)} />
                       <QuoteStrategyBadges q={q} onOpen={() => setStrategyOf(q)} />
+                      {q.totalOnly && (
+                        <span className="badge bg-slate-100 text-slate-600" title="Kalem fiyatı yok: müşteri yalnız içeriği ve toplamı görür">
+                          Toplam fiyat
+                        </span>
+                      )}
                       {q.priceEditedAt && (
                         <span className="badge bg-amber-100 text-amber-800" title={`Onaydan sonra fiyat düzeltildi: ${formatDate(q.priceEditedAt)}`}>
                           💲 fiyat düzeltildi
@@ -1388,6 +1394,7 @@ export function QuotesPage() {
                   />
                 )}
                 {corel && !mini && <QuoteCutReport quote={q} />}
+                {q.totalOnly && !mini && isShopAdmin && q.items.length > 1 && <QuoteTotalSplit items={q.items} currency={q.currency} />}
 
                 {revisionPending(q) && can('quotes', 'write') && (
                   <RevisionRequestPanel
@@ -1477,10 +1484,10 @@ export function QuotesPage() {
                   {can('quotes', 'write') && canRepriceQuote(q, priceWin) && (
                     <button
                       className="btn-warning btn-sm"
-                      title="Onaylı teklifte birim fiyatları düzelt (satış, cari ve kuyruk da güncellenir)"
+                      title={`Onaylı teklifte ${q.totalOnly ? 'toplam fiyatı' : 'birim fiyatları'} düzelt (satış, cari ve kuyruk da güncellenir)`}
                       onClick={() => setRepricingId(q.id)}
                     >
-                      💲 Fiyatları düzelt
+                      💲 {q.totalOnly ? 'Fiyatı düzelt' : 'Fiyatları düzelt'}
                     </button>
                   )}
                   {can('quotes', 'write') && (
@@ -2090,6 +2097,10 @@ function NewQuoteForm({
     minMeters: cutPricing?.minMeters,
     minPieces: cutPricing?.minPieces,
   };
+  // Toplam fiyat: kalemlere fiyat yazılmaz, tek tutar girilir (kalemlerin kendi fiyatı yalnız iç dağılımın ağırlığıdır).
+  const [totalOnly, setTotalOnly] = useState(!!seed?.totalOnly);
+  const [totalText, setTotalText] = useState(seed?.totalOnly ? String(Number(seed.subtotal)) : '');
+  const totalPrice = Math.round((Number(totalText.replace(',', '.')) || 0) * 100) / 100;
   const anyMinimum = [minMinutes, allMins.minArea, allMins.minMeters, allMins.minPieces].some((v) => Number(v) > 0);
   // Kalemin canlı tutarı (sunucuyla aynı kural; asgari tercihine göre).
   const linePreview = (it: FormItem) =>
@@ -2496,7 +2507,7 @@ function NewQuoteForm({
     buyerCustomerId &&
     items.length > 0 &&
     items.every(lineReady) &&
-    items.every((it) => strategyBlock(it, buyerCustomerId) === 'none') &&
+    (totalOnly ? totalPrice > 0 && !distinctOwners.length : items.every((it) => strategyBlock(it, buyerCustomerId) === 'none')) &&
     !ownerConflict;
 
   // Hizmet kataloğu (hizmet kalemleri ve kombinasyon indirimi).
@@ -2509,14 +2520,15 @@ function NewQuoteForm({
   const [discountOff, setDiscountOff] = useState(seed?.discountOff ?? false);
 
   // Teklif henüz oluşturulmadan satır tutarları + genel toplam (canlı tahmin).
-  const subTotal = items.reduce(
+  const lineSum = items.reduce(
     (sum, it) => sum + linePreview(it)
         .lineTotal,
     0,
   );
+  const subTotal = totalOnly ? totalPrice : lineSum;
   // Kombinasyon indirimi (sunucuyla aynı kural): paketteki hizmetlerin hepsi teklifteyse.
   const bundleHit =
-    serviceCatalog && items.some((it) => it.serviceTypeId)
+    !totalOnly && serviceCatalog && items.some((it) => it.serviceTypeId)
       ? bestBundle(
           serviceCatalog.bundles,
           items.map((it) => ({ serviceTypeId: it.serviceTypeId, lineTotal: linePreview(it).lineTotal })),
@@ -2542,11 +2554,13 @@ function NewQuoteForm({
     };
   });
   const vat: VatChoice = { ...defaultVatChoice(finance), ...vatEdit };
-  const vatLines = items.map((it) => ({
-    amount: linePreview(it).lineTotal,
-    // Kombinasyon indirimi yalnız hizmet kalemlerine paylaştırılır.
-    discountable: discount > 0 ? !!it.serviceTypeId : true,
-  }));
+  const vatLines = totalOnly
+    ? [{ amount: totalPrice, discountable: true }]
+    : items.map((it) => ({
+        amount: linePreview(it).lineTotal,
+        // Kombinasyon indirimi yalnız hizmet kalemlerine paylaştırılır.
+        discountable: discount > 0 ? !!it.serviceTypeId : true,
+      }));
   const vatDoc =
     finance?.vatEnabled && vat.mode !== 'none'
       ? computeVatDocument(
@@ -2610,13 +2624,22 @@ function NewQuoteForm({
         />
       </div>
     );
+  /** Toplam fiyata geçilince o ana kadarki kalem toplamı hazır gelir; kalem kaleme dönünce kalem fiyatları durur. */
+  const changeMode = (v: boolean) => {
+    if (v && !totalText && lineSum > 0) setTotalText(String(Math.round((lineSum - discount) * 100) / 100));
+    if (v) {
+      setTargetOpen(false);
+      setAppliedTarget(null);
+    }
+    setTotalOnly(v);
+  };
   /** Kopyalanan kalemde: seçilecek malzeme ya da farklıysa güncel fiyat. */
   const copiedNote = (it: FormItem, i: number, unit?: MeasurementType) =>
     it.copied && (
-      <CopiedLineNote item={it} unit={unit} catalog={serviceCatalog} cutPricing={cutPricing} onApply={(unitPrice) => patch(i, { unitPrice })} />
+      <CopiedLineNote item={it} unit={unit} catalog={serviceCatalog} cutPricing={cutPricing} onApply={(unitPrice) => patch(i, { unitPrice })} hidePrice={totalOnly} />
     );
   /** Kalem başlığındaki kilit: fiyatı nihai fiyat hesabında sabit kalsın. */
-  const lockButton = (it: FormItem, i: number) => (
+  const lockButton = (it: FormItem, i: number) => !totalOnly && (
     <button
       type="button"
       className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm ${
@@ -2645,7 +2668,7 @@ function NewQuoteForm({
         : line)
     );
   }, 0);
-  const hasSale = items.some((it) => it.lineKind === 'sale');
+  const hasSale = !totalOnly && items.some((it) => it.lineKind === 'sale');
 
   // Gönder düğmesi neden pasif? Kullanıcıya eksik olanı söyle.
   const strategyLineNo = items.findIndex((it) => strategyBlock(it, buyerCustomerId) !== 'none');
@@ -2663,12 +2686,19 @@ function NewQuoteForm({
         ? 'Her kalemde malzeme seçin ya da yeni malzeme ekleyin (serbest kalemde malzeme adını yazın).'
         : ownerConflict
           ? 'Farklı sahiplerin malzemeleri aynı teklifte olamaz.'
-          : strategyHint;
+          : !totalOnly
+            ? strategyHint
+            : distinctOwners.length
+              ? 'Müşteriye ait (konsinye) malzemenin satışı toplam fiyatlı teklifte olamaz: “Kalem kalem” seçin.'
+              : totalPrice > 0
+                ? null
+                : 'Üstteki “Toplam” alanına teklifin fiyatını yazın.';
 
   const submit = async () => {
     // Birim fiyatı 0 olan kalem(ler) varsa (ücretsiz) kullanıcıdan onay al.
     const zeroCount = items.filter((it) => !Number(it.unitPrice)).length;
     if (
+      !totalOnly &&
       zeroCount > 0 &&
       !(await confirmDialog({
         title: 'Ücretsiz kalem var',
@@ -2702,7 +2732,7 @@ function NewQuoteForm({
       } = it;
       const base: QuoteItemInput = {
         ...rest,
-        strategy: it.lineKind === 'processing' ? strategyInput(pricing) : undefined,
+        strategy: it.lineKind === 'processing' && !totalOnly ? strategyInput(pricing) : undefined,
         plateId: it.plateId || undefined,
         machineId: machinePerLine ? it.machineId || undefined : undefined,
         // Yeni malzeme: tarifi teklifte durur, teklif ONAYLANINCA stoğa eklenir (geliş tarihiyle);
@@ -2749,6 +2779,7 @@ function NewQuoteForm({
       promisedDate: promisedDate || null,
       skipFolders,
       finalize: !editQuote || backdated ? (finalizeMode === 'none' ? undefined : finalizeMode) : undefined,
+      totalPrice: totalOnly ? totalPrice : undefined,
       discountOff: discountOff || undefined,
       minimumOff: minimumOff || undefined,
       ...(replaces
@@ -2781,7 +2812,7 @@ function NewQuoteForm({
             {editQuote ? `${editQuote.quoteNo} düzenleniyor` : replaces ? `${replaces.quoteNo} yerine yeni teklif` : copyFrom ? `Yeni teklif (${copyFrom.from} kopyası)` : 'Yeni teklif'}
           </h2>
           <p className="text-sm text-slate-500">
-            {items.length} kalem · tahmini toplam{' '}
+            {items.length} kalem · {totalOnly ? 'toplam' : 'tahmini toplam'}{' '}
             <span className="font-semibold text-slate-800">{money.format(grandTotal)}</span>
           </p>
         </div>
@@ -2830,6 +2861,8 @@ function NewQuoteForm({
         />
       </Field>
       )}
+
+      <QuotePriceMode totalOnly={totalOnly} onMode={changeMode} value={totalText} onValue={setTotalText} vatMode={finance?.vatEnabled ? vat.mode : 'none'} />
 
       <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
 
@@ -3158,13 +3191,13 @@ function NewQuoteForm({
       )}
 
       {/* Müşteri grubu / sadakat indirimi: birim fiyatlara tek tıkla uygulanır. */}
-      <CustomerDiscountBanner
+      {!totalOnly && <CustomerDiscountBanner
         customerId={buyerCustomerId || undefined}
         onApply={(pct, summary) => {
           setItems((it) => it.map((x) => ({ ...x, unitPrice: discounted(x.unitPrice, pct) })));
           setQuoteNote((n) => [n.trim(), `Müşteri indirimi %${pct} uygulandı (${summary}).`].filter(Boolean).join('\n'));
         }}
-      />
+      />}
 
       {/* Hazır şablonlar: kalemleri tek tıkla doldur / bu teklifi şablon yap. */}
       <QuoteTemplateBar
@@ -3217,6 +3250,7 @@ function NewQuoteForm({
               catalog={serviceCatalog}
               onChange={(p) => patch(i, p)}
               onRemove={() => remove(i)}
+              hidePrice={totalOnly}
               actions={lockButton(item, i)}
               footer={
                 <>
@@ -3242,7 +3276,7 @@ function NewQuoteForm({
             : item.material && item.material.measurementType === 'area'
               ? { w: item.material.widthMm, h: item.material.heightMm }
               : null;
-        const minText = minimumText(preview.unit);
+        const minText = totalOnly ? null : minimumText(preview.unit);
         const isLengthSale = item.lineKind === 'sale' && saleUnit === 'length';
         const isAreaSale = item.lineKind === 'sale' && saleUnit === 'area';
         // #7 Bu teklifte başka bir kaleme zaten eklenmiş plakalar (seçicide ayrı
@@ -3304,9 +3338,9 @@ function NewQuoteForm({
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1">
-              <span className="text-base font-bold text-slate-900">
+              {!totalOnly && <span className="text-base font-bold text-slate-900">
                 {money.format(preview.lineTotal)}
-              </span>
+              </span>}
               {lockButton(item, i)}
               <button
                 type="button"
@@ -3488,12 +3522,12 @@ function NewQuoteForm({
                         titleHint="Başka ürün türü seçmek için karta tıklayın"
                         onChange={() => setAdhocPick(i)}
                       />
-                      <AdhocPricePanel
+                      {!totalOnly && <AdhocPricePanel
                         templateId={t.id}
                         categoryId={t.categoryId}
                         billingUnit={item.billingUnit ?? 'area'}
                         onApply={(price) => patch(i, { unitPrice: price })}
-                      />
+                      />}
                     </div>
                   );
                 })()
@@ -3724,13 +3758,13 @@ function NewQuoteForm({
               )}
             </div>
           )}
-          {item.lineKind === 'processing' && (
+          {item.lineKind === 'processing' && !totalOnly && (
             <LineStrategyPanel item={item} preview={preview} customerId={buyerCustomerId} onChange={(p) => patch(i, p)} />
           )}
           {item.lineKind === 'processing' && item.billingUnit === 'time' && (
             <p className="text-xs text-slate-500">
-              Birim fiyat saatliktir.
-              {minMinutes > 0 && ` İş en az ${minMinutes} dk üzerinden ücretlendirilir.`} En/boy,
+              {!totalOnly && 'Birim fiyat saatliktir.'}
+              {!totalOnly && minMinutes > 0 && ` İş en az ${minMinutes} dk üzerinden ücretlendirilir.`} En/boy,
               tabakanın kullanılan parçası: stoktan o kadarı düşülür
               {corel && ' ve takım yolu klasörüne parça dosyası (u1350x1000) yazılır'}. Tamamı
               kullanıldıysa tabakanın ölçüsü kalsın.
@@ -3833,7 +3867,7 @@ function NewQuoteForm({
                 </Field>
               )
             )}
-            <Field
+            {!totalOnly && <Field
               label={
                 item.lineKind === 'sale'
                   ? saleUnit === 'area'
@@ -3859,10 +3893,10 @@ function NewQuoteForm({
                   ⚠ Birim fiyat 0 — bu kalem ücretsiz sayılır.
                 </p>
               )}
-            </Field>
+            </Field>}
           </div>
 
-          {item.lineKind === 'sale' && item.plateId && (
+          {!totalOnly && item.lineKind === 'sale' && item.plateId && (
             <div className="space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/60">
               <SalePricingNote
                 plateId={item.plateId}
@@ -3986,7 +4020,7 @@ function NewQuoteForm({
           {lineMachine(item, i)}
 
           {/* Satır tutarı önizleme (teklif oluşturulmadan) */}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
+          {!totalOnly && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
             <span className="min-w-0 text-slate-500">
               {preview.unit === 'time'
                 ? preview.billedMinutes != null
@@ -4012,10 +4046,10 @@ function NewQuoteForm({
                 {money.format(preview.lineTotal)}
               </span>
             </span>
-          </div>
+          </div>}
 
           {/* #D Komisyon geliri önizlemesi (konsinye satış) */}
-          {item.lineKind === 'sale' && item.ownerCustomerId && (
+          {!totalOnly && item.lineKind === 'sale' && item.ownerCustomerId && (
             <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
               <span>
                 Komisyon geliriniz (%{Number(item.commissionPercent) || 0})
@@ -4052,7 +4086,7 @@ function NewQuoteForm({
       )}
 
       {/* Asgari fiyatlandırma: bu teklifte tümüyle kapat (kalemdeki tercih ezer). */}
-      {(anyMinimum || minimumOff) && items.some((it) => it.lineKind !== 'service') && (
+      {!totalOnly && (anyMinimum || minimumOff) && items.some((it) => it.lineKind !== 'service') && (
         <label className="flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
           <input type="checkbox" checked={minimumOff} onChange={(e) => setMinimumOff(e.target.checked)} />
           <span>
@@ -4114,7 +4148,7 @@ function NewQuoteForm({
               )}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto] sm:items-end">
+          <div className={`grid grid-cols-1 gap-2 sm:items-end ${totalOnly ? 'sm:grid-cols-[9rem_minmax(0,1fr)_10rem_auto]' : 'sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto]'}`}>
             <Field label="Fiyatlandırma türü">
               <select className="input" value={applyUnit} onChange={(e) => setApplyUnit(e.target.value as '' | MeasurementType)}>
                 <option value="">Değiştirme</option>
@@ -4124,7 +4158,7 @@ function NewQuoteForm({
                 <option value="time">süre (yalnız işleme)</option>
               </select>
             </Field>
-            <Field label="Ortak birim fiyat/ücret">
+            {!totalOnly && <Field label="Ortak birim fiyat/ücret">
               <NumberInput
                 className="input"
                 inputMode="decimal"
@@ -4133,7 +4167,7 @@ function NewQuoteForm({
                 value={applyPrice}
                 onChange={(e) => setApplyPrice(e.target.value)}
               />
-            </Field>
+            </Field>}
             <Field label="Ortak not (ekstrede görünür)">
               <input
                 className="input"
@@ -4154,7 +4188,7 @@ function NewQuoteForm({
             <button
               type="button"
               className="btn-secondary"
-              disabled={applyPrice === '' && !applyNote.trim() && !applyDate && !applyUnit}
+              disabled={(totalOnly || applyPrice === '') && !applyNote.trim() && !applyDate && !applyUnit}
               onClick={() =>
                 setItems((its) =>
                   its.map((it, idx) => {
@@ -4168,7 +4202,7 @@ function NewQuoteForm({
                       ...(unitOk
                         ? { billingUnit: applyUnit as MeasurementType, ...(applyUnit === 'area' && sheetSale ? { quantity: 1 } : {}) }
                         : {}),
-                      ...(applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
+                      ...(!totalOnly && applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
                       ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
                       ...(applyDate ? { itemDate: applyDate } : {}),
                     };
@@ -4196,7 +4230,7 @@ function NewQuoteForm({
         />
       </Field>
 
-      {targetOpen && items.length > 0 && (
+      {targetOpen && !totalOnly && items.length > 0 && (
         <div ref={targetRef}>
           <TargetPricePanel
             rows={items.map((it) => {
@@ -4230,7 +4264,7 @@ function NewQuoteForm({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300" title={CALC_HINT}>
-                Genel toplam (tahmini) · {items.length} kalem
+                {totalOnly ? 'Genel toplam' : 'Genel toplam (tahmini)'} · {items.length} kalem
               </span>
               <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white" aria-live="polite">
                 <AnimatedNumber value={grandTotal} format={(v) => money.format(v)} duration={350} />
@@ -4249,7 +4283,7 @@ function NewQuoteForm({
             )}
           </div>
           <div className="flex w-full gap-2 sm:w-auto">
-            {items.length > 0 && (
+            {items.length > 0 && !totalOnly && (
               <button
                 type="button"
                 className="btn-secondary shrink-0 !px-3"

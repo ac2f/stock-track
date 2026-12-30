@@ -132,6 +132,11 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
   const { data: quote, isLoading } = useQuery({ queryKey: ['quotes', 'one', quoteId], queryFn: () => fetchQuote(quoteId) });
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<RepricePlan | null>(null);
+  // Toplam fiyatlı teklif: tek tutar düzeltilir (KDV biçimi teklifteki gibi).
+  const totalOnly = !!quote?.totalOnly;
+  const [total, setTotal] = useState('');
+  const newTotal = Number(total.replace(',', '.'));
+  useSeed(quote && String(Number(quote.subtotal)), setTotal);
 
   useSeed(quote && Object.fromEntries(quote.items.map((i) => [i.id, String(Number(i.unitPrice))])), setPrices);
 
@@ -144,16 +149,16 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
         .map(({ itemId, unitPrice }) => ({ itemId, unitPrice })),
     [quote, prices],
   );
-  const invalid = lines.some((l) => !(l.unitPrice >= 0));
-  const dirty = (quote?.items ?? []).some((i) => Number(String(prices[i.id] ?? '').replace(',', '.')) !== Number(i.unitPrice));
+  const invalid = totalOnly ? !(newTotal > 0) : lines.some((l) => !(l.unitPrice >= 0));
+  const dirty = totalOnly ? newTotal !== Number(quote?.subtotal) : (quote?.items ?? []).some((i) => Number(String(prices[i.id] ?? '').replace(',', '.')) !== Number(i.unitPrice));
 
   const previewMut = useMutation({
-    mutationFn: () => repriceQuote(quoteId, lines, true),
+    mutationFn: () => repriceQuote(quoteId, totalOnly ? [] : lines, true, totalOnly ? newTotal : undefined),
     onSuccess: setPlan,
     onError: (e) => toast.error(apiErrorMessage(e, 'Önizleme yapılamadı.')),
   });
   const applyMut = useMutation({
-    mutationFn: () => repriceQuote(quoteId, lines, false),
+    mutationFn: () => repriceQuote(quoteId, totalOnly ? [] : lines, false, totalOnly ? newTotal : undefined),
     onSuccess: (res) => {
       for (const k of [['quotes'], ['processing'], ['customers'], ['ledger'], ['sales'], ['payments']]) {
         void qc.invalidateQueries({ queryKey: k });
@@ -165,7 +170,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
   });
 
   // Fiyat değişince eski önizleme geçersiz.
-  useEffect(() => setPlan(null), [prices]);
+  useEffect(() => setPlan(null), [prices, total]);
 
   return (
     <div className="animate-fade fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Fiyatları düzelt">
@@ -186,10 +191,18 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
           {quote && (
             <>
               <p className="text-xs text-slate-500">
-                Yalnız birim fiyat değişir; miktar, ebat ve malzeme aynı kalır. Kaydetmeden önce “Önizle” ile toplamı ve
+                {totalOnly ? 'Yalnız toplam fiyat değişir' : 'Yalnız birim fiyat değişir'}; miktar, ebat ve malzeme aynı kalır. Kaydetmeden önce “Önizle” ile toplamı ve
                 cari etkisini görün.
               </p>
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+              {totalOnly && (
+                <label className="block">
+                  <span className="label">
+                    Toplam (₺){quote.vatMode === 'excluded' ? ', KDV hariç' : quote.vatMode === 'included' ? ', KDV dahil' : ''}
+                  </span>
+                  <NumberInput className="input !w-48" inputMode="decimal" min={0} step="any" value={total} onChange={(e) => setTotal(e.target.value)} />
+                </label>
+              )}
+              {!totalOnly && <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
                 {quote.items.map((it) => {
                   const row = plan?.items.find((p) => p.id === it.id);
                   return (
@@ -217,7 +230,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                     </div>
                   );
                 })}
-              </div>
+              </div>}
 
               {plan && (
                 <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
@@ -227,7 +240,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       {formatMoney(plan.oldTotal)} → {formatMoney(plan.newTotal)}
                     </b>
                   </div>
-                  {plan.sale && (
+                  {plan.sale && !totalOnly && (
                     <div className="flex justify-between text-slate-600">
                       <span>Satış</span>
                       <span>
@@ -235,7 +248,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       </span>
                     </div>
                   )}
-                  {plan.jobs.map((j) => (
+                  {!totalOnly && plan.jobs.map((j) => (
                     <div key={j.id} className="flex justify-between text-slate-600">
                       <span className="truncate">
                         Kuyruk: {j.title} {j.billed ? '(faturalandı)' : ''}
@@ -253,7 +266,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       </div>
                     ))
                   ) : (
-                    <div className="text-xs text-slate-500">Cari şimdi değişmez (iş tamamlanınca yeni fiyatla faturalanır).</div>
+                    <div className="text-xs text-slate-500">Cari şimdi değişmez ({totalOnly ? 'işlerin hepsi bitince yeni toplam yazılır' : 'iş tamamlanınca yeni fiyatla faturalanır'}).</div>
                   )}
                 </div>
               )}

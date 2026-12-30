@@ -688,6 +688,20 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   **Tüm kalemlere uygula** — boş bırakılan alan değişmez.
 - Birim fiyatı 0 olan kalem varsa kaydederken "Ücretsiz kalem var" diye sorulur.
 
+**Toplam fiyat (kalemlere fiyat yazmadan):** formun başındaki **Fiyat** seçiminde **Toplam fiyat**'a basın, kalemleri
+fiyatsız ekleyin ve **Toplam** alanına bütün işin fiyatını yazın.
+
+- Müşteri teklifte, bağlantıda ve belgede yalnız içeriği ve toplamı görür. Ekstrede tek satır çıkar:
+  *Teklif 1042: ışıklı tabela, montaj, söküm, 12.500 ₺*.
+- Borç, teklifteki **işlerin hepsi bitince** bir kerede yazılır; o zamana kadar tutarın tamamı ekstrenin *Bekleyen işler*
+  bölümünde durur. Teklifte yalnız satış varsa dönüştürünce hemen yazılır. Stok ve kuyruk her zamanki gibi işler.
+- İptal ettiğiniz işin payı toplamdan düşer. Müşteri yine de aynı tutarı ödeyecekse farkı
+  ekstrede **elle hareket** olarak ekleyin.
+- Program toplamı kâr raporları için kalemlere kendisi dağıtır: stoktaki malzemede alış maliyetine, ötekilerde önerilen
+  fiyata göre. Dağılımı teklif kartında (**Detaylı** görünüm) *Kalemlere dağılım* altında yalnız işletme sahibi ve yöneticisi görür.
+- Kombinasyon indirimi, fiyat stratejisi ve asgari fiyatlandırma bu biçimde kullanılmaz. Müşteriye ait (konsinye) malın
+  satışı toplam fiyatlı teklife girmez; böyle bir satıştan e-Fatura taslağı da hazırlanmaz.
+
 <a id="indirim-kdv-doviz"></a>
 ### 5.7 İndirim, KDV ve döviz
 
@@ -866,7 +880,7 @@ yazar; menüdeki rozet bekleyen iş sayısıdır.
 - **Elle sıralama:** işi solundaki ⠿ tutamağından sürükleyin. Arama ya da süzgeç açıkken yalnız görünen işler kendi
   aralarında yer değiştirir, öbür işlerin yeri değişmez.
 - **Tamamlama seçenekleri (ops.)** — **Tamamla**'dan önce açılır:
-  - **Nihai fiyat:** iş bitiminde pazarlıkla değişen tutar (boş: hesaplanan ücret).
+  - **Nihai fiyat:** iş bitiminde pazarlıkla değişen tutar (boş: hesaplanan ücret). Toplam fiyatlı teklifin işinde yoktur.
   - **✂ Kalan parçayı stoğa ekle:** artan parçanın eni ve boyu; aynı türden kesik tabaka olarak stoğa girer,
     sahipliği korunur.
   - **İşlenme tarihi** (boş: korunur), **Tamamlanma tarihi** (boş: şimdi).
@@ -965,7 +979,7 @@ Müşteri satırından:
   Öntanımlısı **Ayarlar › Görünüm › Belge detayı**'ndadır; satış ve iş özeti, müşteri portalı ve paneli de ona uyar. Müşteriye
   giden teklifin kendi seçimi vardır (öntanımlı: tam detay). Aldığınız PDF ve CSV ekrandaki görünümle çıkar.
 - **Bekleyen işler:** bitmemiş, borcu iş tamamlanınca yazılacak işler ekstrenin altında ayrı bölümde çıkar. Bu tutar bakiyeye,
-  tahsilata ve raporlara girmez; iş bitince normal borç satırı olur, iptal edilirse kaybolur. **Bekleyen işleri göster** kutusunu
+  tahsilata ve raporlara girmez; iş bitince normal borç satırı olur, iptal edilirse kaybolur. Toplam fiyatlı teklif burada tek satırdır. **Bekleyen işleri göster** kutusunu
   kapatırsanız PDF ve CSV'de de çıkmaz. Müşteri portalında ve panelinde de görünür.
 - Uzun ekstrede aşağı inince müşterinin adı, borcu ve **Tahsilat / İndirim yap / PDF / Kapat** düğmeleri üstte sabit kalır.
 - **Elle hareket:** geçmiş tarihli borç ya da alacak ekleme (*Tür*, *Tutar*, *Tarih*, *Açıklama*) — sisteme geçmeden

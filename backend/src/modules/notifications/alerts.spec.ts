@@ -6,7 +6,7 @@ import { NotificationChannel } from './enums/notification.enums';
 import { canSeeAlerts, isPushEndpoint, PushService } from './push/push.service';
 
 const send = jest.fn();
-jest.mock('web-push', () => ({ generateVAPIDKeys: () => ({ publicKey: 'P', privateKey: 'S' }), sendNotification: (...a: unknown[]) => send(...a) }));
+jest.mock('web-push', () => ({ generateVAPIDKeys: () => ({ publicKey: 'P', privateKey: 'gizli-anahtar' }), sendNotification: (...a: unknown[]) => send(...a) }));
 
 const SHOP = '11111111-1111-4111-8111-111111111111';
 
@@ -71,6 +71,7 @@ describe('olay bildirimleri', () => {
     expect(await svc.send(SHOP, { title: 't', body: 'b' })).toBe(1);
     expect(send).toHaveBeenCalledTimes(2);
     expect(del).toHaveBeenCalledWith({ id: '3' });
-    expect(priv).not.toContain('S.');
+    expect(priv).toMatch(/^v1\./);
+    expect(priv).not.toContain('gizli-anahtar');
   });
 });

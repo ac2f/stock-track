@@ -90,6 +90,8 @@ export interface CreateQuoteInput {
   /** Yeni teklifte: bu teklifin yerine verilir (numarası "eski/2") ve müşteriye yazılan açıklama. */
   replacesId?: string;
   replyNote?: string;
+  /** Toplam fiyat: kalem fiyatı yerine tek tutar (kalem fiyatları yalnız iç dağılımın ağırlığı olur). */
+  totalPrice?: number;
   items: QuoteItemInput[];
 }
 
@@ -196,8 +198,8 @@ export interface RepricePlan {
 
 export type RepriceLines = { itemId: string; unitPrice: number }[];
 
-export async function repriceQuote(id: string, items: RepriceLines, preview: boolean): Promise<RepricePlan> {
-  const { data } = await api.post<RepricePlan>(`/quotes/${id}/reprice${preview ? '/preview' : ''}`, { items });
+export async function repriceQuote(id: string, items: RepriceLines, preview: boolean, totalPrice?: number): Promise<RepricePlan> {
+  const { data } = await api.post<RepricePlan>(`/quotes/${id}/reprice${preview ? '/preview' : ''}`, { items, totalPrice });
   return data;
 }
 
@@ -299,7 +301,7 @@ export interface PublicQuote {
   discountLabel: string | null;
   vatTotal: number;
   total: number;
-  items: { strategyCode?: string | null; name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number | null; lineTotal: number }[];
+  items: { strategyCode?: string | null; name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number | null; lineTotal: number | null }[];
   decision: 'accepted' | 'rejected' | 'revision' | null;
   decisionNote: string | null;
   decidedAt: string | null;

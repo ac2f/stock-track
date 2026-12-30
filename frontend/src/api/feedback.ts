@@ -53,7 +53,7 @@ const SPECIAL: [RegExp, string][] = [
 ];
 
 /** Bildirim gösterilmeyen istekler: oturum işlemleri ve yalnız hesap yapanlar (sonuç zaten ekranda). */
-const QUIET = [/^\/auth\//, /^\/alerts\/(read|push)/, /^\/price-strategies\/(test|shared\/preview|[^/]+\/calculate)$/];
+const QUIET = [/^\/auth\//, /\/preview$/, /^\/alerts\/(read|push)/, /^\/price-strategies\/(test|shared\/preview|[^/]+\/calculate)$/];
 
 function pathOf(config: InternalAxiosRequestConfig): string {
   const url = config.url ?? '';

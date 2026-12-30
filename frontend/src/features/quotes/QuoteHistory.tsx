@@ -47,7 +47,7 @@ function Answers({ list }: { list: QuoteAnswer[] }) {
   );
 }
 
-function Lines({ items, currency }: { items: QuoteItem[]; currency: string }) {
+function Lines({ items, currency, totalOnly }: { items: QuoteItem[]; currency: string; totalOnly?: boolean }) {
   return (
     <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-700">
       {items.map((it, i) => (
@@ -56,11 +56,12 @@ function Lines({ items, currency }: { items: QuoteItem[]; currency: string }) {
             {lineName(it)}
             {it.description && <span className="text-slate-500"> · {it.description}</span>}
             <span className="block text-slate-500">
-              {lineSize(it)} · birim {formatMoney(it.unitPrice, currency, 4)}
+              {lineSize(it)}
+              {!totalOnly && ` · birim ${formatMoney(it.unitPrice, currency, 4)}`}
               {it.strategy && ` · fiyat stratejisi ${it.strategy.code}${it.strategy.edited ? ' (elle değiştirildi)' : ''}`}
             </span>
           </span>
-          <b className="shrink-0">{formatMoney(it.lineTotal, currency)}</b>
+          {!totalOnly && <b className="shrink-0">{formatMoney(it.lineTotal, currency)}</b>}
         </li>
       ))}
     </ul>
@@ -160,7 +161,7 @@ export function QuoteHistoryDialog({ q, onClose, onCopy }: { q: Quote; onClose: 
                 {r.answers.length > 0 && <Answers list={r.answers} />}
                 {open === r.version && (
                   <>
-                    <Lines items={r.state.items} currency={r.state.currency} />
+                    <Lines items={r.state.items} currency={r.state.currency} totalOnly={r.state.totalOnly} />
                     {r.state.note && <p className="whitespace-pre-line break-words text-xs text-slate-500">Not: {r.state.note}</p>}
                   </>
                 )}

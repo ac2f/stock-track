@@ -5,6 +5,8 @@ import { UNIT_LABEL } from './quoteCalc';
 /** Teklifin bir hâli: müşterinin gördüğü alanlar. */
 export interface QuoteState {
   total: number | string;
+  /** Toplam fiyatlı: kalem fiyatı müşteriye gösterilmez, fark sayılmaz. */
+  totalOnly?: boolean;
   currency: string;
   items: QuoteItem[];
   note?: string | null;
@@ -48,20 +50,22 @@ export function quoteDiff(a: QuoteState, b: QuoteState): string[] {
   const out: string[] = [];
   const money = (x: number, y: number) => `${formatMoney(x, a.currency)} → ${formatMoney(y, b.currency)}`;
   const moneyDiffers = (x: unknown, y: unknown) => num(x) !== num(y) || (a.currency !== b.currency && num(y) !== 0);
+  const shares = !!a.totalOnly || !!b.totalOnly;
   const describe = (x: QuoteItem, y: QuoteItem) =>
     [
       lineSize(x) !== lineSize(y) && `${lineSize(x)} → ${lineSize(y)}`,
-      num(x.unitPrice) !== num(y.unitPrice) && `birim ${formatMoney(num(x.unitPrice), a.currency, 4)} → ${formatMoney(num(y.unitPrice), b.currency, 4)}`,
+      !shares && num(x.unitPrice) !== num(y.unitPrice) && `birim ${formatMoney(num(x.unitPrice), a.currency, 4)} → ${formatMoney(num(y.unitPrice), b.currency, 4)}`,
       (x.description || '') !== (y.description || '') && 'açıklama değişti',
     ].filter(Boolean);
 
   if ((a.buyerCustomerId ?? null) !== (b.buyerCustomerId ?? null)) out.push('Müşteri değişti');
+  if (!!a.totalOnly !== !!b.totalOnly) out.push(b.totalOnly ? 'Kalem fiyatları yerine toplam fiyat' : 'Toplam fiyat yerine kalem fiyatları');
 
   const olds = [...a.items];
   const news = [...b.items];
   const kindName = (it: QuoteItem) => `${it.lineKind}|${lineName(it)}`;
   // Önce hiç değişmeyenler ayrılır, yoksa aynı adlı kalemler yanlış eşleşir.
-  pair(olds, news, (it) => [kindName(it), lineSize(it), num(it.unitPrice), it.description || ''].join('|'));
+  pair(olds, news, (it) => [kindName(it), lineSize(it), shares ? 0 : num(it.unitPrice), it.description || ''].join('|'));
   // Aynı stok kalemi, adı sonradan değişmiş olsa da aynı kalemdir (şimdiki hâl güncel adı gösterir).
   const same = [...pair(olds, news, kindName), ...pair(olds, news, (it) => (it.plateId ? `${it.lineKind}|${it.plateId}` : `${it.lineKind}|${it.id}|${lineName(it)}`))];
   for (const [x, y] of same) {

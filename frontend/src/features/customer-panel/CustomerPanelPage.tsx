@@ -458,6 +458,8 @@ function QuoteDetail({ id, onBack }: { id: string; onBack: () => void }) {
 function QuoteBody({ q }: { q: PanelQuote }) {
   // İşletme birim fiyatı göstermiyorsa sütun hiç çizilmez.
   const priced = q.items.some((i) => i.unitPrice != null);
+  // Toplam fiyatlı teklifte kalem tutarı yoktur.
+  const amounts = q.items.some((i) => i.lineTotal != null);
   return (
     <div className="card space-y-3">
       <div className="flex items-start justify-between gap-2">
@@ -477,7 +479,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
               <th className="py-1 pr-2">Kalem</th>
               <th className="py-1 pr-2 text-right">Miktar</th>
               {priced && <th className="py-1 pr-2 text-right">Birim</th>}
-              <th className="py-1 text-right">Tutar</th>
+              {amounts && <th className="py-1 text-right">Tutar</th>}
             </tr>
           </thead>
           <tbody>
@@ -490,7 +492,7 @@ function QuoteBody({ q }: { q: PanelQuote }) {
                 </td>
                 <td className="py-1 pr-2 text-right">{quoteLineMeasureText(i)}</td>
                 {priced && <td className="py-1 pr-2 text-right">{formatMoney(i.unitPrice, q.currency, 4)}{perUnitText(i)}</td>}
-                <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>
+                {amounts && <td className="py-1 text-right">{formatMoney(i.lineTotal, q.currency)}</td>}
               </tr>
             ))}
           </tbody>
@@ -581,7 +583,7 @@ function OrdersTab() {
           <li key={s.id} className="card">
             <div className="flex items-start justify-between gap-2">
               <span className="font-medium">{s.items || 'Satış'}</span>
-              <span className="text-sm">{formatMoney(s.total, s.currency)}</span>
+              {s.total != null && <span className="text-sm">{formatMoney(s.total, s.currency)}</span>}
             </div>
             <p className="text-xs text-slate-500">
               {shopLine(s.shop)} · {formatDate(s.date)}
@@ -682,6 +684,7 @@ const PANEL_SOURCE_LABELS: Record<string, string> = {
   opening: 'Açılış',
   processing: 'İşleme',
   sale: 'Satış',
+  quote: 'Teklif',
   payment: 'Ödeme',
   discount: 'İndirim',
   manual_adjustment: 'Düzeltme',
@@ -690,6 +693,7 @@ const PANEL_SOURCE_BADGES: Record<string, string> = {
   opening: 'bg-slate-100 text-slate-700',
   processing: 'bg-blue-100 text-blue-800',
   sale: 'bg-indigo-100 text-indigo-800',
+  quote: 'bg-blue-100 text-blue-800',
   payment: 'bg-emerald-100 text-emerald-800',
   discount: 'bg-amber-100 text-amber-800',
   manual_adjustment: 'bg-purple-100 text-purple-800',

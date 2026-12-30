@@ -18,6 +18,7 @@ export function ServiceLineCard({
   onChange,
   onRemove,
   handle,
+  hidePrice,
   actions,
   footer,
 }: {
@@ -25,6 +26,8 @@ export function ServiceLineCard({
   footer?: ReactNode;
   /** Tutarın yanındaki ek düğme (🔒 fiyat sabit). */
   actions?: ReactNode;
+  /** Toplam fiyatlı teklif: birim fiyat ve tutar gösterilmez. */
+  hidePrice?: boolean;
   /** 11 Sürükle-bırak tutamağı. */
   handle?: ReactNode;
   index: number;
@@ -75,7 +78,7 @@ export function ServiceLineCard({
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className="text-base font-bold text-slate-900">{money.format(total)}</span>
+          {!hidePrice && <span className="text-base font-bold text-slate-900">{money.format(total)}</span>}
           {actions}
           <button
             type="button"
@@ -135,7 +138,7 @@ export function ServiceLineCard({
               {!tier && <option value="">—</option>}
               {type.tiers.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {`${t.name}${/\d/.test(t.name) ? '' : ` (${tierRange(t, measureUnit)})`} · ${money.format(Number(t.price))}/${UNIT_SHORT[(t.unit ?? type.unit) as MeasurementType]}`}
+                  {`${t.name}${/\d/.test(t.name) ? '' : ` (${tierRange(t, measureUnit)})`}${hidePrice ? '' : ` · ${money.format(Number(t.price))}/${UNIT_SHORT[(t.unit ?? type.unit) as MeasurementType]}`}`}
                 </option>
               ))}
             </select>
@@ -161,7 +164,7 @@ export function ServiceLineCard({
               onChange={(e) => onChange({ quantity: Number(e.target.value) || 0 })}
             />
           </label>
-          <label className="block min-w-0">
+          {!hidePrice && <label className="block min-w-0">
             <span className="label">Birim fiyat (₺/{UNIT_SHORT[unit]})</span>
             <NumberInput
               className="input"
@@ -171,7 +174,7 @@ export function ServiceLineCard({
               value={item.unitPrice || ''}
               onChange={(e) => onChange({ unitPrice: Number(e.target.value) || 0 })}
             />
-          </label>
+          </label>}
           <label className="col-span-2 block min-w-0">
             <span className="label">Not (isteğe bağlı)</span>
             <input
@@ -184,7 +187,7 @@ export function ServiceLineCard({
         </div>
       )}
       {footer}
-      <p className="text-xs text-slate-500">Teklif onaylanınca iş olarak kuyruğa düşer; tamamlanınca tutarı müşterinin carisine yazılır.</p>
+      <p className="text-xs text-slate-500">Teklif onaylanınca iş olarak kuyruğa düşer; {hidePrice ? 'işlerin hepsi bitince teklifin toplamı müşterinin carisine yazılır.' : 'tamamlanınca tutarı müşterinin carisine yazılır.'}</p>
     </div>
   );
 }

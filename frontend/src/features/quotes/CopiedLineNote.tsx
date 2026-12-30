@@ -18,6 +18,7 @@ export function CopiedLineNote({
   catalog,
   cutPricing,
   onApply,
+  hidePrice,
 }: {
   item: QuoteItemInput & { copied?: CopiedLine; adhocTemplateId?: string };
   /** Kalemin fiyatlandırma birimi. */
@@ -25,6 +26,8 @@ export function CopiedLineNote({
   catalog?: ServiceCatalog;
   cutPricing?: CutPricing;
   onApply: (unitPrice: number) => void;
+  /** Toplam fiyatlı teklif: kalem fiyatı önerilmez. */
+  hidePrice?: boolean;
 }) {
   const sale = item.lineKind === 'sale';
   const plateId = sale && item.copied ? item.plateId : undefined;
@@ -59,7 +62,7 @@ export function CopiedLineNote({
     current =
       unit === 'time' ? cutPricing?.hourlyRate : unit === 'area' ? cutPricing?.areaRate : unit === 'length' ? cutPricing?.meterRate : unit === 'piece' ? cutPricing?.pieceRate : null;
   }
-  if (!current || Math.abs(current - (Number(item.unitPrice) || 0)) < 0.005) return null;
+  if (hidePrice || !current || Math.abs(current - (Number(item.unitPrice) || 0)) < 0.005) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
       <span>

@@ -78,7 +78,7 @@ import { lineMaterialName } from '../../materials/line-name';
 import { PlateCostService } from '../../materials/services/plate-cost.service';
 import { saleMeasure } from '../../reports/services/profit-analysis.service';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
-import { settleQuoteTotal, splitTotal } from '../quote-total';
+import { settleQuoteTotal, splitTotal, totalVat } from '../quote-total';
 import { appendAnswer, assertNotReplaced, assertReplaceable, closeReplaced, nextReplacementNo, NO_DECISION, NO_REPLY, REPLACED, replyLog, revisionPending } from '../quote-reply';
 
 export interface QuoteConversionResult {
@@ -1182,19 +1182,18 @@ export class QuotesService {
       discountAmount > 0 && discount?.bundle.id
         ? await this.services.bundleTypeIds(discount.bundle.id)
         : null;
-    const vat = await this.fiscal.computeVat(
-      dto.vatMode,
-      items.map((it, i) => ({
-        amount: Number(it.lineTotal),
-        vatRate: dto.items[i].vatRate,
-        withholdingTenths: dto.items[i].withholdingTenths,
-        discountable:
-          discountAmount > 0
-            ? !!it.serviceTypeId && (!bundleIds || bundleIds.includes(it.serviceTypeId))
-            : true,
-      })),
-      discountAmount,
-    );
+    const vatLines = items.map((it, i) => ({
+      amount: Number(it.lineTotal),
+      vatRate: dto.items[i].vatRate,
+      withholdingTenths: dto.items[i].withholdingTenths,
+      discountable:
+        discountAmount > 0
+          ? !!it.serviceTypeId && (!bundleIds || bundleIds.includes(it.serviceTypeId))
+          : true,
+    }));
+    const vat = totalOnly
+      ? await totalVat(vatLines, (l) => this.fiscal.computeVat(dto.vatMode, l))
+      : await this.fiscal.computeVat(dto.vatMode, vatLines, discountAmount);
     if (vat) {
       items.forEach((it, i) => {
         it.vatRate = vat.lines[i].vatRate;

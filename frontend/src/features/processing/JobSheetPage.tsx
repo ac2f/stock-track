@@ -57,7 +57,7 @@ function SheetBody({ job, showPrice }: { job: SheetJob; showPrice: boolean }) {
           {showPrice && (
             <>
               <dt className="text-slate-500">Tutar</dt>
-              <dd>{formatMoney(job.totalCost, job.currency)}</dd>
+              <dd>{job.inTotal ? 'Teklif toplamında' : formatMoney(job.totalCost, job.currency)}</dd>
             </>
           )}
         </dl>

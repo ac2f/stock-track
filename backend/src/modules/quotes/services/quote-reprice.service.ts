@@ -27,7 +27,7 @@ import { AuditService } from '../../audit/audit.service';
 import { Quote } from '../entities/quote.entity';
 import { QuoteItem } from '../entities/quote-item.entity';
 import { keepVersion, snapshotQuote } from '../quote-version';
-import { settleQuoteTotal, splitTotal } from '../quote-total';
+import { settleQuoteTotal, splitTotal, totalVat } from '../quote-total';
 import { QuotesService } from './quotes.service';
 import { matchQuoteRecords } from '../quote-machine.util';
 import { lineMaterialName } from '../../materials/line-name';
@@ -217,17 +217,15 @@ export class QuoteRepriceService {
     const discountAmount = members.length ? keptDiscount(members, members.map((l) => ({ lineTotal: newLine.get(l.id)! })), recorded) : 0;
     const memberIds = new Set(members.map((l) => l.id));
     const inBundle = (i: QuoteItem) => memberIds.has(i.id);
-    const vat = await this.fiscal.computeVat(
-      quote.vatMode,
-      items.map((it) => ({
-        amount: newLine.get(it.id)!,
-        vatRate: it.vatRate != null ? num(it.vatRate) : undefined,
-        withholdingTenths: it.withholdingTenths || undefined,
-        discountable: discountAmount > 0 ? inBundle(it) : true,
-      })),
-      discountAmount,
-      manager,
-    );
+    const vatLines = items.map((it) => ({
+      amount: newLine.get(it.id)!,
+      vatRate: it.vatRate != null ? num(it.vatRate) : undefined,
+      withholdingTenths: it.withholdingTenths || undefined,
+      discountable: discountAmount > 0 ? inBundle(it) : true,
+    }));
+    const vat = quote.totalOnly
+      ? await totalVat(vatLines, (l) => this.fiscal.computeVat(quote.vatMode, l, 0, manager))
+      : await this.fiscal.computeVat(quote.vatMode, vatLines, discountAmount, manager);
     const total = vat ? vat.grandTotal : roundMoney(subtotal - discountAmount);
 
     const ledgerDelta = new Map<string, number>();

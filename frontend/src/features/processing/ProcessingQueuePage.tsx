@@ -225,12 +225,18 @@ function RecentSales() {
             </div>
             <div className="flex shrink-0 items-start gap-2">
               <div className="text-right">
-                <span className="block font-bold">
-                  {money.format(Number(s.saleTotal))}
-                </span>
-                <span className="block text-xs text-emerald-700 dark:text-emerald-400">
-                  payınız {money.format(Number(s.businessMargin || 0))}
-                </span>
+                {s.inTotal ? (
+                  <span className="block text-xs font-medium text-slate-500">Teklif toplamında</span>
+                ) : (
+                  <>
+                    <span className="block font-bold">
+                      {money.format(Number(s.saleTotal))}
+                    </span>
+                    <span className="block text-xs text-emerald-700 dark:text-emerald-400">
+                      payınız {money.format(Number(s.businessMargin || 0))}
+                    </span>
+                  </>
+                )}
               </div>
               <button
                 className="btn-secondary btn-sm"
@@ -245,8 +251,8 @@ function RecentSales() {
             {s.items.map((it, idx) => (
               <li key={idx} className="flex justify-between gap-3">
                 <span className="min-w-0">
-                  {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasureText(it)} ×{' '}
-                  {formatMoney(it.unitPrice, 'TRY', 4)}
+                  {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasureText(it)}
+                  {!s.inTotal && ` × ${formatMoney(it.unitPrice, 'TRY', 4)}`}
                   {it.origin && (
                     <span
                       className="ml-1 whitespace-nowrap text-sky-700 dark:text-sky-300"
@@ -257,7 +263,7 @@ function RecentSales() {
                   )}
                 </span>
                 <span className="shrink-0 text-right font-medium">
-                  {money.format(Number(it.lineTotal))}
+                  {!s.inTotal && money.format(Number(it.lineTotal))}
                 </span>
               </li>
             ))}
@@ -800,7 +806,7 @@ function HistoryJobCard({
               💲 fiyat düzeltildi
             </span>
           )}
-          <p className="mt-1 text-lg font-bold">{money.format(Number(job.totalCost))}</p>
+          <p className="mt-1 text-lg font-bold">{jobAmount(job)}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -873,6 +879,10 @@ function HistoryJobCard({
     </div>
   );
 }
+
+/** İşin tutarı; toplam fiyatlı teklifin işinde ayrı tutar yoktur. */
+const jobAmount = (job: ProcessingJob) =>
+  job.inTotal ? <span className="text-xs font-medium text-slate-500">Teklif toplamında</span> : money.format(Number(job.totalCost));
 
 /** İşin ölçüsü; asgariyle ücretlenen işte ücret ölçüsü de yazılır. */
 const jobMeasure = (job: ProcessingJob) => jobMeasureText(job, { billed: true });
@@ -1614,7 +1624,7 @@ function QueueJobCard({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="mr-1 text-sm font-bold">
-            {money.format(job.totalCost)}
+            {jobAmount(job)}
           </span>
           <Link className="btn-ghost btn-sm" to={`/is/${job.id}`} title="İş föyü (QR ile telefondan başla / bitir)" aria-label="İş föyü">
             📄
@@ -1677,7 +1687,7 @@ function QueueJobCard({
               💲 fiyat düzeltildi
             </span>
           )}
-          <p className="text-lg font-bold sm:mt-1">{money.format(job.totalCost)}</p>
+          <p className="text-lg font-bold sm:mt-1">{jobAmount(job)}</p>
           {job.customer && <WaNotifyButton relatedType="job" relatedId={job.id} className="btn-ghost btn-sm sm:mt-1" />}
         </div>
       </div>
@@ -1703,7 +1713,7 @@ function QueueJobCard({
         className={`${optsOpen ? 'grid' : 'hidden'} grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 md:grid lg:grid-cols-4 dark:bg-slate-900/40`}
       >
         {/* İş bitimi pazarlık fiyatı (opsiyonel) */}
-        <MiniField label="Nihai fiyat (ops.)" hint="Boş = hesaplanan ücret">
+        {!job.inTotal && <MiniField label="Nihai fiyat (ops.)" hint="Boş = hesaplanan ücret">
           <NumberInput
             className="input"
             inputMode="decimal"
@@ -1712,7 +1722,7 @@ function QueueJobCard({
             value={finalPrice}
             onChange={(e) => setFinalPrice(e.target.value)}
           />
-        </MiniField>
+        </MiniField>}
 
         {/* ✂ Fire/kalan parça (ops.) — yalnızca tabaka (AREA) işlerinde. */}
         {isAreaPlate && (

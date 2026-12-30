@@ -266,7 +266,7 @@ export function PortalPage() {
                   <span className="badge bg-blue-100 text-blue-800">Satış</span>
                   <span className="text-slate-600 tabular-nums">{formatDate(d.date)}</span>
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums">{money.format(d.total)}</span>
+                {d.total != null && <span className="shrink-0 font-semibold tabular-nums">{money.format(d.total)}</span>}
               </li>
             ))}
             {docs.processing.map((d) => (
@@ -279,7 +279,7 @@ export function PortalPage() {
                   {d.item && <span className="mt-0.5 block break-words text-xs text-slate-500">{d.item}</span>}
                   {d.stage && <span className="mt-0.5 block text-xs text-slate-600">Aşama: <strong>{d.stage}</strong></span>}
                 </span>
-                <span className="shrink-0 font-semibold tabular-nums">{money.format(d.total)}</span>
+                {d.total != null && <span className="shrink-0 font-semibold tabular-nums">{money.format(d.total)}</span>}
               </li>
             ))}
           </ul>

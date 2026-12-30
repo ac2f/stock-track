@@ -31,6 +31,8 @@ export interface Sale {
   saleTotal: number;
   ownerAmount: number;
   businessMargin: number;
+  /** Toplam fiyatlı teklifin satışı: tutarı teklifin toplamındadır. */
+  inTotal?: boolean;
   note?: string | null;
   items: SaleItemRow[];
   /** Satış başka bir dükkâna yapıldıysa (dükkânlar arası satış belgesi). */

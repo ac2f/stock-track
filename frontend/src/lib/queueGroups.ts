@@ -71,10 +71,10 @@ export function groupQueue(groups: ProcessingQueueGroup[], by: QueueGroupBy): Qu
   return bucket(all, customerOf).map((c) => ({ ...c, children: bucket(c.jobs, categoryOf) }));
 }
 
-/** Gruptaki işlerin toplam tutarı (tek para birimi varsayılır; karışıksa null). */
+/** Gruptaki işlerin toplam tutarı (karışık para biriminde ya da tutarı teklif toplamında olan iş varsa null). */
 export function groupTotal(jobs: ProcessingJob[]): { total: number; currency: string } | null {
   const currencies = new Set(jobs.map((j) => j.currency));
-  if (currencies.size !== 1) return null;
+  if (currencies.size !== 1 || jobs.some((j) => j.inTotal)) return null;
   return {
     total: jobs.reduce((s, j) => s + Number(j.totalCost || 0), 0),
     currency: [...currencies][0],

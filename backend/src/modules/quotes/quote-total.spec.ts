@@ -1,4 +1,5 @@
-import { quoteContentText, quoteDebt, splitTotal } from './quote-total';
+import { computeVatDocument, type VatMode } from '../../common/money/vat-calc';
+import { quoteContentText, quoteDebt, splitTotal, totalVat } from './quote-total';
 
 const job = (status: string, totalCost: number, baseTotalCost = totalCost) => ({ status, totalCost, baseTotalCost });
 
@@ -13,6 +14,24 @@ describe('splitTotal', () => {
     expect(splitTotal(300, [2, 1])).toEqual([200, 100]);
     expect(splitTotal(300, [0, 0])).toEqual([150, 150]);
     expect(splitTotal(300, [NaN, 1])).toEqual([0, 300]);
+  });
+});
+
+describe('totalVat', () => {
+  const run = (mode: VatMode, amounts: number[], rates: number[] = []) =>
+    totalVat(amounts.map((amount, i) => ({ amount, vatRate: rates[i] ?? 20, withholdingTenths: 5 })), async (l) => computeVatDocument(mode, l));
+  const sum = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100;
+  it('KDV tek tutar üzerinden hesaplanır, kalem yuvarlaması toplama girmez', async () => {
+    const a = (await run('excluded', [333.34, 333.33, 333.33]))!;
+    expect([a.netTotal, a.vatTotal, a.grandTotal, a.payableTotal]).toEqual([1000, 200, 1200, 1100]);
+    expect([sum(a.lines.map((l) => l.net)), sum(a.lines.map((l) => l.vat))]).toEqual([1000, 200]);
+    const b = (await run('included', [400, 400, 400]))!;
+    expect([b.netTotal, b.vatTotal, b.grandTotal]).toEqual([1000, 200, 1200]);
+    expect([sum(b.lines.map((l) => l.net)), sum(b.lines.map((l) => l.vat))]).toEqual([1000, 200]);
+  });
+  it('oranı farklı kalemler kalem kalem hesaplanır; KDV kapalıysa boş', async () => {
+    expect((await run('excluded', [100, 100], [20, 10]))!.vatTotal).toBe(30);
+    expect(await totalVat([{ amount: 5 }], async () => null)).toBeNull();
   });
 });
 

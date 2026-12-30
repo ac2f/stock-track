@@ -35,6 +35,13 @@ describe('iki hâl arasındaki fark', () => {
     expect(diff(state(lines), state([item('Harf', { quantity: 5 }), item('Harf', { quantity: 3 })]))).toEqual(['Harf: 1 adet → 3 adet']);
   });
 
+  it('toplam fiyatlı teklifte kalem fiyatı fark sayılmaz, yalnız toplam yazar', () => {
+    const a = state([item('A', { unitPrice: 600 }), item('B', { unitPrice: 400 })], { total: 1000, totalOnly: true });
+    const b = state([item('A', { unitPrice: 700 }), item('B', { unitPrice: 500 })], { total: 1200, totalOnly: true });
+    expect(diff(a, b)).toEqual(['Toplam ₺1.000,00 → ₺1.200,00']);
+    expect(diff({ ...a, totalOnly: false }, a)).toEqual(['Kalem fiyatları yerine toplam fiyat']);
+  });
+
   it('kalem sırası ve sayının yazılışı fark sayılmaz', () => {
     expect(diff(state([item('A'), item('B')]), state([item('B', { unitPrice: 1000 }), item('A', { quantity: 1 })]))).toEqual([]);
   });
