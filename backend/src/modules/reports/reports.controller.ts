@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import {
   AgingQueryDto,
+  ComparisonQueryDto,
   ReportQueryDto,
   TopListQueryDto,
 } from './dto/report-query.dto';
@@ -13,6 +14,7 @@ import { filterTo } from '../../common/utils/tr-day.util';
 import { reportPeriod } from './report-period';
 import { todayIn } from '../processing/services/recurring-date.util';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
+import { ComparisonService } from './services/comparison.service';
 import { WasteReportService } from './services/waste-report.service';
 import { ShopScope } from '../../common/shop/shop-access.decorator';
 import { Cached } from '../../common/cache/cached.decorator';
@@ -32,6 +34,7 @@ export class ReportsController {
     private readonly inventoryReports: InventoryReportsService,
     private readonly profitAnalysis: ProfitAnalysisService,
     private readonly wasteReport: WasteReportService,
+    private readonly comparison: ComparisonService,
     configService: ConfigService,
   ) {
     this.baseCurrency =
@@ -64,6 +67,12 @@ export class ReportsController {
     const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
     return this.profitAnalysis.analyze(start, end);
+  }
+
+  /** Karşılaştırmalı rapor: hafta/ay/yıl ya da seçilen aralık, bir önceki dönemle; son 12 hafta/ay ve en çok değişenler. */
+  @Get('comparison')
+  comparisonReport(@Query() query: ComparisonQueryDto) {
+    return this.comparison.compare(query.period ?? 'month', query);
   }
 
   /** Makine kazancı: dönemde cariye yansıyan iş ve satışlar bağlı oldukları makineye göre (varsayılan bu ay). */

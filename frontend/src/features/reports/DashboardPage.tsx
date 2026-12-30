@@ -8,6 +8,7 @@ import {
 } from '../../api/reports.api';
 import { downloadFile, openPdf } from '../../api/documents.api';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ComparisonPanel } from './ComparisonPanel';
 import { ProfitAnalysisPanel } from './ProfitAnalysisPanel';
 import { MachineEarningsPanel } from './MachineEarningsPanel';
 import { OverBilledPanel } from './OverBilledPanel';
@@ -128,6 +129,8 @@ export function DashboardPage() {
         subtitle="Alacak, borç, tahsilat ve ciro bir bakışta. Dönem metrikleri seçtiğiniz tarih aralığına göre hesaplanır."
         actions={exportButtons}
       />
+
+      <ComparisonPanel />
 
       {/* Dönem filtresi — tahsilat/ciro/kâr metriklerini tarih aralığına göre. */}
       <div className="card space-y-2">

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { COMPARISON_PERIODS, ComparisonPeriod } from '../comparison-period';
 
 export class ReportQueryDto {
   @IsOptional()
@@ -13,6 +14,26 @@ export class ReportQueryDto {
   @IsOptional()
   @IsUUID()
   warehouseId?: string;
+}
+
+export class ComparisonQueryDto {
+  @IsOptional()
+  @IsIn(COMPARISON_PERIODS)
+  period?: ComparisonPeriod;
+
+  /** Gösterilecek hafta/ay/yılın herhangi bir günü (varsayılan bugün). */
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  /** Yalnız `period=custom`: ikisi de dahil. */
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
 }
 
 export class AgingQueryDto {

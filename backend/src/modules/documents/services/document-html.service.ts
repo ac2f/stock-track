@@ -29,6 +29,7 @@ import { DOC_DISCLAIMER, DocModel, Party, Section } from './document-model';
 import { OwnerMaterialsService } from '../../stock/owner-materials.service';
 import { ownerMaterialsDoc } from './owner-materials-doc';
 import { hasVat, vatFootRows } from './vat-rows';
+import type { ComparisonReport } from '../../reports/services/comparison.service';
 import { reportPeriod } from '../../reports/report-period';
 import { DocDetail } from '../../../common/utils/doc-detail';
 import { lineMaterialName } from '../../materials/line-name';
@@ -412,6 +413,70 @@ export class DocumentHtmlService {
       meta: [['Dönem', this.period(from, to)]],
       parties: [],
       sections,
+    });
+  }
+
+  /** Karşılaştırmalı rapor: dönem–önceki dönem, dilim tablosu ve en çok değişenler. */
+  async comparisonHtml(r: ComparisonReport): Promise<string> {
+    const business = await this.settings.getBusinessWithLogo();
+    const count = new Intl.NumberFormat('tr-TR');
+    const n = (v: number, kind: string) => (kind === 'count' ? count.format(v) : this.money.format(v));
+    const right = (k: number): ('left' | 'right')[] => ['left', ...Array<'right'>(k).fill('right')];
+    const movers = (title: string, rows: ComparisonReport['movers']['customers']): Section[] =>
+      rows.length
+        ? [
+            {
+              title: `Değişenler: ${title}`,
+              headers: ['Ad', r.current.label, r.previous.label, 'Fark'],
+              aligns: right(3),
+              rows: rows.map((m) => [m.name, this.money.format(m.current), this.money.format(m.previous), `${m.diff > 0 ? '+' : ''}${this.money.format(m.diff)}`]),
+            },
+          ]
+        : [];
+    return this.layout({
+      business,
+      docTitle: 'KARŞILAŞTIRMALI RAPOR',
+      pageTitle: `Karşılaştırma ${r.current.label}`,
+      meta: [
+        ['Dönem', r.current.label],
+        ['Karşılaştırılan', r.previous.label],
+      ],
+      parties: [],
+      sections: [
+        {
+          title: 'Karşılaştırma',
+          headers: ['Kalem', r.current.label, r.previous.label, 'Fark', '%'],
+          aligns: right(4),
+          rows: r.metrics.map((m) => [
+            m.label,
+            n(m.current, m.kind),
+            n(m.previous, m.kind),
+            `${m.diff > 0 ? '+' : ''}${n(m.diff, m.kind)}`,
+            m.pct == null ? '—' : `${m.pct > 0 ? '▲' : m.pct < 0 ? '▼' : ''} %${count.format(Math.abs(m.pct))}`,
+          ]),
+        },
+        {
+          title: r.trend.unit === 'week' ? 'Haftalar' : 'Aylar',
+          headers: [r.trend.unit === 'week' ? 'Hafta' : 'Ay', 'Ciro', 'Maliyet', 'Gider', 'Net kâr', 'Tahsilat', 'İş'],
+          aligns: right(6),
+          rows: [...r.trend.points, { ...r.trend.total, title: 'Toplam' }].map((p) => [
+            p.title,
+            this.money.format(p.revenue),
+            this.money.format(p.materialCost),
+            this.money.format(p.expenses),
+            this.money.format(p.netProfit),
+            this.money.format(p.payments),
+            count.format(p.jobs),
+          ]),
+        },
+        ...movers('müşteriler', r.movers.customers),
+        ...movers('malzemeler', r.movers.materials),
+        ...movers('işlemeler', r.movers.processes),
+      ],
+      note:
+        r.unknownCost.current || r.unknownCost.previous
+          ? `Alış maliyeti bilinmeyen satış ciroya girer, kâra katılmaz: ${r.current.label} ${this.money.format(r.unknownCost.current)}, ${r.previous.label} ${this.money.format(r.unknownCost.previous)}.`
+          : null,
     });
   }
 

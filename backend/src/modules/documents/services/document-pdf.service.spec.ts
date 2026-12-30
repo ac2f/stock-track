@@ -298,6 +298,7 @@ describe('Cari ekstre belgesi', () => {
       {} as never,
       { customerStatementDoc: jest.fn(() => Promise.resolve(doc)) } as never,
       new DocumentPdfService(),
+        {} as never,
     );
     const res = { set: jest.fn() };
     const out = await ctrl.statementPdf('id', {}, undefined, res as never);
@@ -325,6 +326,7 @@ describe('Cari ekstre belgesi', () => {
       {} as never,
       { customerStatementDoc: jest.fn(() => Promise.resolve(doc)) } as never,
       { render: jest.fn(() => Promise.reject(boom)) } as never,
+      {} as never,
     );
     const err = await ctrl
       .statementPdf('id', {}, undefined, { set: jest.fn() } as never)
@@ -341,6 +343,7 @@ describe('Cari ekstre belgesi', () => {
         {} as never,
         { customerStatementDoc: jest.fn(fn) } as never,
         new DocumentPdfService(),
+        {} as never,
       );
     const bad = await ctrlOf(() => Promise.reject(new TypeError("Cannot read properties of null (reading 'x')")))
       .statementPdf('id', {}, undefined, { set: jest.fn() } as never)

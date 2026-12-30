@@ -79,6 +79,30 @@ const NET_LINE = `COALESCE(si.net_amount, si.line_total)`;
 const NET_OWNER = `CASE WHEN s.vat_mode = 'included' AND si.net_amount + si.vat_amount > 0
                    THEN si.owner_amount * si.net_amount / (si.net_amount + si.vat_amount) ELSE si.owner_amount END`;
 
+/** Anın Türkiye takvim günü (YYYY-MM-DD). */
+const TR_DAY = (at: string) => `to_char((${at}) AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD')`;
+
+interface RevenueFact {
+  day: string;
+  /** Aynı işin kayıtlarını birleştiren kimlik: teklif, yoksa satışın ya da işin kendisi. */
+  job: string;
+  /** Malzeme ya da işleme adı. */
+  name: string;
+  cid: string | null;
+  cname: string | null;
+  cat: string | null;
+  /** KDV'siz, ana para biriminde. */
+  revenue: number;
+}
+
+export interface ProfitFacts {
+  /** `cost` null → alış maliyeti bilinmiyor. */
+  sales: (RevenueFact & { cost: number | null })[];
+  jobs: (RevenueFact & { svc: string | null })[];
+  expenses: { day: string; v: number }[];
+  discounts: { day: string; cid: string; cname: string | null; v: number }[];
+}
+
 interface SaleCostRow {
   plate_id: string | null;
   stock_source: string | null;
@@ -135,95 +159,117 @@ export class ProfitAnalysisService {
     private readonly costs: PlateCostService,
   ) {}
 
-  async analyze(from: Date, to: Date): Promise<ProfitAnalysis> {
+  /** Dönemin satış, iş, gider ve indirimleri günleriyle; kâr analizi ve karşılaştırmalı rapor aynı kayıtlardan hesaplanır. */
+  async facts(from: Date, to: Date): Promise<ProfitFacts> {
     const shopId = ShopContext.requireShopId();
-    const sales: {
-      plate_id: string | null;
-      stock_source: string | null;
-      line_total: string;
-      owner_amount: string;
-      quantity: string;
-      width_mm: string | null;
-      height_mm: string | null;
-      unit: string | null;
-      rate: string;
-      cid: string | null;
-      cname: string | null;
-      cat: string | null;
-    }[] = await this.ds.query(
-      `SELECT si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity,
-              si.width_mm, si.height_mm, COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit,
-              s.exchange_rate AS rate, s.buyer_customer_id AS cid, c.name AS cname, cat.name AS cat
-         FROM sale_items si
-         JOIN sales s ON s.id = si.sale_id AND s.deleted_at IS NULL
-         LEFT JOIN customers c ON c.id = s.buyer_customer_id
-         LEFT JOIN material_plates p ON p.id = si.plate_id
-         LEFT JOIN material_templates t ON t.id = p.template_id
-         LEFT JOIN material_categories cat ON cat.id = t.category_id
-        WHERE s.shop_id = $1 AND si.deleted_at IS NULL AND s.sale_date >= $2 AND s.sale_date < $3`,
-      [shopId, from, to],
-    );
+    const jobAt = `CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END`;
+    const [sales, jobs, expenses, discounts]: [
+      (SaleCostRow & {
+        day: string;
+        job: string;
+        name: string | null;
+        line_total: string;
+        cid: string | null;
+        cname: string | null;
+        cat: string | null;
+      })[],
+      { day: string; job: string; name: string; v: string; cid: string | null; cname: string | null; cat: string | null; svc: string | null }[],
+      { day: string; v: string }[],
+      { day: string; cid: string; cname: string | null; v: string }[],
+    ] = await Promise.all([
+      this.ds.query(
+        `SELECT ${TR_DAY('s.sale_date')} AS day,
+                COALESCE((SELECT q.id FROM quotes q WHERE q.converted_sale_id = s.id AND q.shop_id = s.shop_id AND q.deleted_at IS NULL LIMIT 1), s.id) AS job,
+                COALESCE(t.name, si.item_name) AS name,
+                si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity,
+                si.width_mm, si.height_mm, COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit,
+                s.exchange_rate AS rate, s.buyer_customer_id AS cid, c.name AS cname, cat.name AS cat
+           FROM sale_items si
+           JOIN sales s ON s.id = si.sale_id AND s.deleted_at IS NULL
+           LEFT JOIN customers c ON c.id = s.buyer_customer_id
+           LEFT JOIN material_plates p ON p.id = si.plate_id
+           LEFT JOIN material_templates t ON t.id = p.template_id
+           LEFT JOIN material_categories cat ON cat.id = t.category_id
+          WHERE s.shop_id = $1 AND si.deleted_at IS NULL AND s.sale_date >= $2 AND s.sale_date < $3`,
+        [shopId, from, to],
+      ),
+      this.ds.query(
+        `SELECT ${TR_DAY(jobAt)} AS day, COALESCE(j.quote_id, j.id) AS job, COALESCE(st.name, j.title, r.name, t.name || ' işleme', 'İşleme') AS name,
+                j.base_total_cost AS v, j.customer_id AS cid, c.name AS cname, cat.name AS cat, g.name AS svc
+           FROM processing_jobs j
+           LEFT JOIN customers c ON c.id = j.customer_id
+           LEFT JOIN material_plates p ON p.id = j.plate_id
+           LEFT JOIN material_templates t ON t.id = p.template_id
+           LEFT JOIN material_categories cat ON cat.id = t.category_id
+           LEFT JOIN service_types st ON st.id = j.service_type_id
+           LEFT JOIN processing_rates r ON r.id = j.rate_preset_id
+           LEFT JOIN service_groups g ON g.id = st.group_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.is_billed = true AND ${jobAt} >= $2 AND ${jobAt} < $3`,
+        [shopId, from, to],
+      ),
+      this.ds.query(
+        `SELECT expense_date::date::text AS day, COALESCE(SUM(amount), 0) AS v FROM expenses
+          WHERE shop_id = $1 AND deleted_at IS NULL AND expense_date >= $2::date AND expense_date < $3::date
+          GROUP BY 1`,
+        // Gider günü saatsizdir: sınırlar Türkiye günü olarak verilir. `Date` verilince UTC sunucuda gün
+        // bir geri kayıyor, son günün gideri düşüp bir önceki dönemin son günü sayılıyordu.
+        [shopId, todayIn('Europe/Istanbul', from), todayIn('Europe/Istanbul', to)],
+      ),
+      // Alacaktan vazgeçilen tutar: ekstredeki "İndirim" satırları (doğrudan indirim ve borç kapatma farkı).
+      this.ds.query(
+        `SELECT ${TR_DAY('e.occurred_at')} AS day, e.customer_id AS cid, c.name AS cname,
+                SUM(CASE WHEN e.entry_type = 'credit' THEN e.amount ELSE -e.amount END) AS v
+           FROM customer_ledger_entries e LEFT JOIN customers c ON c.id = e.customer_id
+          WHERE e.shop_id = $1 AND e.deleted_at IS NULL AND e.source_type = 'discount' AND e.occurred_at >= $2 AND e.occurred_at < $3
+          GROUP BY 1, e.customer_id, c.name`,
+        [shopId, from, to],
+      ),
+    ]);
     const ownPlateIds = sales.filter((r) => r.plate_id && (r.stock_source ?? 'business') === 'business').map((r) => r.plate_id as string);
     const unitCosts = await this.costs.forPlates(ownPlateIds);
+    return {
+      sales: sales.map((r) => ({
+        day: r.day,
+        job: r.job,
+        name: r.name ?? r.cat ?? 'Diğer',
+        cid: r.cid,
+        cname: r.cname,
+        cat: r.cat,
+        revenue: Number(r.line_total) * (Number(r.rate) || 1),
+        cost: saleCost(r, unitCosts),
+      })),
+      jobs: jobs.map((j) => ({ ...j, revenue: Number(j.v) || 0 })),
+      expenses: expenses.map((e) => ({ day: e.day, v: Number(e.v) || 0 })),
+      discounts: discounts.map((d) => ({ ...d, v: Number(d.v) || 0 })),
+    };
+  }
 
+  async analyze(from: Date, to: Date): Promise<ProfitAnalysis> {
+    const f = await this.facts(from, to);
     const byCustomer = new Acc();
     const byCategory = new Acc();
     let salesRevenue = 0;
     let materialCost = 0;
     let unknown = 0;
-    for (const r of sales) {
-      const revenue = Number(r.line_total) * (Number(r.rate) || 1);
-      const cost = saleCost(r, unitCosts);
+    for (const { revenue, cost, cid, cname, cat } of f.sales) {
       salesRevenue += revenue;
       if (cost == null) unknown += revenue;
       else materialCost += cost;
-      byCustomer.add(r.cid ?? '-', r.cname ?? 'Müşterisiz', revenue, cost);
-      byCategory.add(`c:${r.cat ?? 'Diğer'}`, r.cat ?? 'Diğer', revenue, cost);
+      byCustomer.add(cid ?? '-', cname ?? 'Müşterisiz', revenue, cost);
+      byCategory.add(`c:${cat ?? 'Diğer'}`, cat ?? 'Diğer', revenue, cost);
     }
-
-    const jobs: { v: string; cid: string | null; cname: string | null; cat: string | null; svc: string | null }[] = await this.ds.query(
-      `SELECT j.base_total_cost AS v, j.customer_id AS cid, c.name AS cname, cat.name AS cat, g.name AS svc
-         FROM processing_jobs j
-         LEFT JOIN customers c ON c.id = j.customer_id
-         LEFT JOIN material_plates p ON p.id = j.plate_id
-         LEFT JOIN material_templates t ON t.id = p.template_id
-         LEFT JOIN material_categories cat ON cat.id = t.category_id
-         LEFT JOIN service_types st ON st.id = j.service_type_id
-         LEFT JOIN service_groups g ON g.id = st.group_id
-        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.is_billed = true
-          AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= $2
-          AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END < $3`,
-      [shopId, from, to],
-    );
     let processingRevenue = 0;
-    for (const j of jobs) {
-      const v = Number(j.v) || 0;
-      processingRevenue += v;
-      byCustomer.add(j.cid ?? '-', j.cname ?? 'Müşterisiz', v, 0);
+    for (const j of f.jobs) {
+      processingRevenue += j.revenue;
+      byCustomer.add(j.cid ?? '-', j.cname ?? 'Müşterisiz', j.revenue, 0);
       const cat = j.cat ? `İşleme · ${j.cat}` : `Hizmet · ${j.svc ?? 'Diğer'}`;
-      byCategory.add(`p:${cat}`, cat, v, 0);
+      byCategory.add(`p:${cat}`, cat, j.revenue, 0);
     }
-
-    const [exp]: { v: string }[] = await this.ds.query(
-      `SELECT COALESCE(SUM(amount), 0) AS v FROM expenses
-        WHERE shop_id = $1 AND deleted_at IS NULL AND expense_date >= $2::date AND expense_date < $3::date`,
-      // Gider günü saatsizdir: sınırlar Türkiye günü olarak verilir. `Date` verilince UTC sunucuda gün
-      // bir geri kayıyor, son günün gideri düşüp bir önceki dönemin son günü sayılıyordu.
-      [shopId, todayIn('Europe/Istanbul', from), todayIn('Europe/Istanbul', to)],
-    );
-    const expenses = Number(exp?.v ?? 0);
-    // Alacaktan vazgeçilen tutar: ekstredeki "İndirim" satırları (doğrudan indirim ve borç kapatma farkı).
-    const cuts: { cid: string; cname: string | null; v: string }[] = await this.ds.query(
-      `SELECT e.customer_id AS cid, c.name AS cname, SUM(CASE WHEN e.entry_type = 'credit' THEN e.amount ELSE -e.amount END) AS v
-         FROM customer_ledger_entries e LEFT JOIN customers c ON c.id = e.customer_id
-        WHERE e.shop_id = $1 AND e.deleted_at IS NULL AND e.source_type = 'discount' AND e.occurred_at >= $2 AND e.occurred_at < $3
-        GROUP BY e.customer_id, c.name`,
-      [shopId, from, to],
-    );
+    const expenses = f.expenses.reduce((s, e) => s + e.v, 0);
     let discounts = 0;
-    for (const d of cuts) {
-      discounts += Number(d.v) || 0;
-      byCustomer.add(d.cid, d.cname ?? 'Müşterisiz', 0, 0, Number(d.v) || 0);
+    for (const d of f.discounts) {
+      discounts += d.v;
+      byCustomer.add(d.cid, d.cname ?? 'Müşterisiz', 0, 0, d.v);
     }
     const revenue = salesRevenue + processingRevenue;
     const gross = revenue - unknown - materialCost;

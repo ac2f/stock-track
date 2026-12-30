@@ -4,6 +4,7 @@ import { SettingsService } from '../../settings/settings.service';
 import { dailyTable, flattenStatement } from '../../customers/services/statement-view';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
+import type { ComparisonReport } from '../../reports/services/comparison.service';
 import { FinancialReportsService } from '../../reports/services/financial-reports.service';
 import { InventoryReportsService } from '../../reports/services/inventory-reports.service';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -81,6 +82,46 @@ export class ExportService {
     ];
     rows.forEach(([label, value]) => ws.addRow({ label, value }));
     this.styleHeader(ws);
+    return this.toBuffer(wb);
+  }
+
+  async comparisonXlsx(r: ComparisonReport): Promise<Buffer> {
+    const wb = new Workbook();
+    const ws = wb.addWorksheet('Karşılaştırma');
+    ws.columns = [
+      { header: 'Kalem', key: 'label', width: 24 },
+      { header: r.current.label, key: 'current', width: 24, style: this.money },
+      { header: r.previous.label, key: 'previous', width: 24, style: this.money },
+      { header: 'Fark', key: 'diff', width: 16, style: this.money },
+      { header: 'Değişim %', key: 'pct', width: 12 },
+    ];
+    r.metrics.forEach((m) => {
+      const row = ws.addRow(m);
+      if (m.kind === 'count') ['current', 'previous', 'diff'].forEach((k) => (row.getCell(k).numFmt = '#,##0'));
+    });
+    this.styleHeader(ws);
+    const tr = wb.addWorksheet(r.trend.unit === 'week' ? 'Haftalar' : 'Aylar');
+    tr.columns = [
+      { header: r.trend.unit === 'week' ? 'Hafta' : 'Ay', key: 'title', width: 28 },
+      ...r.metrics.map((m) => ({ header: m.label, key: m.key, width: 18, ...(m.kind === 'money' ? { style: this.money } : {}) })),
+    ];
+    [...r.trend.points, { ...r.trend.total, title: 'Toplam' }].forEach((p) => tr.addRow(p));
+    this.styleHeader(tr);
+    const mv = wb.addWorksheet('Değişenler');
+    mv.columns = [
+      { header: 'Tür', key: 'kind', width: 14 },
+      { header: 'Ad', key: 'name', width: 40 },
+      { header: r.current.label, key: 'current', width: 24, style: this.money },
+      { header: r.previous.label, key: 'previous', width: 24, style: this.money },
+      { header: 'Fark', key: 'diff', width: 16, style: this.money },
+    ];
+    for (const [kind, rows] of [
+      ['Müşteri', r.movers.customers],
+      ['Malzeme', r.movers.materials],
+      ['İşleme', r.movers.processes],
+    ] as const)
+      rows.forEach((m) => mv.addRow({ kind, ...m }));
+    this.styleHeader(mv);
     return this.toBuffer(wb);
   }
 

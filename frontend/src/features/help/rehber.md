@@ -1057,6 +1057,16 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 <a id="raporlar"></a>
 ### 7.4 Raporlar
 
+**📅 Dönem karşılaştırması** sayfanın en üstündedir:
+
+- **Bu hafta / Bu ay / Bu yıl / Tarih seç:** seçilen dönem bir öncekiyle yan yana gelir; ciro, malzeme satışı, işleme, maliyet, brüt
+  kâr, gider, indirim, net kâr, tahsilat, iş sayısı ve ortalama iş tutarı ▲ ▼ yüzdesiyle yazılır.
+- **‹ Kasım 2026 ›** oklarıyla aydan aya (haftadan haftaya, yıldan yıla) gezilir. Alttaki **Bütün aylar** tablosunda aya dokununca o ay açılır.
+- Süren dönem, öncekinin **aynı günleriyle** karşılaştırılır: ayın 12'sindeyseniz geçen ayın ilk 12 günüyle.
+- **Değişenler:** cirosu en çok artan ve azalan müşteriler, malzemeler, işlemeler.
+- Bir teklif tek iş sayılır. Alış maliyeti bilinmeyen satış ciroya girer, kâra katılmaz; tutarı altta yazar.
+- **Yazdır / PDF** ve **Excel** ekrandaki dönemi verir.
+
 **Rapor** (Mali Dashboard) ekranı, seçilen döneme göre (boşsa içinde bulunulan ay; yalnız bitiş seçilirse baştan o
 güne kadar):
 

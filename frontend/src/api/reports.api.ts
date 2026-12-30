@@ -134,3 +134,76 @@ export async function fetchProfitAnalysis(range: { from?: string; to?: string })
   const { data } = await api.get<ProfitAnalysis>('/reports/profit-analysis', { params: range });
   return data;
 }
+
+// ── Karşılaştırmalı rapor ──
+export type ComparisonPeriod = 'week' | 'month' | 'year' | 'custom';
+
+export interface ComparisonQuery {
+  period: ComparisonPeriod;
+  /** Gösterilecek hafta/ay/yılın bir günü; verilmezse bugün. */
+  date?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface PeriodFigures {
+  revenue: number;
+  salesRevenue: number;
+  processingRevenue: number;
+  materialCost: number;
+  unknownCostRevenue: number;
+  grossProfit: number;
+  expenses: number;
+  discounts: number;
+  netProfit: number;
+  payments: number;
+  jobs: number;
+  averageJob: number;
+}
+
+export interface ComparisonMetric {
+  key: keyof PeriodFigures;
+  label: string;
+  kind: 'money' | 'count';
+  lowerIsBetter: boolean;
+  current: number;
+  previous: number;
+  diff: number;
+  pct: number | null;
+}
+
+export interface MoverRow {
+  key: string;
+  name: string;
+  current: number;
+  previous: number;
+  diff: number;
+}
+
+export interface TrendPoint extends PeriodFigures {
+  from: string;
+  to: string;
+  /** Kısa ad (eksen): "Kas 26". */
+  label: string;
+  /** Uzun ad: "Kasım 2026". */
+  title: string;
+}
+
+export interface ComparisonReport {
+  period: ComparisonPeriod;
+  current: { from: string; to: string; label: string };
+  previous: { from: string; to: string; label: string };
+  partial: boolean;
+  prevDate: string | null;
+  nextDate: string | null;
+  metrics: ComparisonMetric[];
+  /** Alış maliyeti bilinmeyen satış: ciroda var, kârda yok. */
+  unknownCost: { current: number; previous: number };
+  trend: { unit: 'week' | 'month'; points: TrendPoint[]; total: PeriodFigures };
+  movers: { customers: MoverRow[]; materials: MoverRow[]; processes: MoverRow[] };
+}
+
+export async function fetchComparison(query: ComparisonQuery): Promise<ComparisonReport> {
+  const { data } = await api.get<ComparisonReport>('/reports/comparison', { params: query });
+  return data;
+}

@@ -23,6 +23,8 @@ import {
 } from './services/document-pdf.service';
 import { DocModel } from './services/document-model';
 import { filterTo } from '../../common/utils/tr-day.util';
+import { ComparisonQueryDto } from '../reports/dto/report-query.dto';
+import { ComparisonService } from '../reports/services/comparison.service';
 import { reportPeriod } from '../reports/report-period';
 import { isDatabaseDown } from '../../common/filters/all-exceptions.filter';
 import { ShopAccess } from '../../common/shop/shop-access.decorator';
@@ -49,6 +51,7 @@ export class DocumentsController {
     private readonly quoteDocs: QuoteDocumentService,
     private readonly html: DocumentHtmlService,
     private readonly pdf: DocumentPdfService,
+    private readonly comparison: ComparisonService,
   ) {}
 
   // ── Yazdırılabilir HTML belgeler (belgenin ait olduğu alanın okuması) ──
@@ -192,6 +195,20 @@ export class DocumentsController {
   ): Promise<string> {
     res.set({ 'Content-Type': HTML });
     return this.html.financialReportHtml(from, to);
+  }
+
+  @ShopAccess('reports', 'read')
+  @Get('reports/comparison/print')
+  async comparisonPrint(@Query() q: ComparisonQueryDto, @Res({ passthrough: true }) res: Response): Promise<string> {
+    res.set({ 'Content-Type': HTML });
+    return this.html.comparisonHtml(await this.comparison.compare(q.period ?? 'month', q));
+  }
+
+  @ShopAccess('reports', 'read')
+  @Get('reports/comparison.xlsx')
+  async comparisonXlsx(@Query() q: ComparisonQueryDto, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const report = await this.comparison.compare(q.period ?? 'month', q);
+    return this.stream(res, await this.exports.comparisonXlsx(report), XLSX, `karsilastirma-${report.current.from}.xlsx`);
   }
 
   // ── Excel dışa aktarım ──────────────────────────────────────────────

@@ -19,6 +19,7 @@ import { InventoryReportsService } from './services/inventory-reports.service';
 import { ProfitAnalysisService } from './services/profit-analysis.service';
 import { DataCheckController } from './data-check.controller';
 import { DataCheckService } from './services/data-check.service';
+import { ComparisonService } from './services/comparison.service';
 import { WasteReportService } from './services/waste-report.service';
 
 /**
@@ -49,6 +50,7 @@ import { WasteReportService } from './services/waste-report.service';
     InventoryReportsService,
     ProfitAnalysisService,
     WasteReportService,
+    ComparisonService,
     DataCheckService,
   ],
   // Documents modülü, Excel/CSV dışa aktarımda rapor servislerini kullanır.
@@ -56,6 +58,7 @@ import { WasteReportService } from './services/waste-report.service';
     DashboardService,
     FinancialReportsService,
     InventoryReportsService,
+    ComparisonService,
   ],
 })
 export class ReportsModule {}
