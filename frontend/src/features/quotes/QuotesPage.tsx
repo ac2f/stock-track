@@ -27,7 +27,7 @@ import { computeVatDocument } from '../../lib/vatCalc';
 import { fetchFinanceSettings } from '../../api/settings.api';
 import { VatPanel, defaultVatChoice, type VatChoice } from './VatPanel';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   convertQuote,
@@ -2599,6 +2599,15 @@ function NewQuoteForm({
   const [appliedTarget, setAppliedTarget] = useState<{ value: number; total: number } | null>(null);
   const targetDrift = !!appliedTarget && Math.abs(netTotal - appliedTarget.total) >= 0.005;
   const targetRef = useRef<HTMLDivElement>(null);
+  // Panel kapanınca form kısalır ve yukarı kaçardı: kaydet düğmesi ekranda kalsın, form kapandı sanılmasın.
+  const targetWasOpen = useRef(false);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (targetWasOpen.current && !targetOpen && root && root.getBoundingClientRect().bottom < window.innerHeight) {
+      root.scrollIntoView({ block: 'end', behavior: 'instant' });
+    }
+    targetWasOpen.current = targetOpen;
+  }, [targetOpen]);
   const openTarget = (value?: number) => {
     if (value != null) setTargetText(String(value));
     setTargetOpen(true);
@@ -2803,7 +2812,7 @@ function NewQuoteForm({
 
   useLeaveGuard(rootRef);
   return (
-    <div ref={rootRef} className="card space-y-4">
+    <div ref={rootRef} className="card scroll-mb-20 space-y-4 md:scroll-mb-4">
       {!editQuote && <UsageLimitNotice kind="quote" />}
       {/* Form başlığı: ne yapıldığı + canlı özet (kalem sayısı, tahmini toplam) */}
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
@@ -4309,6 +4318,11 @@ function NewQuoteForm({
             </button>
           </div>
         </div>
+        {appliedTarget && !targetDrift && !targetOpen && (
+          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400" role="status">
+            ✓ Nihai fiyat uygulandı: KDV hariç toplam {money.format(netTotal)}. Kaydetmek için “{editQuote ? 'Teklifi Güncelle' : 'Teklif Oluştur'}”a basın.
+          </p>
+        )}
         {appliedTarget && targetDrift && !targetOpen && (
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-800 dark:text-amber-300" role="status">
             <span>
