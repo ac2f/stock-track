@@ -110,7 +110,6 @@ function BrandingCard() {
     <section className="card space-y-3">
       <div>
         <h2 className="text-base font-semibold">Marka (beyaz etiket)</h2>
-        <p className="text-xs text-slate-500">Giriş ekranında ve başlıkta görünen ürün adı, logo ve destek iletişimi.</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">Ürün adı</span><input className="input" maxLength={60} value={f.productName} onChange={(e) => set('productName', e.target.value)} /></label>

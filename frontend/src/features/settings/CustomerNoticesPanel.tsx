@@ -64,10 +64,7 @@ export function CustomerNoticesPanel({ active }: { active: boolean }) {
   return (
     <div className="space-y-4">
       <ChannelStrip status={data.channelStatus} daily={data.dailyLimit} />
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
-        Bunlar işinizle ilgili <b>işlemsel bilgilendirmelerdir</b> (teklifiniz hazır, işiniz üretimde …). Reklam, kampanya ya da indirim duyurusu göndermeyin:
-        ticari ileti izni (İYS) gerektirir. Müşteri her iletideki bağlantıdan bildirimleri kapatabilir; kapatan müşteriye gönderilmez. Varsayılan: hepsi kapalı.
-      </p>
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">Reklam, kampanya ya da indirim duyurusu göndermeyin: ticari ileti izni (İYS) gerektirir. Müşteri bildirimleri iletideki bağlantıdan kapatabilir.</p>
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">WhatsApp: {FOREIGN_CHANNEL_HINT}</p>
 
       <div className="overflow-x-auto">
@@ -250,10 +247,7 @@ function TemplateEditor({
               }}
             />
           </label>
-          <p className="text-[11px] text-slate-500">
-            Meta, işletmenin başlattığı sohbette yalnız ONAYLI şablonla mesaj kabul eder. Şablon adı yoksa ve müşteri son 24 saatte yazmadıysa mesaj "atlandı" olur
-            (iş/teklif ekranındaki WhatsApp düğmesiyle elle gönderebilirsiniz).
-          </p>
+          <p className="text-[11px] text-slate-500">Onaylı şablon adı yoksa, son 24 saatte size yazmamış müşteriye mesaj gitmez.</p>
           <div className="flex flex-wrap items-center gap-2">
             <input className="input !w-44" inputMode="tel" placeholder="Telefonunuz: 0532 …" value={waTo} onChange={(e) => setWaTo(e.target.value)} aria-label="Örnek WhatsApp numarası" />
             <button className="btn-secondary btn-sm" disabled={test.isPending || !status.whatsapp.ready || !waTo.trim()} onClick={() => test.mutate({ channel: 'whatsapp' })}>
@@ -291,10 +285,7 @@ function WhatsappIdentity({ status, onChanged }: { status: NoticeMatrix['channel
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <div className="text-sm font-semibold">WhatsApp Business bağlantısı</div>
-      <p className="text-xs text-slate-500">
-        Kendi WhatsApp Business (Meta Cloud API) numaranızı bağlayabilirsiniz; bağlamazsanız sistem sahibinin genel numarası (varsa) kullanılır. Erişim jetonu şifreli saklanır
-        ve bir daha gösterilmez. Hiçbiri yoksa hazır metinli <b>wa.me</b> düğmesi (iş/teklif ekranı) elle gönderim için her zaman çalışır.
-      </p>
+      <p className="text-xs text-slate-500">Bağlamazsanız sistemin genel numarası (varsa) kullanılır.</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block text-xs">
           <span className="label">Numara kimliği (Phone Number ID)</span>

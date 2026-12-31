@@ -156,7 +156,6 @@ export function TeamPage() {
       <PageHeader
         icon="👥"
         title="Ekip ve yetkiler"
-        subtitle="Her dükkânın deposu, müşterileri, teklifleri ve ödemeleri ayrıdır. Kimin hangi dükkânda neyi görüp (okuma) neyi değiştirebileceğini (yazma) buradan ayarlayın."
         actions={
           isOwner ? (
             !creating && (
@@ -204,10 +203,10 @@ export function TeamPage() {
         groups={[
           {
             items: [
-              ...(shops?.length ? [{ id: 'ekip', label: 'Kişiler ve yetkiler', hint: 'Kim neyi görür, neyi değiştirir' }] : []),
-              ...(shops?.length ? [{ id: 'paket', label: 'Paket ve cihazlar', hint: 'Kullanım, limitler, açık cihazlar' }] : []),
-              { id: 'oturum', label: 'Benim oturumlarım', hint: 'Hesabınızın açık olduğu cihazlar' },
-              ...(isOwner ? [{ id: 'hesaplar', label: 'Bütün hesaplar', hint: 'Sistemdeki bütün kullanıcılar' }] : []),
+              ...(shops?.length ? [{ id: 'ekip', icon: '👥', label: 'Kişiler ve yetkiler', hint: 'Kim neyi görür, neyi değiştirir' }] : []),
+              ...(shops?.length ? [{ id: 'paket', icon: '📦', label: 'Paket ve cihazlar', hint: 'Kullanım, limitler, açık cihazlar' }] : []),
+              { id: 'oturum', icon: '📱', label: 'Benim oturumlarım', hint: 'Hesabınızın açık olduğu cihazlar' },
+              ...(isOwner ? [{ id: 'hesaplar', icon: '🗝️', label: 'Bütün hesaplar', hint: 'Sistemdeki bütün kullanıcılar' }] : []),
             ],
           },
         ]}
@@ -666,10 +665,7 @@ function PermissionMatrix({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-500">
-        Okuma ve yazma ayrıdır: yalnız yazma izni olan kayıt ekler ama listeyi göremez. Formlarda seçilen depo,
-        banka hesabı, makine gibi kısa listeler dükkânın her üyesine açıktır.
-      </p>
+      <p className="text-xs text-slate-500">Yalnız yazma izni olan kayıt ekler ama listeyi göremez.</p>
     </div>
   );
 }
@@ -1079,10 +1075,7 @@ function AccountsSection() {
           ▾
         </span>
       </summary>
-      <p className="mt-2 text-sm text-slate-500">
-        Sistem sahibi her dükkâna tam yetkiyle girer, dükkân açar ve herkesin iznini düzenler. Diğer kullanıcılar
-        yalnız üye oldukları dükkânlarda, verilen izinlerle çalışır.
-      </p>
+      <p className="mt-2 text-sm text-slate-500">Sistem sahibi her dükkâna tam yetkiyle girer ve herkesin iznini düzenler.</p>
       {(roleMut.isError || delMut.isError) && (
         <p className="mt-2 text-sm text-red-600">{errText(roleMut.error ?? delMut.error)}</p>
       )}

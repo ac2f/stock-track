@@ -78,10 +78,7 @@ export function IssuedLicensesPanel() {
             Yeni lisans oluştur
           </button>
         </div>
-        <p className="text-xs text-slate-500">
-          Her işletme için imzalı (Ed25519) bir anahtar üretilir; işletme kimliği anahtara gömülüdür, başka işletmede geçersizdir. Lisans
-          oluşturma/düzenleme işletmenin limitlerini ve abonelik bitişini günceller. Düzenleme yeni sürüm açar, eski sürüm iptal olur.
-        </p>
+        <p className="text-xs text-slate-500">Lisans, işletmenin limitlerini ve bitişini günceller. Düzenleyince eski sürüm iptal olur.</p>
         {signer.data && !can && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
             {signer.data.reason ?? 'Sunucuda LICENSE_SIGNING_KEY tanımlı değil.'} Anahtar tanımlanmadan lisans üretilmez (imzasız kayıt tutulmaz).
@@ -359,7 +356,7 @@ function LicenseForm({ initial, onDone }: { initial: { license?: IssuedLicense; 
       </div>
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">Limitler</legend>
-        <p className="text-xs text-slate-500">Boş = mevcut değer kalır, ∞ = sınırsız. Dolunca yalnız yeni ekleme engellenir; var olan veriler silinmez.</p>
+        <p className="text-xs text-slate-500">Boş = mevcut değer kalır, ∞ = sınırsız. Dolunca yalnız yeni ekleme durur.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {LIMIT_KEYS.map((k) => (
             <label key={k} className="block">
@@ -427,7 +424,7 @@ function InstallationCard({ canSign, trusted }: { canSign: boolean; trusted: boo
       {open && (
         <>
           <p className="text-xs text-slate-500">
-            Yazılımı çalıştıran firmaya verilen anahtar (en çok işletme, bitiş, izinli özellikler). Üretilen anahtarı o kurulumda Platform › Lisans alanına yapıştırın.
+            Üretilen anahtarı o kurulumda Platform › Lisans alanına yapıştırın.
             {!trusted && ' Bu sunucu bu imzalama anahtarını doğrulayıcı olarak tanımıyor (LICENSE_PUBLIC_KEY); yalnız başka kurulum için üretebilirsiniz, burada etkinleştiremezsiniz.'}
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -38,7 +38,6 @@ function NoticeChannelsCard() {
           {badge(data.whatsapp.configured, 'Yapılandırılmış', 'Yok (işletme kendi kimliğini girebilir)')}
         </li>
       </ul>
-      <p className="text-xs text-slate-500">Çıkış bağlantısı tabanı: {data.publicApiUrl}. Ayrıntı: docs/ISLETIM.md.</p>
     </section>
   );
 }
@@ -64,22 +63,20 @@ function RegistrationCard() {
     <section className="card space-y-4">
       <div>
         <h2 className="text-base font-semibold">İşletme kaydı</h2>
-        <p className="text-xs text-slate-500">
-          Kayıt formu: <code>/register</code>. Her yeni işletme kendi boş sistemiyle başlar.
-        </p>
+        <p className="text-xs text-slate-500">Kayıt formu: <code>/register</code></p>
       </div>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={data.registrationOpen} disabled={save.isPending} onChange={(e) => save.mutate({ registrationOpen: e.target.checked })} />
         <span>
           <span className="block text-sm font-medium">Herkese açık kayıt açık</span>
-          <span className="block text-xs text-slate-500">Kapalıyken form çalışmaz; işletme eklemek sizin elinizdedir.</span>
+          <span className="block text-xs text-slate-500">Kapalıyken işletmeyi yalnız siz eklersiniz.</span>
         </span>
       </label>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={data.registrationAutoApprove} disabled={save.isPending} onChange={(e) => save.mutate({ registrationAutoApprove: e.target.checked })} />
         <span>
           <span className="block text-sm font-medium">Kayıtları otomatik onayla</span>
-          <span className="block text-xs text-slate-500">Kapalıyken her yeni işletme "Onay bekliyor" olur ve siz onaylayana kadar giremez.</span>
+          <span className="block text-xs text-slate-500">Kapalıyken yeni işletme siz onaylayana kadar giremez.</span>
         </span>
       </label>
       <label className="block">
@@ -94,27 +91,21 @@ function RegistrationCard() {
         <input type="checkbox" className="mt-1 h-5 w-5" checked={data.advancedFinance} disabled={save.isPending} onChange={(e) => save.mutate({ advancedFinance: e.target.checked })} />
         <span>
           <span className="block text-sm font-medium">Gelişmiş mali özellikler (tüm işletmeler için varsayılan)</span>
-          <span className="block text-xs text-slate-500">
-            KDV/tevkifat, resmî biçimli belge numarası, kredi limiti, çek/senet, taksit planı ve e-Fatura taslağı. Öntanımlı KAPALI:
-            ürün yalnız stok takip aracıdır, ödeme tutarları işletmenin kendi notlarıdır. İşletme satırından işletme işletme
-            açıp kapatabilirsiniz (işletmeye özel değer bu varsayılanı geçer).
-          </span>
+          <span className="block text-xs text-slate-500">KDV, belge numarası, kredi limiti, çek/senet, taksit, e-Fatura taslağı. İşletme işletme de açılabilir.</span>
         </span>
       </label>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={data.showcaseEnabled} disabled={save.isPending} onChange={(e) => save.mutate({ showcaseEnabled: e.target.checked })} />
         <span>
           <span className="block text-sm font-medium">Vitrin (herkese açık işletme sayfaları) açık</span>
-          <span className="block text-xs text-slate-500">
-            Kapalıyken /vitrin ve /i/kısa-ad sayfaları içerik göstermez; işletmeler profillerini yine düzenleyebilir.
-          </span>
+          <span className="block text-xs text-slate-500">Kapalıyken herkese açık sayfalar görünmez.</span>
         </span>
       </label>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={data.reviewsEnabled} disabled={save.isPending} onChange={(e) => save.mutate({ reviewsEnabled: e.target.checked })} />
         <span>
           <span className="block text-sm font-medium">Yorum ve puanlar açık</span>
-          <span className="block text-xs text-slate-500">Kapalıyken yeni yorum yazılamaz ve mevcut yorumlar/puanlar herkese açık sayfalarda gösterilmez.</span>
+          <span className="block text-xs text-slate-500">Kapalıyken yorum yazılamaz, eskiler gizlenir.</span>
         </span>
       </label>
       <div className="flex flex-wrap items-end gap-2">

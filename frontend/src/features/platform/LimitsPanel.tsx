@@ -96,9 +96,7 @@ export function LimitsPanel({ row }: { row: BusinessLimitRow }) {
     <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <legend className="px-1 text-sm font-semibold">Bu işletmeye özel limitler</legend>
       <p className="text-xs text-slate-500">
-        Paket: <b>{row.planName ?? row.plan}</b>. Buraya yazdığınız sayı yalnız bu işletmeye uygulanır ve paketin değerinin yerine geçer;
-        paket değişse de korunur. Kutuyu boş bırakırsanız paketin değeri geçer; <b>∞</b> sınırsız demektir. Kullanım limitin üstündeyse var
-        olan kayıtlar silinmez, yalnız yeni ekleme engellenir.
+        Paket: <b>{row.planName ?? row.plan}</b>. Boş = paketin değeri, <b>∞</b> = sınırsız. Dolunca yalnız yeni ekleme durur, kayıtlar silinmez.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {KEYS.map((k) => (

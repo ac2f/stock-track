@@ -991,6 +991,8 @@ Müşteri satırından:
   siz ekrana bakarken değiştiyse kapatılmaz, yeni bakiye gösterilir. Hiç para almadan
   kapatmak için tutarı boş/0 bırakın.
 - Yanlış hareket **Geri al** ile silinir (ödeme hareketiyse ödeme kaydı da silinir).
+  Düğme görünmüyorsa *Ayarlar › Görünüm* bölümünden açın. Elle girilen hareketi yalnız işletme yöneticisi, ödemeyi çalışan da
+  son 3 gün içinde geri alabilir.
 - **📦 Malzemesi:** müşterinin sizdeki malı ve hareketleri ([Müşteri malı](#musteri-mali)).
 - **Tahsilat** düğmesi, **🔗 Portal**, bilgileri düzenleme.
 

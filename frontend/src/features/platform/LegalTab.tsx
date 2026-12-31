@@ -81,10 +81,7 @@ export function LegalTab() {
       {!!templates.data?.length && (
         <section className="card space-y-2">
           <h3 className="font-semibold">Güncel örnek şablonlar</h3>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            İşletmeler: Kullanım Koşulları, Veri İşleme Şartları ve Aydınlatma Metni. Müşteri hesapları: ayrı Koşullar ve Aydınlatma Metni.
-            Şablonu yüklemek o türün taslağını açar (taslak varsa üzerine yazar); yayımlanmış metne dokunmaz.
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Yüklemek taslağın üzerine yazar; yayımlanmış metne dokunmaz.</p>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {templates.data.map((t) => (
               <li key={t.kind} className="flex flex-wrap items-center gap-2 py-2">

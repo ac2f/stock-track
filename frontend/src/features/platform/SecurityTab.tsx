@@ -95,7 +95,6 @@ export function SecurityTab() {
       <section className="card space-y-1 text-sm">
         <h2 className="text-base font-semibold">Tüm hesaplar</h2>
         <p>Etkin hesap: <b>{data.totalAccounts}</b> · E-postası doğrulanmamış: <b>{data.unverifiedAccounts}</b> · İki adımlı doğrulaması açık: <b>{data.twoFactorAccounts}</b></p>
-        <p className="text-xs text-slate-500">Doğrulanmamış hesaplar çalışır; yalnız arayüzde doğrulama bandı görürler.</p>
       </section>
     </div>
   );

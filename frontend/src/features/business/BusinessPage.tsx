@@ -55,21 +55,20 @@ export function BusinessPage() {
   const items: SectionItem[] = [
     ...(can('settings')
       ? [
-          { id: 'profile', label: 'Profil', hint: 'Ad, iletişim, adres, iş kolu, paylaşım' },
-          { id: 'logo', label: 'Logo', hint: 'Belgelerde ve vitrinde görünen logo' },
+          { id: 'profile', icon: '🏪', label: 'Profil', hint: 'Ad, iletişim, adres, iş kolu, paylaşım' },
+          { id: 'logo', icon: '🖼️', label: 'Logo', hint: 'Belgelerde ve vitrinde görünen logo' },
         ]
       : []),
-    ...(can('catalog') ? [{ id: 'machines', label: 'Makineler', hint: 'Türü ve çalışma alanı' }] : []),
+    ...(can('catalog') ? [{ id: 'machines', icon: '⚙️', label: 'Makineler', hint: 'Türü ve çalışma alanı' }] : []),
     // Vitrin yalnız işletme yöneticisinindir (sunucu da yöneticiye sınırlar).
-    ...(isShopAdmin ? [{ id: 'showcase', label: 'Vitrin', hint: 'Müşterilerin gördüğü sayfa, fotoğraflar, yorumlar' }] : []),
-    { id: 'requests', label: 'Onay isteklerim', hint: 'Sistem yöneticisine gönderilen değişiklikler' },
+    ...(isShopAdmin ? [{ id: 'showcase', icon: '🌐', label: 'Vitrin', hint: 'Müşterilerin gördüğü sayfa, fotoğraflar, yorumlar' }] : []),
+    { id: 'requests', icon: '📥', label: 'Onay isteklerim', hint: 'Sistem yöneticisine gönderilen değişiklikler' },
   ];
   return (
     <div>
       <PageHeader
         icon="🪪"
         title="İşletme profili ve makineler"
-        subtitle="Diğer işletmeler sizi il/ilçe, iş kolu ve makinelerinize göre bulabilir. Neyin görüneceğini siz belirlersiniz."
       />
       <SectionLayout groups={[{ items }]} value={params.get('tab') ?? ''} onChange={(id) => setParams(id ? { tab: id } : {})} label="İşletme">
         {(id) => (
@@ -367,9 +366,6 @@ function MachinesCard() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">Makineler</h2>
-          <p className="text-xs text-slate-500">
-            Türü ve çalışma alanı belli olan makineler rehberde aranabilir ("1300×900 fiber lazeri olan işletme").
-          </p>
         </div>
         {canEdit && editing === null && (
           <button className="btn-primary" onClick={() => setEditing('new')}>

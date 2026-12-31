@@ -213,7 +213,7 @@ function Profiles() {
   return (
     <section className="card space-y-2">
       <h2 className="text-base font-semibold">Herkese açık profiller</h2>
-      <p className="text-xs text-slate-500">Uygunsuz bir profili yayından kaldırabilirsiniz; işletme kendisi yeniden açamaz (öne çıkarma ve fotoğraflar da görünmez).</p>
+      <p className="text-xs text-slate-500">Yayından kaldırdığınız profili işletme yeniden açamaz.</p>
       {q.isLoading ? (
         <LoadingBlock rows={1} />
       ) : !q.data?.items.length ? (

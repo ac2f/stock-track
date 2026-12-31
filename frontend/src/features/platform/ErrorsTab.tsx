@@ -32,11 +32,7 @@ export function ErrorsTab() {
   const rows = data ?? [];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          Sunucuda yakalanmamış hatalar ve arayüz çökmeleri (en yeni üstte). Liste bellekte tutulur; sunucu yeniden başlayınca sıfırlanır.
-          Parola, jeton ve istek gövdesi kaydedilmez.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex gap-2">
           <button className="btn-secondary btn-sm" onClick={() => void refetch()} disabled={isFetching}>
             Yenile

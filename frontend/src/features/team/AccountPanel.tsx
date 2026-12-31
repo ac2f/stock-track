@@ -89,11 +89,7 @@ export function AccountPanel({ shopId }: { shopId: string }) {
         ))}
       </div>
       <p className="text-xs text-slate-500">
-        Stok: aktif stok kalemi; bekleyen teklif: taslak/gönderilmiş ve süresi geçmemiş teklif; cari: aktif (pasif ve anonimleştirilmemiş) müşteri.
-        Dolunca yalnız YENİ ekleme engellenir, var olan kayıtlarınız silinmez ya da kilitlenmez.
-        Çalışan hakkı yönetici hariç etkin hesapları sayar. Cihaz hakkı işletmenin bütün kullanıcılarının aynı anda açık oturumlarını sayar;
-        dolunca yeni giriş için bir cihazın oturumu kapatılır.
-        {a.over.length > 0 && ' Kullanımınız limitin üstünde: var olan kayıtlar silinmez, yalnız yeni ekleme yapılamaz.'}
+        Dolunca yalnız yeni ekleme durur, kayıtlar silinmez. Cihaz hakkı dolunca yeni giriş için bir oturum kapatılır.
       </p>
 
       {!a.isBranch && (

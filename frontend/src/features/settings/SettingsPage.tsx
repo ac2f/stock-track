@@ -181,7 +181,7 @@ function useSectionActive(id: SectionId): boolean {
   return seen && !isHidden;
 }
 
-/** Bütün ayar kartlarının ortak çerçevesi: simge + başlık + tek satır açıklama. */
+/** Bütün ayar kartlarının ortak çerçevesi: simge + başlık. */
 function SettingsSection({
   id,
   badge,
@@ -213,7 +213,6 @@ function SettingsSection({
           </h2>
           {badge}
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">{meta.description}</p>
       </div>
       {children}
     </section>
@@ -293,7 +292,7 @@ export function SettingsPage() {
     title: g.title,
     items: g.ids.flatMap((id) => {
       const m = shown.find((x) => x.id === id);
-      return m ? [{ id: m.id, label: m.title, hint: m.description }] : [];
+      return m ? [{ id: m.id, icon: m.icon, label: m.title, hint: m.description }] : [];
     }),
   })).filter((g) => g.items.length);
   const current = (shown.find((x) => x.id === wanted)?.id ?? groups[0]?.items[0]?.id) as SectionId | undefined;
@@ -308,7 +307,6 @@ export function SettingsPage() {
       <PageHeader
         icon="⚙️"
         title={`Dükkân ayarları${shop ? ` — ${shop.name}` : ''}`}
-        subtitle="Buradaki ad ve bilgiler bu dükkânın PDF/yazdırma belgelerinde (teklif, fiş, ekstre, raporlar) ve uygulama başlığında kullanılır. Her dükkânın ayarları ayrıdır."
       />
       {!canWrite && (
         <div
@@ -340,10 +338,7 @@ export function SettingsPage() {
         <SettingsSection id="isletme">
           <PendingBanner request={pendingInfo.data?.info ?? data?.pendingChange} what="İşletme bilgisi değişikliği" />
           {!isOwner && (
-            <p className="text-xs text-slate-500">
-              İşletme adı, adres, telefon ve vergi no değişiklikleri sistem yöneticisinin onayından sonra geçerli olur; logo için
-              İşletme profili sayfasını kullanın.
-            </p>
+            <p className="text-xs text-slate-500">Değişiklik sistem yöneticisinin onayından sonra geçerli olur.</p>
           )}
           <Field
             label="İşletme / Proje adı"
@@ -545,10 +540,7 @@ function DisplaySettingsCard() {
           {detailSelect('statementDetail', 'Ekstre, satış ve iş özeti, müşteri portalı', 'total')}
           {detailSelect('quoteDetail', 'Müşteriye giden teklif', 'full')}
         </div>
-        <p className="text-xs text-slate-500">
-          <b>Yalnız toplam:</b> ebat, adet ve tutar. <b>Ölçü + toplam:</b> m², metre ya da süre de yazılır. <b>Tam detay:</b> birim
-          fiyat da yazılır. PDF, yazdırma ve müşterinin gördüğü ekranlar buna uyar; ekstrede o an için başka seviye seçilebilir.
-        </p>
+        <p className="text-xs text-slate-500"><b>Yalnız toplam:</b> ebat, adet, tutar · <b>Ölçü + toplam:</b> m², metre, süre de · <b>Tam detay:</b> birim fiyat da</p>
       </SubBox>
       <SubBox>
         <label className="flex cursor-pointer items-start gap-3">
@@ -562,17 +554,6 @@ function DisplaySettingsCard() {
           <span className="min-w-0">
             <span className="block text-sm font-medium">
               Cari ekstresinde "Geri al" düğmelerini göster
-            </span>
-            <span className="mt-1 block text-xs text-slate-500">
-              Kapalıyken ekstre tablosunda işlem sütunu hiç çizilmez — ekranı
-              müşteriye gösterdiğinizde ödeme/borç silme düğmesi görünmez ve
-              yanlış anlaşılmaz. Yanlış bir kaydı geri almanız gerektiğinde bu
-              seçeneği açın, işi bitince kapatın.
-            </span>
-            <span className="mt-1 block text-xs text-slate-400">
-              Not: bu yalnızca GÖRÜNÜMü etkiler. Kimin neyi geri alabileceği
-              değişmez — elle girilen hareketi yalnızca işletme yöneticisi, ödemeleri
-              çalışan da son 3 gün içinde geri alabilir.
             </span>
           </span>
         </label>
@@ -624,11 +605,7 @@ function FinanceCard() {
           />
           <span className="min-w-0">
             <span className="block text-sm font-medium">KDV kullan</span>
-            <span className="mt-1 block text-xs text-slate-500">
-              Kapalıyken hiçbir belge değişmez (KDV satırı yok, toplamlar kalem toplamıdır). Açıkken teklif, satış
-              ve satın almada kalem başına KDV oranı seçilir; belgelerde matrah, KDV dökümü ve genel toplam görünür.
-              Mevcut kayıtlar olduğu gibi kalır.
-            </span>
+            <span className="mt-1 block text-xs text-slate-500">Açınca teklif, satış ve satın almada KDV seçilir. Eski kayıtlar değişmez.</span>
           </span>
         </label>
         {data?.vatEnabled && (
@@ -664,7 +641,7 @@ function FinanceCard() {
           onChange={setTerm}
           step="1"
           suffix="gün"
-          hint="Müşteride ve belgede vade yazılmamışsa kullanılır; 0 = peşin / vadesiz."
+          hint="0 = peşin / vadesiz"
         />
         {mut.isError && <p className="text-xs text-red-600">Ayar kaydedilemedi.</p>}
       </SubBox>
@@ -822,10 +799,6 @@ function PricingCard() {
 
   return (
     <SettingsSection id="fiyatlandirma">
-      <p className="text-sm text-slate-500">
-        Teklifte işleme kalemi <b>metre</b>, <b>m²</b>, <b>süre</b> ya da <b>adet</b> ile fiyatlanır. Kalemde birimi
-        seçtiğinizde buradaki ücret hazır gelir; isterseniz teklifte o kalem için değiştirirsiniz.
-      </p>
 
       <SubBox title="Birim fiyatlar">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -837,10 +810,7 @@ function PricingCard() {
       </SubBox>
 
       <SubBox title="Asgari fiyatlandırma">
-        <p className="text-xs text-slate-500">
-          Ölçüsü asgarinin altında kalan kalem asgari üzerinden fiyatlanır ve teklifte “(asgari)” yazar. 0 = asgari yok.
-          Teklifte tümüyle ya da kalem kalem kapatılabilir.
-        </p>
+        <p className="text-xs text-slate-500">0 = asgari yok</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <NumField label="Süre: iş en az" value={f.minMinutes} onChange={set('minMinutes')} suffix="dk" />
           <NumField label="m²: iş en az" value={f.minArea} onChange={set('minArea')} suffix="m²" />
@@ -854,10 +824,6 @@ function PricingCard() {
       </SubBox>
 
       <SubBox title="Malzeme satışı">
-        <p className="text-xs text-slate-500">
-          Malzeme satışında birim fiyat, malzemenin <b>perakende fiyatı</b> üzerine buradaki kâr yüzdesi eklenerek
-          önerilir. Bir malzemeye özel oran girilmişse o önceliklidir (Stok › malzeme düzenleme).
-        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <NumField
             label="Genel kâr yüzdesi (%)"
@@ -869,7 +835,7 @@ function PricingCard() {
             label="Konsinye komisyon oranı (%)"
             value={f.commission}
             onChange={set('commission')}
-            hint="Başkasının malzemesi satılırken işletmede kalan pay. Teklif kalemlerinde başlangıç değeri olarak gelir."
+            hint="Başkasının malzemesi satılırken işletmede kalan pay"
           />
         </div>
       </SubBox>
@@ -884,13 +850,9 @@ function PricingCard() {
               label="Paso derinliği (mm)"
               value={f.passDepthMm}
               onChange={set('passDepthMm')}
-              hint="0 = tek paso. Değilse kalınlık / derinlik kadar paso sayılır."
+              hint="0 = tek paso"
             />
           </div>
-          <p className="text-xs text-slate-400">
-            Süre = kesim boyu × paso ÷ kesim hızı + konturlar arası gezme ÷ boşta hızı + kontur × paso × dalma süresi.
-            Corel'de iş başına değiştirilebilir. Corel'in süre ve m² fiyat modülleri yukarıdaki ücretleri de kullanır.
-          </p>
         </SubBox>
       )}
 
@@ -905,7 +867,6 @@ function PricingCard() {
  */
 function MorningSummaryCard() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
   const active = useSectionActive('sabah-ozeti');
   const { data } = useQuery({
     queryKey: ['settings', 'morning-summary'],
@@ -928,12 +889,6 @@ function MorningSummaryCard() {
 
   return (
     <SettingsSection id="sabah-ozeti" badge={data && <OnOffBadge on={on} />}>
-      <p className="text-sm text-slate-500">
-        Her sabah {when ?? '08:00'}'de Telegram'a: söz verilen günü geçen ve bugün
-        yetişecek işler, bekleyen işler (makineye göre),
-        gereken plakalar ve stokta olup olmadığı, sipariş seviyesinin altına
-        düşen malzemeler, onaylanıp işe dönüşmemiş teklifler.
-      </p>
       <label
         className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${
           on ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30' : 'border-slate-200'
@@ -945,7 +900,7 @@ function MorningSummaryCard() {
           disabled={!data || toggle.isPending}
           onChange={(e) => toggle.mutate(e.target.checked)}
         />
-        <span className="text-sm font-medium">Her sabah gönder</span>
+        <span className="text-sm font-medium">Her sabah {when ?? '08:00'}'de Telegram'a gönder</span>
         {toggle.isPending && <Spinner className="ml-auto text-slate-400" />}
       </label>
       <div className="flex flex-wrap gap-2">
@@ -970,13 +925,6 @@ function MorningSummaryCard() {
         <pre className="max-h-96 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-200">
           {preview}
         </pre>
-      )}
-      {/* Sunucu yapılandırması (ortam değişkeni adı) yalnız sistem sahibine anlatılır. */}
-      {isOwner && (
-        <p className="text-xs text-slate-400">
-          Saat sunucuda <code>MORNING_SUMMARY_CRON</code> ile değişir (varsayılan
-          her gün 08:00, Türkiye saati).
-        </p>
       )}
     </SettingsSection>
   );
@@ -1025,10 +973,7 @@ function ReplicaSection() {
   if (replicaMode) {
     return (
       <SettingsSection id="yerel-sunucu" badge={<OnOffBadge on onText="Bu sunucu yerel" />}>
-        <p className="text-sm text-slate-500">
-          Bu arayüz dükkândaki yerel sunucuya bağlı. Yerel sunucu anahtarları merkez sunucudaki
-          Ayarlar ekranından yönetilir.
-        </p>
+        <p className="text-sm text-slate-500">Anahtarlar merkez sunucudaki Ayarlar ekranından yönetilir.</p>
         <SubBox>
           <p className="text-sm">
             Merkez: <span className="font-mono text-xs">{status?.upstreamUrl ?? '—'}</span>
@@ -1043,14 +988,6 @@ function ReplicaSection() {
 
   return (
     <SettingsSection id="yerel-sunucu" badge={list && <OnOffBadge on={list.some((r) => r.isActive)} onText={`${list.filter((r) => r.isActive).length} etkin`} offText="Yok" />}>
-      <p className="text-sm text-slate-500">
-        Yerel sunucu, dükkândaki bir bilgisayarda çalışan StockTrack kopyasıdır (aynı program,
-        <code className="mx-1">SYNC_ROLE=replica</code>). Arayüz ve Corel eklentisi ona bağlanır;
-        internet ya da merkez sunucu giderse çalışma durmaz. Yanındaki eşitleme programı bağlantı
-        gelince yerelde yapılan işlemleri buraya gönderir, buradaki değişiklikleri yerele indirir.
-        Merkezde reddedilen işlem (ör. stok o arada başka yerde satılmış) yerel sunucunun
-        Eşitleme ekranında karar için bekler.
-      </p>
 
       {created && (
         <SubBox title={`"${created.name}" için anahtar — yalnız şimdi görünür`}>
@@ -1097,9 +1034,7 @@ function ReplicaSection() {
               </label>
             ))}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Yalnız seçilen dükkânların verisi yerel sunucuya iner. Dükkânlar arası satış yerel sunucuda yapılmaz.
-          </p>
+          <p className="mt-1 text-xs text-slate-500">Yalnız seçilen dükkânların verisi iner; dükkânlar arası satış yapılmaz.</p>
         </div>
         <button className="btn-primary" disabled={!name.trim() || create.isPending} onClick={() => create.mutate()}>
           Anahtar üret
@@ -1217,12 +1152,6 @@ function CorelIntegrationCard() {
 
   return (
     <SettingsSection id="corel" badge={data && <OnOffBadge on={enabled} />}>
-      <p className="text-sm text-slate-500">
-        CorelDRAW eklentisi (ac2f pack) dosyayı bir müşteriye bağlarken müşteri
-        listesini, malzeme seçerken stoğu buradan okur. Dışa aktarılan DXF ve
-        takım yolu klasörleri bu bilgilerle otomatik adlandırılır. Eklenti
-        hiçbir kayıt yazmaz.
-      </p>
 
       <SubBox>
         <p
@@ -1314,11 +1243,6 @@ function CorelIntegrationCard() {
 
       {/* Dükkân bilgisayarındaki runner: teklif işe dönünce klasörleri açar. */}
       <SubBox title="Otomatik klasörler (dükkân bilgisayarı)">
-        <p className="text-xs text-slate-500">
-          Teklif <b>işe dönüştürülünce</b> müşteri ve takım yolu klasörlerini dükkân
-          bilgisayarındaki StockTrack Runner açar (teklif oluşturulunca değil). Runner aynı
-          anahtarla bağlanır ve her 30 sn'de bir durumunu bildirir.
-        </p>
         <RunnerPanel canManage={enabled} active={active} />
       </SubBox>
 
@@ -1378,10 +1302,6 @@ function FolderCreatorPanel({ active }: { active: boolean }) {
 
   return (
     <SubBox title={`📁 Bu dükkânın klasör oluşturucusu — ${data.shopName}`}>
-      <p className="text-xs text-slate-500">
-        Her dükkânın ayarı ayrıdır; runner hangi dükkânın anahtarıyla bağlanırsa o dükkânın ayarını kullanır.
-        Bir bilgisayar birden çok dükkâna klasör açıyorsa her dükkâna ayrı gün klasörü kökü verin.
-      </p>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -1407,7 +1327,7 @@ function FolderCreatorPanel({ active }: { active: boolean }) {
           disabled={!canWrite}
           onChange={(v) => setForm({ ...form, code: v })}
           placeholder={data.code}
-          hint="İşletmenin malından kesilen tabakada sahip olarak yazılır. Boşsa dükkân adından."
+          hint="Boşsa dükkân adından alınır"
         />
         <Field
           label="Gün klasörü kökü (dükkân bilgisayarında)"
@@ -1415,7 +1335,7 @@ function FolderCreatorPanel({ active }: { active: boolean }) {
           disabled={!canWrite}
           onChange={(v) => setForm({ ...form, dayRoot: v })}
           placeholder="Boş: runner / Corel eklentisi / CDR Auto Renamer ayarı"
-          hint="Örn. D:\Isler\Merkez — runner'ın kendi ayarı doluysa o geçer."
+          hint="Örn. D:\Isler\Merkez"
         />
       </div>
       <div className="rounded-lg bg-slate-50 p-2 font-mono text-[11px] leading-5 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
@@ -1502,12 +1422,7 @@ function CatalogHealthCard() {
         ))
       }
     >
-      <p className="text-sm text-slate-500">
-        Aynı tür/marka/renk farklı yazımlarla birden çok kez açılmış olabilir
-        ("Dekota", "dekota", " DEKOTA "). Birleştirme <b>veri kaybettirmez</b>:
-        en eski kayıt korunur, kopyalara bağlı stok, teklif, satış ve cari
-        kayıtları ona taşınır.
-      </p>
+      <p className="text-sm text-slate-500">Aynı malzemenin farklı yazılmış kopyalarını birleştirir; kayıt kaybolmaz.</p>
 
       {isFetching && !data ? (
         <p className="flex items-center gap-2 text-sm text-slate-400">
@@ -1704,13 +1619,7 @@ function MaintenanceSection() {
 
       {/* Docker logları — konteyner içinden silinemez, komut/betik gerekir */}
       <SubBox title="Docker logları" className="border-slate-200 bg-slate-50">
-        <p className="text-xs text-slate-500">
-          Docker'ın log dosyaları container'a aittir ve uygulamanın içinden
-          silinemez. Loglar artık kendiliğinden sınırlı (servis başına 3 × 10 MB),
-          ama hemen boşaltmak isterseniz sunucuda{' '}
-          <code className="rounded bg-white px-1">clear-logs.bat</code> dosyasına
-          çift tıklayın ya da şu komutu çalıştırın. Veritabanı silinmez.
-        </p>
+        <p className="text-xs text-slate-500">Hemen boşaltmak için sunucuda <code className="rounded bg-white px-1">clear-logs.bat</code> dosyasını ya da şu komutu çalıştırın. Veritabanı silinmez.</p>
         <div className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-[11px]">
             {DOCKER_CMD}
@@ -1863,10 +1772,6 @@ function TelegramSettings() {
         )
       }
     >
-      <p className="text-sm text-slate-500">
-        Bildirimler ve borç hatırlatmaları StockTrack botu üzerinden <b>sizin Telegram grubunuza</b> gider. Bot jetonu girmezsiniz:
-        botu grubunuza ekler, grubun kimliğini aşağıya yazarsınız. Değişiklikler <b>anında</b> geçerli olur.
-      </p>
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{FOREIGN_CHANNEL_HINT}</p>
 
       {/* Durum + mesajın gideceği sohbet */}
@@ -1921,10 +1826,6 @@ function TelegramSettings() {
                 <span className="ml-1 text-slate-400">(ayrı yedek sohbeti girilmedi → bildirim sohbeti kullanılıyor)</span>
               )}
             </p>
-            <p className="break-words text-xs text-slate-400">
-              Otomatik yedek gönderim sıklığı (cron): <code>{data.backupCron}</code> — bu değer .env'den okunur ve
-              değişikliği yeniden başlatma ister.
-            </p>
           </>
         )}
       </div>
@@ -1961,7 +1862,7 @@ function TelegramSettings() {
           value={token}
           onChange={setToken}
           placeholder={data.tokenSet ? 'Değiştirmek için yeni jetonu yapıştırın' : '123456789:AA…'}
-          hint="@BotFather'dan alınır. Boş bırakırsanız mevcut jeton korunur; ekranda hiçbir zaman açık gösterilmez. Tek bot tüm işletmelere hizmet verir."
+          hint="@BotFather'dan alınır. Boş bırakırsanız mevcut jeton korunur."
         />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -1982,17 +1883,12 @@ function TelegramSettings() {
             value={backupChatId}
             onChange={setBackupChatId}
             placeholder="Boşsa bildirim sohbeti kullanılır"
-            hint="Yedekleri ayrı bir gruba göndermek isterseniz."
           />
         )}
       </div>
 
       {/* Konu başına hedef: her dükkân her konuyu ayrı gruba, ortak gruba ya da hiçbir yere. */}
       <SubBox title="📬 Hangi bildirim nereye gitsin?">
-        <p className="text-xs text-slate-500">
-          Her konu bu dükkânın bildirim grubuna, başka bir gruba/kanala gidebilir ya da kapatılabilir.
-          Müşterinin kendi Telegram sohbetine giden mesajlar bundan etkilenmez.
-        </p>
         <div className="divide-y divide-slate-100 dark:divide-slate-700">
           {(data.routes ?? []).map((r) => {
             const cur = routes[r.topic] ?? { mode: r.mode, chatId: r.chatId };
@@ -2059,12 +1955,7 @@ function TelegramSettings() {
           title={<span className="text-amber-800 dark:text-amber-300">🔐 Yetkili kullanıcılar (bot üzerinden işlem yapabilecekler)</span>}
           className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"
         >
-          <p className="text-xs text-slate-600">
-            Telegram'dan tahsilat girme, borç kapatma gibi işlemleri <b>yalnızca</b> buradaki kullanıcı kimlikleri yapabilir.
-            Liste boşken hiç kimse yetkili değildir. Kimliğinizi öğrenmek için bota{' '}
-            <code className="rounded bg-white px-1">/idx</code> yazın — sohbet kimliğinin yanında kendi kullanıcı kimliğinizi de
-            söyler.
-          </p>
+          <p className="text-xs text-slate-600">Bottan tahsilat girme, borç kapatma gibi işlemleri <b>yalnızca</b> bu kişiler yapabilir. Kimliğinizi öğrenmek için bota <code className="rounded bg-white px-1">/idx</code> yazın.</p>
           <input
             className="input font-mono text-sm"
             value={allowedIds}
@@ -2072,11 +1963,7 @@ function TelegramSettings() {
             placeholder="Örn. 123456789, 987654321"
             onChange={(e) => setAllowedIds(e.target.value)}
           />
-          <p className="text-xs text-slate-600">
-            Bu kişiler botta bütün dükkânlara erişir; ana menüdeki dükkân düğmesiyle dükkân değiştirir. Yalnız kendi dükkânını
-            görmesi gereken çalışanın kimliğini buraya değil, <b>Ekip</b> ekranında hesabına yazın: bot ona yalnız üye olduğu
-            dükkânları, kendi izinleriyle gösterir.
-          </p>
+          <p className="text-xs text-slate-600">Bu kişiler bütün dükkânlara erişir. Yalnız kendi dükkânını görecek çalışanı <b>Ekip</b> ekranından ekleyin.</p>
           {(data.allowedUserIds ?? []).length === 0 && (
             <p className="text-xs font-medium text-amber-800">⚠️ Şu an hiç yetkili kullanıcı yok — bot işlem yapmıyor.</p>
           )}
@@ -2198,12 +2085,7 @@ function ScreenLockSettings() {
 
   return (
     <SettingsSection id="kilit" badge={<OnOffBadge on={config.enabled} />}>
-      <p className="text-sm text-slate-500">
-        Belirlenen süre boyunca işlem yapılmazsa arayüz otomatik kilitlenir ve
-        yalnızca PIN ile açılır. PIN {config.pinLen ? `(${config.pinLen} haneli) ` : ''}
-        bu cihazda saklanır (kolaylık amaçlı; gerçek güvenlik katmanı değildir).
-        PIN uzunluğu kadar rakam girildiğinde Enter'a gerek kalmadan doğrulanır.
-      </p>
+      <p className="text-sm text-slate-500">PIN yalnız bu cihazda geçerlidir.</p>
 
       <label
         className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm font-medium transition ${
@@ -2360,10 +2242,6 @@ function BackupSection() {
 
   return (
     <SettingsSection id="yedek">
-      <p className="text-sm text-slate-500">
-        Anlık yedek indirin ya da bir yedek dosyasından geri yükleyin. Sunucu ayrıca
-        düzenli aralıklarla otomatik yedek alır (sonuç bildirim geçmişine düşer).
-      </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -2387,11 +2265,7 @@ function BackupSection() {
         title={<span className="text-indigo-800 dark:text-indigo-300">🔐 Şifreli yedek · Telegram</span>}
         className="border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950/30"
       >
-        <p className="text-xs text-slate-600">
-          Sunucu, arka planda saatlik olarak yedeği şifreleyip Telegram'a gönderir
-          ve gün içindeki tüm yedekleri <b>tek bir mesajda</b> toplayıp günceller
-          (mesaj sohbette sabitlenir). Aşağıdaki düğmeyle elle de gönderebilirsiniz.
-        </p>
+        <p className="text-xs text-slate-600">Her saat kendiliğinden gönderilir; düğmeyle elle de gönderebilirsiniz.</p>
         <button
           className="btn bg-indigo-600 text-white hover:bg-indigo-700"
           disabled={sendTelegramMut.isPending}

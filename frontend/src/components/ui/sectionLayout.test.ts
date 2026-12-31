@@ -3,7 +3,7 @@ import { sameName } from '../../lib/search';
 import { currentSection } from './SectionLayout';
 
 describe('bölüm düzeni', () => {
-  const groups = [{ items: [{ id: 'a', label: 'A' }] }, { title: 'x', items: [{ id: 'b', label: 'B' }] }];
+  const groups = [{ items: [{ id: 'a', icon: '🅰️', label: 'A' }] }, { title: 'x', items: [{ id: 'b', icon: '🅱️', label: 'B' }] }];
   it('adresteki bölüm bulunur; tanınmayan bölüm seçilmemiş sayılır', () => {
     expect(currentSection(groups, 'b')?.label).toBe('B');
     expect(currentSection(groups, '')).toBeNull();

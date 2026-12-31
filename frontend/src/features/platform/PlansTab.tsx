@@ -24,9 +24,7 @@ export function PlansTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          Paket limitleri işletmeye atandığında geçer; işletmeye özel değer paketi ezer. Limit alanında <b>∞</b> (ya da boş) sınırsız demektir.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300"><b>∞</b> ya da boş = sınırsız. İşletmeye özel limit paketi geçer.</p>
         {!creating && (
           <button className="btn-secondary shrink-0" onClick={() => setCreating(true)}>
             + Yeni paket

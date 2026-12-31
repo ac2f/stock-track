@@ -39,32 +39,32 @@ export function PlatformPage() {
   const groups: SectionGroup[] = [
     {
       items: [
-        { id: 'overview', label: 'Genel bakış', hint: 'Bekleyenler ve çevrimiçi işletmeler' },
-        { id: 'owners', label: 'Sahipler', hint: 'Şahıs ve firmalar, işletmeleri', badge: count(stats.data?.ownersToReview) },
-        { id: 'businesses', label: 'İşletmeler', hint: 'Paket, süre, ekip, özellik, cihaz' },
-        { id: 'approvals', label: 'Onaylar', hint: 'Yeni işletmeler ve değişiklik istekleri', badge: count(requests + (stats.data?.pending ?? 0)) },
-        { id: 'plans', label: 'Paketler', hint: 'Fiyat, süre ve limitler' },
+        { id: 'overview', icon: '📊', label: 'Genel bakış', hint: 'Bekleyenler ve çevrimiçi işletmeler' },
+        { id: 'owners', icon: '👤', label: 'Sahipler', hint: 'Şahıs ve firmalar, işletmeleri', badge: count(stats.data?.ownersToReview) },
+        { id: 'businesses', icon: '🏪', label: 'İşletmeler', hint: 'Paket, süre, ekip, özellik, cihaz' },
+        { id: 'approvals', icon: '✅', label: 'Onaylar', hint: 'Yeni işletmeler ve değişiklik istekleri', badge: count(requests + (stats.data?.pending ?? 0)) },
+        { id: 'plans', icon: '📦', label: 'Paketler', hint: 'Fiyat, süre ve limitler' },
       ],
     },
     {
       title: 'Sistem',
       items: [
-        { id: 'settings', label: 'Kayıt ve sistem' },
-        { id: 'customers', label: 'Müşteri hesapları' },
-        { id: 'labels', label: 'İş kolu etiketleri' },
-        { id: 'machines', label: 'Makine türleri' },
-        { id: 'showcase', label: 'Yorumlar ve vitrin' },
-        { id: 'license', label: 'Lisans ve marka' },
-        { id: 'legal', label: 'Yasal metinler' },
-        { id: 'security', label: 'Hesap güvenliği' },
-        { id: 'errors', label: 'Son hatalar' },
+        { id: 'settings', icon: '⚙️', label: 'Kayıt ve sistem' },
+        { id: 'customers', icon: '👥', label: 'Müşteri hesapları' },
+        { id: 'labels', icon: '🏷️', label: 'İş kolu etiketleri' },
+        { id: 'machines', icon: '🛠️', label: 'Makine türleri' },
+        { id: 'showcase', icon: '⭐', label: 'Yorumlar ve vitrin' },
+        { id: 'license', icon: '🔑', label: 'Lisans ve marka' },
+        { id: 'legal', icon: '📄', label: 'Yasal metinler' },
+        { id: 'security', icon: '🔒', label: 'Hesap güvenliği' },
+        { id: 'errors', icon: '⚠️', label: 'Son hatalar' },
       ],
     },
   ];
 
   return (
     <div>
-      <PageHeader icon="🛰️" title="Platform yönetimi" subtitle="Programı kiraladığınız işletmeler, sahipleri, paketleri ve sistemin ortak ayarları." />
+      <PageHeader icon="🛰️" title="Platform yönetimi" />
       <PlatformSecurityBanners />
       <SectionLayout groups={groups} value={tab} onChange={(id) => go(id)} label="Platform" hideBack={tab === 'businesses' && !!open}>
         {(id) => (

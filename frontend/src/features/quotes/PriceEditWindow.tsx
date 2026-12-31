@@ -74,11 +74,7 @@ export function PriceEditControl() {
   const allowed = isOwner || isShopAdmin;
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500">
-        Açıkken son {win?.scopeDays ?? 3} günde onaylanan tekliflerin kartında <b>💲 Fiyatları düzelt</b> düğmesi
-        görünür. Yalnız birim fiyat değişir; satış, cari borç ve kuyruktaki işler (faturalanmışsa carisi de) yeni
-        fiyata göre güncellenir. Tahsilat, stok ve tarihlere dokunulmaz. Her değişiklik Hareket Geçmişi'ne yazılır.
-      </p>
+      <p className="text-xs text-slate-500">Son {win?.scopeDays ?? 3} günde onaylanan tekliflerin fiyatı 10 dakika düzeltilebilir.</p>
       {win?.open ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30">
           <span className="font-semibold text-amber-800 dark:text-amber-200">

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 export interface SectionItem {
   id: string;
+  /** Adın solundaki simge (emoji). */
+  icon: string;
   label: string;
   /** Telefondaki listede adın altında. */
   hint?: string;
@@ -65,6 +67,9 @@ export function SectionLayout({
                         on ? 'md:bg-blue-50 md:font-semibold md:text-blue-800 md:dark:bg-blue-950/50 md:dark:text-blue-200' : 'hover:bg-slate-50 md:hover:bg-slate-100 dark:hover:bg-slate-700/50'
                       }`}
                     >
+                      <span aria-hidden className="w-6 shrink-0 text-center text-lg leading-none md:text-base">
+                        {i.icon}
+                      </span>
                       <span className="min-w-0 flex-1 py-1.5">
                         {i.label}
                         {i.hint && <span className="block text-xs text-slate-500 dark:text-slate-400 md:hidden">{i.hint}</span>}

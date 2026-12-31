@@ -444,10 +444,7 @@ function FeaturedCard({ profile }: { profile: ShowcaseProfile }) {
           Hakkınız: {slots.limit === null ? `${slots.used} kullanımda · sınırsız` : `${slots.used}/${slots.limit} kullanımda · ${slots.remaining} kaldı`}
         </span>
       </div>
-      <p className="text-xs text-slate-500">
-        Öne çıkan işletmeler Vitrin'de üstte ve "Öne çıkanlar" şeridinde görünür. Hak sayısı paketinize bağlıdır ve her şube için ayrı sayılır; süresi dolan ya da
-        pasifleştirilen öğe hakkı serbest bırakır.
-      </p>
+      <p className="text-xs text-slate-500">Öne çıkanlar Vitrin'de üstte görünür.</p>
       {profile.featured.length === 0 ? (
         <EmptyState icon="⭐" title="Henüz öne çıkarma yok" compact />
       ) : (

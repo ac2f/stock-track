@@ -31,7 +31,7 @@ export interface SectionMeta {
   title: string;
   /** Hızlı aramadaki kısa ad. */
   short: string;
-  /** Başlığın altındaki tek satırlık açıklama. */
+  /** Telefondaki listede adın altındaki kısa yazı. */
   description: string;
   /** Aramada eşleşen ek sözcükler. */
   keywords: string;
@@ -50,7 +50,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🏪',
     title: 'İşletme bilgileri',
     short: 'İşletme',
-    description: 'Belgelerde ve uygulama başlığında görünen ad, adres ve iletişim bilgileri.',
+    description: 'Ad, adres, iletişim',
     keywords: 'ad isim adres telefon vergi vkn pdf belge fatura başlık',
   },
   {
@@ -58,7 +58,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '👁️',
     title: 'Görünüm',
     short: 'Görünüm',
-    description: 'Belgelerde ne kadar ayrıntı yazacağı ve ekrandaki hassas düğmeler.',
+    description: 'Belge ayrıntısı, Geri al düğmesi',
     keywords: 'geri al ekstre cari düğme gizle göster',
   },
   {
@@ -66,7 +66,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '💰',
     title: 'Fiyatlandırma',
     short: 'Fiyatlandırma',
-    description: 'Tek menüden birim fiyatlar: metre, m², süre ve adet; malzeme satış kârı ve komisyon.',
+    description: 'Birim ücretler, kâr, komisyon',
     keywords:
       'fiyat ücret birim metre m2 metrekare süre saatlik dakika adet kâr kar yüzde marj markup konsinye komisyon perakende kesim işçilik asgari',
   },
@@ -75,7 +75,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🏷️',
     title: 'Müşteri grupları ve sadakat',
     short: 'Müşteri grupları',
-    description: 'Perakende / toptan / bayi / kurumsal liste indirimleri ve son 12 ay cirosuna göre sadakat kademeleri; teklifte tek tıkla uygulanır.',
+    description: 'Liste indirimi, ciro kademeleri',
     keywords: 'müşteri grup segment bayi toptan kurumsal perakende fiyat listesi indirim sadakat ciro kademe altın gümüş',
     adminOnly: true,
   },
@@ -84,7 +84,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '💲',
     title: 'Onaylı teklif fiyat düzeltme',
     short: 'Fiyat düzeltme',
-    description: 'Son 3 günde onaylanan tekliflerin fiyatlarını 10 dakikalığına düzeltilebilir yapar; süre dolunca kendiliğinden kapanır.',
+    description: 'Onaylı teklifi 10 dakika düzelt',
     keywords: 'fiyat düzelt onaylı teklif kabul satış kuyruk iş değiştir 10 dakika kilit aç',
     adminOnly: true,
   },
@@ -93,7 +93,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🧾',
     title: 'Gelişmiş mali ayarlar (KDV ve vade)',
     short: 'KDV / Vade',
-    description: 'KDV ve tevkifat, varsayılan KDV oranı, fiyatların KDV hariç/dahil girilmesi ve varsayılan ödeme koşulu.',
+    description: 'KDV oranı, ödeme koşulu',
     keywords: 'kdv vergi tevkifat oran yüzde hariç dahil fatura vade ödeme koşulu gün matrah',
     // Gelişmiş mali özellik: sistem sahibi açmadıkça ayar ekranında da görünmez.
     feature: 'advancedFinance',
@@ -103,7 +103,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🖌️',
     title: 'Corel entegrasyonu',
     short: 'Corel',
-    description: 'CorelDRAW eklentisinin bağlanacağı sunucu adresi ve anahtar.',
+    description: 'Eklenti adresi ve anahtarı',
     keywords: 'coreldraw eklenti ac2f anahtar api key dxf runner klasör',
     feature: 'corel',
   },
@@ -112,7 +112,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🖥️',
     title: 'Yerel sunucular (çevrimdışı çalışma)',
     short: 'Yerel sunucu',
-    description: 'Dükkândaki yerel sunucu internet ya da merkez giderse çalışmaya devam eder, bağlantı gelince eşitlenir.',
+    description: 'İnternet kesilince çalışma',
     keywords: 'replika offline çevrimdışı internet kesinti eşitleme senkron yerel sunucu anahtar token',
     ownerOnly: true,
   },
@@ -121,7 +121,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🗂️',
     title: 'Katalog sağlığı',
     short: 'Katalog',
-    description: 'Farklı yazılmış tür/marka/renk kopyalarını bulur ve birleştirir.',
+    description: 'Farklı yazılmış kopyalar',
     keywords: 'kopya birleştir tekrar mükerrer marka renk ebat kalınlık şablon',
   },
   {
@@ -129,7 +129,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🔒',
     title: 'Ekran kilidi',
     short: 'Ekran kilidi',
-    description: 'İşlem yapılmayınca bu cihazda arayüzü PIN ile kilitler.',
+    description: 'Bu cihazda PIN',
     keywords: 'pin şifre parola kilitle süre dakika güvenlik',
   },
   {
@@ -137,7 +137,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '📨',
     title: 'Telegram',
     short: 'Telegram',
-    description: 'Bildirim ve hatırlatmaların gittiği Telegram grubu (botu grubunuza eklersiniz).',
+    description: 'Bildirim grubu',
     keywords: 'bot grup sohbet chat id bildirim test mesaj',
   },
   {
@@ -145,7 +145,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🔔',
     title: 'Bana gelen bildirimler',
     short: 'Bana bildirim',
-    description: 'Müşteri teklifi açınca, onaylayınca, değişiklik isteyince ya da not yazınca nereye haber gelsin.',
+    description: 'Hangi haber nereye gelsin',
     keywords: 'bildirim telefon push teklif görüntüledi onay ret değişiklik not telegram aç kapat',
   },
   {
@@ -153,7 +153,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '💬',
     title: 'Müşteri bildirimleri',
     short: 'Müşteri bildirimi',
-    description: 'Müşterilerinize iş durumunu e-posta ve WhatsApp ile bildirin: hangi olay hangi kanaldan, şablonlar ve gönderim günlüğü.',
+    description: 'E-posta ve WhatsApp',
     keywords: 'müşteri bildirim e-posta mail whatsapp wa şablon iş durumu teklif randevu hatırlatma ödeme borç vade vazgeç opt-out smtp meta',
     adminOnly: true,
   },
@@ -162,7 +162,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '☀️',
     title: 'Sabah özeti',
     short: 'Sabah özeti',
-    description: 'Her sabah Telegram’a geciken, bugünkü ve bekleyen işler, stok ve teklif durumu.',
+    description: 'Günün işleri, stok, teklif',
     keywords: 'günlük rapor telegram geciken bekleyen iş plaka stok teklif',
   },
   {
@@ -170,7 +170,7 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🗄️',
     title: 'Veritabanı yedekleme',
     short: 'Yedek',
-    description: 'Yedek indirme, Telegram’a şifreli yedek ve geri yükleme.',
+    description: 'İndir, geri yükle',
     keywords: 'backup sql enc şifreli geri yükle indir anahtar',
     ownerOnly: true,
   },
@@ -179,16 +179,16 @@ export const SECTIONS: SectionMeta[] = [
     icon: '🧹',
     title: 'Bakım — kayıt ve log temizliği',
     short: 'Bakım',
-    description: 'Biriken bildirim kayıtlarını, eski yedek dosyalarını ve logları temizler.',
+    description: 'Eski kayıt ve loglar',
     keywords: 'log temizlik temizle sil docker yedek dosya disk',
     ownerOnly: true,
   },
   {
     id: 'bildirimler',
-    icon: '🔔',
+    icon: '📜',
     title: 'Bildirim geçmişi',
     short: 'Bildirimler',
-    description: 'Gönderilen son bildirimler ve sonuçları.',
+    description: 'Son gönderilenler',
     keywords: 'gönderim defteri log telegram hata yedek borç stok',
   },
 ];
