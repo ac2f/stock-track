@@ -1,9 +1,11 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import { Quote } from '../quotes/entities/quote.entity';
 import { CorelRunner } from './entities/corel-runner.entity';
 import { JobFoldersDto, RunnerHeartbeatDto } from './dto/runner.dto';
+import { isReplicaRole } from '../sync/sync-role';
+import { shortLine } from './short-line';
 import { ShopContext } from '../../common/shop/shop-context';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/enums/notification.enums';
@@ -12,6 +14,16 @@ import { NotificationType } from '../notifications/enums/notification.enums';
 const ALERT_COOLDOWN_MS = 10 * 60 * 1000;
 /** Bundan uzun süredir nabzı olmayan runner için "koptu" denmez (artık kullanılmıyor). */
 const OFFLINE_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const OLD_TEXT_SQL = [
+  `UPDATE quotes SET folders_path = NULL, folders_note = CASE WHEN folders_note IS NULL THEN NULL ELSE 'Uyarı var; ayrıntı runner ekranında' END
+    WHERE folders_path IS NOT NULL`,
+  `UPDATE corel_runners SET last_folder = NULL, last_error = left(split_part(last_error, E'\\n', 1), 160)
+    WHERE last_folder IS NOT NULL OR length(last_error) > 160`,
+  `UPDATE corel_cut_reports SET files = '[]'::jsonb, folder = NULL WHERE folder IS NOT NULL OR files <> '[]'::jsonb`,
+  `UPDATE notifications SET body = CASE WHEN type::text = 'corel_folders' THEN '' ELSE left(split_part(body, E'\\n', 1), 300) END
+    WHERE type::text IN ('corel_folders', 'corel_runner') AND (position(E'\\n' in body) > 0 OR length(body) > 300)`,
+];
 
 /** Arayüzde gösterilen runner durumu. */
 export interface RunnerView {
@@ -31,16 +43,16 @@ export interface RunnerView {
   lastErrorAt: Date | null;
   lastJobQuoteNo: string | null;
   lastJobAt: Date | null;
-  lastFolder: string | null;
 }
 
 /**
  * Dükkân bilgisayarındaki runner'ın nabzı ve açtığı klasörlerin kaydı.
  * Böylece "runner bağlı mı, çalışıyor mu, bu teklifin klasörü açıldı mı"
- * sorusu StockTrack ekranından cevaplanır.
+ * sorusu StockTrack ekranından cevaplanır. Açılan klasörlerin listesi, yolu ve uzun hata metni saklanmaz:
+ * ayrıntı runner'ın kendi ekranındadır.
  */
 @Injectable()
-export class CorelRunnerService {
+export class CorelRunnerService implements OnApplicationBootstrap {
   private readonly logger = new Logger(CorelRunnerService.name);
 
   constructor(
@@ -50,6 +62,16 @@ export class CorelRunnerService {
     private readonly quotesRepo: Repository<Quote>,
     private readonly notifications: NotificationsService,
   ) {}
+
+  /** Eskiden saklanan klasör yolları, dosya listeleri ve uzun hata metinleri temizlenir (temizse hiçbir satıra dokunmaz). */
+  async onApplicationBootstrap(): Promise<void> {
+    if (isReplicaRole()) return;
+    try {
+      for (const sql of OLD_TEXT_SQL) await this.runnersRepo.manager.query(sql);
+    } catch (err) {
+      this.logger.warn(`Eski runner metinleri temizlenemedi: ${(err as Error).message}`);
+    }
+  }
 
   /**
    * Corel/klasör konusunda Telegram bildirimi (dükkânın "Corel ve
@@ -71,7 +93,7 @@ export class CorelRunnerService {
   async heartbeat(dto: RunnerHeartbeatDto): Promise<{ ok: true; serverTime: string }> {
     const now = new Date();
     const host = dto.host.trim();
-    const error = dto.error?.trim() || null;
+    const error = shortLine(dto.error);
     const row = (await this.runnersRepo.findOne({ where: { host } })) ?? this.runnersRepo.create({ host });
     const prevError = row.lastError ?? null;
     const wasOffline = !!row.offlineNotifiedAt;
@@ -146,29 +168,21 @@ export class CorelRunnerService {
     const host = dto.host.trim();
     await this.quotesRepo.update(quoteId, {
       foldersCreatedAt: now,
-      foldersPath: dto.folder,
       foldersHost: host,
-      foldersNote: dto.problems?.length ? dto.problems.join('\n') : null,
+      foldersNote: dto.problems?.length ? `${dto.problems.length} uyarı var; ayrıntı runner ekranında` : null,
     });
     const row = await this.runnersRepo.findOne({ where: { host } });
     if (row) {
       await this.runnersRepo.update(row.id, {
         lastJobQuoteNo: quote.quoteNo,
         lastJobAt: now,
-        lastFolder: dto.folder,
       });
     }
     const customer = quote.buyerCustomer?.companyName?.trim() || quote.buyerCustomer?.name || '';
-    const lines = [
-      dto.folder,
-      ...(dto.report ?? []).filter((r) => !r.startsWith('zaten')).slice(0, 8),
-      ...(dto.problems ?? []).map((p) => `⚠️ ${p}`),
-      `(${host})`,
-    ];
     await this.alert(
       NotificationType.COREL_FOLDERS,
       `📁 Klasörler açıldı: ${quote.quoteNo}${customer ? ` · ${customer}` : ''}`,
-      lines.join('\n'),
+      dto.problems?.length ? `${host} · ⚠️ ${dto.problems.length} uyarı var; ayrıntı runner ekranında` : host,
     );
     return { ok: true };
   }
@@ -191,7 +205,6 @@ export class CorelRunnerService {
       lastErrorAt: r.lastErrorAt ?? null,
       lastJobQuoteNo: r.lastJobQuoteNo ?? null,
       lastJobAt: r.lastJobAt ?? null,
-      lastFolder: r.lastFolder ?? null,
     }));
   }
 

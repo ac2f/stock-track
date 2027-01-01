@@ -308,10 +308,10 @@ export class CorelService {
     const levels = unknownPlates.length
       ? await this.stockLevelsRepo.find({ where: { plateId: In(unknownPlates) } })
       : [];
-    const levelOwner = topLevelOwners(levels);
 
     const ownerOf = new Map<string, MaterialOwner>();
     for (const q of quotes) {
+      const levelOwner = topLevelOwners(levels, q.buyerCustomerId);
       const saleOnPlate = new Map(
         (q.items ?? [])
           .filter((i) => i.lineKind === QuoteLineKind.SALE && i.plateId)

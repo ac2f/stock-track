@@ -611,7 +611,6 @@ export interface Quote {
   remindedAt?: string | null;
   /** Dükkân bilgisayarındaki runner'ın açtığı müşteri klasörü ve zamanı. */
   foldersCreatedAt?: string | null;
-  foldersPath?: string | null;
   foldersHost?: string | null;
   foldersNote?: string | null;
   foldersRequestedAt?: string | null;

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { deleteCorelRunner, fetchCorelRunners, type CorelRunnerStatus } from '../api/corel-runners.api';
 import { formatDateTime } from '../lib/format';
 import { confirmDialog } from './ConfirmDialog';
@@ -54,25 +53,6 @@ const DOT_CLS: Record<Tone, string> = {
   none: 'bg-slate-400',
 };
 
-/**
- * Teklif ekranının başlığındaki küçük rozet: dükkân bilgisayarındaki runner
- * bağlı mı. Dokununca Ayarlar › Corel entegrasyonu'ndaki ayrıntıya gider.
- */
-export function RunnerBadge() {
-  const { data } = useRunners();
-  const s = runnerSummary(data);
-  return (
-    <Link
-      to="/settings#ayar-corel"
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${TONE_CLS[s.tone]}`}
-      title="Teklif işe dönünce klasörleri dükkân bilgisayarındaki runner açar. Ayrıntı: Ayarlar › Corel entegrasyonu"
-    >
-      <span className={`h-2 w-2 rounded-full ${DOT_CLS[s.tone]}`} aria-hidden />
-      📁 {s.text}
-    </Link>
-  );
-}
-
 /** Ayarlar › Corel entegrasyonu: her bilgisayarın ayrıntılı durumu. */
 export function RunnerPanel({ canManage, active = true }: { canManage: boolean; active?: boolean }) {
   const qc = useQueryClient();
@@ -89,9 +69,9 @@ export function RunnerPanel({ canManage, active = true }: { canManage: boolean; 
   if (!data?.length) {
     return (
       <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
-        <p className="font-semibold text-slate-700 dark:text-slate-200">Henüz hiçbir bilgisayar bağlanmadı.</p>
+        <p className="font-semibold text-slate-700 dark:text-slate-200">Runner kurulu değil: henüz hiçbir bilgisayar bağlanmadı.</p>
         <p>
-          Runner kurulu değil, çalışmıyor ya da bu anahtarla bağlanamıyor. Dükkân bilgisayarında
+          Kurulduysa çalışmıyor ya da bu anahtarla bağlanamıyordur. Dükkân bilgisayarında
           stock-track-runner klasöründeki <b>install.bat</b>'ı çalıştırın; kurulum sonunda açılan
           “StockTrack Runner Durumu” penceresi sorunu söyler. Runner bağlanınca burada yeşil görünür.
         </p>
@@ -99,8 +79,14 @@ export function RunnerPanel({ canManage, active = true }: { canManage: boolean; 
     );
   }
 
+  const summary = runnerSummary(data);
   return (
-    <ul className="space-y-2">
+    <div className="space-y-2">
+      <p className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${TONE_CLS[summary.tone]}`}>
+        <span className={`h-2 w-2 rounded-full ${DOT_CLS[summary.tone]}`} aria-hidden />
+        {summary.text}
+      </p>
+      <ul className="space-y-2">
       {data.map((r) => {
         const tone: Tone = !r.online ? 'off' : r.lastError ? 'warn' : 'ok';
         return (
@@ -136,9 +122,10 @@ export function RunnerPanel({ canManage, active = true }: { canManage: boolean; 
               {r.dayRootSource && <span className="text-slate-400"> (kaynak: {r.dayRootSource})</span>}
             </p>
             {r.lastJobQuoteNo && (
-              <p className="break-all text-slate-600 dark:text-slate-300">
-                <span className="font-medium">Son açılan:</span> {r.lastJobQuoteNo} ·{' '}
-                {r.lastJobAt && formatDateTime(r.lastJobAt)} · {r.lastFolder}
+              <p className="text-slate-600 dark:text-slate-300">
+                <span className="font-medium">Son açılan:</span> {r.lastJobQuoteNo}
+                {r.lastJobAt && ` · ${formatDateTime(r.lastJobAt)}`}
+                <span className="text-slate-400"> (klasör listesi runner'ın kendi ekranında)</span>
               </p>
             )}
             {r.lastError && (
@@ -155,14 +142,9 @@ export function RunnerPanel({ canManage, active = true }: { canManage: boolean; 
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </div>
   );
-}
-
-/** Klasör yolunun son iki parçası (gün › müşteri) — kartta kısa görünsün. */
-function shortPath(path: string): string {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts.slice(-2).join(' › ') || path;
 }
 
 /** İşe dönmüş, klasörü henüz bildirilmemiş ve yakın zamanda dönmüş/istenmiş mi. */
@@ -180,13 +162,12 @@ export function folderPending(q: {
 }
 
 /**
- * Teklif kartındaki klasör satırı. İşe dönmüş teklifte: açıldı (nerede,
- * hangi bilgisayar) / bekleniyor / açılmadı + neden + "yeniden iste".
- * Henüz dönmemiş teklifte klasörün ne zaman açılacağını söyler.
+ * Teklif kartındaki klasör satırı. İşe dönmüş teklifte: açıldı (hangi bilgisayar) /
+ * bekleniyor + "yeniden iste". Runner'ın bağlı olup olmadığı burada değil,
+ * Ayarlar › Corel entegrasyonu'nda yazar; açılan klasörlerin listesi runner'ın ekranındadır.
  */
 export function QuoteFolders({
   quote,
-  runners,
   canRequest,
   requesting,
   onRequest,
@@ -198,18 +179,15 @@ export function QuoteFolders({
     skipFolders?: boolean;
     convertedAt?: string | null;
     foldersCreatedAt?: string | null;
-    foldersPath?: string | null;
     foldersHost?: string | null;
     foldersNote?: string | null;
     foldersRequestedAt?: string | null;
   };
-  runners: CorelRunnerStatus[] | undefined;
   canRequest: boolean;
   requesting: boolean;
   onRequest: () => void;
   compact?: boolean;
 }) {
-  const summary = runnerSummary(runners);
   if (quote.status !== 'converted') {
     if (compact || quote.status === 'rejected') return null;
     return (
@@ -240,49 +218,25 @@ export function QuoteFolders({
   if (quote.foldersCreatedAt && !requested) {
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
-        <span title={quote.foldersPath ?? undefined}>
-          📁 Klasörler açıldı{quote.foldersPath ? `: ${shortPath(quote.foldersPath)}` : ''}
+        <span>
+          📁 Klasörler açıldı
           <span className="text-slate-400">
             {' '}
             · {quote.foldersHost} · {formatDateTime(quote.foldersCreatedAt)}
           </span>
         </span>
         {quote.foldersNote && (
-          <span className="text-amber-700 dark:text-amber-400" title={quote.foldersNote}>
-            ⚠ {quote.foldersNote.split('\n')[0]}
-          </span>
+          <span className="text-amber-700 dark:text-amber-400">⚠ {quote.foldersNote.split('\n')[0]}</span>
         )}
         {!compact && <span className="text-slate-400">{requestBtn}</span>}
       </div>
     );
   }
 
-  if (folderPending(quote) && summary.tone === 'ok') {
-    return (
-      <p className="text-[11px] text-slate-500">
-        📁 Klasörler açılıyor… (dükkân bilgisayarı en geç ~30 sn içinde açar)
-      </p>
-    );
-  }
-
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-amber-700 dark:text-amber-400">
-      <span>
-        📁 Klasörler henüz açılmadı
-        {summary.tone === 'off' || summary.tone === 'none'
-          ? ` — ${summary.text.toLowerCase().startsWith('runner') ? summary.text : 'runner bağlı değil'}.`
-          : summary.tone === 'warn'
-            ? ' — runner bir sorun bildiriyor (Ayarlar › Corel entegrasyonu).'
-            : requested
-              ? ' — istendi, bekleniyor.'
-              : '.'}
-      </span>
-      {requestBtn}
-      {(summary.tone !== 'ok') && (
-        <Link to="/settings#ayar-corel" className="underline">
-          ayrıntı
-        </Link>
-      )}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+      <span>{folderPending(quote) ? '📁 Klasörler açılıyor…' : requested ? '📁 Klasörler istendi, bekleniyor.' : '📁 Klasörler henüz açılmadı.'}</span>
+      {!folderPending(quote) && requestBtn}
     </div>
   );
 }

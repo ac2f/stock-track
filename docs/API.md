@@ -1032,10 +1032,10 @@ gerekmez).
 | GET | `/corel/pricing` | 🔑 | Kesim fiyatlandırması (süre ve m² modülleri) |
 | GET | `/corel/jobs?since=&limit=` | 🔑 | İşe dönüştürülmüş teklifler, dönüşüm sırasıyla (`since` dahil). **JSON** döner: dükkân bilgisayarındaki [stock-track-runner](https://github.com/ac2f/stock-track-runner) bunları okuyup müşteri ve takım yolu klasörlerini açar |
 | GET | `/corel/jobs/requested` | 🔑 | Klasörleri arayüzden yeniden istenmiş ve o istekten sonra açılmamış teklifler (aynı JSON) |
-| POST | `/corel/jobs/:id/folders` | 🔑 | Runner: `{ host, folder, report?[], problems?[] }` — teklifin klasörleri açıldı; teklife `folders_*` yazılır |
+| POST | `/corel/jobs/:id/folders` | 🔑 | Runner: `{ host, folder, report?[], problems?[] }` — teklifin klasörleri açıldı; teklife zamanı, bilgisayarı ve uyarı sayısı yazılır. Yol ve dosya listesi **saklanmaz** (runner'ın ekranındadır) |
 | POST | `/corel/runner/heartbeat` | 🔑 | Runner nabzı, her turda: `{ host, version?, startedAt?, pollSeconds?, dayRoot?, dayRootSource?, error? }` |
 | POST | `/corel/jobs/:id/cut-report` | 🔑 | **iyiCAM kesim raporu** ([iyi-ext-pack](https://github.com/ac2f/iyi-ext-pack) İş paneli; düğmeyle ya da G-code kaydedilince): `{ host, project?, folder?, minutes?, toolpaths?, areaM2?, files?[], note?, sheets: [{ plateId?, quoteItemId?, label?, thicknessMm?, sheetWidthMm, sheetHeightMm, usedWidthMm?, usedHeightMm?, offcutWidthMm?, offcutHeightMm? }] }`. `corel_cut_reports`'a kaydedilir; teklife `cut_report_*` özeti yazılır; aynı teklifin **bekleyen / işlenen** işleme kayıtlarına, aynı plakanın kalanı `suggested_offcut_*` olarak önerilir (`quoteItemId` verilirse plaka teklif kaleminden bulunur). **Yalnız bilgidir:** teklifin fiyatı ve kullanılan alanı, işin ücreti ve stok değişmez; önerilen fire kuyruktaki kartın "Tamamla" alanlarını önceden doldurur, stoğa ancak tamamlanınca girer. Yanıt `{ ok, reportId, summary, suggested }` |
-| GET | `/corel-runners` | 👥 (oturum) | Runner'ların durumu: `host, online, secondsAgo, lastSeenAt, version, dayRoot, dayRootSource, lastError, lastJobQuoteNo, lastJobAt, lastFolder`. `online`: son nabız 3 tur + 15 sn içinde |
+| GET | `/corel-runners` | 👥 (oturum) | Runner'ların durumu: `host, online, secondsAgo, lastSeenAt, version, dayRoot, dayRootSource, lastError, lastJobQuoteNo, lastJobAt`. `online`: son nabız 3 tur + 15 sn içinde |
 | GET | `/corel-runners/cut-reports/:quoteId` | 👥 (oturum) | Teklifin iyiCAM kesim raporları (yeniden eskiye, en çok 20) |
 | DELETE | `/corel-runners/:id` | ayarlar (yazma) | Kullanılmayan bilgisayarı listeden kaldırır |
 | POST | `/quotes/:id/request-folders` | teklif (yazma) | İşe dönmüş teklifin klasörlerini runner'dan yeniden ister (runner kapalıyken dönen ya da klasörü silinen) |
@@ -1056,13 +1056,14 @@ id  sahip  tür  kalınlık µm  marka  varyant  renk  en  boy  adet  görünen 
 3bb3…  B  pleksi  2800  akpolimer  dokme  beyaz  1220  2440  3  Pleksi 2.8mm Akpolimer Dokme Beyaz 1220x2440 x3
 ```
 
-- **`/corel/jobs`**: `{ id, quoteNo, createdAt, convertedAt, customerFolder, customerLabel, shopCode, materialSaleFolders, sheets: [{ purpose, ownerKind, owner, kind, thicknessUm, brand, variant, color, sheetWidthMm, sheetHeightMm, usedWidthMm, usedHeightMm, quantity, label }] }` dizisi. `sheetWidthMm/HeightMm` tabakanın dönüşümden önceki ölçüsüdür.
+- **`/corel/jobs`**: `{ id, quoteNo, createdAt, convertedAt, customerFolder, customerLabel, shopCode, materialSaleFolders, sheets: [{ purpose, ownerKind, owner, stockDate, kind, thicknessUm, brand, variant, color, sheetWidthMm, sheetHeightMm, usedWidthMm, usedHeightMm, quantity, label }] }` dizisi. `sheetWidthMm/HeightMm` tabakanın dönüşümden önceki ölçüsüdür.
   - `purpose`: `cut` takım yolu klasörü, `sale` **malzeme satışı** (aynı tabakada işleme kalemi olmayan satış kalemi; runner `malzeme-F…` klasörü ve `m` dosyası açar). Aynı tabakada satış + işleme varsa tabaka bir kez, `cut` olarak gelir (satış kaleminin ölçüsü ve adediyle).
   - `ownerKind` / `owner`: malzemenin sahibi — `customer` (müşterinin klasör adı, en çok 20 harf) ya da `business` (dükkânın klasör kodu). Dönüşümde kaleme yazılır (`material_owner_kind/id`); eski kalemde satış kaleminin stok kaynağından ve plakanın stok seviyesinden bulunur. Runner klasör belirtecine (`F<gün>.<sahip>.<tür>-<renk>`) yazar.
+  - `stockDate`: malzemenin stoğa girdiği gün (`YYYY-AA-GG`); belirteçteki `F<gün>` budur.
   - Dükkânın klasör oluşturucusu kapalıysa liste boştur; malzeme satışına klasör kapalıysa `sale` kalemleri gelmez.
   - `/corel/quotes` tabaka sayısı ve `/corel/quotes/:id/usage` yalnız kesilen tabakaları (purpose `cut`) sayar.
 - **Klasörler ne zaman açılır:** teklif **işe dönüştürülünce** (oluşturulunca
-  değil). Teklif yanıtındaki `foldersCreatedAt`, `foldersPath`, `foldersHost`,
+  değil). Teklif yanıtındaki `foldersCreatedAt`, `foldersHost`,
   `foldersNote` runner'ın bildirdiği sonucu, `foldersRequestedAt` son yeniden
   isteği taşır.
 - **Renk jetonu** renk adı ve kodudur (`beyaz-1001`): aynı markada aynı adlı

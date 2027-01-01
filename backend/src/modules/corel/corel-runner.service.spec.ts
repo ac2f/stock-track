@@ -79,10 +79,13 @@ describe('CorelRunnerService', () => {
       problems: ['kullanımda'],
     });
     expect(quote).toMatchObject({
-      foldersPath: 'D:\\Isler\\20-10-2026--sali\\ozturk-reklam',
       foldersHost: 'PC',
-      foldersNote: 'kullanımda',
+      foldersNote: '1 uyarı var; ayrıntı runner ekranında',
     });
+    // Yol, dosya listesi ve uzun hata metni saklanmaz; ayrıntı runner'dadır.
+    expect(JSON.stringify([quote, rows])).not.toContain('ozturk-reklam');
+    await service.heartbeat({ host: 'PC', error: `${'x'.repeat(500)}\nikinci satır` });
+    expect(rows[0].lastError).toHaveLength(160);
     expect((quote as Record<string, unknown>).foldersCreatedAt).toBeInstanceOf(Date);
     expect(rows[0].lastJobQuoteNo).toBe('TKF-2026-0007');
   });

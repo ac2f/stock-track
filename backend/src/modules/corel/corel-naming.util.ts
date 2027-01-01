@@ -343,11 +343,10 @@ export function usageLine(item: CorelQuoteItemLike): string {
  *   001-pleksi-1220x2440--2pcs--2800um-akpolimer-beyaz--F23-10-2026.ozturk.pleksi-beyaz
  *   malzeme-F23-10-2026.isletme.pleksi-beyaz      (malzeme satışı, kesim yok)
  *
- * F + projenin gün klasörünün tarihi, malzemenin sahibi (müşterinin
- * klasör adı ya da dükkânın klasör kodu), tür-renk. Tarihi runner ve
- * eklenti gün klasöründen koyar; sunucu sahip jetonunu ve dükkân kodunu
- * verir. Klasör kopyalanıp CNC'ye götürülse de kimin, hangi günün işi
- * olduğu adından okunur.
+ * F + malzemenin stoğa girdiği gün (`stockDate`), malzemenin sahibi
+ * (müşterinin klasör adı ya da dükkânın klasör kodu), tür-renk. İşin günü
+ * zaten üstteki gün klasöründe yazar; belirteç hangi malın kesildiğini
+ * söyler. Stok günü bilinmiyorsa runner gün klasörünün tarihini koyar.
  */
 export type MaterialOwnerKind = 'business' | 'customer';
 
@@ -414,17 +413,20 @@ export function materialOwner(
 }
 
 /**
- * Plaka başına stoğun sahibi: en çok miktarlı seviyenin sahibi (null =
- * işletme). İşleme bitince kalan parçanın sahibi de böyle bulunur.
+ * Plaka başına stoğun sahibi: işin müşterisinin o malzemede malı varsa o (`buyerId`), yoksa en çok
+ * miktarlı seviyenin sahibi (null = işletme). Hiç stok kalmadıysa müşteri seviyesi boş işletme seviyesinden
+ * önce gelir: satılıp biten emanet mal "işletmenin" görünmesin.
  */
 export function topLevelOwners(
   levels: { plateId: string; ownerCustomerId?: string | null; quantity: number | string }[],
+  buyerId?: string | null,
 ): Map<string, string | null> {
   const best = new Map<string, { qty: number; owner: string | null }>();
   for (const l of levels) {
-    const qty = Number(l.quantity) || 0;
+    const owner = l.ownerCustomerId ?? null;
+    const qty = owner && owner === buyerId && Number(l.quantity) > 0 ? Infinity : Math.max(0, Number(l.quantity) || 0);
     const cur = best.get(l.plateId);
-    if (!cur || qty > cur.qty) best.set(l.plateId, { qty, owner: l.ownerCustomerId ?? null });
+    if (!cur || qty > cur.qty || (qty === 0 && cur.qty === 0 && !cur.owner && owner)) best.set(l.plateId, { qty, owner });
   }
   return new Map([...best].map(([k, v]) => [k, v.owner]));
 }
@@ -465,6 +467,8 @@ export interface CorelJobSheet {
   /** Malzemenin sahibi; `owner` belirteçteki jetonu (müşteri klasörü ya da dükkân kodu). */
   ownerKind: MaterialOwnerKind;
   owner: string;
+  /** Malzemenin stoğa girdiği gün (YYYY-AA-GG); klasör belirtecindeki tarih. */
+  stockDate: string | null;
   label: string;
   kind: string;
   thicknessUm: string;
@@ -499,6 +503,7 @@ export interface CorelJob {
 export interface CorelJobItemLike extends CorelQuoteItemLike {
   sheetWidthMm?: number | string | null;
   sheetHeightMm?: number | string | null;
+  plate?: (CorelPlateLike & { addedAt?: string | Date | null; createdAt?: Date | null }) | null;
 }
 
 const mmNum = (v: number | string | null | undefined): number | null => {
@@ -541,6 +546,7 @@ export function jobSheet(
     purpose: role.purpose,
     ownerKind: role.ownerKind,
     owner: role.owner,
+    stockDate: p.addedAt ? String(p.addedAt instanceof Date ? trDay(p.addedAt) : p.addedAt).slice(0, 10) : p.createdAt ? trDay(p.createdAt) : null,
     label: asciiFold(label),
     kind: plateKind(p),
     thicknessUm: thicknessMicrons(p.thicknessMm),

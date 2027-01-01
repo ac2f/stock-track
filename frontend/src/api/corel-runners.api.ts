@@ -21,7 +21,6 @@ export interface CorelRunnerStatus {
   lastErrorAt: string | null;
   lastJobQuoteNo: string | null;
   lastJobAt: string | null;
-  lastFolder: string | null;
 }
 
 export async function fetchCorelRunners(): Promise<CorelRunnerStatus[]> {

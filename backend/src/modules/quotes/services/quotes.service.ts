@@ -754,7 +754,7 @@ export class QuotesService {
       const levels = plateIds.length
         ? await manager.find(StockLevel, { where: { plateId: In(plateIds) } })
         : [];
-      const levelOwner = topLevelOwners(levels);
+      const levelOwner = topLevelOwners(levels, quote.buyerCustomerId);
       const saleOnPlate = new Map(
         saleLines.filter((l) => l.plateId).map((l) => [l.plateId!, l] as const),
       );

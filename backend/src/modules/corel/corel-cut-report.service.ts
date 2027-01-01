@@ -1,3 +1,4 @@
+import { shortLine } from './short-line';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -70,14 +71,13 @@ export class CorelCutReportService {
       this.reportsRepo.create({
         quoteId,
         host,
-        project: dto.project ?? null,
-        folder: dto.folder ?? null,
+        // Yol ve dosya listesi saklanmaz (yalnız kesen bilgisayarda görülür); özet satırında kaç dosya olduğu yazar.
+        project: dto.project?.split(/[\\/]/).pop()?.slice(0, 120) || null,
         minutes: dto.minutes ?? null,
         toolpaths: dto.toolpaths ?? null,
         areaM2: dto.areaM2 ?? null,
         sheets,
-        files: dto.files ?? [],
-        note: dto.note ?? null,
+        note: shortLine(dto.note),
       }),
     );
     const summary = cutReportSummary(dto);

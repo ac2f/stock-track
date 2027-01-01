@@ -178,7 +178,7 @@ describe('CorelService', () => {
   it('işe dönüşen teklif: tabakanın dönüşümden önceki tam ölçüsü ve klasör adı', async () => {
     // Dönüşüm plakanın kalan boyunu 2440'tan 1540'a düşürdü; kalemde
     // kaydedilen tabaka ölçüsü geçer.
-    const cut = { ...pleksi('p1', 'Beyaz', { heightMm: '1540.00' }), measurementType: 'area' };
+    const cut = { ...pleksi('p1', 'Beyaz', { heightMm: '1540.00' }), measurementType: 'area', addedAt: '2026-01-13' };
     const roll = { ...pleksi('p2', 'Profil'), measurementType: 'length' };
     const svc = build({
       quotes: [
@@ -226,6 +226,7 @@ describe('CorelService', () => {
         purpose: 'cut',
         ownerKind: 'business',
         owner: 'merkez',
+        stockDate: '2026-01-13',
         label: 'Pleksi 2.8mm Akpolimer Dokme Beyaz 1220x2440',
         kind: 'pleksi',
         thicknessUm: '2800',

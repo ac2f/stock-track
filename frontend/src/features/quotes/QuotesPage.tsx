@@ -84,10 +84,7 @@ import { QuoteHistoryBadge, QuoteHistoryDialog } from './QuoteHistory';
 import {
   QuoteCutReport,
   QuoteFolders,
-  RunnerBadge,
   folderPending,
-  runnerSummary,
-  useRunners,
 } from '../../components/RunnerStatus';
 import { useCutPricing, useMaterialCategories, useMaterialTemplates } from '../../hooks/useReferenceData';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -206,10 +203,12 @@ function adhocDisplayName(
 
 /**
  * Seçilen malzemenin (tek) konsinye sahibi: işletmenin de stoğu varsa ya da
- * malzeme birden çok müşteriye aitse belirsizdir → sahip türetilmez.
+ * malzeme birden çok müşteriye aitse belirsizdir → sahip türetilmez. Kalemde sahip elle seçildiyse
+ * (`picked`) ve malzemede onun malı varsa sahip odur.
  */
-function plateOwnerCustomerId(plate?: Plate): string | undefined {
+function plateOwnerCustomerId(plate?: Plate, picked?: string): string | undefined {
   if (!plate) return undefined;
+  if (picked && plate.ownerCustomerIds?.includes(picked)) return picked;
   if (Number(plate.quantityInStock) > 0) return undefined;
   const ids = plate.ownerCustomerIds ?? [];
   return ids.length === 1 ? ids[0] : undefined;
@@ -839,7 +838,6 @@ export function QuotesPage() {
     Record<string, boolean>
   >({});
   // Dükkân bilgisayarındaki runner (klasörleri açan) ve klasör isteği.
-  const { data: runners } = useRunners(corel);
   const folderMut = useMutation({
     mutationFn: (id: string) => requestQuoteFolders(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['quotes'] }),
@@ -879,14 +877,6 @@ export function QuotesPage() {
       if (res.saleId) parts.push('satış oluşturuldu');
       if (res.processingJobIds.length)
         parts.push(`${res.processingJobIds.length} işleme kuyruğa eklendi`);
-      if (corel) {
-        const runner = runnerSummary(qc.getQueryData(['corel-runners']));
-        parts.push(
-          runner.tone === 'ok' || runner.tone === 'warn'
-            ? 'klasörler dükkân bilgisayarında açılıyor'
-            : `klasörler açılamayacak: ${runner.text.toLowerCase()}`,
-        );
-      }
       setConvertMsg({
         text: parts.length
           ? `Dönüştürüldü: ${parts.join(' · ')}.`
@@ -1044,7 +1034,6 @@ export function QuotesPage() {
         subtitle="Satış ve işleme kalemlerini tek teklifte toplayın; kabul edilen teklifi satışa ve üretim kuyruğuna dönüştürün."
         actions={
           <>
-            {corel && <RunnerBadge />}
             <DensityToggle mini={mini} onToggle={toggleMini} />
             <Can module="quotes" level="write">
               {showForm ? (
@@ -1392,7 +1381,6 @@ export function QuotesPage() {
                 {corel && (
                   <QuoteFolders
                     quote={q}
-                    runners={runners}
                     compact={mini}
                     canRequest={can('quotes', 'write')}
                     requesting={folderMut.isPending && folderMut.variables === q.id}
@@ -2462,7 +2450,8 @@ function NewQuoteForm({
     // sahibinin borcundan düşer. Aksi halde aynı müşterinin ikinci, üçüncü
     // malzemesi "işletme stoğu" gibi kaydolup carisine hiç yansımıyordu.
     if (lineKind === 'sale') {
-      p.ownerCustomerId = plateOwnerCustomerId(plate);
+      p.ownerCustomerId =
+        line?.ownerMode === 'business' ? undefined : plateOwnerCustomerId(plate, line?.ownerMode === 'customer' ? line.ownerFilterId : undefined);
     }
     // #2 İşleme kaleminde faturalama birimi, seçilen malzemenin ölçüm tipinden
     // gelir: şeritte (LENGTH) METRE, tabakada (AREA) en/boy. Şeritte kalan uzunluk
