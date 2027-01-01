@@ -509,6 +509,12 @@ Yanıt: `{ payment, customer: { currentBalance } }` — kalan borç anında dön
 | POST | `/exchange-rates` | 👔 | `{ quoteCurrency, rate }` — 1 quote = rate × baz |
 | GET | `/exchange-rates` | 👥 | Tanımlı kurlar |
 | GET | `/exchange-rates/convert?amount=&from=&to=` | 👥 | Anlık çevirim |
+| GET / PUT | `/settings/currency` | üye / settings yazma | `{ main, currencies, showEquivalent, base, rates: [{ currency, rate, auto, own, asOf }] }`; yazarken `rates: [{ currency, rate }]` (`rate: null` = otomatik). Kuru olmayan birim ana birim olamaz (400) |
+| GET | `/settings/currency/rates?date=YYYY-MM-DD` | üye | O günün kurları `{ "TRY": 1, "USD": 42 }` |
+
+Çok birimli cari: müşteri yanıtında `currentBalance` TRY, `otherBalances` diğer birimler. Ödemede `currency` ve isteğe bağlı
+`allocations: [{ currency, paid, rate }]` (verilmezse önce aynı birim, sonra diğerleri; güncel kur). Para raporları
+`?currency=` alır (verilmezse ana birim; kuru yoksa 400). `POST /price-strategies/:id/calculate` `currency` ile sonucu çevirir.
 
 ### Materials (güncellenen)
 - `POST /material-templates` artık `measurementType` (area/length/piece/weight) alır.

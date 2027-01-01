@@ -358,6 +358,34 @@ uygulama, teklif yazabilen herkestedir. Kaç strateji tutabileceğiniz [paketini
 
 ---
 
+<a id="doviz"></a>
+### 3.12 Döviz (birden çok para birimi)
+
+**Ayarlar › Döviz** bölümünde:
+
+- **Ana para birimi:** yeni teklif bu birimle açılır, raporlar bu birimde gelir. Değiştirmek eski hiçbir kaydı çevirmez:
+  ₺ ile girilen ₺, dolarla girilen dolar kalır.
+- **Kullandığınız birimler:** ₺, $, €, £. Tek birim açıksa formlarda birim seçimi görünmez.
+- **Kurlar:** her gün kendiliğinden güncellenir. Kendi kurunuzu yazarsanız siz **Otomatiğe dön** diyene kadar o geçerlidir;
+  geçmiş kayıtların kurunu değiştirmez.
+- **Müşteri belgelerinde karşılığını yaz:** dövizli teklif, ekstre ve bağlantıda tutarın altına bilgi için karşılığı ve kuru
+  yazılır ("≈ ₺4.200,00 (1 $ = ₺42,00)"). İstemezseniz kapatın.
+
+**₺ / $ / € düğmesi** (bilgisayarda sol altta, telefonda üstte): tutarların yanında hangi birimde karşılık görmek istediğinizi
+seçer; raporların tamamı o birime geçer. Yalnız o cihazı etkiler, kayıtlar değişmez.
+
+**Cari:** her müşterinin her birimde ayrı bakiyesi vardır: "₺5.000,00 + $1.000,00", altında güncel kurla toplamı. Ekstrede
+bütün hareketler tek listede, her satır kendi biriminde ve o birimin bakiyesiyle yazılır.
+
+**Tahsilat:** form ₺ ile açılır, birim değiştirilebilir. Borç başka birimdeyse **Hangi borçtan düşecek** kutusu çıkar: önce aynı
+birimdeki borç kapanır, kalan para o günün kuruyla diğerinden düşer. Kuru ve paylaşımı kaydetmeden önce değiştirebilirsiniz;
+kayıtta verilen para, düşen borç ve kur birlikte durur.
+
+**Örnek:** müşteri ₺5.000 ve $1.000 borçlu, kur 42. ₺30.000 verirse ₺5.000 borç kapanır, kalan ₺25.000 ile $595,24 düşer;
+geriye $404,76 kalır.
+
+Çek/senet, hizmet listesi, birim ücretler ve tekrarlayan işler ₺ ile tutulur; dövizli teklifte güncel kurla çevrilerek önerilir.
+
 <a id="stok"></a>
 ## 4. Stok
 
@@ -715,8 +743,9 @@ fiyatsız ekleyin ve **Toplam** alanına bütün işin fiyatını yazın.
 - **KDV:** varsayılan olarak sistem KDV hesaplamaz ve teklif/satış belgelerinde KDV satırı yoktur. Fiyatların KDV dahil
   mi hariç mi olduğunu **teklif notuna** yazın. İsterseniz sistem sahibi işletmenize KDV hesabını da açabilir
   ([Gelişmiş mali özellikler](#gelismis-mali)).
-- **Döviz:** teklif ve cari **TL** ile tutulur. Malzemenin perakende fiyatı ya da fiyat çatısındaki malzemeci fiyatı
-  USD/EUR girilebilir; teklifte son kurla TL'ye çevrilerek önerilir.
+- **Döviz:** formun üstündeki **Para birimi** ile teklifi ₺, $, € ya da £ hazırlayabilirsiniz; teklif, işleri, satışı ve borcu o
+  birimde kalır. Fiyat yazdıktan sonra birimi değiştirirseniz **Fiyatları kurla çevir** ya da **Rakamları aynı bırak** sorulur.
+  Önerilen fiyatlar güncel kurla teklifin birimine çevrilir ([Döviz](#doviz)).
 - **Geçerlilik tarihi:** teklif formunda geçerlilik alanı yoktur (belgede "Geçerlilik: —" yazar); süreyi teklif
   notuna yazın.
 
@@ -965,6 +994,8 @@ yerine geçmez.
   formdan banka adı ve IBAN ile eklenir); *Kart* → **İşletme / POS adı**.
 - **İşlem yönü:** *tahsilat* (müşteriden para alınır, borcu azalır) ya da *ödeme* (müşteriye / malzeme sahibine
   para verilir, alacağı azalır).
+- **Para birimi:** ₺ gelir, değiştirilebilir. Müşterinin başka birimde borcu varsa paranın hangi borçtan, hangi kurla düşeceği
+  kaydetmeden önce gösterilir ([Döviz](#doviz)).
 - **Borç kapa:** tahsilattan sonra kalan borç **indirim** olarak yazılır, borç sıfırlanır. Düğme **Tahsil Et ve
   Borcu Kapat** olur.
 - Seçili müşterinin son ödemeleri listelenir; yanlış girilen ödeme **geri al** ile silinir (borç kapamaysa yazılan
@@ -1091,6 +1122,9 @@ Mutabakat tahsilat ve giderlerinizi değiştirmez; yalnız hangi banka hareketin
 
 <a id="raporlar"></a>
 ### 7.4 Raporlar
+
+Raporlar ₺ / $ / € düğmesinde seçili birimde gelir; yazdırılan ve indirilen dosyalar da. Geçmiş ciro, tahsilat ve kâr işlem
+gününün kuruyla, alacaklar güncel kurla çevrilir ([Döviz](#doviz)).
 
 **📅 Dönem karşılaştırması** sayfanın en üstündedir:
 

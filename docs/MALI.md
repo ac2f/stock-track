@@ -66,6 +66,7 @@ Kararlar ve sınırlar:
   teklif toplamında ve satış kalemlerinde görünür. Kuyruk işlerine KDV bu pakette eklenmedi.
 - İşletmeler arası işlemde satış KDV'siz yazılır (`vatMode: none`): alıcının onayladığı tutar, satıcının carisi ve alıcının
   alışı aynı olur. Satıcı KDV istiyorsa birim fiyata ekler.
+- Her cari hareket kendi para biriminde durur; TRY karşılığı (`base_*`) işlem gününün kuruyla saklanır ve raporda kullanılır.
 - Döviz: KDV belge para biriminde hesaplanır; baz para karşılığı toplam üzerinden çevrilir (ayrı bir kur yuvarlaması yok).
 
 ## Belge numarası

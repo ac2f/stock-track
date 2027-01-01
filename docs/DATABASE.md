@@ -328,6 +328,7 @@ referanslarını da korunan kayda taşır.
 | tax_number | varchar (nullable) | |
 | opening_balance | numeric(14,2) | Açılış borcu |
 | current_balance | numeric(14,2) | **Anlık borç (cache)** — ledger ile tutarlı |
+| other_balances | jsonb | TRY dışındaki birimlerin bakiyesi `{"USD": 404.76}`; sıfırlanan birim silinir |
 | is_active | boolean | |
 
 ### 13. `customer_ledger_entries` — Cari Defteri (Hareketler)
@@ -369,7 +370,9 @@ referanslarını da korunan kayda taşır.
 ## Cari Bakiye Mantığı
 
 ```
-current_balance = opening_balance
+(her para birimi için ayrı; TRY `current_balance`, diğerleri `other_balances`)
+
+bakiye[birim]   = opening_balance (TRY)
                 + Σ(ProcessingJob.base_total_cost for billed jobs)   // DEBIT
                 + Σ(Sale.base_sale_total          for buyer)          // DEBIT
                 - Σ(Sale.base_owner_amount        for material owner) // CREDIT
@@ -377,8 +380,11 @@ current_balance = opening_balance
                 + Σ(Payment.base_amount where direction=outgoing)     // DEBIT
 ```
 
-- Tüm hareketler **baz para biriminde** (`DEFAULT_CURRENCY`) tutulur; yabancı para
-  işlemler girişte çevrilir (`base_amount`/`base_total_cost`/`base_sale_total`).
+- Her hareket **kendi para biriminde** tutulur (`customer_ledger_entries.currency`, `balance_after` o birimin yürüyen
+  bakiyesidir). `base_*` sütunları işlem günündeki TRY karşılığıdır, raporlar bunları okur. Ana para birimi yalnız tercihtir
+  (`app_settings`); değişince hiçbir kayıt çevrilmez.
+- Bir ödeme birden çok birimdeki borcu kapatabilir: `payments.allocations` jsonb
+  `[{currency, paid, amount, rate}]` (`paid` ödemenin, `amount` borcun biriminde); her pay ayrı ekstre satırıdır.
 - Pozitif bakiye = müşteri **borçlu**; negatif bakiye = işletme **borçlu** (malzeme sahibi alacaklı).
 - `customers.current_balance` her harekette transaction içinde güncellenir;
   `CustomerLedgerEntry.balance_after` ile çapraz doğrulanabilir.
@@ -404,6 +410,7 @@ current_balance = opening_balance
 |-------|------------------------|
 | `warehouses` | Depo/lokasyon: `name`, `code` (unique), `is_active`. |
 | `stock_levels` | Depo + sahip bazlı stok: `plate_id`, `warehouse_id`, `owner_customer_id?` (NULL=işletme malı, dolu=konsinye), `quantity`. UNIQUE(plate, warehouse, owner). Tabakada (AREA) kayıt tükenince seviyeler **soft-delete** edilir; iptalde `restore` ile geri gelir. |
+| `shop_exchange_rates` | İşletmenin kendi kuru: `currency`, `rate` (1 birim = kaç TRY; boş = otomatiğe dönüldü), `as_of`. Satır silinmez, yenisi eklenir; geçmiş işlem kendi gününün kurunu kullanır. |
 | `exchange_rates` | Döviz kuru: `base_currency`, `quote_currency`, `rate` (1 quote = rate × base), `as_of`, `source`. |
 | `sales` | Satış: `buyer_customer_id`, `owner_customer_id?`, `sold_by_id`, `warehouse_id?`, `sale_total`, `owner_amount`, `business_margin`, `base_sale_total`, `base_owner_amount`, `currency`. |
 | `sale_items` | Satış kalemi: `plate_id`, `quantity`, `unit_price`, `line_total`, `stock_source` (business/consignment_tracked/third_party_untracked), `owner_settlement` (manual_amount/commission_percent), `commission_percent?`, `owner_amount`. |

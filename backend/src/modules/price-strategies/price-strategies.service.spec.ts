@@ -30,6 +30,12 @@ describe('teklif kalemindeki strateji kopyası', () => {
     expect(r).toMatchObject({ code: 'FS-ABCDEFGH', revision: 4, price: 403, definition, inputs: [{ key: 'm2', value: 4 }, { key: 'is sayisi', value: 3 }] });
     expect(ds.query).toHaveBeenCalledWith(expect.stringContaining('shop_id = $1'), [SHOP, CUSTOMER, expect.any(Date)]);
   });
+  it('dövizli teklifte sonuç kurla çevrilir, dökümde görünür', async () => {
+    const { s } = service({ jobs: 3 });
+    const r = await inShop(() => s.forQuoteLine({ strategyId: 's1', price: 10.07 }, line, CUSTOMER, 1, 'USD'));
+    expect(r.price).toBe(10.07);
+    expect(r.steps.at(-1)).toEqual({ name: 'USD karşılığı (1 USD = 40 TRY)', value: 10.07 });
+  });
   it('ekranda görülen fiyat artık tutmuyorsa kaydetmez', async () => {
     const { s } = service({ jobs: 4 });
     await expect(inShop(() => s.forQuoteLine({ strategyId: 's1', price: 403 }, line, CUSTOMER, 2))).rejects.toMatchObject({ response: { code: 'STRATEGY_CHANGED', message: expect.stringContaining('2. kalem') } });
