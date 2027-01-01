@@ -58,6 +58,13 @@ export class Customer extends ShopScopedEntity {
   })
   currentBalance: number;
 
+  /**
+   * Hesap birimi (TRY) dışındaki bakiyeler: {"USD": 1000}. `current_balance` yalnız hesap biriminin bakiyesidir;
+   * hepsi için bkz. common/money/currency.ts › balancesOf.
+   */
+  @Column({ name: 'other_balances', type: 'jsonb', default: {} })
+  otherBalances: Record<string, number>;
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

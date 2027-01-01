@@ -1,5 +1,9 @@
+import { Type } from 'class-transformer';
+import { PaymentAllocationDto } from './create-payment.dto';
 import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsEnum,
   IsNumber,
@@ -8,6 +12,7 @@ import {
   IsUUID,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 
@@ -38,6 +43,14 @@ export class UpdatePaymentDto {
   @IsString()
   @IsCurrency()
   currency?: string;
+
+  /** Paranın borçlara yeni dağılımı; verilmezse kayıttaki kurlarla yeniden dağıtılır. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => PaymentAllocationDto)
+  allocations?: PaymentAllocationDto[];
 
   @IsOptional()
   @IsDateString()

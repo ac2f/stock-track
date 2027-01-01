@@ -30,7 +30,7 @@ import { PlatesService } from "../../materials/services/plates.service";
 import { WarehousesService } from "../../warehouses/warehouses.service";
 import { CurrencyService } from "../../currency/currency.service";
 import { SettingsService } from "../../settings/settings.service";
-import { CustomerAccountService } from "../../customers/services/customer-account.service";
+import { amountFor, CustomerAccountService } from "../../customers/services/customer-account.service";
 import { settleQuoteTotal } from "../../quotes/quote-total";
 import { MaterialPlate } from "../../materials/entities/material-plate.entity";
 import { MaterialSize } from '../../materials/entities/material-size.entity';
@@ -304,7 +304,8 @@ export class ProcessingService {
     if (billNow) {
       await this.accountService.applyDebit(manager, {
         customerId: dto.customerId!,
-        amount: baseTotalCost,
+        amount: totalCost,
+        currency,
         sourceType: LedgerSourceType.PROCESSING,
         sourceId: saved.id,
         description: this.processingDescription(
@@ -526,7 +527,8 @@ export class ProcessingService {
         ) {
           await this.accountService.applyDebit(manager, {
             customerId: job.customerId,
-            amount: Number(job.baseTotalCost),
+            amount: Number(job.totalCost),
+            currency: job.currency,
             sourceType: LedgerSourceType.PROCESSING,
             sourceId: job.id,
             description: this.processingDescription(
@@ -581,9 +583,12 @@ export class ProcessingService {
           job.stockConsumed = false;
         }
         if (job.isBilled && !job.inTotal && job.customerId && Number(job.baseTotalCost) > 0) {
+          // Borç hangi birimde yazıldıysa (eski dövizli işte TRY) o birimde geri alınır.
+          const written = (await this.accountService.sourceCurrency(manager, LedgerSourceType.PROCESSING, job.id)) ?? job.currency;
           await this.accountService.applyCredit(manager, {
             customerId: job.customerId,
-            amount: Number(job.baseTotalCost),
+            amount: amountFor(written, { amount: Number(job.totalCost), base: Number(job.baseTotalCost) }),
+            currency: written,
             sourceType: LedgerSourceType.PROCESSING,
             sourceId: job.id,
             description: `İşleme iptali #${job.id.slice(0, 8)}`,

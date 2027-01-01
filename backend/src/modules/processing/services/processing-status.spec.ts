@@ -33,7 +33,7 @@ describe('ProcessingService — durum, stok ve borç', () => {
       softDelete: jest.fn(async () => undefined),
     };
     const plates = { adjustStock: jest.fn(), restoreSheet: jest.fn(), consume: jest.fn(async () => ({ widthReducedMm: 0, heightReducedMm: 2000 })), create: jest.fn(), withdrawOffcuts: jest.fn() };
-    const account = { applyDebit: jest.fn(), applyCredit: jest.fn(), removeBySource: jest.fn(), recomputeBalances: jest.fn(), updateBySource: jest.fn() };
+    const account = { applyDebit: jest.fn(), applyCredit: jest.fn(), removeBySource: jest.fn(), recomputeBalances: jest.fn(), updateBySource: jest.fn(), sourceCurrency: jest.fn(async () => 'TRY') };
     const service = Object.create(ProcessingService.prototype) as ProcessingService;
     Object.assign(service, {
       dataSource: { transaction: (cb: (m: unknown) => unknown) => cb(manager) },

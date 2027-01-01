@@ -4,7 +4,7 @@ import { ProcessingStatus } from '../../common/enums/processing-status.enum';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
 import type { VatDocResult, VatLineInput } from '../../common/money/vat-calc';
 import { roundMoney } from '../../common/utils/area.util';
-import type { CustomerAccountService } from '../customers/services/customer-account.service';
+import { amountFor, type CustomerAccountService } from '../customers/services/customer-account.service';
 import { CustomerLedgerEntry } from '../customers/entities/customer-ledger-entry.entity';
 import { lineMaterialName } from '../materials/line-name';
 import { ProcessingJob } from '../processing/entities/processing-job.entity';
@@ -68,19 +68,20 @@ export interface TotalParts {
 }
 
 /**
- * Cariye yazılacak tutar (ana para birimi) ve zamanı geldi mi. İptal edilen işin payı düşer, tamamlanırken ücreti
+ * Cariye yazılacak tutar (`amount` teklifin, `base` hesap biriminde) ve zamanı geldi mi. İptal edilen işin payı düşer, tamamlanırken ücreti
  * değiştirilen iş toplamı o oranda değiştirir; hiçbir şey değişmediyse teklifin toplamı kuruşu kuruşuna aynıdır.
  */
-export function quoteDebt(p: TotalParts): { ready: boolean; amount: number } {
+export function quoteDebt(p: TotalParts): { ready: boolean; amount: number; base: number } {
   const live = p.jobs.filter((j) => j.status !== ProcessingStatus.CANCELLED);
   const ready = live.every((j) => j.status === ProcessingStatus.COMPLETED);
   const now = roundMoney(live.reduce((s, j) => s + num(j.totalCost), p.sale?.amount ?? 0));
   const base = live.reduce((s, j) => s + num(j.baseTotalCost), p.sale?.base ?? 0);
-  if (!(now > 0) || !(p.subtotal > 0)) return { ready, amount: 0 };
+  if (!(now > 0) || !(p.subtotal > 0)) return { ready, amount: 0, base: 0 };
   const rate = Math.abs(base - now) < 0.005 ? 1 : base / now;
   // Kalemlerin yeniden hesabındaki kuruş farkı değişiklik sayılmaz.
   const same = Math.abs(now - p.subtotal) <= 0.01 * (live.length + 1) + 0.0001;
-  return { ready, amount: roundMoney(p.payable * (same ? 1 : now / p.subtotal) * rate) };
+  const share = p.payable * (same ? 1 : now / p.subtotal);
+  return { ready, amount: roundMoney(share), base: roundMoney(share * rate) };
 }
 
 /** "Teklif 1042: ışıklı tabela, montaj, söküm" */
@@ -107,7 +108,7 @@ export async function settleQuoteTotal(manager: EntityManager, account: Customer
   });
   const sale = quote.convertedSaleId ? await manager.findOne(Sale, { where: { id: quote.convertedSaleId } }) : null;
   const saleAmount = sale ? roundMoney((sale.items ?? []).reduce((s, i) => s + num(i.lineTotal), 0)) : 0;
-  const { ready, amount } = quoteDebt({
+  const { ready, amount, base } = quoteDebt({
     payable: num(quote.total) - num(quote.withholdingTotal),
     subtotal: num(quote.subtotal),
     sale: sale ? { amount: saleAmount, base: saleAmount * (num(sale.exchangeRate) || 1) } : null,
@@ -134,9 +135,9 @@ export async function settleQuoteTotal(manager: EntityManager, account: Customer
       return !d || at > d ? at : d;
     }, null) ?? sale!.saleDate;
     if (!entry) {
-      await account.applyDebit(manager, { customerId, amount, sourceType: LedgerSourceType.QUOTE, sourceId: quoteId, description, occurredAt });
-    } else if (num(entry.amount) !== amount || entry.description !== description || +entry.occurredAt !== +occurredAt) {
-      await account.updateBySource(manager, LedgerSourceType.QUOTE, quoteId, { amount, description, occurredAt });
+      await account.applyDebit(manager, { customerId, amount, currency: quote.currency, sourceType: LedgerSourceType.QUOTE, sourceId: quoteId, description, occurredAt });
+    } else if (num(entry.amount) !== amountFor(entry.currency, { amount, base }) || entry.description !== description || +entry.occurredAt !== +occurredAt) {
+      await account.updateBySource(manager, LedgerSourceType.QUOTE, quoteId, { amount: { amount, base }, description, occurredAt });
       await account.recomputeBalances(manager, customerId);
     }
   } else if (entry) {

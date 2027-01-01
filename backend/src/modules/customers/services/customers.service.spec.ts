@@ -331,7 +331,7 @@ describe('CustomersService.applyDiscount', () => {
     const service = new CustomersService(
       { findOne: jest.fn(() => Promise.resolve({ id: 'c1' })) } as never,
       {} as never,
-      { lockBalance: jest.fn(() => Promise.resolve(debt)), applyCredit } as never,
+      { lockBalance: jest.fn(() => Promise.resolve(debt)), lockBalances: jest.fn(() => Promise.resolve({ TRY: debt })), applyCredit } as never,
       {} as never,
       { transaction: (cb: (m: unknown) => unknown) => cb({ findOneOrFail: async () => ({ id: 'c1' }) }) } as never,
     );

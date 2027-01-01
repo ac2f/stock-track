@@ -1,13 +1,20 @@
+import { Type } from 'class-transformer';
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
+import { PaymentAllocationDto } from './create-payment.dto';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean, IsDateString,
   IsEnum,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 
@@ -16,6 +23,11 @@ export class ApplyDiscountDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
+
+  /** İndirimin birimi (hangi birimdeki borçtan düşeceği); verilmezse TRY. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
 
   /** İndirimi yapanın ekranda gördüğü bakiye: bu arada değiştiyse yazılmaz. */
   @IsOptional()
@@ -53,6 +65,24 @@ export class SettleDebtDto {
   @IsOptional()
   @IsBoolean()
   collectedOffline?: boolean;
+
+  /** Alınan paranın birimi; verilmezse TRY. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
+
+  /** Paranın borçlara dağılımı (bkz. CreatePaymentDto.allocations). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => PaymentAllocationDto)
+  allocations?: PaymentAllocationDto[];
+
+  /** Borcu kapatanın gördüğü, hesap birimi dışındaki bakiyeler. */
+  @IsOptional()
+  @IsObject()
+  expectedOther?: Record<string, number>;
 
   // KDV'li tahsilat: tutar bu oranda KDV içerir; cariden KDV hariç kısmı düşer (0 → KDV'siz).
   @IsOptional()

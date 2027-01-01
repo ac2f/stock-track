@@ -2,6 +2,7 @@ import { EntityManager, In, MoreThan } from 'typeorm';
 import { QuoteLineKind } from '../../../common/enums/quote-status.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { isSimpleCatalog } from '../../../common/shop/catalog-mode';
+import { Balances, LEDGER_CURRENCY, currencyOf } from '../../../common/money/currency';
 import { roundMoney } from '../../../common/utils/area.util';
 import { DocDetail } from '../../../common/utils/doc-detail';
 import { ProcessingJob } from '../../processing/entities/processing-job.entity';
@@ -18,13 +19,17 @@ export interface PendingJobRow {
   text: string;
   quoteNo: string | null;
   inProgress: boolean;
-  /** Ana para biriminde: bakiyeye eklenecek tutar. */
+  /** İşin kendi biriminde: bakiyeye eklenecek tutar. */
   amount: number;
+  currency: string;
 }
 
 export interface PendingJobs {
   rows: PendingJobRow[];
+  /** Hesap birimindeki (TRY) işlerin toplamı. */
   total: number;
+  /** Birim birim toplam ({"TRY": 500, "USD": 100}). */
+  totals: Balances;
 }
 
 export const PENDING_TITLE = 'Bekleyen işler (henüz borç yazılmadı)';
@@ -54,18 +59,19 @@ export async function loadPendingJobs(manager: EntityManager, customerId: string
       text: lineText(shown),
       quoteNo,
       inProgress: j.status === ProcessingStatus.IN_PROGRESS,
-      amount: roundMoney(Number(j.baseTotalCost)),
+      amount: roundMoney(Number(j.totalCost)),
+      currency: currencyOf(j.currency),
     };
   });
   // Toplam fiyatlı teklifler bütün olarak: içerik ve tek tutar, kalem payı yazılmaz.
-  const totals = await manager.find(Quote, {
+  const whole = await manager.find(Quote, {
     where: { buyerCustomerId: customerId, totalOnly: true, totalPending: MoreThan(0) },
     relations: { items: { plate: { template: { category: true } }, template: { category: true } } },
     loadEagerRelations: false,
     withDeleted: true,
     order: { convertedAt: 'ASC', id: 'ASC' },
   });
-  for (const q of totals) {
+  for (const q of whole) {
     rows.push({
       id: q.id,
       date: statementDayOf(q.quoteDate ?? q.convertedAt ?? q.createdAt),
@@ -73,31 +79,37 @@ export async function loadPendingJobs(manager: EntityManager, customerId: string
       quoteNo: q.quoteNo,
       inProgress: false,
       amount: roundMoney(Number(q.totalPending)),
+      currency: currencyOf(q.currency),
     });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date));
-  return { rows, total: roundMoney(rows.reduce((s, r) => s + r.amount, 0)) };
+  const totals: Balances = {};
+  for (const r of rows) totals[r.currency] = roundMoney((totals[r.currency] ?? 0) + r.amount);
+  return { rows, total: totals[LEDGER_CURRENCY] ?? 0, totals };
 }
 
 /** Müşteriye giden biçim: iş kimliği gitmez. */
 export const publicPending = (p: PendingJobs) => ({
   total: p.total,
+  totals: p.totals,
   rows: p.rows.map(({ id: _id, ...r }) => r),
 });
 
-/** Cari listesi için: müşteri → bekleyen iş toplamı (yoksa kayıt yok). */
-export async function pendingTotals(manager: EntityManager, shopId: string, customerIds: string[]): Promise<Map<string, number>> {
+/** Cari listesi için: müşteri → birim birim bekleyen iş toplamı (yoksa kayıt yok). */
+export async function pendingTotals(manager: EntityManager, shopId: string, customerIds: string[]): Promise<Map<string, Balances>> {
   if (!customerIds.length) return new Map();
-  const rows: { id: string; v: string }[] = await manager.query(
-    `SELECT id, SUM(v) AS v FROM (
-       SELECT customer_id AS id, base_total_cost AS v FROM processing_jobs
+  const rows: { id: string; cur: string; v: string }[] = await manager.query(
+    `SELECT id, cur, SUM(v) AS v FROM (
+       SELECT customer_id AS id, currency AS cur, total_cost AS v FROM processing_jobs
         WHERE shop_id = $1 AND customer_id = ANY($2::uuid[]) AND deleted_at IS NULL AND is_billed = false AND in_total = false
           AND bill_on_completion = true AND status IN ('pending', 'in_progress') AND base_total_cost > 0
        UNION ALL
-       SELECT buyer_customer_id, total_pending FROM quotes
+       SELECT buyer_customer_id, currency, total_pending FROM quotes
         WHERE shop_id = $1 AND buyer_customer_id = ANY($2::uuid[]) AND deleted_at IS NULL AND total_pending > 0
-     ) x GROUP BY id`,
+     ) x GROUP BY id, cur`,
     [shopId, customerIds],
   );
-  return new Map(rows.map((r) => [r.id, roundMoney(Number(r.v))]));
+  const out = new Map<string, Balances>();
+  for (const r of rows) out.set(r.id, { ...out.get(r.id), [r.cur]: roundMoney(Number(r.v)) });
+  return out;
 }

@@ -261,6 +261,18 @@ export class AppSetting extends ShopScopedEntity {
   statementDetail: string;
 
   /** Müşteriye giden teklifte (PDF, bağlantı, panel) ayrıntı. */
+  /** Ana para birimi (boş: TRY). Yalnız görüntüleme ve yeni kayıtta önce gelen birim; kayıtlar çevrilmez. */
+  @Column({ name: 'main_currency', type: 'varchar', length: 3, nullable: true })
+  mainCurrency?: string | null;
+
+  /** Formlarda seçilebilen birimler (boş: TRY, USD, EUR). */
+  @Column({ type: 'jsonb', nullable: true })
+  currencies?: string[] | null;
+
+  /** Müşterinin gördüğü belgelerde tutarın karşılığı (≈) yazılsın mı. */
+  @Column({ name: 'show_equivalent', type: 'boolean', default: true })
+  showEquivalent: boolean;
+
   @Column({ name: 'quote_detail', type: 'varchar', length: 10, default: 'full' })
   quoteDetail: string;
 

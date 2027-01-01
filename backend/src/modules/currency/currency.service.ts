@@ -4,8 +4,33 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { roundMoney } from '../../common/utils/area.util';
 import { trDayEndOf } from '../../common/utils/tr-day.util';
+import { Balances, CURRENCIES, LEDGER_CURRENCY, sortCurrencies } from '../../common/money/currency';
+import { ShopContext } from '../../common/shop/shop-context';
+import { ShopExchangeRate } from './entities/shop-exchange-rate.entity';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import { CreateExchangeRateDto } from './dto/create-exchange-rate.dto';
+
+export interface CurrencyPrefs {
+  main: string;
+  currencies: string[];
+  showEquivalent: boolean;
+}
+
+export interface Equivalent {
+  amount: number;
+  currency: string;
+  /** 1 belge birimi = kaç karşılık birimi. */
+  rate: number;
+}
+
+export function prefsOf(main?: string | null, currencies?: string[] | null, show?: boolean | null): CurrencyPrefs {
+  const m = main || LEDGER_CURRENCY;
+  const list = currencies?.length ? currencies : ['TRY', 'USD', 'EUR'];
+  return { main: m, currencies: sortCurrencies([...new Set([...list, m, LEDGER_CURRENCY])]), showEquivalent: show ?? true };
+}
+
+export const equivalentCurrency = (currency: string, main: string): string | null =>
+  currency !== main ? main : main !== LEDGER_CURRENCY ? LEDGER_CURRENCY : null;
 
 export interface ConversionResult {
   amount: number; // hedef para birimindeki tutar
@@ -124,7 +149,8 @@ export class CurrencyService {
   /** `currency` için geçerli kur (önbellekten; yoksa veritabanından). */
   private cachedRate(currency: string, atDate?: Date): Promise<number | null> {
     const at = atDate ? rateMoment(new Date(atDate)) : undefined;
-    const key = `${currency}|${at ? at.getTime() : 'latest'}`;
+    const shopId = ShopContext.shopId() ?? '';
+    const key = `${shopId}|${currency}|${at ? at.getTime() : 'latest'}`;
     const now = Date.now();
     const hit = this.rateCache.get(key);
     if (hit && now - hit.at <= RATE_TTL_MS) return hit.rate;
@@ -137,16 +163,7 @@ export class CurrencyService {
     }
     const entry = {
       at: now,
-      rate: this.ratesRepo
-        .findOne({
-          where: {
-            baseCurrency: this.baseCurrency.toUpperCase(),
-            quoteCurrency: currency,
-            ...(at ? { asOf: LessThanOrEqual(at) } : {}),
-          },
-          order: { asOf: 'DESC' },
-        })
-        .then((row) => (row ? Number(row.rate) : null)),
+      rate: this.findRate(currency, at, !!shopId),
     };
     this.rateCache.set(key, entry);
     // Sorgu hatası saklanmaz: sonraki çağrı yeniden dener.
@@ -154,6 +171,81 @@ export class CurrencyService {
       if (this.rateCache.get(key) === entry) this.rateCache.delete(key);
     });
     return entry.rate;
+  }
+
+  /** İşletmenin kendi kuru varsa o, yoksa genel kur. O tarihten önce kur hiç yoksa bilinen en eski kur. */
+  private async findRate(currency: string, at: Date | undefined, inShop: boolean): Promise<number | null> {
+    if (inShop) {
+      const own = await this.ratesRepo.manager?.getRepository(ShopExchangeRate).findOne({
+        where: { currency, ...(at ? { asOf: LessThanOrEqual(at) } : {}) },
+        order: { asOf: 'DESC' },
+      });
+      if (own?.rate != null) return Number(own.rate);
+    }
+    const where = { baseCurrency: this.baseCurrency.toUpperCase(), quoteCurrency: currency };
+    const row =
+      (await this.ratesRepo.findOne({ where: { ...where, ...(at ? { asOf: LessThanOrEqual(at) } : {}) }, order: { asOf: 'DESC' } })) ??
+      (at ? await this.ratesRepo.findOne({ where, order: { asOf: 'ASC' } }) : null);
+    return row ? Number(row.rate) : null;
+  }
+
+  /** Bütün birimlerin kuru: 1 birim = kaç hesap birimi. Kuru bilinmeyen birim yoktur. */
+  async rates(at?: Date): Promise<Record<string, number>> {
+    const out: Record<string, number> = { [this.baseCurrency.toUpperCase()]: 1 };
+    await Promise.all(
+      CURRENCIES.filter((c) => !(c in out)).map(async (c) => {
+        const r = await this.cachedRate(c, at);
+        if (r) out[c] = r;
+      }),
+    );
+    return out;
+  }
+
+  /** Birden çok birimdeki bakiyenin tek birimde (varsayılan hesap birimi) toplamı, güncel kurla. */
+  async total(b: Balances, to: string = this.baseCurrency): Promise<number> {
+    const parts = await Promise.all(Object.entries(b).map(([c, v]) => this.convert(v, c, to)));
+    return roundMoney(parts.reduce((s, p) => s + p.amount, 0));
+  }
+
+  /** İşletmenin para tercihleri: ana birim, kullandığı birimler, müşteri belgelerinde karşılık yazılsın mı. */
+  async shopPrefs(): Promise<CurrencyPrefs> {
+    const shopId = ShopContext.shopId();
+    const [row] = shopId
+      ? ((await this.ratesRepo.manager.query(
+          `SELECT main_currency, currencies, show_equivalent FROM app_settings WHERE shop_id = $1 AND deleted_at IS NULL LIMIT 1`,
+          [shopId],
+        )) as { main_currency: string | null; currencies: string[] | null; show_equivalent: boolean }[])
+      : [];
+    return prefsOf(row?.main_currency, row?.currencies, row?.show_equivalent);
+  }
+
+  /**
+   * Müşterinin gördüğü belgede tutarın altına yazılacak karşılık: belge ana birimden başkaysa ana birimde, ana birim
+   * TRY değilken ana birimdeki belgede TRY. Ayar kapalıysa, gerek yoksa ya da kur bilinmiyorsa null.
+   */
+  async equivalent(amount: number, currency: string, prefs?: CurrencyPrefs): Promise<Equivalent | null> {
+    const p = prefs ?? (await this.shopPrefs());
+    const to = p.showEquivalent ? equivalentCurrency(currency, p.main) : null;
+    if (!to) return null;
+    const r = await this.convert(amount, currency, to).catch(() => null);
+    return r ? { amount: r.amount, currency: to, rate: r.rate } : null;
+  }
+
+  /** İşletmenin kendi kurunu yazar; `null` otomatik kura döndürür. */
+  async setShopRate(currency: string, rate: number | null): Promise<void> {
+    await this.ratesRepo.manager.getRepository(ShopExchangeRate).save({ currency: currency.toUpperCase(), rate, asOf: new Date() });
+    this.rateCache.clear();
+  }
+
+  /** İşletmenin şu an kendi yazdığı kurlar. */
+  async ownRates(): Promise<Record<string, number>> {
+    const rows = await this.ratesRepo.manager.getRepository(ShopExchangeRate).find({ order: { asOf: 'ASC' } });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.rate == null) delete out[r.currency];
+      else out[r.currency] = Number(r.rate);
+    }
+    return out;
   }
 
   /**

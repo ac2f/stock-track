@@ -12,6 +12,7 @@ import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import { LEDGER_CURRENCY, balancesOf, currencyOf } from '../../../common/money/currency';
 import { roundMoney } from '../../../common/utils/area.util';
 import { definedFields } from '../../../common/utils/defined-fields.util';
 import { normalizePhone } from '../../../common/utils/phone.util';
@@ -193,7 +194,7 @@ export class CustomersService {
     qb.skip(query.skip).take(query.limit);
     const [items, total] = await qb.getManyAndCount();
     const pending = await pendingTotals(this.dataSource.manager, ShopContext.requireShopId(), items.map((c) => c.id));
-    const shown = items.map((c) => Object.assign(c, { pendingJobsTotal: pending.get(c.id) ?? 0 }));
+    const shown = items.map((c) => Object.assign(c, { pendingJobsTotal: pending.get(c.id)?.[LEDGER_CURRENCY] ?? 0, pendingTotals: pending.get(c.id) ?? {} }));
     return buildPaginatedResult(shown, total, query.page, query.limit);
   }
 
@@ -408,7 +409,7 @@ export class CustomersService {
       days: buildStatementDays(shown, details),
       daily: buildDailyRows(shown),
       detail,
-      pending: query.pending === 'hide' ? { rows: [], total: 0 } : await loadPendingJobs(this.dataSource.manager, id, detail),
+      pending: query.pending === 'hide' ? { rows: [], total: 0, totals: {} } : await loadPendingJobs(this.dataSource.manager, id, detail),
     };
   }
 
@@ -423,6 +424,7 @@ export class CustomersService {
       const movement = {
         customerId: id,
         amount: dto.amount,
+        currency: dto.currency,
         sourceType: LedgerSourceType.MANUAL_ADJUSTMENT,
         description: dto.description ?? 'Manuel hareket',
         occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : ShopContext.now(),
@@ -523,18 +525,20 @@ export class CustomersService {
    */
   async applyDiscount(
     id: string,
-    dto: { amount: number; expectedBalance?: number; description?: string; occurredAt?: string },
+    dto: { amount: number; currency?: string; expectedBalance?: number; description?: string; occurredAt?: string },
   ): Promise<Customer> {
     await this.findOne(id);
     const amount = roundMoney(dto.amount);
     return this.dataSource.transaction(async (manager) => {
-      const debt = await this.accountService.lockBalance(manager, id);
+      const currency = currencyOf(dto.currency);
+      const debt = (await this.accountService.lockBalances(manager, id))[currency] ?? 0;
       if (debt <= 0) throw new BadRequestException('Müşterinin borcu yok; indirim yapılamaz.');
       closingDifference(debt, amount, dto.expectedBalance); // bakiye değiştiyse 409
       if (amount > debt) throw new BadRequestException('İndirim müşterinin borcundan fazla olamaz.');
       await this.accountService.applyCredit(manager, {
         customerId: id,
         amount,
+        currency,
         sourceType: LedgerSourceType.DISCOUNT,
         description: dto.description?.trim() || 'İndirim',
         occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : ShopContext.now(),
@@ -553,8 +557,7 @@ export class CustomersService {
    */
   async settleDebt(id: string, dto: SettleDebtDto): Promise<Customer> {
     const customer = await this.findOne(id);
-    const balance = Number(customer.currentBalance);
-    if (balance <= 0) {
+    if (!Object.values(balancesOf(customer)).some((v) => v > 0)) {
       throw new BadRequestException(NO_DEBT_MSG);
     }
     // Fazla tutar da tam kaydedilir; fark ödeme akışında 0 TL’ye sıfırlanır.
@@ -569,6 +572,9 @@ export class CustomersService {
       // Gerçek ödeme + kalan farkın indirimi tek transaction'da (closeDebt=true).
       await this.paymentsService.create(id, {
         amount: paid,
+        currency: dto.currency,
+        allocations: dto.allocations,
+        expectedOther: dto.expectedOther,
         vatRate: dto.vatRate,
         method: dto.method,
         receivedById: dto.receivedById,
@@ -586,15 +592,21 @@ export class CustomersService {
     // Hiç para almadan borç kapatma: güncel borcun tamamı indirim.
     return this.dataSource.transaction(async (manager) => {
       // Tutar kilit altında okunur: aynı anda gelen ikinci kapatma borcu iki kez silip alacak doğurmasın.
-      const debt = await this.accountService.lockBalance(manager, id);
-      if (debt <= 0) throw new BadRequestException(NO_DEBT_MSG);
-      await this.accountService.applyCredit(manager, {
-        customerId: id,
-        amount: closingDifference(debt, 0, dto.expectedBalance, dto.collectedOffline) ?? debt,
-        sourceType: LedgerSourceType.DISCOUNT,
-        description: dto.note?.trim() || 'İndirim (borç kapatma — para alınmadan)',
-        occurredAt: dto.paymentDate ? new Date(dto.paymentDate) : ShopContext.now(),
-      });
+      const debts = Object.entries(await this.accountService.lockBalances(manager, id)).filter(([, v]) => v > 0);
+      if (!debts.length) throw new BadRequestException(NO_DEBT_MSG);
+      for (const [currency, debt] of debts) {
+        const seen = currency === LEDGER_CURRENCY ? dto.expectedBalance : dto.expectedOther ? (dto.expectedOther[currency] ?? 0) : undefined;
+        const amount = closingDifference(debt, 0, seen, dto.collectedOffline) ?? debt;
+        if (!(amount > 0)) continue;
+        await this.accountService.applyCredit(manager, {
+          customerId: id,
+          amount,
+          currency,
+          sourceType: LedgerSourceType.DISCOUNT,
+          description: dto.note?.trim() || 'İndirim (borç kapatma — para alınmadan)',
+          occurredAt: dto.paymentDate ? new Date(dto.paymentDate) : ShopContext.now(),
+        });
+      }
       return manager.findOneOrFail(Customer, { where: { id } });
     });
   }

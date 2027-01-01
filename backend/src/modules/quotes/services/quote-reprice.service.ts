@@ -15,7 +15,8 @@ import { FiscalService } from '../../fiscal/fiscal.service';
 import { SettingsService, PRICE_EDIT_SCOPE_DAYS } from '../../settings/settings.service';
 import { ServiceCatalogService } from '../../service-catalog/service-catalog.service';
 import { discountedLines, keptDiscount, shareDiscount } from '../../service-catalog/service-catalog.util';
-import { CustomerAccountService } from '../../customers/services/customer-account.service';
+import { amountFor, CustomerAccountService } from '../../customers/services/customer-account.service';
+import { currencyOf } from '../../../common/money/currency';
 import { CustomerLedgerEntry } from '../../customers/entities/customer-ledger-entry.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { SalesService } from '../../sales/sales.service';
@@ -47,8 +48,8 @@ export interface RepricePlan {
   discountAmount: number;
   sale: { id: string; oldTotal: number; newTotal: number } | null;
   jobs: { id: string; title: string; status: string; billed: boolean; oldTotal: number; newTotal: number }[];
-  /** Carisi değişecek müşteriler (baz para, + borç artar / − azalır). */
-  ledger: { customerId: string; name: string; delta: number }[];
+  /** Carisi değişecek müşteriler (+ borç artar / − azalır). */
+  ledger: { customerId: string; name: string; delta: number; currency: string }[];
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -233,6 +234,8 @@ export class QuoteRepriceService {
       if (!customerId || !d) return;
       ledgerDelta.set(customerId, roundMoney((ledgerDelta.get(customerId) ?? 0) + d));
     };
+    // Cari farkı hareketin birimindedir: teklifin birimi; eski dövizli kayıtta hesap birimi (TRY).
+    const ledger = { currency: currencyOf(quote.currency) };
     const touched = new Set<string>();
 
     // ── Satış ──
@@ -240,7 +243,7 @@ export class QuoteRepriceService {
     if (quote.convertedSaleId) {
       const sale = await manager.findOne(Sale, { where: { id: quote.convertedSaleId }, relations: ['items'] });
       if (sale) {
-        salePlan = await this.repriceSale(manager, quote, sale, oldPrice, prices, newLine, apply, addDelta, touched);
+        salePlan = await this.repriceSale(manager, quote, sale, oldPrice, prices, newLine, apply, addDelta, touched, ledger);
       }
     }
 
@@ -279,7 +282,10 @@ export class QuoteRepriceService {
         oldTotal,
         newTotal,
       });
-      if (job.isBilled && !quote.totalOnly) addDelta(job.customerId, roundMoney(newBase - oldBase));
+      if (job.isBilled && !quote.totalOnly) {
+        ledger.currency = (await this.accountService.sourceCurrency(manager, LedgerSourceType.PROCESSING, job.id)) ?? ledger.currency;
+        addDelta(job.customerId, amountFor(ledger.currency, { amount: newTotal - oldTotal, base: newBase - oldBase }));
+      }
       if (apply && (newTotal !== oldTotal || labor !== num(job.laborCost))) {
         await manager.update(ProcessingJob, job.id, {
           ratePerUnit: rate,
@@ -290,7 +296,7 @@ export class QuoteRepriceService {
           priceEditedAt: ShopContext.now(),
         });
         if (job.isBilled && job.customerId) {
-          await this.accountService.updateBySource(manager, LedgerSourceType.PROCESSING, job.id, { amount: newBase });
+          await this.accountService.updateBySource(manager, LedgerSourceType.PROCESSING, job.id, { amount: { amount: newTotal, base: newBase } });
           touched.add(job.customerId);
         }
       }
@@ -300,6 +306,7 @@ export class QuoteRepriceService {
       // Cari tek kayıttır: yazılmışsa toplamla aynı oranda değişir (iptal edilen işin payı yine dışarıda kalır).
       const entry = await manager.findOne(CustomerLedgerEntry, { where: { sourceType: LedgerSourceType.QUOTE, sourceId: quote.id } });
       const old = num(quote.total);
+      if (entry) ledger.currency = currencyOf(entry.currency);
       if (entry && old > 0) addDelta(entry.customerId, roundMoney(num(entry.amount) * (total / old) - num(entry.amount)));
     }
 
@@ -361,6 +368,7 @@ export class QuoteRepriceService {
           customerId,
           name: names.find((n) => n.id === customerId)?.name ?? '—',
           delta,
+          currency: ledger.currency,
         })),
     };
   }
@@ -376,6 +384,7 @@ export class QuoteRepriceService {
     apply: boolean,
     addDelta: (customerId: string | null | undefined, d: number) => void,
     touched: Set<string>,
+    ledger: { currency: string },
   ): Promise<RepricePlan['sale']> {
     const saleItems = [...(sale.items ?? [])].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
     const matched = matchQuoteRecords(quote.items, [], saleItems, false).saleItems;
@@ -423,9 +432,12 @@ export class QuoteRepriceService {
       where: { sourceType: LedgerSourceType.SALE, sourceId: sale.id },
     });
     const { buyerEntry, ownerEntry } = saleEntries(entries, sale);
-    if (!sale.inTotal) addDelta(sale.buyerCustomerId, roundMoney(baseReceivable - num(buyerEntry?.amount)));
+    ledger.currency = currencyOf((buyerEntry ?? ownerEntry)?.currency ?? sale.currency);
+    const receivableIn = amountFor(ledger.currency, { amount: receivable, base: baseReceivable });
+    const ownerIn = amountFor(ledger.currency, { amount: ownerAmount, base: baseOwner });
+    if (!sale.inTotal) addDelta(sale.buyerCustomerId, roundMoney(receivableIn - num(buyerEntry?.amount)));
     // Sahip payı alacaktır: pay artarsa sahibin bakiyesi (borcu) azalır.
-    if (sale.ownerCustomerId) addDelta(sale.ownerCustomerId, -roundMoney(baseOwner - num(ownerEntry?.amount)));
+    if (sale.ownerCustomerId) addDelta(sale.ownerCustomerId, -roundMoney(ownerIn - num(ownerEntry?.amount)));
 
     if (apply) {
       for (const [k, s] of saleItems.entries()) {
@@ -475,21 +487,22 @@ export class QuoteRepriceService {
         sale.note ?? undefined,
       );
       if (buyerEntry) {
-        buyerEntry.amount = baseReceivable;
+        buyerEntry.amount = receivableIn;
         buyerEntry.description = `${description} · fiyat düzeltildi`;
         await manager.save(buyerEntry);
         touched.add(sale.buyerCustomerId);
       }
       if (sale.ownerCustomerId) {
-        if (ownerEntry && baseOwner > 0) {
-          ownerEntry.amount = baseOwner;
+        if (ownerEntry && ownerIn > 0) {
+          ownerEntry.amount = ownerIn;
           await manager.save(ownerEntry);
         } else if (ownerEntry) {
           await manager.remove(ownerEntry);
-        } else if (baseOwner > 0) {
+        } else if (ownerIn > 0) {
           await this.accountService.applyCredit(manager, {
             customerId: sale.ownerCustomerId,
-            amount: baseOwner,
+            amount: ownerIn,
+            currency: ledger.currency,
             sourceType: LedgerSourceType.SALE,
             sourceId: sale.id,
             description: `Malzeme satış payı (Satış #${sale.id.slice(0, 8)})`,

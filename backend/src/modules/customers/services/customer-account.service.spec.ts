@@ -174,7 +174,7 @@ describe('CustomerAccountService — kilit sırası', () => {
 
   it('düzeltmeden önce de kilitlenir', async () => {
     const { log, manager, service } = build();
-    await service.updateBySource(manager, LedgerSourceType.PROCESSING, 's1', { amount: 2 });
+    await service.updateBySource(manager, LedgerSourceType.PROCESSING, 's1', { amount: { amount: 2, base: 2 } });
     expect(log).toEqual([...locks, 'yaz', 'yaz', 'yaz']);
   });
 });

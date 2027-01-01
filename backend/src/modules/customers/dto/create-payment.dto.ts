@@ -1,17 +1,40 @@
+import { Type } from 'class-transformer';
 import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
   IsNumber,
+  IsObject,
+  IsPositive,
   IsOptional,
   IsString,
   IsUUID,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
 import { PaymentDirection } from '../../../common/enums/payment-direction.enum';
+
+/** Paranın bir birimdeki borca ayrılan parçası. */
+export class PaymentAllocationDto {
+  @IsCurrency()
+  currency: string;
+
+  /** Bu borca ayrılan para (tahsilatın biriminde, KDV hariç). */
+  @IsNumber()
+  @Min(0.01)
+  paid: number;
+
+  /** 1 borç birimi = kaç tahsilat birimi; verilmezse o günün kuru. */
+  @IsOptional()
+  @IsNumber()
+  @IsPositive({ message: 'Kur sıfırdan büyük olmalı.' })
+  rate?: number;
+}
 
 /**
  * Ödeme alma/verme. method'a göre koşullu zorunluluklar servis katmanında doğrulanır:
@@ -78,6 +101,22 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsNumber()
   expectedBalance?: number;
+
+  /**
+   * Paranın borçlara dağılımı (ekranda görülüp değiştirilebilen). Verilmezse önce aynı birimdeki borç, artanla öbür
+   * birimlerdeki borçlar kapanır. Toplamı, cariye işlenen tutara eşit olmalı.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => PaymentAllocationDto)
+  allocations?: PaymentAllocationDto[];
+
+  /** Borç kapatanın gördüğü, hesap birimi dışındaki bakiyeler ({"USD": 1000}). */
+  @IsOptional()
+  @IsObject()
+  expectedOther?: Record<string, number>;
 
   /** İşlem internet yokken yapılıp sonradan gönderildi: para alınmıştır, reddedilmez; yalnız onaylanan fark yazılır. */
   @IsOptional()

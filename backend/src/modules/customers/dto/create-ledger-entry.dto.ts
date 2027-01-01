@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
   IsDateString,
   IsEnum,
@@ -21,6 +22,11 @@ export class CreateLedgerEntryDto {
   @IsNumber()
   @Min(0.01)
   amount: number;
+
+  /** Hareketin birimi; verilmezse TRY. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
 
   @IsOptional()
   @IsDateString()

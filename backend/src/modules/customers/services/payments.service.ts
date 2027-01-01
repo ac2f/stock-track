@@ -1,3 +1,5 @@
+import { Allocation, AllocationRequest, allocate } from '../../../common/money/allocate';
+import { Balances, LEDGER_CURRENCY, balancesText, currencyOf, moneyText } from '../../../common/money/currency';
 import { toKurus } from '../../../common/money/vat-calc';
 import { adjustInstallment } from '../../fiscal/installment-link';
 import {
@@ -64,12 +66,46 @@ export function vatNote(baseAmount: number, vatRate?: number | null): string {
   return ` — KDV dahil ${tr(baseAmount)} (KDV %${vatRate.toLocaleString('tr-TR')}: ${tr(vat)})`;
 }
 
+/** Borçların kuru: 1 `debt` = kaç `paid` birimi. */
+const rateIn =
+  (rates: Record<string, number>, paid: string) =>
+  (debt: string): number => {
+    if (!rates[debt] || !rates[paid]) throw new BadRequestException(`${paid}/${debt} için tanımlı bir döviz kuru bulunamadı.`);
+    return rates[debt] / rates[paid];
+  };
+
+/** Tahsilatta hesap birimiyle arasında kur anlaşıldıysa (TRY borca dolar alındı) karşılık da o kurla yazılır. */
+const agreedRate = (currency: string, list?: { currency: string; rate?: number }[] | null): number | null => {
+  const r = currency === LEDGER_CURRENCY ? null : list?.find((a) => a.currency === LEDGER_CURRENCY)?.rate;
+  return r ? 1 / r : null;
+};
+
+const flip = (b: Balances): Balances => Object.fromEntries(Object.entries(b).map(([c, v]) => [c, -v]));
+
+function assertAllocated(list: Allocation[], credit: number): void {
+  const paid = roundMoney(list.reduce((s, a) => s + a.paid, 0));
+  if (Math.abs(paid - credit) > 0.005) {
+    throw new BadRequestException(`Dağılımın toplamı (${paid.toFixed(2)}) tahsilat tutarıyla (${credit.toFixed(2)}) aynı olmalı.`);
+  }
+}
+
+/** " — ₺21.000,00 alındı, kur 42,00": dolar borcuna TL tahsilatta ekstrede alınan para ve kur görünsün. */
+function crossNote(a: Allocation, paidCurrency: string): string {
+  if (a.currency === paidCurrency) return '';
+  // Kur hep "pahalı birim = kaç ucuz birim" yönünde yazılır (0,0238 değil 42,00).
+  const rate = a.rate >= 1 ? a.rate : 1 / a.rate;
+  return ` — ${moneyText(a.paid, paidCurrency)} alındı, kur ${rate.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+}
+
 /** Borcu olmayan caride borç kapatma denemesi. */
 export const NO_DEBT_MSG = 'Bu carinin kapatılacak borcu yok.';
 
 export interface PaymentResult {
   payment: Payment;
+  /** Hesap birimindeki (TRY) bakiye. */
   currentBalance: number;
+  /** Bütün birimlerdeki bakiyeler. */
+  balances?: Balances;
 }
 
 /**
@@ -125,8 +161,8 @@ export class PaymentsService {
    * Müşteriden tahsilat (INCOMING) veya malzeme sahibine ödeme (OUTGOING) kaydeder.
    * Tek transaction içinde:
    *  1) yöntem kuralını doğrular (nakit→çalışan / havale→banka),
-   *  2) yabancı para ise baz tutara çevirir,
-   *  3) cariye CREDIT (tahsilat) / DEBIT (sahibe ödeme) uygular,
+   *  2) parayı borçlara dağıtır: önce aynı birimdeki borç, artanla öbür birimler (o günün kuruyla; allocate.ts),
+   *  3) her birime CREDIT (tahsilat) / DEBIT (sahibe ödeme) uygular,
    *  4) ödemeyi balance_after ile kaydeder.
    *
    * `requireDebt`: borç kapatmada borcun hâlâ durduğu kilit altında doğrulanır; iki kez
@@ -145,13 +181,12 @@ export class PaymentsService {
     const direction = dto.direction ?? PaymentDirection.INCOMING;
     const occurredAt = dto.paymentDate ? new Date(dto.paymentDate) : ShopContext.now();
     const currency = (dto.currency ?? this.defaultCurrency).toUpperCase();
-    const { amount: baseAmount, rate: exchangeRate } =
-      await this.currencyService.convert(
-        dto.amount,
-        currency,
-        this.currencyService.baseCurrency,
-        occurredAt,
-      );
+    const converted = await this.currencyService.convert(dto.amount, currency, this.currencyService.baseCurrency, occurredAt);
+    // Kilitten önce okunur (kilit altında ikinci bağlantı beklenmez).
+    const rates = await this.currencyService.rates(occurredAt);
+    const agreed = agreedRate(currency, dto.allocations) ?? converted.rate;
+    const exchangeRate = agreed;
+    const baseAmount = agreed === converted.rate ? converted.amount : roundMoney(dto.amount * agreed);
 
     const closeDebt = dto.closeDebt === true;
     // KDV'li tahsilat: para tam girer, cari (KDV hariç işlediği için) yalnız KDV hariç kısım kadar düşer.
@@ -159,6 +194,10 @@ export class PaymentsService {
     const ledgerAmount = ledgerAmountOf(baseAmount, vatRate);
 
     const result = await this.dataSource.transaction(async (manager) => {
+      const before = await this.accountService.lockBalances(manager, customerId);
+      if (currency !== LEDGER_CURRENCY || dto.allocations?.length || Object.keys(before).some((c) => c !== LEDGER_CURRENCY)) {
+        return this.createAllocated(manager, customerId, dto, opts, { before, rates, currency, occurredAt, direction, vatRate, baseAmount, exchangeRate });
+      }
       // Kapatılacak fark, müşteri kilitliyken ve hiçbir şey yazılmadan belirlenir.
       const closing =
         closeDebt && direction === PaymentDirection.INCOMING && dto.expectedBalance != null
@@ -255,9 +294,152 @@ export class PaymentsService {
       baseAmount: result.payment.baseAmount,
       direction,
       balanceAfter: result.currentBalance,
+      balances: result.balances,
+      currency,
     });
 
     return result;
+  }
+
+  /** Dövizli tahsilat ya da birden çok birimde hesabı olan cari: para borçlara dağıtılır, her birim ayrı hareket olur. */
+  private async createAllocated(
+    manager: EntityManager,
+    customerId: string,
+    dto: CreatePaymentDto,
+    opts: { requireDebt?: boolean; link?: { check: (m: EntityManager) => Promise<void>; attach: (m: EntityManager, p: Payment) => Promise<void> } },
+    x: {
+      before: Balances;
+      rates: Record<string, number>;
+      currency: string;
+      occurredAt: Date;
+      direction: PaymentDirection;
+      vatRate: number | null;
+      baseAmount: number;
+      exchangeRate: number;
+    },
+  ): Promise<PaymentResult> {
+    if (opts.requireDebt && !Object.values(x.before).some((v) => v > 0)) throw new BadRequestException(NO_DEBT_MSG);
+    await opts.link?.check(manager);
+    const incoming = x.direction === PaymentDirection.INCOMING;
+    const credit = ledgerAmountOf(dto.amount, x.vatRate);
+    const debts = incoming ? x.before : flip(x.before);
+    const allocations = allocate(credit, x.currency, debts, rateIn(x.rates, x.currency), dto.allocations);
+    assertAllocated(allocations, credit);
+    const saved = await manager.save(
+      manager.create(Payment, {
+        customerId,
+        direction: x.direction,
+        amount: dto.amount,
+        currency: x.currency,
+        exchangeRate: x.exchangeRate,
+        baseAmount: x.baseAmount,
+        vatRate: x.vatRate,
+        ledgerAmount: x.vatRate ? roundMoney(credit * x.exchangeRate) : null,
+        allocations,
+        method: dto.method,
+        paymentDate: x.occurredAt,
+        receivedById: dto.method === PaymentMethod.CASH ? dto.receivedById : undefined,
+        bankAccountId: dto.method === PaymentMethod.BANK_TRANSFER ? dto.bankAccountId : undefined,
+        cardBusinessName: dto.method === PaymentMethod.CARD ? dto.cardBusinessName : undefined,
+        referenceNo: dto.referenceNo,
+        note: dto.note,
+        isDebtClose: dto.closeDebt === true,
+        balanceAfter: 0,
+      }),
+    );
+    const seen = (cur: string): number | undefined =>
+      cur === LEDGER_CURRENCY ? dto.expectedBalance : dto.expectedOther ? (dto.expectedOther[cur] ?? 0) : undefined;
+    await this.postAllocations(manager, saved, allocations, debts, (cur, debt, paid) =>
+      closingDifference(debt, paid, seen(cur), dto.collectedOffline),
+    );
+    const balances = await this.accountService.lockBalances(manager, customerId);
+    saved.balanceAfter = balances[LEDGER_CURRENCY] ?? 0;
+    await manager.save(saved);
+    await opts.link?.attach(manager, saved);
+    return { payment: saved, currentBalance: saved.balanceAfter, balances };
+  }
+
+  /**
+   * Dağılımı cariye yazar. Borç kapatmada her birimin kalan borcu indirimle, fazlası düzeltmeyle kapanır; borcu olmayan
+   * birim önceki hâlinde kalır (müşterinin başka birimdeki alacağı silinmez).
+   */
+  private async postAllocations(
+    manager: EntityManager,
+    payment: Payment,
+    allocations: Allocation[],
+    debts: Balances,
+    closing: (currency: string, debt: number, paid: number) => number | null = () => null,
+  ): Promise<void> {
+    const incoming = payment.direction === PaymentDirection.INCOMING;
+    const common = { customerId: payment.customerId, sourceId: payment.id, occurredAt: payment.paymentDate };
+    const base = this.describe(
+      { method: payment.method, cardBusinessName: payment.cardBusinessName ?? undefined, referenceNo: payment.referenceNo },
+      payment.direction,
+      payment.isDebtClose,
+    );
+    const vat = vatNote(Number(payment.amount), payment.vatRate != null ? Number(payment.vatRate) : null);
+    for (const a of allocations) {
+      const movement = {
+        ...common,
+        amount: a.amount,
+        currency: a.currency,
+        sourceType: LedgerSourceType.PAYMENT,
+        description: base + vat + crossNote(a, payment.currency),
+      };
+      if (incoming) await this.accountService.applyCredit(manager, movement);
+      else await this.accountService.applyDebit(manager, movement);
+    }
+    if (!payment.isDebtClose || !incoming) return;
+    for (const currency of new Set([...Object.keys(debts), ...allocations.map((a) => a.currency)])) {
+      const debt = Math.max(0, debts[currency] ?? 0);
+      const paid = allocations.find((a) => a.currency === currency)?.amount ?? 0;
+      const rest = debt > 0 ? (closing(currency, debt, paid) ?? roundMoney(debt - paid)) : roundMoney(-paid);
+      const text = `tahsilat ${moneyText(paid, currency)}`;
+      if (rest > 0) {
+        await this.accountService.applyCredit(manager, {
+          ...common, amount: rest, currency, sourceType: LedgerSourceType.DISCOUNT, description: `İndirim (borç kapatma — ${text})`,
+        });
+      } else if (rest < 0) {
+        await this.accountService.applyDebit(manager, {
+          ...common, amount: -rest, currency, sourceType: LedgerSourceType.MANUAL_ADJUSTMENT, description: `${OVERPAY_DESC} — ${text}`,
+        });
+      }
+    }
+  }
+
+  /**
+   * Dağıtılmış tahsilatın düzeltilmesi: bağlı hareketler kaldırılıp yeniden yazılır. Borç kapatmada kapatılan borç aynı
+   * kalır (indirim ters yönde değişir), yoksa para güncel borçlara yeniden dağıtılır. Kurlar kayıttakidir.
+   */
+  private async repostAllocations(
+    manager: EntityManager,
+    payment: Payment,
+    credit: number,
+    rateOf: (currency: string) => number,
+    wanted?: AllocationRequest[],
+  ): Promise<void> {
+    const repo = manager.getRepository(CustomerLedgerEntry);
+    const old = await repo.find({ where: { sourceId: payment.id, customerId: payment.customerId } });
+    const closed: Balances = {};
+    for (const e of old) {
+      const signed = e.entryType === LedgerEntryType.CREDIT ? Number(e.amount) : -Number(e.amount);
+      closed[e.currency] = roundMoney((closed[e.currency] ?? 0) + signed);
+    }
+    if (old.length) await repo.remove(old);
+    await this.accountService.recomputeBalances(manager, payment.customerId);
+    const now = await this.accountService.lockBalances(manager, payment.customerId);
+    const debts = payment.direction !== PaymentDirection.INCOMING ? flip(now) : payment.isDebtClose ? closed : now;
+    const allocations = allocate(credit, payment.currency, debts, rateOf, wanted);
+    assertAllocated(allocations, credit);
+    payment.allocations = allocations;
+    await manager.update(Payment, { id: payment.id }, { allocations });
+    await this.postAllocations(manager, payment, allocations, debts);
+    // Aynı gündeki sırası değişmesin: yeniden yazılan satırlar tahsilatın kayıt anını taşır.
+    await manager.query(`UPDATE customer_ledger_entries SET created_at = $2 WHERE source_id = $1 AND customer_id = $3`, [
+      payment.id,
+      payment.createdAt,
+      payment.customerId,
+    ]);
   }
 
   /**
@@ -297,13 +479,14 @@ export class PaymentsService {
    * "Hangi çalışanın üzerinde ne kadar tahsil edilmemiş nakit var" görünümü (#4/#5).
    */
   async cashCollectionsByEmployee(): Promise<
-    { employeeId: string; employeeName: string; count: number; total: number }[]
+    { employeeId: string; employeeName: string; count: number; total: number; totals: Balances }[]
   > {
     const rows = await this.paymentsRepo
       .createQueryBuilder('p')
       .innerJoin('p.receivedBy', 'u')
       .select('u.id', 'employeeId')
       .addSelect('u.full_name', 'employeeName')
+      .addSelect('p.currency', 'currency')
       .addSelect('COUNT(*)', 'count')
       .addSelect('COALESCE(SUM(p.amount), 0)', 'total')
       .where('p.method = :m', { m: PaymentMethod.CASH })
@@ -311,14 +494,19 @@ export class PaymentsService {
       .andWhere('p.settled_at IS NULL')
       .groupBy('u.id')
       .addGroupBy('u.full_name')
+      .addGroupBy('p.currency')
       .orderBy('total', 'DESC')
-      .getRawMany<{ employeeId: string; employeeName: string; count: string; total: string }>();
-    return rows.map((r) => ({
-      employeeId: r.employeeId,
-      employeeName: r.employeeName,
-      count: Number(r.count),
-      total: Number(r.total),
-    }));
+      .getRawMany<{ employeeId: string; employeeName: string; currency: string; count: string; total: string }>();
+    // `total` hesap birimindeki (TRY) nakit; dövizli nakit `totals` içinde ayrı durur, toplanmaz.
+    const out = new Map<string, { employeeId: string; employeeName: string; count: number; total: number; totals: Balances }>();
+    for (const r of rows) {
+      const row = out.get(r.employeeId) ?? { employeeId: r.employeeId, employeeName: r.employeeName, count: 0, total: 0, totals: {} };
+      row.count += Number(r.count);
+      row.totals[r.currency] = Number(r.total);
+      if (r.currency === LEDGER_CURRENCY) row.total = Number(r.total);
+      out.set(r.employeeId, row);
+    }
+    return [...out.values()];
   }
 
   /**
@@ -331,7 +519,7 @@ export class PaymentsService {
   async settleEmployeeCash(
     receivedById: string,
     seen?: { count: number; total: number },
-  ): Promise<{ settledCount: number; settledTotal: number }> {
+  ): Promise<{ settledCount: number; settledTotal: number; settledTotals: Balances }> {
     await this.assertShopStaff(receivedById);
     // Satırlar kilitlenerek okunur: iki kez basılınca aynı para iki kez "teslim alındı" deniyordu.
     return this.dataSource.transaction((manager) => this.settlePending(manager, receivedById, seen));
@@ -341,7 +529,7 @@ export class PaymentsService {
     manager: EntityManager,
     receivedById: string,
     seen?: { count: number; total: number },
-  ): Promise<{ settledCount: number; settledTotal: number }> {
+  ): Promise<{ settledCount: number; settledTotal: number; settledTotals: Balances }> {
     const pending = await manager.find(Payment, {
       where: {
         receivedById,
@@ -353,16 +541,21 @@ export class PaymentsService {
       lock: { mode: 'for_no_key_update' },
       loadEagerRelations: false,
     });
-    const settledTotal = roundMoney(pending.reduce((s, p) => s + Number(p.amount), 0));
+    const settledTotals: Balances = {};
+    for (const p of pending) {
+      const cur = currencyOf(p.currency);
+      settledTotals[cur] = roundMoney((settledTotals[cur] ?? 0) + Number(p.amount));
+    }
+    const settledTotal = settledTotals[LEDGER_CURRENCY] ?? 0;
     if (seen && (seen.count !== pending.length || roundMoney(seen.total) !== settledTotal)) {
       throw new ConflictException(
-        `Bu çalışanın üzerindeki nakit değişti: şimdi ${pending.length} tahsilat, ${settledTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺. Parayı yeniden sayıp tekrar deneyin.`,
+        `Bu çalışanın üzerindeki nakit değişti: şimdi ${pending.length} tahsilat, ${balancesText(settledTotals)}. Parayı yeniden sayıp tekrar deneyin.`,
       );
     }
     const now = new Date();
     for (const p of pending) p.settledAt = now;
     if (pending.length) await manager.save(pending);
-    return { settledCount: pending.length, settledTotal };
+    return { settledCount: pending.length, settledTotal, settledTotals };
   }
 
   /** Çapraz-müşteri ödeme sorgusu: çalışan / yöntem / tarih / tahsil durumu (#4). */
@@ -528,13 +721,13 @@ export class PaymentsService {
       cardBusinessName,
     });
 
-    const { amount: baseAmount, rate: exchangeRate } =
-      await this.currencyService.convert(
-        amount,
-        currency,
-        this.currencyService.baseCurrency,
-        occurredAt,
-      );
+    const converted = await this.currencyService.convert(amount, currency, this.currencyService.baseCurrency, occurredAt);
+    // Dağıtılmış tahsilat kendi kurlarını korur; birimi ya da dağılımı değişen tahsilat da dağıtılır.
+    const split = !!payment.allocations || !!dto.allocations?.length || currency !== currencyOf(payment.currency);
+    const kept = currency === currencyOf(payment.currency) ? payment.allocations : null;
+    const exchangeRate = (split ? agreedRate(currency, dto.allocations ?? kept) : null) ?? converted.rate;
+    const baseAmount = exchangeRate === converted.rate ? converted.amount : roundMoney(amount * exchangeRate);
+    const dayRate = split ? rateIn(await this.currencyService.rates(occurredAt), currency) : null;
 
     const vatRate =
       dto.vatRate !== undefined
@@ -565,7 +758,7 @@ export class PaymentsService {
       payment.exchangeRate = exchangeRate;
       payment.baseAmount = baseAmount;
       payment.vatRate = vatRate;
-      payment.ledgerAmount = vatRate ? ledgerAmount : null;
+      payment.ledgerAmount = vatRate ? (split ? roundMoney(ledgerAmountOf(amount, vatRate) * exchangeRate) : ledgerAmount) : null;
       payment.paymentDate = occurredAt;
       // Yüklü ilişki nesnesi kimlik sütununu ezer, `undefined` ise hiç yazılmaz: ilişki bırakılır, boş alan null gider.
       payment.receivedBy = undefined;
@@ -576,13 +769,25 @@ export class PaymentsService {
       if (dto.note !== undefined) payment.note = dto.note?.trim() || null;
       await manager.save(payment);
 
+      if (split) {
+        await this.repostAllocations(
+          manager,
+          payment,
+          ledgerAmountOf(amount, vatRate),
+          (cur) => kept?.find((a) => a.currency === cur)?.rate ?? dayRate!(cur),
+          dto.allocations,
+        );
+        if (toKurus(baseAmount) !== toKurus(previousBase)) await adjustInstallment(manager, payment.id, baseAmount - previousBase, false);
+        return this.accountService.recomputeBalances(manager, customerId);
+      }
+
       // Bağlı cari hareketini de güncelle (tutar/tarih/açıklama).
       await this.accountService.updateBySource(
         manager,
         LedgerSourceType.PAYMENT,
         payment.id,
         {
-          amount: ledgerAmount,
+          amount: { amount: ledgerAmount, base: ledgerAmount },
           occurredAt,
           description:
             this.describe(

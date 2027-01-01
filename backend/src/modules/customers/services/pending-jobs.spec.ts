@@ -14,7 +14,7 @@ const managerOf = (jobs: object[], totals: object[] = []) => {
 
 describe('bekleyen işler', () => {
   it('yalnız borcu yazılmamış açık işleri ister; toplam ve teklif no verir, sıfır tutarlıyı atar', async () => {
-    const { find, m } = managerOf([job({}), job({ id: 'j2', quoteId: 'q1', baseTotalCost: 49.99, status: 'in_progress' }), job({ id: 'j3', baseTotalCost: 0 })]);
+    const { find, m } = managerOf([job({}), job({ id: 'j2', quoteId: 'q1', totalCost: 49.99, baseTotalCost: 49.99, status: 'in_progress' }), job({ id: 'j3', baseTotalCost: 0 })]);
     const r = await loadPendingJobs(m, 'c1');
     expect(find.mock.calls[0][1].where).toMatchObject({ customerId: 'c1', isBilled: false, billOnCompletion: true });
     expect(r.total).toBe(199.99);
@@ -38,7 +38,7 @@ describe('bekleyen işler', () => {
   });
 
   it('müşteriye giden biçimde iş kimliği yoktur', () => {
-    const p = publicPending({ total: 1, rows: [{ id: 'x', date: '2026-07-20', text: 'a', quoteNo: null, inProgress: false, amount: 1 }] });
+    const p = publicPending({ total: 1, totals: { TRY: 1 }, rows: [{ id: 'x', date: '2026-07-20', text: 'a', quoteNo: null, inProgress: false, amount: 1, currency: 'TRY' }] });
     expect(p.rows[0]).not.toHaveProperty('id');
   });
 });

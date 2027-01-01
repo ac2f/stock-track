@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Customer } from '../customers/entities/customer.entity';
+import { Balances, LEDGER_CURRENCY, balancesOf } from '../../common/money/currency';
 import { roundMoney } from '../../common/utils/area.util';
 
 export interface CreditCheckOptions {
@@ -8,6 +9,8 @@ export interface CreditCheckOptions {
   override?: boolean;
   /** İsteği yapan yönetici/sahip mi (yalnız onlar limiti aşabilir). */
   canOverride: boolean;
+  /** Birden çok birimdeki bakiyenin hesap birimindeki toplamı (güncel kurla). */
+  totalOf?: (b: Balances) => Promise<number>;
 }
 
 /** Limit hesabı (saf): yeni bakiye limiti aşıyor mu? Limit yoksa (null/0 değil, boş) asla. */
@@ -38,7 +41,9 @@ export async function assertCreditLimit(
     lock: { mode: 'for_no_key_update' },
   });
   if (!customer || customer.creditLimit == null) return;
-  const balance = Number(customer.currentBalance);
+  const all = balancesOf(customer);
+  const foreign = Object.keys(all).some((c) => c !== LEDGER_CURRENCY);
+  const balance = foreign && opts.totalOf ? await opts.totalOf(all) : Number(customer.currentBalance);
   const limit = Number(customer.creditLimit);
   if (!exceedsCreditLimit(limit, balance, addition)) return;
   if (opts.override) {

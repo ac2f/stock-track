@@ -89,6 +89,7 @@ describe('PaymentsService — ödeme geri alma', () => {
 
     const accountService = {
       lockBalance: jest.fn(() => Promise.resolve(opts.lockedBalance ?? 100)),
+      lockBalances: jest.fn(() => Promise.resolve({ TRY: opts.lockedBalance ?? 100 })),
       applyCredit: jest.fn((_m: unknown, mv: Movement) => {
         credits.push(mv);
         return Promise.resolve(balances.shift() ?? 0);
@@ -136,6 +137,7 @@ describe('PaymentsService — ödeme geri alma', () => {
       { findOne: jest.fn(() => Promise.resolve({ id: 'b1' })) } as never,
       {
         baseCurrency: 'TRY',
+        rates: jest.fn(() => Promise.resolve({ TRY: 1, USD: 42 })),
         convert: jest.fn((amount: number) =>
           Promise.resolve({ amount, rate: 1 }),
         ),
@@ -424,7 +426,7 @@ describe('PaymentsService — ödeme geri alma', () => {
       await service.update(CUSTOMER, PAYMENT_ID, { vatRate: 0 });
       expect(discounts[0].amount).toBe(800);
       const patch = (accountService.updateBySource.mock.calls as unknown as unknown[][])[0][3] as { amount: number };
-      expect(patch.amount).toBe(1200);
+      expect(patch.amount).toEqual({ amount: 1200, base: 1200 });
     });
 
     it('oran verilmeden tutar düzeltilirse kayıtlı oran korunur', async () => {
@@ -441,7 +443,7 @@ describe('PaymentsService — ödeme geri alma', () => {
         amount: number;
         description: string;
       };
-      expect(patch.amount).toBe(500);
+      expect(patch.amount).toEqual({ amount: 500, base: 500 });
       expect(patch.description).toContain('KDV %20: 100,00');
     });
   });

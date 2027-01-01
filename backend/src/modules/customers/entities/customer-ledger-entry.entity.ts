@@ -1,3 +1,4 @@
+import { LEDGER_CURRENCY } from '../../../common/money/currency';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
@@ -34,7 +35,11 @@ export class CustomerLedgerEntry extends ShopScopedEntity {
   @Column({ type: 'numeric', precision: 14, scale: 2 })
   amount: number;
 
-  /** Bu hareketten sonra kalan borç. */
+  /** Hareketin birimi: dolarla verilen işin borcu dolar olarak durur, hiçbir zaman başka birime çevrilmez. */
+  @Column({ length: 3, default: LEDGER_CURRENCY })
+  currency: string;
+
+  /** Bu hareketten sonra AYNI BİRİMDE kalan borç. */
   @Column({
     name: 'balance_after',
     type: 'numeric',

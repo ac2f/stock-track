@@ -1,3 +1,4 @@
+import type { Allocation } from '../../../common/money/allocate';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { ShopScopedEntity } from '../../../common/shop/shop-scoped.entity';
 import { PaymentMethod } from '../../../common/enums/payment-method.enum';
@@ -61,6 +62,13 @@ export class Payment extends ShopScopedEntity {
   @Column({ name: 'ledger_amount', type: 'numeric', precision: 14, scale: 2, nullable: true })
   ledgerAmount?: number | null;
 
+  /**
+   * Paranın hangi birimdeki borca ne kadar ve hangi kurla düştüğü. Boşsa tahsilat, tamamı hesap birimindeki (TRY)
+   * cariye yazılmış tek harekettir (bugüne kadarki bütün kayıtlar).
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  allocations?: Allocation[] | null;
+
   @Column({ name: 'payment_date', type: 'timestamptz' })
   paymentDate: Date;
 
@@ -90,7 +98,6 @@ export class Payment extends ShopScopedEntity {
   @Column({ name: 'reference_no', nullable: true })
   referenceNo?: string;
 
-  /** Ödeme sonrası kalan borç (anlık görüntü). */
   // Kart ile ödemede paranın geçtiği işletme/POS adı (serbest metin).
   @Column({ name: 'card_business_name', type: 'varchar', nullable: true })
   cardBusinessName?: string | null;
@@ -100,6 +107,7 @@ export class Payment extends ShopScopedEntity {
   @Column({ name: 'settled_at', type: 'timestamptz', nullable: true })
   settledAt?: Date | null;
 
+  /** Ödeme sonrası kalan borç (anlık görüntü; hesap birimindeki bakiye). */
   @Column({
     name: 'balance_after',
     type: 'numeric',

@@ -46,6 +46,7 @@ import { QuerySaleDto } from './dto/query-sale.dto';
 import { ShopContext } from '../../common/shop/shop-context';
 import { FiscalService, dueDateOf } from '../fiscal/fiscal.service';
 import { DOC_KINDS } from '../fiscal/doc-number';
+import { balancesOf } from '../../common/money/currency';
 import { assertCreditLimit } from '../fiscal/credit-limit';
 import { linkMovements } from '../stock/stock-ledger';
 import { lineMaterialName } from '../materials/line-name';
@@ -365,16 +366,18 @@ export class SalesService {
       await assertCreditLimit(manager, dto.buyerCustomerId, baseReceivable, {
         override: dto.creditOverride,
         canOverride: opts.credit.canOverride,
+        totalOf: (b) => this.currencyService.total(b),
       });
     }
     const savedSale = await manager.save(sale);
     await linkMovements(manager, movementIds, 'sale', savedSale.id);
 
-    // Alıcı borçlanır (DEBIT, baz tutarda). Açıklamaya kalem özetini (ürün,
+    // Alıcı belgenin kendi biriminde borçlanır (DEBIT): dolarla satış dolar borcudur. Açıklamaya kalem özetini (ürün,
     // miktar/m², birim fiyat) ekle ki cari ekstrede satış detayı görünsün (#4).
-    const buyerBalance = opts.inTotal ? Number(buyer.currentBalance) : await this.accountService.applyDebit(manager, {
+    const buyerBalance = opts.inTotal ? balancesOf(buyer)[currency] ?? 0 : await this.accountService.applyDebit(manager, {
       customerId: dto.buyerCustomerId,
-      amount: baseReceivable,
+      amount: receivableTotal,
+      currency,
       sourceType: LedgerSourceType.SALE,
       sourceId: savedSale.id,
       description: this.saleDescription(
@@ -387,13 +390,14 @@ export class SalesService {
       occurredAt: saleDate,
     });
 
-    // Üçüncü kişi sahibi alacaklanır (CREDIT, baz tutarda) — TÜM konsinye
+    // Üçüncü kişi sahibi alacaklanır (CREDIT, belgenin biriminde) — TÜM konsinye
     // kalemlerin payı toplanarak tek harekette.
     let ownerBalance: number | undefined;
-    if (ownerCustomerId && baseOwnerAmount > 0) {
+    if (ownerCustomerId && ownerAmount > 0) {
       ownerBalance = await this.accountService.applyCredit(manager, {
         customerId: ownerCustomerId,
-        amount: baseOwnerAmount,
+        amount: ownerAmount,
+        currency,
         sourceType: LedgerSourceType.SALE,
         sourceId: savedSale.id,
         description: `Malzeme satış payı (Satış #${savedSale.id.slice(0, 8)})`,

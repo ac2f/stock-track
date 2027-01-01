@@ -7,16 +7,31 @@ import { roundMoney } from '../../../common/utils/area.util';
 import { trDayIndex } from '../../../common/utils/tr-day.util';
 import { Customer } from '../entities/customer.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
+import { Balances, LEDGER_CURRENCY, balancesOf, currencyOf, setBalance } from '../../../common/money/currency';
 import { ShopContext } from '../../../common/shop/shop-context';
 
 export interface LedgerMovement {
   customerId: string;
   amount: number;
+  /** Hareketin birimi; verilmezse hesap birimi (TRY). */
+  currency?: string;
   sourceType: LedgerSourceType;
   sourceId?: string;
   description?: string;
   occurredAt?: Date;
 }
+
+/** Bir belgenin tutarı hem kendi biriminde hem hesap biriminde (işlem günü kuruyla). */
+export interface LedgerAmounts {
+  /** Belgenin kendi birimindeki tutar. */
+  amount: number;
+  /** Hesap birimindeki karşılığı: dövizli belgenin TRY yazılmış ESKİ hareketi bununla güncellenir. */
+  base: number;
+}
+
+/** Hareket hangi birimdeyse o tutar: eski dövizli kayıtların cari hareketi TRY'dir ve öyle kalır. */
+export const amountFor = (entryCurrency: string | undefined, a: LedgerAmounts): number =>
+  roundMoney(currencyOf(entryCurrency) === LEDGER_CURRENCY ? a.base : a.amount);
 
 /** Aynı işlemde (aynı anda) yazılan hareketlerin sırası: açılış, borçlar, tahsilat, en son kapatma indirimi. */
 const SAME_MOMENT: Partial<Record<LedgerSourceType, number>> = {
@@ -71,15 +86,24 @@ export class CustomerAccountService {
     return this.applyMovement(manager, LedgerEntryType.CREDIT, m);
   }
 
-  /** Müşteri satırını kilitler ve güncel bakiyeyi döner: karar (ör. "borç var mı") kilit altında verilsin. */
+  /** Müşteri satırını kilitler ve hesap birimindeki güncel bakiyeyi döner: karar (ör. "borç var mı") kilit altında verilsin. */
   async lockBalance(manager: EntityManager, customerId: string): Promise<number> {
+    return roundMoney(Number((await this.lockCustomer(manager, customerId)).currentBalance));
+  }
+
+  /** Müşteri satırını kilitler ve bütün birimlerdeki bakiyeleri döner. */
+  async lockBalances(manager: EntityManager, customerId: string): Promise<Balances> {
+    return balancesOf(await this.lockCustomer(manager, customerId));
+  }
+
+  private async lockCustomer(manager: EntityManager, customerId: string): Promise<Customer> {
     if (!customerId) throw new NotFoundException('Müşteri bulunamadı.');
     const customer = await manager.findOne(Customer, {
       where: { id: customerId },
       lock: { mode: 'for_no_key_update' },
     });
     if (!customer) throw new NotFoundException('Müşteri bulunamadı.');
-    return roundMoney(Number(customer.currentBalance));
+    return customer;
   }
 
   private async applyMovement(
@@ -100,9 +124,10 @@ export class CustomerAccountService {
 
     const amount = roundMoney(m.amount);
     const signed = type === LedgerEntryType.DEBIT ? amount : -amount;
-    const balanceAfter = roundMoney(Number(customer.currentBalance) + signed);
+    const currency = currencyOf(m.currency);
+    const balanceAfter = roundMoney((balancesOf(customer)[currency] ?? 0) + signed);
 
-    customer.currentBalance = balanceAfter;
+    setBalance(customer, currency, balanceAfter);
     await manager.save(customer);
 
     const entry = manager.create(CustomerLedgerEntry, {
@@ -111,6 +136,7 @@ export class CustomerAccountService {
       sourceType: m.sourceType,
       sourceId: m.sourceId,
       amount,
+      currency,
       balanceAfter,
       description: m.description,
       occurredAt: m.occurredAt ?? ShopContext.now(),
@@ -135,10 +161,11 @@ export class CustomerAccountService {
       throw new NotFoundException('Müşteri bulunamadı.');
     }
 
-    const totals = await manager
+    const rows = await manager
       .getRepository(CustomerLedgerEntry)
       .createQueryBuilder('e')
-      .select(
+      .select('e.currency', 'currency')
+      .addSelect(
         `COALESCE(SUM(CASE WHEN e.entry_type = :debit THEN e.amount ELSE 0 END), 0)`,
         'debit',
       )
@@ -151,14 +178,14 @@ export class CustomerAccountService {
         debit: LedgerEntryType.DEBIT,
         credit: LedgerEntryType.CREDIT,
       })
-      .getRawOne<{ debit: string; credit: string }>();
+      .groupBy('e.currency')
+      .getRawMany<{ currency: string; debit: string; credit: string }>();
 
-    const balance = roundMoney(
-      Number(totals?.debit ?? 0) - Number(totals?.credit ?? 0),
-    );
-    customer.currentBalance = balance;
+    customer.currentBalance = 0;
+    customer.otherBalances = {};
+    for (const r of rows) setBalance(customer, r.currency, Number(r.debit) - Number(r.credit));
     await manager.save(customer);
-    return balance;
+    return Number(customer.currentBalance);
   }
 
   /**
@@ -171,6 +198,12 @@ export class CustomerAccountService {
     for (const id of [...new Set(entries.map((e) => e.customerId))].sort()) {
       await manager.findOne(Customer, { where: { id }, withDeleted: true, lock: { mode: 'for_no_key_update' } });
     }
+  }
+
+  /** Kaynağın defterdeki hareketi hangi birimde (yoksa null): eski dövizli kayıtların hareketi TRY'dir. */
+  async sourceCurrency(manager: EntityManager, sourceType: LedgerSourceType, sourceId: string): Promise<string | null> {
+    const e = await manager.getRepository(CustomerLedgerEntry).findOne({ where: { sourceType, sourceId }, select: { id: true, currency: true } });
+    return e ? currencyOf(e.currency) : null;
   }
 
   /**
@@ -198,7 +231,7 @@ export class CustomerAccountService {
     manager: EntityManager,
     sourceType: LedgerSourceType,
     sourceId: string,
-    patch: { occurredAt?: Date; description?: string; amount?: number },
+    patch: { occurredAt?: Date; description?: string; amount?: LedgerAmounts },
   ): Promise<void> {
     await this.lockCustomersOf(manager, sourceType, sourceId);
     const repo = manager.getRepository(CustomerLedgerEntry);
@@ -206,7 +239,7 @@ export class CustomerAccountService {
     for (const entry of entries) {
       if (patch.occurredAt !== undefined) entry.occurredAt = patch.occurredAt;
       if (patch.description !== undefined) entry.description = patch.description;
-      if (patch.amount !== undefined) entry.amount = roundMoney(patch.amount);
+      if (patch.amount !== undefined) entry.amount = amountFor(entry.currency, patch.amount);
       await repo.save(entry);
     }
   }
@@ -234,19 +267,17 @@ export class CustomerAccountService {
       order: { occurredAt: 'ASC', createdAt: 'ASC' },
     }));
 
-    let running = 0;
+    const running: Balances = {};
     const changedIds: string[] = [];
     const changedBalances: number[] = [];
     for (const entry of entries) {
       const amount = roundMoney(Number(entry.amount));
-      running = roundMoney(
-        running +
-          (entry.entryType === LedgerEntryType.DEBIT ? amount : -amount),
-      );
-      if (Number(entry.balanceAfter) !== running) {
-        entry.balanceAfter = running;
+      const cur = currencyOf(entry.currency);
+      running[cur] = roundMoney((running[cur] ?? 0) + (entry.entryType === LedgerEntryType.DEBIT ? amount : -amount));
+      if (Number(entry.balanceAfter) !== running[cur]) {
+        entry.balanceAfter = running[cur];
         changedIds.push(entry.id);
-        changedBalances.push(running);
+        changedBalances.push(running[cur]);
       }
     }
 
@@ -262,9 +293,11 @@ export class CustomerAccountService {
       );
     }
 
-    customer.currentBalance = running;
+    customer.currentBalance = 0;
+    customer.otherBalances = {};
+    for (const [cur, v] of Object.entries(running)) setBalance(customer, cur, v);
     await manager.save(customer);
-    return running;
+    return Number(customer.currentBalance);
   }
 
   /**
@@ -287,14 +320,12 @@ export class CustomerAccountService {
       order: { occurredAt: 'ASC', createdAt: 'ASC' },
     }));
 
-    let running = 0;
+    const running: Balances = {};
     for (const entry of entries) {
       const amount = roundMoney(Number(entry.amount));
-      running = roundMoney(
-        running +
-          (entry.entryType === LedgerEntryType.DEBIT ? amount : -amount),
-      );
-      entry.balanceAfter = running;
+      const cur = currencyOf(entry.currency);
+      running[cur] = roundMoney((running[cur] ?? 0) + (entry.entryType === LedgerEntryType.DEBIT ? amount : -amount));
+      entry.balanceAfter = running[cur];
     }
     return entries;
   }

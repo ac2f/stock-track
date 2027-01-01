@@ -38,22 +38,22 @@ describe('totalVat', () => {
 describe('quoteDebt', () => {
   const base = { payable: 12500, subtotal: 12500, sale: null };
   it('bütün işler bitmeden yazılmaz', () => {
-    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('pending', 10000)] })).toEqual({ ready: false, amount: 12500 });
-    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('completed', 10000)] })).toEqual({ ready: true, amount: 12500 });
+    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('pending', 10000)] })).toEqual({ ready: false, amount: 12500, base: 12500 });
+    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('completed', 10000)] })).toEqual({ ready: true, amount: 12500, base: 12500 });
   });
   it('iptal edilen işin payı düşer, hepsi iptalse borç yoktur', () => {
-    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('cancelled', 10000)] })).toEqual({ ready: true, amount: 2500 });
-    expect(quoteDebt({ ...base, jobs: [job('cancelled', 12500)] })).toEqual({ ready: true, amount: 0 });
+    expect(quoteDebt({ ...base, jobs: [job('completed', 2500), job('cancelled', 10000)] })).toEqual({ ready: true, amount: 2500, base: 2500 });
+    expect(quoteDebt({ ...base, jobs: [job('cancelled', 12500)] })).toEqual({ ready: true, amount: 0, base: 0 });
   });
   it('işi olmayan teklif hemen yazılır', () => {
-    expect(quoteDebt({ ...base, sale: { amount: 12500, base: 12500 }, jobs: [] })).toEqual({ ready: true, amount: 12500 });
+    expect(quoteDebt({ ...base, sale: { amount: 12500, base: 12500 }, jobs: [] })).toEqual({ ready: true, amount: 12500, base: 12500 });
   });
   it('KDV ve tevkifat dahil edilecek tutar, kuruş farkında oynamaz', () => {
     expect(quoteDebt({ payable: 15000, subtotal: 12500, sale: { amount: 2500.01, base: 2500.01 }, jobs: [job('completed', 10000)] }).amount).toBe(15000);
     expect(quoteDebt({ payable: 15000, subtotal: 12500, sale: null, jobs: [job('completed', 6250), job('cancelled', 6250)] }).amount).toBe(7500);
   });
-  it('dövizli teklif ana para birimine çevrilir', () => {
-    expect(quoteDebt({ payable: 100, subtotal: 100, sale: null, jobs: [job('completed', 40, 1600), job('completed', 60, 2400)] }).amount).toBe(4000);
+  it('dövizli teklifin borcu kendi birimindedir, hesap birimindeki karşılığı da bilinir', () => {
+    expect(quoteDebt({ payable: 100, subtotal: 100, sale: null, jobs: [job('completed', 40, 1600), job('completed', 60, 2400)] })).toEqual({ ready: true, amount: 100, base: 4000 });
   });
 });
 
