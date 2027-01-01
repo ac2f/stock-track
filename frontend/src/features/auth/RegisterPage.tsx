@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -211,10 +212,10 @@ export function RegisterPage() {
                   <input className="input" value={form.ownerName} onChange={(e) => set('ownerName', e.target.value)} autoComplete="name" maxLength={120} {...invalid(errors.ownerName)} />
                 </Field>
                 <Field label="Telefon" required error={errors.phone}>
-                  <input className="input" type="tel" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" placeholder="05xx xxx xx xx" maxLength={40} {...invalid(errors.phone)} />
+                  <FormatInput kind="phone" className="input" type="tel" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" placeholder="05xx xxx xx xx" maxLength={40} {...invalid(errors.phone)} />
                 </Field>
                 <Field label="E-posta (giriş adı)" required error={errors.email}>
-                  <input className="input" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="username" maxLength={160} {...invalid(errors.email)} />
+                  <FormatInput kind="email" className="input" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="username" maxLength={160} {...invalid(errors.email)} />
                 </Field>
                 <Field label="Parola (en az 10 karakter, harf ve rakam)" required error={errors.password}>
                   <div className="relative">
@@ -236,7 +237,7 @@ export function RegisterPage() {
           <BusinessFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} labels={options.labels} errors={errors} />
           <div className="grid grid-cols-1 gap-3">
             <Field label="Web sitesi (isteğe bağlı)">
-              <input className="input" inputMode="url" autoCapitalize="none" value={form.website ?? ''} onChange={(e) => set('website', e.target.value)} maxLength={200} />
+              <FormatInput kind="website" className="input" inputMode="url" autoCapitalize="none" value={form.website ?? ''} onChange={(e) => set('website', e.target.value)} maxLength={200} />
             </Field>
             <Field label="Kısa tanıtım (isteğe bağlı, rehberde görünür)">
               <textarea className="input min-h-[72px] py-2" value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} maxLength={1000} />

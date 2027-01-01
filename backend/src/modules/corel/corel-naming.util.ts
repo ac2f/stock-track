@@ -156,6 +156,7 @@ export function customerHaystack(c: CorelCustomerLike): string {
     c.name,
     c.companyName,
     c.phone,
+    c.phone?.replace(/\D/g, ''),
     customerFolderName(c.name, c.companyName),
   ]);
 }

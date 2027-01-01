@@ -1620,6 +1620,7 @@ function RetailPriceEditor({
 
       <div className="flex flex-wrap items-center gap-2">
         <NumberInput
+          money
           className="input w-32"
           inputMode="decimal"
           min={0}
@@ -3888,6 +3889,7 @@ function NewQuoteForm({
               }
             >
               <NumberInput
+                money
                 className={`input ${
                   !Number(item.unitPrice)
                     ? 'border-amber-400 bg-amber-50 dark:border-amber-500 dark:bg-amber-900/20'
@@ -4169,6 +4171,7 @@ function NewQuoteForm({
             </Field>
             {!totalOnly && <Field label="Ortak birim fiyat/ücret">
               <NumberInput
+                money
                 className="input"
                 inputMode="decimal"
                 min={0}

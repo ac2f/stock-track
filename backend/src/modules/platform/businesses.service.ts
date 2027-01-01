@@ -3,7 +3,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../common/dto/paginated-result';
-import { foldedWords, foldTr, sqlFold } from '../../common/utils/search.util';
+import { foldedWords, foldTr, phoneDigits, sqlFold, sqlPhoneDigits } from '../../common/utils/search.util';
 import { defaultFeatures, mergeFeatures, resolveFeatures, ShopFeature, ShopFeatures } from '../../common/shop/shop-features';
 import { Shop } from '../shops/entities/shop.entity';
 import { BranchPatch, syncBranches } from '../licensing/branch-sync';
@@ -171,11 +171,13 @@ export class BusinessesService {
     }
     for (const w of foldedWords(q.search)) {
       const p = add(`%${w}%`);
+      const digits = phoneDigits(w);
+      const tel = (col: string) => (digits ? ` OR ${sqlPhoneDigits(col)} LIKE ${add(`%${digits}%`)}` : '');
       where.push(
         `(${sqlFold('s.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.legal_name')} LIKE ${p} ESCAPE '\\'
-          OR ${sqlFold('s.email')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.phone')} LIKE ${p} ESCAPE '\\'
+          OR ${sqlFold('s.email')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.phone')} LIKE ${p} ESCAPE '\\'${tel('s.phone')}
           OR ${sqlFold('s.province')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('s.district')} LIKE ${p} ESCAPE '\\'
-          OR EXISTS (SELECT 1 FROM business_owners o WHERE o.id = s.owner_id AND o.deleted_at IS NULL AND (${sqlFold('o.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('o.phone')} LIKE ${p} ESCAPE '\\')))`,
+          OR EXISTS (SELECT 1 FROM business_owners o WHERE o.id = s.owner_id AND o.deleted_at IS NULL AND (${sqlFold('o.name')} LIKE ${p} ESCAPE '\\' OR ${sqlFold('o.phone')} LIKE ${p} ESCAPE '\\'${tel('o.phone')})))`,
       );
     }
     const cond = where.join(' AND ');

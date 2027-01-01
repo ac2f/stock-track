@@ -14,6 +14,7 @@ import * as bcrypt from 'bcrypt';
 import { DataSource } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../../common/dto/paginated-result';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import { normalizePhone } from '../../../common/utils/phone.util';
 import { escapeLike, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { AuthResult, AuthService } from '../../auth/auth.service';
 import { IdentityService } from '../../identity/identity.service';
@@ -227,7 +228,7 @@ export class CustomerAccountsService {
     const next = { ...acc, ...this.definedOnly(dto) } as CustomerAccount;
     const loc = this.location(next.province, next.district);
     this.assertCorporate(next.accountType, next.companyName);
-    const phoneChanged = dto.phone !== undefined && dto.phone !== acc.phone;
+    const phoneChanged = dto.phone !== undefined && normalizePhone(dto.phone) !== normalizePhone(acc.phone);
     await this.repo.save(
       Object.assign(acc, this.definedOnly(dto), {
         province: loc.province,

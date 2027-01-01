@@ -36,6 +36,8 @@ import { CreatePlateDto } from "../dto/create-plate.dto";
 import { UpdatePlateDto } from "../dto/update-plate.dto";
 import { QueryPlateDto } from "../dto/query-plate.dto";
 import { spreadReorderLevel } from "../low-stock.util";
+import { MaterialTemplate } from "../entities/material-template.entity";
+import { normalizeName } from "../catalog-key.util";
 import { MaterialTemplatesService } from "./material-templates.service";
 import { MaterialBrandsService } from "./material-brands.service";
 import { MaterialColorsService } from "./material-colors.service";
@@ -196,20 +198,8 @@ export class PlatesService {
       await this.limits?.assertCanAdd(ShopContext.requireShopId(), "stock", sheets, manager);
       let warehouseId: string | null = null;
       const ids: string[] = [];
-      // Stok kodu tabaka başına benzersizdir. Elle verilmediyse hepsi TEK sayaç güncellemesiyle
-      // ayrılır (TÜR-000123); elle verilen kodun ek tabakaları "-2", "-3" … alır.
-      if (dto.sku) {
-        // Tükenen/silinen kalemin kodu da doludur; "zaten var" demek yerine hangi alan olduğu söylenir.
-        const used = await manager.findOne(MaterialPlate, { where: { sku: dto.sku }, withDeleted: true, loadEagerRelations: false });
-        if (used) {
-          throw new BadRequestException(
-            `"${dto.sku}" stok kodu ${used.deletedAt ? "tükenmiş ya da silinmiş bir kalemde" : "başka bir kalemde"} kullanılmış; başka kod yazın ya da boş bırakın.`,
-          );
-        }
-      }
-      const skus = dto.sku
-        ? Array.from({ length: sheets }, (_, i) => (i === 0 ? dto.sku! : `${dto.sku}-${i + 1}`))
-        : await allocatePlateSkus(manager, ShopContext.requireShopId(), template.category?.code, sheets);
+      // Stok kodu tabaka başına benzersizdir; hepsi TEK sayaç güncellemesiyle ayrılır (TÜR-000123). Elle verilmez.
+      const skus = await allocatePlateSkus(manager, ShopContext.requireShopId(), template.category?.code, sheets);
       for (let i = 0; i < sheets; i++) {
         const plateSku = skus[i];
         const plate = manager.create(MaterialPlate, {
@@ -616,7 +606,9 @@ export class PlatesService {
     const plate = await this.findOne(id);
     // Ad elle verilmez (kalemin alanlarından üretilir): eski istemcinin yolladığı `name` yok sayılır.
     // Depo yalnız oluştururken anlamlı (ilk stok); güncellemede varlığa yazılmaz (başka işletmenin kimliği bulaşmasın).
-    const { attributes, name: _name, warehouseId: _warehouseId, ...rest } = dto;
+    // Stok kodu değişmez.
+    const { attributes, name: _name, sku: _sku, warehouseId: _warehouseId, ...rest } = dto;
+    if (rest.variant !== plate.variant) await this.assertCatalogVariant(plate.template?.categoryId, rest.variant);
     Object.assign(plate, rest);
     if (attributes) {
       plate.attributes = { ...plate.attributes, ...attributes };
@@ -644,6 +636,17 @@ export class PlatesService {
       saved.isActive = false;
     }
     return saved;
+  }
+
+  /** Alt tür (Dökme, Çekme …) serbest yazılmaz: aynı malzeme türündeki ürün türlerinde tanımlı değerlerden seçilir. */
+  async assertCatalogVariant(categoryId: string | null | undefined, variant: string | null | undefined): Promise<void> {
+    const want = normalizeName(variant);
+    if (!want) return;
+    const rows = categoryId
+      ? await this.platesRepo.manager.find(MaterialTemplate, { where: { categoryId }, select: { id: true, defaultVariant: true }, loadEagerRelations: false })
+      : [];
+    if (rows.some((t) => normalizeName(t.defaultVariant) === want)) return;
+    throw new BadRequestException(`"${variant}" alt türü katalogda yok. Listeden seçin ya da önce bu alt türle bir ürün türü ekleyin.`);
   }
 
   async remove(id: string): Promise<void> {

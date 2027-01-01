@@ -344,6 +344,7 @@ export function ExpensesPage() {
               <Req />
             </span>
             <NumberInput
+              money
               className="input text-right tabular-nums"
               inputMode="decimal"
               min={0}
@@ -609,6 +610,7 @@ function RecurringFields({
       <label className="block min-w-0">
         <span className="label">Aylık tutar</span>
         <NumberInput
+          money
           className="input text-right tabular-nums"
           inputMode="decimal"
           min={0}
@@ -733,6 +735,7 @@ function Catalogs() {
             <label className="block min-w-0">
               <span className="label">Aylık tutar</span>
               <NumberInput
+                money
                 className="input text-right tabular-nums"
                 inputMode="decimal"
                 min={0}

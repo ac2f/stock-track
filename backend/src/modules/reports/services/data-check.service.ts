@@ -1,3 +1,4 @@
+import { isCleanPhone, isValidIban, isValidTaxNumber } from '../../../common/utils/text-format.util';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -18,6 +19,8 @@ export interface DataCheck {
   nameless: { plateId: string; name: string; sku: string | null; quantity: number }[];
   /** Rulo/şerit işinde metre yerine adet düşmüş işler: stokta `missing` metre fazla görünür. */
   metres: { jobId: string; title: string | null; customer: string | null; plateName: string; day: string; consumed: number; needed: number; missing: number }[];
+  /** Biçimlenemeyen telefon, IBAN ve vergi no: olduğu gibi durur, kişi düzeltir. */
+  formats: { kind: 'customer' | 'supplier' | 'bank' | 'business'; id: string; name: string; field: string; value: string }[];
   /** Bilgileri silinmiş müşterilerden geriye kalan kişisel bilgi içeren kayıt sayıları. */
   traces: { notices: number; addresses: number; proofs: number; answers: number; notifications: number };
 }
@@ -48,7 +51,7 @@ export class DataCheckService {
 
   async check(): Promise<DataCheck> {
     const shop = ShopContext.requireShopId();
-    const [bank, balances, warehouse, nameless, metres, traces] = await Promise.all([
+    const [bank, balances, warehouse, nameless, metres, traces, formats] = await Promise.all([
       this.orphanBank(shop),
       this.ds.query(
         `SELECT c.id, c.name, c.current_balance AS stored, l.sum AS ledger
@@ -86,6 +89,7 @@ export class DataCheckService {
         [shop],
       ),
       this.traces(shop),
+      this.formats(shop),
     ]);
     const ids: string[] = [...warehouse, ...nameless].map((r: { id: string }) => r.id);
     const named = await this.plates.findMany([...ids, ...metres.map((m: { plate_id: string }) => m.plate_id)], true);
@@ -106,7 +110,33 @@ export class DataCheckService {
         missing: Math.round((Number(r.needed) - Number(r.consumed)) * 100) / 100,
       })),
       traces,
+      formats,
     };
+  }
+
+  private async formats(shop: string): Promise<DataCheck['formats']> {
+    const rows: { kind: DataCheck['formats'][number]['kind']; id: string; name: string; text: 'phone' | 'iban' | 'tax'; value: string }[] = await this.ds.query(
+      `SELECT * FROM (
+         SELECT 'customer' AS kind, c.id, c.name, x.text, x.value FROM customers c, LATERAL (VALUES ('phone', c.phone), ('tax', c.tax_number)) x(text, value)
+          WHERE c.shop_id = $1 AND c.deleted_at IS NULL
+         UNION ALL
+         SELECT 'supplier', s.id, s.name, x.text, x.value FROM suppliers s, LATERAL (VALUES ('phone', s.phone), ('tax', s.tax_number)) x(text, value)
+          WHERE s.shop_id = $1 AND s.deleted_at IS NULL
+         UNION ALL
+         SELECT 'bank', b.id, b.bank_name, 'iban', b.iban FROM bank_accounts b WHERE b.shop_id = $1 AND b.deleted_at IS NULL
+         UNION ALL
+         SELECT 'business', a.id, 'İşletme bilgileri', x.text, x.value
+           FROM app_settings a, LATERAL (VALUES ('phone', a.business_phone), ('tax', a.business_tax_no)) x(text, value)
+          WHERE a.shop_id = $1 AND a.deleted_at IS NULL
+       ) r WHERE btrim(coalesce(r.value, '')) <> '' ORDER BY r.name, r.id`,
+      [shop],
+    );
+    const clean = { phone: isCleanPhone, iban: isValidIban, tax: isValidTaxNumber };
+    const label = { phone: 'Telefon', iban: 'IBAN', tax: 'Vergi no' };
+    return rows
+      .filter((r) => !clean[r.text](r.value))
+      .slice(0, MAX_ROWS)
+      .map((r) => ({ kind: r.kind, id: r.id, name: r.name, field: label[r.text], value: r.value }));
   }
 
   /** Listede görülen hareketleri yeniden "eşleşmedi" yapar; bu arada başka kayda bağlananlara dokunulmaz. */

@@ -107,6 +107,7 @@ import { PlateSuggestService } from './services/plate-suggest.service';
   ],
   // Satın alma & işleme modülleri stok ayarı için PlatesService kullanır.
   exports: [
+    CatalogApprovalGate,
     PlatesService,
     PlateIntakeService, // dükkânlar arası satış: karşı dükkânda şablon eşleme
     PlateCostService,

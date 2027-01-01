@@ -3,9 +3,11 @@
  * (ChangeRequestAppliers.register) ve talebi açan uca bağlayın.
  */
 export const CHANGE_REQUEST_TYPES = {
-  /** Ayrıntılı katalog: yeni malzeme türü (kategori). */
+  /** Yeni malzeme türü (kategori); iki katalog kipinde de. */
   catalog_category_create: 'Yeni malzeme türü',
-  /** Ayrıntılı katalog: malzeme türünü silme. */
+  /** Malzeme türünün adını değiştirme; iki katalog kipinde de. */
+  catalog_category_rename: 'Malzeme türü adı değişikliği',
+  /** Malzeme türünü silme; iki katalog kipinde de. */
   catalog_category_delete: 'Malzeme türü silme',
   /** Ayrıntılı katalog: yeni ürün türü (marka/renk/ebat/kalınlık adları talebin parçasıdır). */
   catalog_template_create: 'Yeni ürün türü',

@@ -27,6 +27,7 @@ import { ChangeRequestView } from '../../change-requests/change-requests.service
 import {
   CatalogApprovalGate,
   CatalogApprovalNeeded,
+  CategoryApprovalNeeded,
   namesKey,
   namesLabel,
   pendingResponse,
@@ -99,6 +100,8 @@ export class PlateIntakeService {
             'Onaylanınca stok girişini tekrarlayın (hiçbir kalem kaydedilmedi).',
         });
       }
+    } else {
+      await this.assertCategories(dto.items);
     }
 
     const entries = dto.items.reduce((n, it) => n + Math.max(1, Math.floor(it.copies ?? 1)), 0);
@@ -122,11 +125,9 @@ export class PlateIntakeService {
       for (const [n, item] of dto.items.entries()) {
         const copies = Math.max(1, Math.floor(item.copies ?? 1));
         for (let i = 0; i < copies; i++) {
-          // Elle verilen kod tek kalemindir; ek kayıtlar "-2", "-3" … alır (createSheets ile aynı).
-          const sku = item.sku && i > 0 ? `${item.sku}-${i + 1}` : item.sku;
           plateIds.push(
             ...(await this.plates.createSheets(
-              { ...this.plateFields(item), sku, templateId: templateIds[n] },
+              { ...this.plateFields(item), templateId: templateIds[n] },
               manager,
               meta,
             )),
@@ -142,6 +143,37 @@ export class PlateIntakeService {
         `${autoCreated.templates.length} yeni şablon.`,
     );
     return { created: plateIds.length, plateIds, autoCreated };
+  }
+
+  /**
+   * Katalogda olmayan malzeme türünü yalnız sistem sahibi açar: başkası yazdıysa tür onaya gönderilir ve istek
+   * hiçbir şey kaydetmeden reddedilir.
+   */
+  async assertCategories(items: Pick<BatchPlateItemDto, 'templateId' | 'categoryName' | 'measurementType'>[]): Promise<void> {
+    const named = items.filter((i) => !i.templateId && i.categoryName?.trim());
+    if (!named.length || !(await this.approval.categoryRequired())) return;
+    const missing = new Map<string, (typeof named)[number]>();
+    for (const i of named) if (!(await this.categories.findByName(i.categoryName!))) missing.set(normalizeName(i.categoryName), i);
+    if (!missing.size) return;
+    const names = [...missing.values()].map((i) => i.categoryName!.trim());
+    for (const i of missing.values()) {
+      await this.approval.submitCategoryCreate({ name: i.categoryName!, defaultMeasurementType: i.measurementType });
+    }
+    throw new ConflictException({
+      code: 'CATALOG_APPROVAL_PENDING',
+      message: `Katalogda olmayan malzeme türü sistem yöneticisinin onayına gönderildi: ${names.join(', ')}. Onaylanınca yeniden deneyin (hiçbir şey kaydedilmedi).`,
+    });
+  }
+
+  /** Elle yazılmış alt tür (varyant) kabul edilmez; yalnız katalogdaki değerler. */
+  async assertVariants(items: Pick<BatchPlateItemDto, 'templateId' | 'categoryName' | 'variant'>[]): Promise<void> {
+    for (const i of items) {
+      if (!i.variant?.trim()) continue;
+      const categoryId = i.templateId
+        ? (await this.templatesRepo.findOne({ where: { id: i.templateId }, select: { id: true, categoryId: true }, loadEagerRelations: false }))?.categoryId
+        : (await this.categories.findByName(i.categoryName ?? ''))?.id;
+      await this.plates.assertCatalogVariant(categoryId, i.variant);
+    }
   }
 
   /**
@@ -171,6 +203,17 @@ export class PlateIntakeService {
     } catch (e) {
       // Ayrıntılı katalog: yeni ürün türü onaya gider. Teklif yazan kullanıcı kalemi stoksuz (adla)
       // sürdürebilir; stok girişi onaydan sonra yapılır.
+      if (e instanceof CategoryApprovalNeeded) {
+        const request = await this.approval.submitCategoryCreate({ name: e.categoryName, defaultMeasurementType: e.measurementType });
+        return {
+          ...pendingResponse(
+            request,
+            `"${e.categoryName}" malzeme türü katalogda yok; sistem yöneticisinin onayına gönderildi. Onaylanınca ürün türünü ekleyebilirsiniz.`,
+          ),
+          template: null,
+          created: false,
+        };
+      }
       if (!(e instanceof CatalogApprovalNeeded)) throw e;
       const request = await this.approval.submitTemplateByNames(e.names);
       return {
@@ -199,7 +242,11 @@ export class PlateIntakeService {
     const log: AutoLog = { categories: [], brands: [], colors: [], sizes: [], thicknesses: [], templates: [] };
     // Ayrıntılı katalog: önce var olan aranır. Yoksa tür YİNE açılır (karşı taraf onaylamış bir alım
     // yarıda kalmasın, stok kaybolmasın) ve sistem sahibine sonradan inceleme talebi gider.
-    if (await this.approval.required(opts.actorId)) {
+    // Basit katalogda bu yalnız malzeme türü de yoksa geçerlidir.
+    const review =
+      (await this.approval.required(opts.actorId)) ||
+      (!item.templateId && (await this.approval.categoryRequired(opts.actorId)) && !(await this.categories.findByName(item.categoryName ?? '')));
+    if (review) {
       const found = await this.resolveTemplate(item, log, false, true);
       if (found) return found;
       const id = (await CatalogApprovalGate.bypass(() => this.resolveTemplate(item, log)))!;
@@ -244,6 +291,7 @@ export class PlateIntakeService {
       sheetWidthMm: _sw,
       sheetHeightMm: _sh,
       copies: _cp,
+      sku: _sku,
       ...plate
     } = item;
     return plate;
@@ -278,6 +326,9 @@ export class PlateIntakeService {
       throw new CatalogApprovalNeeded(this.namesOf(item, variantOnTemplate));
     }
     if (dry) return this.lookupTemplate(item, categoryName, variantOnTemplate);
+    if ((await this.approval.categoryRequired()) && !(await this.categories.findByName(categoryName))) {
+      throw new CategoryApprovalNeeded(categoryName, item.measurementType);
+    }
 
     return catalogInOrder(() =>
       this.openTemplate(item, categoryName, log, variantOnTemplate),

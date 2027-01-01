@@ -25,7 +25,7 @@ function setup(existing: Partial<Customer>[] = [], limits?: { assertCanAdd: jest
     transaction: jest.fn(async (cb: (m: unknown) => unknown) => cb(manager)),
   };
   const audit = { record: jest.fn(async () => undefined) };
-  const service = new ImportService(dataSource as never, {} as never, audit as never, limits as never);
+  const service = new ImportService(dataSource as never, {} as never, audit as never, { categoryRequired: async () => false } as never, limits as never);
   return { service, dataSource, written, audit };
 }
 

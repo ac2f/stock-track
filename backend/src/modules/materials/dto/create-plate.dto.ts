@@ -1,4 +1,5 @@
 import {
+  IsEmpty,
   IsDateString,
   IsIn,
   IsEnum,
@@ -37,8 +38,8 @@ export class CreatePlateDto {
   @IsString()
   name?: string;
 
-  @IsOptional()
-  @IsString()
+  /** Stok kodunu her zaman sistem verir (TÜR-000123); elle gönderilen reddedilir. */
+  @IsEmpty({ message: 'Stok kodu elle verilemez; sistem verir.' })
   sku?: string;
 
   // Kategori bazlı kataloglardan seçilir; verilmezse şablonun varsayılanından

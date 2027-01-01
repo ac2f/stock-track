@@ -8,6 +8,7 @@ import { ProcessingJob } from '../processing/entities/processing-job.entity';
 import { PurchaseOrder } from '../purchases/entities/purchase-order.entity';
 import { MaterialPlate } from '../materials/entities/material-plate.entity';
 import { StockLevel } from '../materials/entities/stock-level.entity';
+import { FormatChange } from './entities/format-change.entity';
 import { Sale } from '../sales/entities/sale.entity';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { SuppliersModule } from '../suppliers/suppliers.module';
@@ -23,7 +24,7 @@ import { ComparisonService } from './services/comparison.service';
 import { WasteReportService } from './services/waste-report.service';
 
 /**
- * Mali raporlama — yeni entity yok; mevcut tablolar salt-okunur toplulaştırılır.
+ * Mali raporlama — mevcut tablolar salt-okunur toplulaştırılır.
  * Entity'leri forFeature ile kaydetmek repository injection için yeterlidir.
  */
 @Module({
@@ -37,6 +38,7 @@ import { WasteReportService } from './services/waste-report.service';
       MaterialPlate,
       StockLevel,
       Sale,
+      FormatChange,
     ]),
     CurrencyModule, // dövizli alımların toplamı
     ExpensesModule, // mali borca bekleyen sürekli giderleri katmak için

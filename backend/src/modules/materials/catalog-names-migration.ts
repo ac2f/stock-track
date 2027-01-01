@@ -46,6 +46,9 @@ export async function normalizeCatalogNames(dataSource: DataSource): Promise<Cat
       const res: [unknown[], number] = await m.query(`UPDATE material_plates SET name = NULL WHERE name IS NOT NULL`);
       const plates = Array.isArray(res) ? (res[1] ?? 0) : 0;
 
+      // Stoğa girmemiş teklif kalemindeki elle yazılmış stok kodu: kodu stoğa girerken sistem verir.
+      await m.query(`UPDATE quote_items SET new_material = new_material - 'sku' WHERE new_material ? 'sku'`);
+
       const bare: { id: string; name: string; category: string }[] = await m.query(
         `SELECT t.id, t.name, c.name AS category
            FROM material_templates t

@@ -195,7 +195,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                   <span className="label">
                     Toplam (₺){quote.vatMode === 'excluded' ? ', KDV hariç' : quote.vatMode === 'included' ? ', KDV dahil' : ''}
                   </span>
-                  <NumberInput className="input !w-48" inputMode="decimal" min={0} step="any" value={total} onChange={(e) => setTotal(e.target.value)} />
+                  <NumberInput money className="input !w-48" inputMode="decimal" min={0} step="any" value={total} onChange={(e) => setTotal(e.target.value)} />
                 </label>
               )}
               {!totalOnly && <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
@@ -215,6 +215,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       <label className="w-36 shrink-0">
                         <span className="sr-only">Yeni birim fiyat</span>
                         <NumberInput
+                          money
                           className="input text-right"
                           inputMode="decimal"
                           min={0}

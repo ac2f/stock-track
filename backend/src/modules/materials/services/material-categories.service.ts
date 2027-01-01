@@ -105,7 +105,9 @@ export class MaterialCategoriesService {
   /** Başka bir türle aynı ad verilebilir: kopyalar böyle eşitlenip Katalog sağlığı ile birleştirilir. */
   async update(id: string, dto: UpdateMaterialCategoryDto): Promise<MaterialCategoryEntity> {
     const category = await this.findOne(id);
-    Object.assign(category, dto);
+    // Kod teknik anahtardır: adla birlikte değişmez, elle de verilmez.
+    const { code: _code, ...fields } = dto;
+    Object.assign(category, fields);
     if (dto.name !== undefined) {
       category.name = cleanName(dto.name);
       if (!category.name) throw new BadRequestException('Malzeme türü adı boş olamaz.');

@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -809,7 +810,7 @@ function MemberCard({
               </label>
               <label className="block min-w-0">
                 <span className="label">Telefon</span>
-                <input autoComplete="tel" spellCheck={false}
+                <FormatInput kind="phone" autoComplete="tel" spellCheck={false}
                   className="input"
                   inputMode="tel"
                   value={account.phone}
@@ -985,7 +986,7 @@ function AddMemberForm({
           </label>
           <label className="block min-w-0">
             <span className="label">Telefon</span>
-            <input autoComplete="off" spellCheck={false}
+            <FormatInput kind="phone" autoComplete="off" spellCheck={false}
               className="input"
               inputMode="tel"
               placeholder="Telefon (isteğe bağlı)"

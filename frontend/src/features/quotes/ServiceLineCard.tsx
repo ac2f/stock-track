@@ -167,6 +167,7 @@ export function ServiceLineCard({
           {!hidePrice && <label className="block min-w-0">
             <span className="label">Birim fiyat (₺/{UNIT_SHORT[unit]})</span>
             <NumberInput
+              money
               className="input"
               inputMode="decimal"
               min={0}

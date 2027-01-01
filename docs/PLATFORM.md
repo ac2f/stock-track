@@ -179,11 +179,16 @@ aynı katalog kaydı için ikinci talep açılmaz. Sistem sahibi tüm bu değiş
 güncellenmiş, aynı adda tür açılmış) onay `409 CHANGE_REQUEST_CONFLICT` verir; arayüz farkı gösterir,
 "Yine de uygula" (`force`) ya da ret seçilir.
 
-### 1) Ayrıntılı katalog (yalnız `catalog_mode = 'detailed'`; basit kipe dokunulmaz)
+### 1) Katalog
+
+**Malzeme türü (kategori)** ekleme, ad değiştirme ve silme iki katalog kipinde de onaya gider. Basit kipte katalogda olmayan
+tür `ensure-template`, `plates/batch`, teklif kalemi ve Excel aktarmayla da açılamaz; var olan türün altına ürün türü açmak
+onaysızdır. Aşağıdaki **ürün türü** satırları yalnız `catalog_mode = 'detailed'` işletmede geçerlidir.
 
 | Yol | Davranış |
 | --- | -------- |
 | `POST /material-categories` | `202` + talep (aynı adda tür varsa talep açılmaz, o döner) |
+| `PATCH /material-categories/:id` | ad değişikliği `202` + talep (`catalog_category_rename`); öteki alanlar hemen yazılır |
 | `DELETE /material-categories/:id` | `202` + talep; kullanılan tür için talep açılmadan `409` |
 | `POST /material-templates` | doğrulamalar önce yapılır, geçerliyse `202` + talep; marka/renk/ebat/kalınlık adları **ürün türü talebinin parçasıdır** (onayda açılır) |
 | `DELETE /material-templates/:id`, `POST /material-templates/:id/merge` | `202` + talep (silme/birleştirme onaylanana dek tür durur) |

@@ -1,5 +1,6 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { StripNulPipe } from './common/pipes/strip-nul.pipe';
+import { InputFormatPipe } from './common/pipes/input-format.pipe';
 import { InputGuardPipe } from './common/pipes/input-guard.pipe';
 import { PlausibleYearPipe } from './common/pipes/plausible-year.pipe';
 import { ConfigService } from '@nestjs/config';
@@ -34,6 +35,7 @@ import { normalizeCatalogNames } from './modules/materials/catalog-names-migrati
 import { migrateUsedSizeNames } from './modules/materials/used-size-names-migration';
 import { loadCatalogModes } from './modules/shops/catalog-mode-loader';
 import { backfillCustomerPhones } from './modules/customers/customer-phone-backfill';
+import { backfillFormats } from './modules/reports/format-backfill';
 import { backfillShopProfiles } from './modules/shops/shop-profile-backfill';
 import { backfillShopFeatures } from './modules/shops/shop-feature-backfill';
 import { preUpgradeBackup } from './database/pre-upgrade-backup';
@@ -107,6 +109,10 @@ async function bootstrap(): Promise<void> {
       console.error('Stok açılış devri yazılamadı:', (err as Error).message),
     );
   }
+  // Eski telefon, e-posta, IBAN, vergi no, plaka ve adlar girişteki biçime çevrilir (önceki değer saklanır).
+  await backfillFormats(dataSource).catch((err) =>
+    console.error('Eski kayıtlar biçimlenemedi:', (err as Error).message),
+  );
   // Katalog adları elle yazılmaz: eski adlar kaldırılır, ürün türü adları özelliklerden üretilir
   // (her iki rolde, günlüğe yazmaz; başarısızsa bir sonraki açılışta yeniden denenir).
   await normalizeCatalogNames(dataSource).catch((err) =>
@@ -164,6 +170,7 @@ async function bootstrap(): Promise<void> {
     // (NUL karakteri doğrulamadan önce atılır: PostgreSQL metne yazmaz, istek 500 ile düşüyordu)
     new StripNulPipe(),
     new PlausibleYearPipe(),
+    new InputFormatPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

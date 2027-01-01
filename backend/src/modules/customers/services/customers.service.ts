@@ -1,4 +1,4 @@
-import { foldedWords, sqlFold } from '../../../common/utils/search.util';
+import { foldedWords, phoneDigits, sqlFold, sqlPhoneDigits } from '../../../common/utils/search.util';
 import { randomBytes } from 'crypto';
 import {
   BadRequestException,
@@ -155,6 +155,8 @@ export class CustomersService {
           for (const col of ['customer.name', 'customer.company_name', 'customer.phone']) {
             w.orWhere(`${sqlFold(col)} LIKE :cs${i}`, { [`cs${i}`]: `%${word}%` });
           }
+          const digits = phoneDigits(word);
+          if (digits) w.orWhere(`${sqlPhoneDigits('customer.phone')} LIKE :cp${i}`, { [`cp${i}`]: `%${digits}%` });
         }),
       );
     });

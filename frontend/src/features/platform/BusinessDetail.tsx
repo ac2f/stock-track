@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { approveBusiness, updateBusiness, type BusinessAdminPatch, type BusinessRow } from '../../api/platform.api';
@@ -157,7 +158,7 @@ function InfoTab({ b, onSaved }: { b: BusinessRow; onSaved: () => void }) {
           {INFO.map(([k, label]) => (
             <label key={k} className="block">
               <span className="label">{label}</span>
-              <input className="input" value={f[k]} maxLength={k === 'website' ? 200 : k === 'phone' ? 40 : 120} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+              <FormatInput kind={k === 'phone' || k === 'email' || k === 'website' ? k : 'name'} className="input" value={f[k]} maxLength={k === 'website' ? 200 : k === 'phone' ? 40 : 120} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
             </label>
           ))}
         </div>

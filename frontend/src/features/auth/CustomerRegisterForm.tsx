@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -98,11 +99,11 @@ export function CustomerRegisterForm({ mode }: { mode: 'open' | 'approval' | 'cl
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="label">Telefon *</span>
-          <input className="input" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
+          <FormatInput kind="phone" className="input" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
         </label>
         <label className="block">
           <span className="label">E-posta *</span>
-          <input className="input" type="email" autoComplete="email" maxLength={160} value={f.email} onChange={(e) => set('email', e.target.value)} />
+          <FormatInput kind="email" className="input" type="email" autoComplete="email" maxLength={160} value={f.email} onChange={(e) => set('email', e.target.value)} />
         </label>
       </div>
       <label className="block">

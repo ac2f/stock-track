@@ -32,6 +32,11 @@ export async function eraseCustomerTraces(
       WHERE (responded_by IS NOT NULL OR response_ip IS NOT NULL) AND ${LINKED}`,
     [id],
   );
+  // Biçimlenmeden önceki ad, telefon, e-posta … (format-backfill.ts).
+  await manager.query(
+    `DELETE FROM format_changes WHERE record_id = $1 OR record_id IN (SELECT id FROM quote_requests WHERE customer_id = $1)`,
+    [id],
+  );
   // Müşterinin teklife yazdığı yanıtlar: adı ve serbest metni (telefon, adres yazmış olabilir) silinir, ne zaman ne dediği kalır.
   await manager.query(`UPDATE quotes SET customer_decision_note = NULL WHERE customer_decision_note IS NOT NULL AND buyer_customer_id = $1`, [id]);
   for (const [table, column, of] of [

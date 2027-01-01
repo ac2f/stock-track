@@ -1,3 +1,5 @@
+import type { TextKind } from '../../lib/textFormat';
+import { FormatInput } from '../../components/ui/FormatInput';
 import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from '../payments/VatIncludedField';
 import { flipList } from '../../components/motion/flipList';
@@ -185,7 +187,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
         </label>
         <label className="block">
           <span className="label">Telefon</span>
-          <input autoComplete="off" spellCheck={false}
+          <FormatInput kind="phone" autoComplete="off" spellCheck={false}
             className="input"
             type="tel"
             inputMode="tel"
@@ -207,7 +209,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
         </div>
         <label className="block">
           <span className="label">E-posta</span>
-          <input autoComplete="off" spellCheck={false}
+          <FormatInput kind="email" autoComplete="off" spellCheck={false}
             className="input"
             type="email"
             inputMode="email"
@@ -227,7 +229,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
         </label>
         <label className="block">
           <span className="label">Vergi No</span>
-          <input autoComplete="off" spellCheck={false}
+          <FormatInput kind="tax" autoComplete="off" spellCheck={false}
             className="input"
             inputMode="numeric"
             placeholder="Vergi No"
@@ -238,6 +240,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
         <label className="block">
           <span className="label">Açılış bakiyesi (varsa mevcut borç)</span>
           <NumberInput
+            money
             className="input"
             inputMode="decimal"
             placeholder="Açılış Bakiyesi"
@@ -675,17 +678,16 @@ function EditCustomerForm({
   const field = (
     label: string,
     k: keyof UpdateCustomerInput,
-    extra: { type?: string; inputMode?: 'tel' | 'email' | 'numeric'; required?: boolean } = {},
+    extra: { kind?: TextKind; required?: boolean } = {},
   ) => (
     <label className="block">
       <span className="label">
         {label}
         {extra.required && <span className="text-red-600"> *</span>}
       </span>
-      <input
+      <FormatInput
+        kind={extra.kind ?? 'name'}
         className="input"
-        type={extra.type}
-        inputMode={extra.inputMode}
         value={(form[k] as string) ?? ''}
         onChange={(e) => set(k, e.target.value)}
       />
@@ -699,14 +701,15 @@ function EditCustomerForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field('Ad / Ünvan', 'name', { required: true })}
         {field('Firma', 'companyName')}
-        {field('Telefon', 'phone', { type: 'tel', inputMode: 'tel' })}
-        {field('E-posta', 'email', { type: 'email', inputMode: 'email' })}
-        {field('Vergi No', 'taxNumber', { inputMode: 'numeric' })}
-        {field('Adres', 'address')}
+        {field('Telefon', 'phone', { kind: 'phone' })}
+        {field('E-posta', 'email', { kind: 'email' })}
+        {field('Vergi No', 'taxNumber', { kind: 'tax' })}
+        {field('Adres', 'address', { kind: 'lines' })}
         {hasFeature('advancedFinance') && (
           <label className="block">
             <span className="label">Kredi limiti (boş = sınırsız)</span>
             <NumberInput
+              money
               className="input"
               inputMode="decimal"
               min={0}
@@ -1670,6 +1673,7 @@ function CustomerStatement({
           <label className="block min-w-0">
             <span className="label">Tutar</span>
             <NumberInput
+              money
               className="input"
               inputMode="decimal"
               min={0}
@@ -1726,6 +1730,7 @@ function CustomerStatement({
               </label>
               <div className="flex gap-2">
                 <NumberInput
+                  money
                   id={`settle-paid-${customerId}`}
                   className="input min-w-0"
                   inputMode="decimal"

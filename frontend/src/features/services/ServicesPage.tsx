@@ -530,7 +530,7 @@ function TypeForm({
             </label>
             <label className="block min-w-0">
               <span className="label">Fiyat</span>
-              <NumberInput className="input" step="any" value={t.price} onChange={(e) => setTier(i, { price: e.target.value })} />
+              <NumberInput money className="input" step="any" value={t.price} onChange={(e) => setTier(i, { price: e.target.value })} />
             </label>
             <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-6">
               <span className="text-xs text-red-600">{tierErrors[i]}</span>

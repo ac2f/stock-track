@@ -100,6 +100,7 @@ export function SupplierEntryForm({
             {opening ? 'Açılış borcu' : 'Ödenen tutar'} ({currency === 'TRY' ? '₺' : currency})
           </span>
           <NumberInput
+            money
             className="input text-right tabular-nums"
             inputMode="decimal"
             min={0}

@@ -201,7 +201,7 @@ değiştirir.
 
 Kip değişince **veri silinmez**: ayrıntılıya dönünce marka, renk, kalınlık olduğu gibi görünür.
 
-> **Önemli:** *Ayrıntılı* kipte ürün/malzeme türü ekleme ve silme sistem sahibinin onayına gider; *Basit* kipte değişmez ([Onay akışı](#yeni-onay)).
+> **Önemli:** malzeme türü ekleme, adını değiştirme ve silme iki kipte de sistem sahibinin onayına gider; katalogda olmayan tür onaylanmadan stokta ya da teklifte kullanılamaz. *Ayrıntılı* kipte ürün türleri de onaya gider ([Onay akışı](#yeni-onay)).
 
 <a id="fiyatlandirma"></a>
 ### 3.5 Fiyatlandırma ayarları
@@ -472,7 +472,8 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
   Önce **şablonu indirin**, doldurun, dosyayı seçin; satır satır önizleme (yeni / güncellenecek / atlanacak / hata)
   görürsünüz. **Hata varsa hiçbir kayıt yazılmaz**; düzeltip yeniden seçin. *Kayıt zaten varsa:* **Atla** ya da
   **Güncelle** (yalnız dosyada dolu alanlar). Yinelenen kontrolü: müşteri/tedarikçide vergi no, telefon (ikisi de
-  yoksa ad); malzemede stok kodu. En çok 2000 satır ve 5 MB; formüller ve makrolar yok sayılır.
+  yoksa ad); malzemede stok kodu. Stok kodunu sistem verir: yeni kalemde bu sütunu boş bırakın. Katalogda olmayan malzeme
+  türü aktarılamaz; önce katalogdan ekleyin. En çok 2000 satır ve 5 MB; formüller ve makrolar yok sayılır.
 
 <a id="stok-gecmisi"></a>
 ### 4.6 Stok geçmişi: ne girdi, ne kestim?
@@ -1115,6 +1116,9 @@ güne kadar):
 - **⚠️ Tekliften fazla yazılan tutarlar:** satış ve iş tutarlarının toplamı müşteriye verilen teklifi aşan teklifler;
   yalnız varsa görünür. Eski bir hesap hatasından ya da sizin sonradan yaptığınız fiyat değişikliğinden olabilir.
   Program hiçbirini düzeltmez, yalnız gösterir.
+- **Otomatik biçim:** telefon (0532 123 45 67), e-posta, IBAN, vergi no, plaka ve web adresi kutudan çıkınca
+  kendiliğinden düzelir; tutarlar yazarken binlik noktalarıyla görünür. Eski kayıtlar da çevrilmiştir. Çevrilemeyenler
+  (eksik numara, yanında not olan telefon) **Veri kontrolü**nde listelenir.
 - **🔎 Veri kontrolü** (yalnız yönetici): açınca eski sürümlerin hatalarından kalmış olabilecek kayıtları arar: silinmiş
   tahsilata bağlı banka hareketleri, bakiyesi ekstresini tutmayan müşteriler, depoda fazla görünen mallar, türü silinmiş
   kalemler, metresi eksik düşmüş rulo işleri. Yalnız listeler; banka hareketlerini **yeniden aç** düğmesiyle mutabakata geri
@@ -1348,9 +1352,10 @@ Bazı değişiklikler **hemen uygulanmaz**; talep olarak sistem sahibine gider. 
 | *İşletme Profili*: işletme adı, unvan, yetkili, telefon, e-posta, web sitesi, il, ilçe, adres, açıklama | Evet |
 | *Ayarlar › İşletme bilgileri*: işletme adı, adres, telefon, vergi no | Evet |
 | **Logo** yükleme ya da kaldırma (*İşletme Profili › Logo*) | Evet |
-| **Ayrıntılı** katalog kipinde ürün/malzeme türü ekleme, silme, birleştirme | Evet |
+| Malzeme türü ekleme, adını değiştirme, silme (iki katalog kipinde de) | Evet |
+| **Ayrıntılı** katalog kipinde ürün türü ekleme, silme, birleştirme | Evet |
 | Rehberde görünme, paylaşım tercihleri, iş kolu etiketleri, katalog kipi | Hayır, anında |
-| **Basit** katalog kipinde katalog işleri | Hayır, anında |
+| **Basit** katalog kipinde, var olan malzeme türünün altına ürün türü | Hayır, anında |
 
 - Bekleyen değişiklik olan ekranda **Onay bekleyen değişiklik var** bandı çıkar.
 - **İşletme Profili › Taleplerim** kartında taleplerin durumunu, ret nedenini/notunu görür, bekleyeni **Geri çek** ile

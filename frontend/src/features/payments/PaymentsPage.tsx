@@ -1,3 +1,5 @@
+import { FormatInput } from '../../components/ui/FormatInput';
+import { formatIban, isValidIban } from '../../lib/textFormat';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -395,6 +397,7 @@ export function PaymentsPage() {
                   Tutar <span className="text-red-600">*</span>
                 </span>
                 <NumberInput
+                  money
                   className="input text-lg font-semibold md:text-base"
                   inputMode="decimal"
                   min={0}
@@ -965,6 +968,7 @@ function PaymentRow({
             <label className="block min-w-0">
               <span className="label">Tutar</span>
               <NumberInput
+                money
                 className="input"
                 inputMode="decimal"
                 min={0}
@@ -1279,7 +1283,7 @@ function BankAccountManager() {
           {addMut.error && (
             <p className="text-xs text-red-600">
               {(addMut.error as { response?: { data?: { message?: string } } })?.response?.data
-                ?.message ?? 'Eklenemedi (IBAN en az 10 karakter, ad-soyad gerekli).'}
+                ?.message ?? 'Eklenemedi (banka adı ve geçerli bir IBAN gerekli).'}
             </p>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
@@ -1290,9 +1294,10 @@ function BankAccountManager() {
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
             />
-            <input
+            <FormatInput
+              kind="iban"
               className="input font-mono"
-              placeholder="IBAN"
+              placeholder="TR00 0000 0000 0000 0000 0000 00"
               aria-label="IBAN"
               value={iban}
               onChange={(e) => setIban(e.target.value)}
@@ -1300,9 +1305,9 @@ function BankAccountManager() {
             <button
               type="button"
               className="btn-secondary"
-              disabled={bankName.trim().length < 2 || iban.trim().length < 10}
+              disabled={bankName.trim().length < 2 || !isValidIban(iban)}
               onClick={() =>
-                addMut.mutate({ bankName: bankName.trim(), accountName: bankName.trim(), iban: iban.trim() })
+                addMut.mutate({ bankName: bankName.trim(), accountName: bankName.trim(), iban: formatIban(iban) })
               }
             >
               Ekle

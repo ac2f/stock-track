@@ -47,6 +47,7 @@ export function QuotePriceMode({
             <span className="label">Toplam (₺)</span>
             <span className="flex items-center gap-2">
               <NumberInput
+                money
                 className="input !w-44 text-lg font-semibold"
                 inputMode="decimal"
                 min={0}

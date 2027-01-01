@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { publicShowcase } from '../../api/showcase.api';
@@ -86,7 +87,7 @@ export function QuoteRequestForm({ slug, shopName, serviceTypeId, measure, quant
         </label>
         <label className="block">
           <span className="label">Telefonunuz *</span>
-          <input className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={40} placeholder="05xx xxx xx xx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <FormatInput kind="phone" className="input" type="tel" inputMode="tel" autoComplete="tel" maxLength={40} placeholder="05xx xxx xx xx" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </label>
       </div>
       <label className="block">

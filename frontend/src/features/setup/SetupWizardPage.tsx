@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -151,7 +152,7 @@ function BusinessStep({ onSaved }: { onSaved: () => void }) {
   const { data } = useQuery({ queryKey: ['business-profile'], queryFn: fetchBusinessProfile });
   const [form, setForm] = useState<BusinessProfilePatch>({});
   const val = <K extends keyof BusinessProfilePatch>(k: K): string => (form[k] ?? data?.[k as keyof typeof data] ?? '') as string;
-  const set = (k: keyof BusinessProfilePatch) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof BusinessProfilePatch) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const save = useMutation({
     mutationFn: () => updateBusinessProfile(form),
     onSuccess: (p) => {
@@ -165,8 +166,8 @@ function BusinessStep({ onSaved }: { onSaved: () => void }) {
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs"><span className="label">İşletme adı</span><input className="input" value={val('name')} onChange={set('name')} maxLength={120} /></label>
         <label className="text-xs"><span className="label">Yetkili kişi</span><input className="input" value={val('contactPerson')} onChange={set('contactPerson')} maxLength={120} /></label>
-        <label className="text-xs"><span className="label">Telefon</span><input className="input" inputMode="tel" value={val('phone')} onChange={set('phone')} maxLength={30} /></label>
-        <label className="text-xs"><span className="label">E-posta</span><input className="input" type="email" value={val('email')} onChange={set('email')} maxLength={120} /></label>
+        <label className="text-xs"><span className="label">Telefon</span><FormatInput kind="phone" className="input" value={val('phone')} onChange={set('phone')} maxLength={30} /></label>
+        <label className="text-xs"><span className="label">E-posta</span><FormatInput kind="email" className="input" value={val('email')} onChange={set('email')} maxLength={120} /></label>
         <label className="text-xs"><span className="label">İl</span><input className="input" value={val('province')} onChange={set('province')} maxLength={60} /></label>
         <label className="text-xs"><span className="label">İlçe</span><input className="input" value={val('district')} onChange={set('district')} maxLength={60} /></label>
       </div>

@@ -51,6 +51,7 @@ export const STATUS_LABELS: Record<ChangeRequestStatus, string> = {
 /** Talep türleri (süzgeç listesi); backend change-request.types.ts ile aynı. */
 export const REQUEST_TYPES: { id: string; label: string }[] = [
   { id: 'catalog_category_create', label: 'Yeni malzeme türü' },
+  { id: 'catalog_category_rename', label: 'Malzeme türü adı değişikliği' },
   { id: 'catalog_category_delete', label: 'Malzeme türü silme' },
   { id: 'catalog_template_create', label: 'Yeni ürün türü' },
   { id: 'catalog_template_delete', label: 'Ürün türü silme' },

@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsEmpty,
   IsIn,
   IsOptional,
   IsString,
@@ -15,10 +16,8 @@ export class CreateMaterialCategoryDto {
   @MinLength(2)
   name: string;
 
-  /** Teknik slug — verilmezse addan otomatik üretilir (çakışırsa -2, -3…). */
-  @IsOptional()
-  @IsString()
-  @MinLength(2)
+  /** Teknik kod her zaman addan üretilir (çakışırsa -2, -3…); elle gönderilen reddedilir. */
+  @IsEmpty({ message: 'Malzeme türünün kodu elle verilemez; sistem addan üretir.' })
   code?: string;
 
   @IsOptional()

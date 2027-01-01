@@ -1082,6 +1082,7 @@ function RuleCard({
             />
           )}
           <NumberInput
+            money
             ref={priceRef}
             className="input w-32"
             inputMode="decimal"

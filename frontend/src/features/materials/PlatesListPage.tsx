@@ -1,3 +1,4 @@
+import { VariantSelect } from './VariantSelect';
 import { flipList } from '../../components/motion/flipList';
 import { Chevron } from '../../components/motion/SlideIn';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
@@ -383,7 +384,6 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
     quantityInStock: 1,
     addedAt: todayISO(),
   }));
-  const [skuTouched, setSkuTouched] = useState(false);
   // Varsayılan müşteri malzemesi: işletmeninki değilse sahibi mutlaka seçilir (seçilmeden kaydedilmez).
   const [owner, setOwner] = useState<'business' | 'customer'>('customer');
   const [picking, setPicking] = useState(true);
@@ -475,7 +475,6 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
   // Ad ve SKU canlı türetildiği için burada SABİTLENMEZ (yeniden seçim gerekmez).
   const applyTemplateDefaults = (templateId: string, known?: MaterialTemplate) => {
     const t = known ?? templates?.find((x) => x.id === templateId);
-    setSkuTouched(false);
     setForm((f) => ({
       ...f,
       templateId,
@@ -494,7 +493,6 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
     const item: BatchPlateItem = {
       ...form,
       name: undefined,
-      sku: skuTouched ? form.sku : undefined,
       copies: Math.max(1, Math.floor(copies) || 1),
     };
     const label = suggestedName || tpl?.name || 'Malzeme';
@@ -587,28 +585,9 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
             Ad (otomatik): <b className="text-slate-700 dark:text-slate-200">{stripNamePlaceholders(suggestedName) || suggestedName}</b>
           </p>
 
-          <Field
-            label="Stok kodu / SKU"
-            hint="Boş bırakılırsa tür koduyla kısa bir kod atanır (PLEKSI-000042)."
-          >
-            <input
-              className="input"
-              placeholder="Otomatik (örn. PLEKSI-000042)"
-              value={skuTouched ? form.sku ?? '' : ''}
-              onChange={(e) => {
-                setSkuTouched(true);
-                setForm({ ...form, sku: e.target.value || undefined });
-              }}
-            />
-          </Field>
-
           {!simpleCatalog && (
-            <Field label="Tür/Varyant (örn. Dökme / Çekme)">
-              <input
-                className="input"
-                value={form.variant ?? ''}
-                onChange={(e) => setForm({ ...form, variant: e.target.value || undefined })}
-              />
+            <Field label="Tür/Varyant (katalogdan)">
+              <VariantSelect categoryId={tpl?.categoryId} value={form.variant} onChange={(variant) => setForm({ ...form, variant })} />
             </Field>
           )}
 
@@ -805,6 +784,7 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
           >
             <div className="flex gap-2">
               <NumberInput
+                money
                 className="input min-w-0 flex-1"
                 inputMode="decimal"
                 min={0}
@@ -953,13 +933,12 @@ function NewPlateForm({ onClose }: { onClose: () => void }) {
           className="btn-primary"
           disabled={!canSubmit}
           onClick={() =>
-            // Ad gönderilmez: sunucu kalemin alanlarından üretir. Stok kodu yalnız ELLE yazıldıysa gönderilir;
-            // aksi hâlde TÜR-000123 biçiminde tek sayaçtan atanır (benzersizlik sunucudadır).
+            // Ad gönderilmez: sunucu kalemin alanlarından üretir. Stok kodunu da
+            // sunucu verir (TÜR-000123); elle gönderilen reddedilir.
             createMut.mutate({
               ...form,
               name: undefined,
-              sku: skuTouched ? form.sku : undefined,
-            })
+                    })
           }
         >
           {createMut.isPending
@@ -1114,6 +1093,7 @@ function RetailPriceSection({ plate }: { plate: Plate }) {
         <label className="block text-xs">
           <span className="label">Perakende fiyat</span>
           <NumberInput
+            money
             className="input w-28"
             inputMode="decimal"
             min={0}
@@ -1285,6 +1265,7 @@ function PlatePricesSection({ plate }: { plate: Plate }) {
           ))}
         </select>
         <NumberInput
+          money
           className="input w-28"
           inputMode="decimal"
           min={0}
@@ -1319,7 +1300,6 @@ function PlatePricesSection({ plate }: { plate: Plate }) {
 function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<UpdatePlateInput>({
-    sku: plate.sku,
     variant: plate.variant,
     widthMm: plate.widthMm,
     heightMm: plate.heightMm,
@@ -1397,19 +1377,8 @@ function EditPlateForm({ plate, onClose }: { plate: Plate; onClose: () => void }
       <p className="text-xs text-slate-500">
         Ad (otomatik, kalemin özelliklerinden): <b className="text-slate-700 dark:text-slate-200">{displayPlateName(plate)}</b>
       </p>
-      <Field label="Stok kodu / SKU">
-        <input
-          className="input"
-          value={form.sku ?? ''}
-          onChange={(e) => setForm({ ...form, sku: e.target.value || undefined })}
-        />
-      </Field>
       <Field label="Tür/Varyant">
-        <input
-          className="input"
-          value={form.variant ?? ''}
-          onChange={(e) => setForm({ ...form, variant: e.target.value || undefined })}
-        />
+        <VariantSelect categoryId={tpl?.categoryId} value={form.variant} onChange={(variant) => setForm({ ...form, variant })} />
       </Field>
 
       {isArea && (

@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import type { ReactNode } from 'react';
 import type { AddBusinessInput, BusinessLabel } from '../../api/registration.api';
 import { LabelChips } from '../../components/network/LabelChips';
@@ -57,7 +58,7 @@ export function BusinessFields({
         <input className="input" value={value.addressLine ?? ''} onChange={(e) => onChange({ addressLine: e.target.value })} autoComplete="street-address" maxLength={300} />
       </Field>
       <Field label="İşletme telefonu (boşsa sahibin telefonu)">
-        <input className="input" type="tel" inputMode="tel" value={value.businessPhone ?? ''} onChange={(e) => onChange({ businessPhone: e.target.value })} maxLength={40} />
+        <FormatInput kind="phone" className="input" type="tel" inputMode="tel" value={value.businessPhone ?? ''} onChange={(e) => onChange({ businessPhone: e.target.value })} maxLength={40} />
       </Field>
       <div className="space-y-2" data-st-invalid={errors.labelIds ? '' : undefined}>
         <p className="label">

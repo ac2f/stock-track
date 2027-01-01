@@ -321,6 +321,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
         <label className="block">
           <span className="label">Tutar</span>
           <NumberInput
+            money
             className="input"
             inputMode="decimal"
             min={0}

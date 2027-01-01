@@ -45,7 +45,7 @@ export function DataCheckPanel() {
 
   const traces = data?.traces;
   const traceTotal = traces ? Object.values(traces).reduce((a, b) => a + b, 0) : 0;
-  const clean = data && !traceTotal && [data.bank, data.balances, data.warehouse, data.nameless, data.metres].every((l) => !l.length);
+  const clean = data && !traceTotal && [data.bank, data.balances, data.warehouse, data.nameless, data.metres, data.formats].every((l) => !l.length);
 
   return (
     <details className="card" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -97,6 +97,15 @@ export function DataCheckPanel() {
               key: m.jobId,
               left: `${formatDate(m.day)} · ${m.plateName}${m.customer ? ` · ${m.customer}` : ''}${m.title ? ` · ${m.title}` : ''}`,
               right: `düşen ${formatNumber(m.consumed)} · gereken ${formatNumber(m.needed)} m · fark ${formatNumber(m.missing)} m`,
+            }))}
+          />
+          <Section
+            title="Biçimlenemeyen telefon, IBAN ve vergi numaraları"
+            hint="Eksik, fazla ya da yanında not yazılı olduğu için tek biçime çevrilemedi; olduğu gibi duruyor. Kaydın kendi sayfasından düzeltin."
+            rows={data.formats.map((r) => ({
+              key: `${r.kind}-${r.id}-${r.field}`,
+              left: `${{ customer: 'Müşteri', supplier: 'Tedarikçi', bank: 'Banka hesabı', business: 'Ayarlar' }[r.kind]} · ${r.name}`,
+              right: `${r.field}: ${r.value.slice(0, 60)}`,
             }))}
           />
           {traces && traceTotal > 0 && (

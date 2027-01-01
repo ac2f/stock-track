@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -232,7 +233,7 @@ function VisibilityCard({ profile }: { profile: ShowcaseProfile }) {
         <Check checked={d.contactShow.whatsapp} disabled={!d.whatsapp.trim()} onChange={(v) => set('contactShow', { ...d.contactShow, whatsapp: v })} title="WhatsApp" />
         <label className="block">
           <span className="label">WhatsApp numarası</span>
-          <input className="input !w-64" type="tel" inputMode="tel" maxLength={40} value={d.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="05xx xxx xx xx" />
+          <FormatInput kind="phone" className="input !w-64" type="tel" inputMode="tel" maxLength={40} value={d.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="05xx xxx xx xx" />
         </label>
       </div>
 

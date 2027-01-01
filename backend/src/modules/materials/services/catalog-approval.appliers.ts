@@ -67,6 +67,21 @@ export class CatalogApprovalAppliers implements OnModuleInit {
       rows: (cr) => [{ key: 'name', label: 'Malzeme türü', before: null, after: cr.proposed.name }],
     });
 
+    this.appliers.register('catalog_category_rename', {
+      conflicts: (cr) =>
+        inShop(cr, async () => {
+          const c = await this.categoriesRepo.findOne({ where: { id: String(cr.proposed.categoryId) } });
+          if (!c) return ['Tür artık yok (silinmiş)'];
+          return c.name !== cr.snapshot.name ? [`Tür adı değişmiş: "${String(cr.snapshot.name)}" → "${c.name}"`] : [];
+        }),
+      apply: (cr) =>
+        inShop(cr, async () => {
+          const c = await this.categories.update(String(cr.proposed.categoryId), { name: String(cr.proposed.name) });
+          return { categoryId: c.id, name: c.name };
+        }),
+      rows: (cr) => [{ key: 'name', label: 'Malzeme türü adı', before: cr.snapshot.name, after: cr.proposed.name }],
+    });
+
     this.appliers.register('catalog_category_delete', {
       conflicts: (cr) =>
         inShop(cr, async () => {

@@ -287,7 +287,6 @@ export interface CreatePlateInput {
   templateId?: string;
   measurementType?: Plate['measurementType'];
   name?: string;
-  sku?: string;
   variant?: string;
   // Bu fiziksel parçanın kalan (kesilmiş) ebadı; verilmezse standart tabaka ebadı.
   widthMm?: number;
@@ -319,7 +318,6 @@ export type UpdatePlateInput = Partial<
   Pick<
     CreatePlateInput,
     | 'name'
-    | 'sku'
     | 'widthMm'
   >
 > & { heightMm?: number | null; /** null: uyarı seviyesi kaldırılır. */ reorderLevel?: number | null; variant?: string | null; addedAt?: string | null; processedAt?: string | null };

@@ -85,6 +85,7 @@ export function TargetPricePanel({
         <label className="block min-w-0">
           <span className="label">Nihai fiyat (KDV hariç, TL)</span>
           <NumberInput
+            money
             className="input !w-44 text-lg font-semibold"
             inputMode="decimal"
             min={0}

@@ -75,7 +75,7 @@ export class MaterialPlate extends ShopScopedEntity {
   }
 
   @Column({ nullable: true })
-  sku?: string; // stok kodu (TÜR-000123; elle de girilebilir)
+  sku?: string; // stok kodu (TÜR-000123; sistem verir)
 
   @Column({ nullable: true })
   brand?: string;

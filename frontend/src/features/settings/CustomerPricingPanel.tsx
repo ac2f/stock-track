@@ -90,7 +90,7 @@ export function CustomerPricingPanel({ active }: { active: boolean }) {
             </label>
             <label className="block">
               <span className="label">Ciro eşiği (TL)</span>
-              <NumberInput className="input" inputMode="numeric" min={0} value={t.minTurnover} onChange={(e) => setTier(i, { minTurnover: e.target.value })} />
+              <NumberInput money className="input" inputMode="numeric" min={0} value={t.minTurnover} onChange={(e) => setTier(i, { minTurnover: e.target.value })} />
             </label>
             <label className="block">
               <span className="label">İndirim %</span>

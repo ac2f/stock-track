@@ -23,10 +23,9 @@ const UNIT_LABEL: Record<MaterialMeasurementType, string> = {
 };
 const UNIT_SHORT: Record<MaterialMeasurementType, string> = { area: 'm²', length: 'm', piece: 'adet', weight: 'kg' };
 
-const EMPTY: MaterialCategoryInput = { name: '', code: '', defaultMeasurementType: 'area', isActive: true };
+const EMPTY: MaterialCategoryInput = { name: '', defaultMeasurementType: 'area', isActive: true };
 
-/** Boş kod göndermeyin: sunucu kodu isteğe bağlı sayar ve boşsa addan benzersiz üretir ('' ise 400 döner). */
-const clean = (v: MaterialCategoryInput): MaterialCategoryInput => ({ ...v, name: v.name.trim(), code: v.code?.trim() || undefined });
+const clean = (v: MaterialCategoryInput): MaterialCategoryInput => ({ ...v, name: v.name.trim() });
 
 /** Satır içi ekleme/düzenleme formu: iki sütun, tek satırda biter. */
 function CategoryForm({
@@ -41,6 +40,7 @@ function CategoryForm({
   onCancel: () => void;
 }) {
   const [f, setF] = useState(initial);
+  const { isOwner } = useAuth();
   return (
     <div className="space-y-1.5 rounded-lg border border-blue-300 bg-blue-50/50 p-2 dark:border-blue-800 dark:bg-blue-950/20">
       <input
@@ -68,19 +68,13 @@ function CategoryForm({
             </option>
           ))}
         </select>
-        <input
-          className="input font-mono"
-          placeholder="Kod (otomatik)"
-          aria-label="Kod"
-          value={f.code}
-          onChange={(e) => setF({ ...f, code: e.target.value })}
-        />
-      </div>
-      <div className="flex items-center justify-between gap-2">
         <label className="flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={f.isActive ?? true} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />
           Aktif
         </label>
+      </div>
+      {!isOwner && <p className="text-xs text-slate-500">Yeni tür ve ad değişikliği sistem yöneticisinin onayından sonra geçerli olur.</p>}
+      <div className="flex items-center justify-end gap-2">
         <span className="flex gap-1.5">
           <button type="button" className="btn-primary btn-sm" disabled={!f.name.trim() || busy} onClick={() => onSubmit(f)}>
             {busy ? '…' : 'Kaydet'}
@@ -218,7 +212,7 @@ export function CategoriesPanel({
           <li key={c.id}>
             {editingId === c.id ? (
               <CategoryForm
-                initial={{ name: c.name, code: c.code, defaultMeasurementType: c.defaultMeasurementType, isActive: c.isActive }}
+                initial={{ name: c.name, defaultMeasurementType: c.defaultMeasurementType, isActive: c.isActive }}
                 busy={update.isPending}
                 onSubmit={(v) => update.mutate({ id: c.id, input: clean(v) })}
                 onCancel={() => setEditingId(null)}

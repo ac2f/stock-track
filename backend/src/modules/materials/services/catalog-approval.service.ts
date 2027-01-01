@@ -42,6 +42,17 @@ export class CatalogApprovalNeeded extends Error {
   }
 }
 
+/** Basit katalog: yalnız katalogda olmayan malzeme türü (kategori) onay gerektirir. */
+export class CategoryApprovalNeeded extends Error {
+  constructor(
+    readonly categoryName: string,
+    readonly measurementType?: EnsureTemplateDto['measurementType'],
+  ) {
+    super('Malzeme türü onay gerektiriyor.');
+    this.name = 'CategoryApprovalNeeded';
+  }
+}
+
 /** Onaya gönderilen katalog değişikliğinin yanıtı (HTTP 202). */
 export interface PendingApprovalResponse {
   pendingApproval: true;
@@ -95,15 +106,15 @@ function cleanNames(n: TemplateNames): TemplateNames {
 }
 
 /**
- * Ayrıntılı katalog kipinde katalog değişikliklerinin sistem sahibi onayına gitmesi.
+ * Katalog değişikliklerinin sistem sahibi onayına gitmesi (sistem sahibinin kendi işlemleri hariç).
  *
- * Onay gerekenler (yalnız `catalog_mode = 'detailed'` işletmede, sistem sahibi hariç):
- *  - malzeme türü (kategori) ekleme ve silme,
+ * İki katalog kipinde de (`categoryRequired`): malzeme türü (kategori) ekleme, adını değiştirme ve silme.
+ * Yalnız `catalog_mode = 'detailed'` işletmede (`required`) ayrıca:
  *  - ürün türü ekleme (marka/renk/ebat/kalınlık adları talebin parçasıdır), silme ve birleştirme.
  * Marka/renk/ebat/kalınlık sözlüklerine tek başına kayıt eklemek onaysızdır: tek başına seçilebilir
  * bir ürün oluşturmazlar; ürün türü olarak kullanılmaları zaten onaydan geçer.
  *
- * Basit kipe dokunulmaz (bkz. docs/PLATFORM.md › Onay akışları).
+ * Basit kipte var olan bir malzeme türünün altına ürün türü açmak onaysızdır (docs/PLATFORM.md › Onay akışları).
  */
 @Injectable()
 export class CatalogApprovalGate {
@@ -130,13 +141,21 @@ export class CatalogApprovalGate {
       [shopId],
     );
     if (normalizeCatalogMode(shop?.catalog_mode) !== 'detailed') return false;
+    return !(await this.isSystemOwner(actorId));
+  }
+
+  /** Malzeme türü (kategori) ekleme, ad değiştirme ve silme: katalog kipinden bağımsız onay gerekir. */
+  async categoryRequired(actorId?: string | null): Promise<boolean> {
+    if (bypassStore.getStore() || !ShopContext.shopId()) return false;
+    return !(await this.isSystemOwner(actorId));
+  }
+
+  /** Sistem sahibi kendi işlemlerinde onaydan muaftır. */
+  private async isSystemOwner(actorId?: string | null): Promise<boolean> {
     const uid = actorId ?? ShopContext.current()?.userId;
-    if (uid) {
-      const [user]: { role: string }[] = await this.dataSource.query(`SELECT role FROM users WHERE id = $1`, [uid]);
-      // Sistem sahibi kendi işlemlerinde onaydan muaftır.
-      if (user?.role === UserRole.OWNER) return false;
-    }
-    return true;
+    if (!uid) return false;
+    const [user]: { role: string }[] = await this.dataSource.query(`SELECT role FROM users WHERE id = $1`, [uid]);
+    return user?.role === UserRole.OWNER;
   }
 
   async submitCategoryCreate(dto: CreateMaterialCategoryDto, reason?: string): Promise<ChangeRequestView> {
@@ -147,6 +166,18 @@ export class CatalogApprovalGate {
       title: `Yeni malzeme türü: ${name}`,
       proposed: { name, defaultMeasurementType: dto.defaultMeasurementType ?? null },
       snapshot: {},
+      reason,
+    });
+  }
+
+  async submitCategoryRename(category: MaterialCategoryEntity, name: string, reason?: string): Promise<ChangeRequestView> {
+    return this.submit({
+      type: 'catalog_category_rename',
+      // Ad anahtarın parçasıdır: bekleyen talep varken başka bir ad istenirse o da görünür.
+      subjectKey: `${category.id}:${normalizeName(name)}`.slice(0, 300),
+      title: `Malzeme türü adı: ${category.name} → ${name}`,
+      proposed: { categoryId: category.id, name },
+      snapshot: { id: category.id, name: category.name },
       reason,
     });
   }
@@ -264,6 +295,7 @@ export class CatalogApprovalGate {
     input: {
       type:
         | 'catalog_category_create'
+        | 'catalog_category_rename'
         | 'catalog_category_delete'
         | 'catalog_template_create'
         | 'catalog_template_delete'

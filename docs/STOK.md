@@ -57,11 +57,11 @@ Değişmez kural: bir (kalem, depo, sahip) seviyesinin bakiyesi = o üçlünün 
   CSV: UTF-8 (BOM'lu/BOM'suz) ya da Windows-1254; ayraç `;` `,` sekme otomatik.
 - İzin: türe göre yazma izni elle denetlenir (malzeme → `stock`, cari → `customers`, tedarikçi → `purchases`). Dosya yükleyen
   uçlar `@PrimaryOnly` (yerel sunucuda merkezde yapılır); işletme başına saatte 20 istek.
-- Yinelenen: müşteri/tedarikçide vergi no → normalize telefon → (ikisi de yoksa) katlanmış ad; malzemede **stok kodu**. Dosya içi
+- Yinelenen: müşteri/tedarikçide vergi no → normalize telefon → (ikisi de yoksa) katlanmış ad; malzemede **stok kodu** (yalnız stoktaki kalemi bulur; stokta olmayan kod hatadır, yeni kalemin kodunu sistem verir). Dosya içi
   yinelenen satır atlanır. `update` kipi yalnız dosyada dolu alanları yazar (müşteri/tedarikçi); malzemede yalnız satış fiyatı ve
   kritik seviye güncellenir, **stok miktarı değişmez** (sayımla değişir).
 - Malzeme satırı `PlateIntakeService.createBatch` ile açılır (tür/marka/renk/ebat adla çözülür, yoksa açılır) ve miktar `initial`
-  hareketiyle girer. Basit katalog kipinde marka/renk/kalınlık yok sayılır. Ayrıntılı katalogda yeni tür onay gerektiriyorsa uygulama
+  hareketiyle girer. Basit katalog kipinde marka/renk/kalınlık yok sayılır. Katalogda olmayan malzeme türü satır hatasıdır (sistem sahibi hariç). Ayrıntılı katalogda yeni tür onay gerektiriyorsa uygulama
   anlamlı bir hatayla durur. **Not:** katalog kayıtları (tür/marka vb.) kendi bağlantılarıyla açıldığından transaction geri
   alınırsa bu boş katalog kayıtları kalabilir; stok/cari kayıtları kalmaz.
 - **Limit kancası:** `import/import-limit.hook.ts` — `IMPORT_LIMIT_HOOK` belirteci ve `assertCanAdd(shopId, kind, count)`

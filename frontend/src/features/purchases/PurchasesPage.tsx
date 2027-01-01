@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { Can } from '../../components/Can';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -415,6 +416,7 @@ function NewPurchaseForm({
                 </Field>
                 <Field label={isLength ? 'Birim alış fiyatı (TL/m)' : 'Birim alış fiyatı'}>
                   <NumberInput
+                    money
                     className="input text-right tabular-nums"
                     inputMode="decimal"
                     min={0}
@@ -579,7 +581,7 @@ function SuppliersSection({ newRequest }: { newRequest: number }) {
               />
             </Field>
             <Field label="Telefon (ops.)">
-              <input autoComplete="off" spellCheck={false}
+              <FormatInput kind="phone" autoComplete="off" spellCheck={false}
                 className="input"
                 type="tel"
                 inputMode="tel"

@@ -16,6 +16,8 @@ export const NO_CAPTURE_TABLES = new Set([
   'idempotency_keys',
   // İşletme sayaçları (stok kodu sırası): her sunucu kendi sırasını tutar, günlüğe yazılmaz.
   'shop_counters',
+  // Biçimlenen alanların önceki değerleri: her sunucu kendi geçişini yapar.
+  'format_changes',
   // Oturum (cihaz) kayıtları: her sunucu kendi oturumlarını tutar; cihaz limiti yalnız merkezde sayılır.
   'user_sessions',
   // Telefon bildirimi abonelikleri ve 🔔 okundu bilgisi: yalnız merkezde.

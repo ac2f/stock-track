@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeNumber, numberProblem, numberText, parseNumber } from './numberText';
+import { editGrouped, groupText, normalizeNumber, numberProblem, numberText, parseNumber } from './numberText';
 
 describe('Türkçe sayı yazımı', () => {
   it.each([
@@ -55,3 +55,34 @@ describe('Türkçe sayı yazımı', () => {
     expect(normalizeNumber('1,2,3')).toBeNull();
   });
 });
+
+describe('tutar kutusu (binlik ayırıcı)', () => {
+  /** Tuş tuş yazar; kutudaki metni ve okunan sayıyı döner. */
+  const type = (keys: string, from = '') => {
+    let shown = from;
+    for (const k of keys) shown = editGrouped(shown, shown + k);
+    return [shown, normalizeNumber(shown)];
+  };
+  it('yazarken ayırır, değer bozulmaz', () => {
+    expect(type('12500,50')).toEqual(['12.500,50', '12500.50']);
+    expect(type('1250000')).toEqual(['1.250.000', '1250000']);
+    expect(type('1.250.000')).toEqual(['1.250.000', '1250000']);
+    expect(type('1.250,5')).toEqual(['1.250,5', '1250.5']);
+    expect(type('12500.50')[1]).toBe('12500.50');
+    expect(type('12.5')).toEqual(['12.5', '12.5']);
+    expect(type('0,75')).toEqual(['0,75', '0.75']);
+    expect(type('0', '1.250')).toEqual(['12.500', '12500']);
+  });
+  it('silme, araya yazma ve yapıştırma', () => {
+    expect(editGrouped('1.250', '1.25')).toBe('125');
+    expect(editGrouped('1.250', '1.30')).toBe('130');
+    expect(editGrouped('12.500', '12500')).toBe('12.500');
+    expect(editGrouped('1.250', '1.9250')).toBe('19.250');
+    expect(editGrouped('1.250', '1.2,50')).toBe('12,50');
+    expect(editGrouped('1.250', '3.400,75')).toBe('3.400,75');
+    expect(editGrouped('', '1,250.50')).toBe('1,250.50');
+    expect(groupText('1250.5')).toBe('1250.5');
+    expect(groupText('-1250,5')).toBe('-1.250,5');
+  });
+});
+

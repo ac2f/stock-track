@@ -182,20 +182,21 @@ satış, müşteri ve ödemelerde okuma+yazma izniyle eklenir. Sistem sahibi
 ## Materials — Türler (Kategoriler)
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|
-| POST | `/material-categories` | 👔 | Yeni tür (ad, kod, varsayılan ölçüm tipi). **Ayrıntılı kipte (sistem sahibi hariç) `202` + `{ pendingApproval, message, changeRequest }`**: onaya gider |
+| POST | `/material-categories` | 👔 | Yeni tür (ad, varsayılan ölçüm tipi; `code` elle verilemez, `400`). **İki katalog kipinde de (sistem sahibi hariç) `202` + `{ pendingApproval, message, changeRequest }`**: onaya gider |
 | GET | `/material-categories` | 👥 | |
 | GET | `/material-categories/:id` | 👥 | |
-| PATCH | `/material-categories/:id` | 👔 | |
-| DELETE | `/material-categories/:id` | 👔 | Kullanan şablon varsa `409`. Ayrıntılı kipte silme onaya gider (`202`) |
+| PATCH | `/material-categories/:id` | 👔 | `name` değişikliği onaya gider (`202`); aynı istekteki ölçü birimi ve etkinlik hemen yazılır |
+| DELETE | `/material-categories/:id` | 👔 | Kullanan şablon varsa `409`. Silme onaya gider (`202`) |
 
 ## Değişiklik talepleri (sistem sahibi onayı — bkz. [PLATFORM.md › Onay akışları](PLATFORM.md#onay-akışları-değişiklik-talepleri))
 
 Talep türleri: `catalog_category_create|delete`, `catalog_template_create|delete|merge`, `catalog_dedupe`,
 `catalog_template_review`, `business_info`, `business_logo`. Durumlar: `pending`, `approved`, `rejected`, `cancelled`.
-Ayrıntılı kipte şu uçlar `202 { pendingApproval, message, changeRequest }` dönebilir: `POST /material-categories`,
-`DELETE /material-categories/:id`, `POST /material-templates`, `DELETE /material-templates/:id`,
+`/material-categories` ekleme, ad değiştirme ve silme her iki kipte; aşağıdakiler ayrıntılı kipte
+`202 { pendingApproval, message, changeRequest }` dönebilir: `POST /material-templates`, `DELETE /material-templates/:id`,
 `POST /material-templates/:id/merge`, `POST /material-catalog/dedupe`, `POST /plates/ensure-template`
 (`template: null`); `POST /plates/batch` eksik tür için `409 { code: 'CATALOG_APPROVAL_PENDING' }`.
+Basit kipte son iki uç ve teklifteki `newMaterial` yalnız **malzeme türü** katalogda yoksa aynı yanıtı verir.
 
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|
@@ -251,10 +252,10 @@ verilmeden adlarla) aynı özellikli tür varsa o kullanılır.
 ## Materials — Plakalar (Stok)
 | Metot | Yol | Yetki | Açıklama |
 |-------|-----|-------|----------|
-| POST | `/plates` | 🧑‍🔧 | Şablondan plaka üret — `{ templateId, name?, sku?, variant?, widthMm?, heightMm?, ownerCustomerId?, addedAt?, processedAt?, quantityInStock?, warehouseId? }`. Marka/renk/ebat/kalınlık şablonun `default*Id` değerlerinden miras alınır. `name` yalnız elle yazılacaksa verilir (verilmezse ya da türetilmişle aynıysa saklanmaz; yanıttaki `name` kalem alanlarından üretilir). `sku` verilmezse tür koduyla kısa bir kod atanır (`PLEKSI-000042`). `widthMm/heightMm` bu fiziksel parçanın **kalan (kesilmiş) ebadıdır**; verilmezse standart tabaka ebadından alınır, verilirse standart ebadı **aşamaz** (`400`). `sku` boşsa `tür+marka+renk+kalınlık+tabaka ebatı`'ndan otomatik üretilir (gerekirse `-N` ekiyle benzersizleştirilir). `ownerCustomerId` verilirse açılış stoğu o müşterinin **konsinye** stoğu olarak yazılır; `addedAt` verilmezse bugün |
+| POST | `/plates` | 🧑‍🔧 | Şablondan plaka üret — `{ templateId, variant?, widthMm?, heightMm?, ownerCustomerId?, addedAt?, processedAt?, quantityInStock?, warehouseId? }`. Marka/renk/ebat/kalınlık şablonun `default*Id` değerlerinden miras alınır. `name` yalnız elle yazılacaksa verilir (verilmezse ya da türetilmişle aynıysa saklanmaz; yanıttaki `name` kalem alanlarından üretilir). `sku` verilmezse tür koduyla kısa bir kod atanır (`PLEKSI-000042`). `widthMm/heightMm` bu fiziksel parçanın **kalan (kesilmiş) ebadıdır**; verilmezse standart tabaka ebadından alınır, verilirse standart ebadı **aşamaz** (`400`). `sku` boşsa `tür+marka+renk+kalınlık+tabaka ebatı`'ndan otomatik üretilir (gerekirse `-N` ekiyle benzersizleştirilir). `ownerCustomerId` verilirse açılış stoğu o müşterinin **konsinye** stoğu olarak yazılır; `addedAt` verilmezse bugün |
 | GET | `/plates` | 👥 | Gelişmiş filtre: `?categoryId=&brand=&color=&colorId=&thicknessMm=&sizeId=&search=&inStock=true&page=&limit=` — `search` sözcüklere bölünür, her sözcük ad/ürün türü adı/stok kodu/renk kodu/marka/renk/alt tür/kalınlık/ebat sayılarından birinde geçmeli (sıra fark etmez; `2,8` = `2.8`, `1220x2440` iki sözcük). `sizeId` kalemin ya da ürün türünün standart tabakası. |
 | GET | `/plates/:id` | 👥 | Plaka + güncel piyasa fiyatları |
-| PATCH | `/plates/:id` | 🧑‍🔧 | Kalan ebat, tarihler (`addedAt/processedAt`), ad, `sku`, `variant` güncellenir; kalan ebat türün standart tabaka ebadını aşamaz |
+| PATCH | `/plates/:id` | 🧑‍🔧 | Kalan ebat, tarihler (`addedAt/processedAt`), `variant` güncellenir. `sku` elle verilemez (`400`), `variant` aynı malzeme türündeki ürün türlerinde tanımlı bir değer olmalıdır; kalan ebat türün standart tabaka ebadını aşamaz |
 | POST | `/plates/:id/transfer-ownership` | 👔 | Sahipliği taraflar arasında serbestçe aktarır (işletme↔müşteri, müşteri↔müşteri) — `{ fromOwnerCustomerId?, toOwnerCustomerId?, warehouseId?, quantity? }`. Boş taraf işletmedir; miktar verilmezse kaynaktaki tümü |
 | POST | `/plates/ensure-template` | 🧑‍🔧 | Ürün türü yoksa **açar**, varsa mevcut olanı döner (kopya açmaz): `{ categoryName, brandName?, colorName?, colorCode?, thicknessMm?, sheetWidthMm?, sheetHeightMm?, variant?, measurementType? }` (`templateName` yok sayılır) → `{ template, created, autoCreated }`. Tür/marka/renk/kalınlık/ebat katalogda yoksa kendiliğinden açılır. Stok ekleme ve teklif formundaki "ürün türünü kaydet ve kullan" bu uçtan geçer |
 | POST | `/plates/:id/deplete` | 🧑‍🔧 | "Tamamını sat" / stoktan tamamen çıkar: tüm seviyeleri sıfırlar ve plakayı soft-delete eder (kalan m² 0 olunca düzenlemede otomatik tetiklenir) |

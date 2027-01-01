@@ -1056,6 +1056,10 @@ export class QuotesService {
         .filter((i) => i.plateId && i.plate?.deletedAt)
         .map((i) => [i.plateId!, { measurementType: i.plate!.measurementType, widthMm: i.widthMm, heightMm: i.heightMm }] as const),
     );
+    // Stoğa girmemiş kalem de katalogdaki malzeme türüyle yazılır; kabulden sonra dönüşüm onaya takılmasın.
+    const fresh = dto.items.flatMap((i) => (!i.plateId && i.newMaterial ? [i.newMaterial] : []));
+    await this.plateIntake.assertCategories(fresh);
+    await this.plateIntake.assertVariants(fresh);
     const items: QuoteItem[] = [];
     for (const [lineIndex, rawDto] of dto.items.entries()) {
       const isTime = rawDto.billingUnit === MeasurementType.TIME;

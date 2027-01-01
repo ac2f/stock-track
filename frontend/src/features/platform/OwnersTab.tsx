@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createOwner, deleteOwner, fetchOwners, mergeOwner, updateOwner, type OwnerPatch, type OwnerRow } from '../../api/owners.api';
@@ -22,7 +23,7 @@ export function OwnersTab({ openBusiness }: { openBusiness: (id: string) => void
   const [adding, setAdding] = useState(false);
   const rows = useMemo(() => {
     const q = fold(search);
-    return (data ?? []).filter((o) => !q || fold([o.name, o.contactPerson, o.phone, o.email, ...o.shops.map((s) => s.name)].filter(Boolean).join(' ')).includes(q));
+    return (data ?? []).filter((o) => !q || fold([o.name, o.contactPerson, o.phone, o.phone?.replace(/\D/g, ''), o.email, ...o.shops.map((s) => s.name)].filter(Boolean).join(' ')).includes(q));
   }, [data, search]);
   return (
     <div className="space-y-3">
@@ -120,11 +121,11 @@ function OwnerForm({ owner, all, onDone, openBusiness }: { owner?: OwnerRow; all
         )}
         <label className="block">
           <span className="label">Telefon</span>
-          <input className="input" type="tel" maxLength={40} value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          <FormatInput kind="phone" className="input" type="tel" maxLength={40} value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         </label>
         <label className="block">
           <span className="label">E-posta</span>
-          <input className="input" type="email" maxLength={160} value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <FormatInput kind="email" className="input" type="email" maxLength={160} value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </label>
         <label className="block sm:col-span-2">
           <span className="label">Not (yalnız siz görürsünüz)</span>

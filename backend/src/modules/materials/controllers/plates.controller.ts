@@ -72,16 +72,18 @@ export class PlatesController {
   /**
    * Tek istekte birden çok stok kalemi. Katalog kayıtları (tür/marka/renk/
    * ebat/kalınlık) ADLA verilebilir; yoksa kendiliğinden açılır ve yanıtta
-   * hangilerinin açıldığı raporlanır.
+   * hangilerinin açıldığı raporlanır. Katalogda olmayan malzeme türü açılmaz, onaya gider.
    */
   @Post('batch')
-  createBatch(@Body() dto: BatchCreatePlatesDto) {
+  async createBatch(@Body() dto: BatchCreatePlatesDto) {
+    await this.intakeService.assertVariants(dto.items);
     return this.intakeService.createBatch(dto);
   }
 
   // Stok girişi çalışanın da yetkisindedir.
   @Post()
-  create(@Body() dto: CreatePlateDto) {
+  async create(@Body() dto: CreatePlateDto) {
+    await this.intakeService.assertVariants([dto]);
     return this.platesService.create(dto);
   }
 

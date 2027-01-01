@@ -274,8 +274,10 @@ export function NewTemplatePanel({
     !!draft.brandName.trim() && !!category && !!brands && !brands.some((b) => fold(b.name) === fold(draft.brandName));
   const colorIsNew =
     !!draft.colorName.trim() && !!category && !!colors && !colors.some((c) => fold(c.name) === fold(draft.colorName));
+  const categoryIsNew = !!draft.categoryName.trim() && !category && !!categories;
+  const { isOwner } = useAuth();
   const newThings = [
-    draft.categoryName.trim() && !category && categories ? `tür “${draft.categoryName.trim()}”` : '',
+    categoryIsNew ? `tür “${draft.categoryName.trim()}”` : '',
     brandIsNew ? `marka “${draft.brandName.trim()}”` : '',
     colorIsNew ? `renk “${draft.colorName.trim()}”` : '',
   ].filter(Boolean);
@@ -422,6 +424,7 @@ export function NewTemplatePanel({
         {newThings.length > 0 && (
           <span className="mt-0.5 block text-xs text-blue-700 dark:text-blue-300">
             Kataloğa yeni eklenecek: {newThings.join(', ')}
+            {categoryIsNew && !isOwner && '. Yeni malzeme türü sistem yöneticisinin onayına gider; onaylanınca kullanılır.'}
           </span>
         )}
       </p>

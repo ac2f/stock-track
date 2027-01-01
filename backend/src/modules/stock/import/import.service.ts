@@ -1,3 +1,6 @@
+import { normalizeName } from '../../materials/catalog-key.util';
+import { MaterialCategoryEntity } from '../../materials/entities/material-category.entity';
+import { CatalogApprovalGate } from '../../materials/services/catalog-approval.service';
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { BadRequestException, ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -68,6 +71,7 @@ export class ImportService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly intake: PlateIntakeService,
     private readonly audit: AuditService,
+    private readonly approval: CatalogApprovalGate,
     @Optional() @Inject(IMPORT_LIMIT_HOOK) private readonly limits?: ImportLimitHook,
   ) {}
 
@@ -173,7 +177,6 @@ export class ImportService {
               warehouseId: m.warehouseId,
               reorderLevel: m.reorder,
               retailPrice: m.retailPrice,
-              sku: m.sku,
             } as unknown as BatchPlateItemDto);
             created++;
           } else if (r.status === 'update') {
@@ -318,13 +321,13 @@ export class ImportService {
     }
     const plates = await manager.find(MaterialPlate, {
       where: { sku: Not(IsNull()) },
-      select: { id: true, sku: true, deletedAt: true },
+      select: { id: true, sku: true },
       loadEagerRelations: false,
-      withDeleted: true,
     });
-    const skuIndex = new Map(plates.filter((p) => !p.deletedAt).map((p) => [foldTr(p.sku!).trim(), p.id]));
-    // Tükenen/silinen kalemin kodu da doludur (geçmiş kayıtları o kodla durur); satırıyla söylenmezse yazma toptan düşerdi.
-    const taken = new Set(plates.map((p) => foldTr(p.sku!).trim()));
+    const skuIndex = new Map(plates.map((p) => [foldTr(p.sku!).trim(), p.id]));
+    // Katalogda olmayan malzeme türünü yalnız sistem sahibi açar.
+    const closed = await this.approval.categoryRequired();
+    const categories = new Set((await manager.find(MaterialCategoryEntity)).map((c) => normalizeName(c.name)));
     const seenSku = new Set<string>();
 
     return parsed.rows.map((pr) => {
@@ -351,18 +354,20 @@ export class ImportService {
         }
       }
       if (data.sku) {
-        // Tabakada her tabaka ayrı kalemdir: KOD, KOD-2, KOD-3 …
-        const codes = Array.from({ length: plateCount(data) }, (_, i) => foldTr(i ? `${data.sku}-${i + 1}` : data.sku!).trim());
-        const clash = codes.find((c, i) => taken.has(c) || (i > 0 && seenSku.has(c)));
-        if (clash) {
-          return {
-            row: pr.row,
-            status: 'error',
-            messages: [`"${clash.toLocaleUpperCase('tr')}" stok kodu başka bir kalemde (tükenmiş ya da silinmiş olabilir) kullanılmış; başka kod yazın ya da boş bırakın.`],
-            label,
-          };
-        }
-        codes.forEach((c) => seenSku.add(c));
+        return {
+          row: pr.row,
+          status: 'error',
+          messages: [`"${data.sku}" kodlu kalem stokta yok. Yeni kalemin kodunu sistem verir: bu hücreyi boş bırakın.`],
+          label,
+        };
+      }
+      if (closed && !categories.has(normalizeName(data.category))) {
+        return {
+          row: pr.row,
+          status: 'error',
+          messages: [`"${data.category}" katalogda yok. Önce Katalog sayfasından ekleyin; onaylanınca aktarın.`],
+          label,
+        };
       }
       return { row: pr.row, status: 'new', messages: notes, label, material };
     });

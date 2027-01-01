@@ -37,7 +37,7 @@ describe('Aynı anda aynı yeni türde ürün girişi', () => {
       manager: { query: async () => [], find: async () => [], update: async () => undefined },
     };
     const none = {} as never;
-    const svc = new PlateIntakeService(repo as never, categories as never, none, none, none, none, none, { required: async () => false } as never, none);
+    const svc = new PlateIntakeService(repo as never, categories as never, none, none, none, none, none, { required: async () => false, categoryRequired: async () => false } as never, none);
     const item = { categoryName: 'Vida', measurementType: MeasurementType.PIECE } as never;
     const ids = await Promise.all([1, 2, 3, 4].map(() => svc.resolveTemplateByNames(item)));
     expect(new Set(ids).size).toBe(1);
@@ -84,7 +84,7 @@ describe('Toplu stok girişi tek işlemdir', () => {
       },
     };
     const none = {} as never;
-    const svc = new PlateIntakeService(repo as never, none, none, none, none, none, plates as never, { required: async () => false } as never, { assertCanAdd: async () => undefined } as never);
+    const svc = new PlateIntakeService(repo as never, none, none, none, none, none, plates as never, { required: async () => false, categoryRequired: async () => false } as never, { assertCanAdd: async () => undefined } as never);
     return { svc, written, manager, rolledBack };
   };
   const batch = (...items: object[]) => ({ items: items.map((i) => ({ templateId: 't1', ...i })) }) as never;
@@ -96,10 +96,37 @@ describe('Toplu stok girişi tek işlemdir', () => {
     expect(t.rolledBack).toHaveBeenCalledTimes(1);
   });
 
-  it('elle verilen kodla açılan ek kayıtlar sıra numarası alır', async () => {
+  it('elle gönderilen stok kodu kullanılmaz; her kalemin kodunu sistem verir', async () => {
     const t = build();
     const r = await ShopContext.run({ shopId: 's1' } as never, () => t.svc.createBatch(batch({ sku: 'A1', copies: 3 }, {})));
-    expect(t.written.map((w) => w.sku)).toEqual(['A1', 'A1-2', 'A1-3', undefined]);
+    expect(t.written.map((w) => w.sku)).toEqual([undefined, undefined, undefined, undefined]);
     expect(r.created).toBe(4);
+  });
+});
+
+describe('katalogda olmayan malzeme türü', () => {
+  const build = (needed: boolean) => {
+    const submitCategoryCreate = jest.fn(async () => ({ id: 'cr1' }));
+    const categories = { findByName: async (n: string) => (n.trim().toLowerCase() === 'pleksi' ? { id: 'c1', name: 'Pleksi' } : null), findOrCreateByName: jest.fn() };
+    const none = {} as never;
+    const approval = { required: async () => false, categoryRequired: async () => needed, submitCategoryCreate };
+    const svc = new PlateIntakeService({ find: async () => [] } as never, categories as never, none, none, none, none, none, approval as never, { assertCanAdd: async () => undefined } as never);
+    return { svc, categories, submitCategoryCreate };
+  };
+
+  it('basit katalogda da açılmaz: onaya gider, stok girişi hiçbir şey yazmaz', async () => {
+    const t = build(true);
+    await expect(ShopContext.run({ shopId: 's1' } as never, () => t.svc.createBatch({ items: [{ categoryName: 'Uydurma' }, { categoryName: 'uydurma ' }] } as never))).rejects.toThrow('onayına gönderildi: uydurma');
+    expect(t.submitCategoryCreate).toHaveBeenCalledTimes(1);
+    expect(t.categories.findOrCreateByName).not.toHaveBeenCalled();
+  });
+  it('"türü kaydet" yolunda da onaya gider', async () => {
+    const t = build(true);
+    const r = await ShopContext.run({ shopId: 's1' } as never, () => t.svc.ensureTemplate({ categoryName: 'Uydurma' } as never));
+    expect(r).toMatchObject({ pendingApproval: true, template: null });
+  });
+  it('var olan tür ve sistem sahibi için onay istenmez', async () => {
+    await expect(build(true).svc.assertCategories([{ categoryName: 'pleksi' }, { templateId: 't1' }] as never)).resolves.toBeUndefined();
+    await expect(build(false).svc.assertCategories([{ categoryName: 'Uydurma' }] as never)).resolves.toBeUndefined();
   });
 });

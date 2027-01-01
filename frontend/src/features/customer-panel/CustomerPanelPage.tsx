@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { ReplyNotice } from '../../components/ReplyNotice';
 import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -810,7 +811,7 @@ function ProfileTab() {
         )}
         <label className="block">
           <span className="label">Telefon</span>
-          <input className="input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          <FormatInput kind="phone" className="input" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         </label>
         <LocationPicker province={f.province} district={f.district} idPrefix="pf" onChange={(province, district) => setF((x) => ({ ...x, province, district }))} />
         <div className="grid grid-cols-2 gap-2">

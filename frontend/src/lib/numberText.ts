@@ -61,3 +61,33 @@ export function numberProblem(value: string, limits: { min?: string | number; ma
   if (Math.abs(k - Math.round(k)) > 1e-6) return step === 1 ? 'Tam sayı yazın.' : `${numberText(step)} aralıklarla yazın.`;
   return '';
 }
+
+/** Türkçe binlik ayırıcıyla yazılmış hali ("1250,5" → "1.250,5"); nokta ondalık olarak yazılıyorsa dokunulmaz. */
+export function groupText(text: string): string {
+  if (text.includes('.') && !GROUPED.test(text)) return text;
+  const m = /^(-?)([1-9]\d*)(,\d*)?$/.exec(text.replace(/\./g, ''));
+  return m ? m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, '.') + (m[3] ?? '') : text;
+}
+const GROUPED = /^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/;
+
+/**
+ * Binlik ayırıcılı kutuda yapılan düzenleme. Kutuda "1.250" dururken sona 0 yazılınca metin "1.2500" olur: noktalar
+ * bizim koyduğumuz ayırıcılardır, 1,25 değil 12.500 kastedilmiştir. Yalnız yeni yazılan parçanın noktası yorumlanır.
+ */
+export function editGrouped(before: string, after: string): string {
+  if (!GROUPED.test(before)) return groupText(after);
+  let a = 0;
+  while (a < before.length && a < after.length && before[a] === after[a]) a++;
+  let z = 0;
+  while (z < before.length - a && z < after.length - a && before[before.length - 1 - z] === after[after.length - 1 - z]) z++;
+  const head = after.slice(0, a).replace(/\./g, '');
+  const tail = after.slice(after.length - z).replace(/\./g, '');
+  let typed = after.slice(a, after.length - z);
+  // Sona yazılan nokta binlik de olabilir (1.250.000) ondalık da (1250.50): ardından gelen basamaklar belirler.
+  if (typed === '.') {
+    if (!tail && !head.includes(',')) return after;
+    typed = '';
+  }
+  if (!head && !tail) return groupText(typed);
+  return groupText(typed.length > 1 && /[.,]/.test(typed) ? (normalizeNumber(head + typed + tail) ?? after).replace('.', ',') : head + typed + tail);
+}

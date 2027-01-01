@@ -157,6 +157,7 @@ export class BusinessRemovalService {
               email = 'silinmis-' || u.id || '@hesap.invalid', updated_at = now() WHERE ${gone}`,
       [ids],
     );
+    await m.query(`DELETE FROM format_changes f WHERE f.record_id = $2 OR f.record_id IN (SELECT u.id FROM users u WHERE ${gone})`, [ids, owner_id]);
     if (owner_id) await m.query(`DELETE FROM business_owners o WHERE o.id = $1 AND NOT EXISTS (SELECT 1 FROM shops s WHERE s.owner_id = o.id)`, [owner_id]);
     return true;
   }

@@ -7,6 +7,8 @@ export interface DataCheck {
   warehouse: { plateId: string; name: string; inWarehouses: number; inStock: number }[];
   nameless: { plateId: string; name: string; sku: string | null; quantity: number }[];
   metres: { jobId: string; title: string | null; customer: string | null; plateName: string; day: string; consumed: number; needed: number; missing: number }[];
+  /** Biçimlenemeyen telefon, IBAN ve vergi no. */
+  formats: { kind: 'customer' | 'supplier' | 'bank' | 'business'; id: string; name: string; field: string; value: string }[];
   traces: { notices: number; addresses: number; proofs: number; answers: number; notifications: number };
 }
 

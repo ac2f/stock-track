@@ -17,6 +17,7 @@ import { MaterialCategoriesService } from '../services/material-categories.servi
 import { AnyShopMember, ShopScope } from '../../../common/shop/shop-access.decorator';
 import { Cached } from '../../../common/cache/cached.decorator';
 import { CatalogApprovalGate, pendingResponse } from '../services/catalog-approval.service';
+import { cleanName } from '../catalog-key.util';
 import { CacheGroup } from '../../../common/cache/cache.groups';
 
 @ApiTags('material-categories')
@@ -30,12 +31,12 @@ export class MaterialCategoriesController {
   ) {}
 
   /**
-   * Ayrıntılı katalog kipinde (sistem sahibi hariç) yeni tür onaya gider: 202 + talep döner. Aynı
+   * Yeni tür (sistem sahibi hariç, iki katalog kipinde de) onaya gider: 202 + talep döner. Aynı
    * adda tür zaten varsa talep açılmaz, mevcut tür döner.
    */
   @Post()
   async create(@Body() dto: CreateMaterialCategoryDto, @Res({ passthrough: true }) res: Response) {
-    if (await this.approval.required()) {
+    if (await this.approval.categoryRequired()) {
       const existing = await this.categoriesService.findByName(dto.name);
       if (existing) return existing;
       res.status(202);
@@ -57,18 +58,33 @@ export class MaterialCategoriesController {
     return this.categoriesService.findOne(id);
   }
 
+  /** Ad değişikliği onaya gider; aynı istekteki ölçü birimi ve etkinlik hemen yazılır. */
   @Patch(':id')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateMaterialCategoryDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (dto.name !== undefined && (await this.approval.categoryRequired())) {
+      const { name, ...rest } = dto;
+      const category = await this.categoriesService.findOne(id);
+      const next = cleanName(name);
+      if (next && next !== category.name) {
+        if (Object.values(rest).some((v) => v !== undefined)) await this.categoriesService.update(id, rest);
+        res.status(202);
+        return pendingResponse(
+          await this.approval.submitCategoryRename(category, next),
+          `"${category.name}" türünün adını "${next}" yapma isteği sistem yöneticisinin onayına gönderildi. Onaylanana dek eski ad kullanılır.`,
+        );
+      }
+    }
     return this.categoriesService.update(id, dto);
   }
 
-  /** Ayrıntılı kipte silme onaya gider; onaylanana dek tür durur. */
+  /** Silme onaya gider; onaylanana dek tür durur. */
   @Delete(':id')
   async remove(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
-    if (await this.approval.required()) {
+    if (await this.approval.categoryRequired()) {
       // Kullanılan tür silinemez: talep hiç açılmaz (onayda da reddedilirdi).
       const category = await this.categoriesService.assertRemovable(id);
       res.status(202);

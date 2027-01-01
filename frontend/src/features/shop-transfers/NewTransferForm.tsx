@@ -338,6 +338,7 @@ export function NewTransferForm({
                   )}
                   <Field label={`Birim fiyat (${priceUnitLabel(unit)})`}>
                     <NumberInput
+                      money
                       className="input text-right tabular-nums"
                       inputMode="decimal"
                       min={0}

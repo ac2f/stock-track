@@ -512,6 +512,7 @@ kalemin kendi `brand/color/thickness_mm` sütunları. Üstelik stok kodu benzers
 | ---------- | -------- |
 | `material_plates.name` boşaltılabilir | Yalnız elle yazılmış ad saklanır; gerisi `MaterialPlate.name` (getter) ile okurken üretilir, biçim eskisiyle birebir aynıdır. Ham sütun API çıktısına sızmaz (`toJSON`). Düzenleme/oluşturma sırasında türetilmiş adın aynısı gelirse (eski ön yüz, çevrimdışı kuyruk) saklanmaz. |
 | Açılışta geçiş | `compactPlateNames` (kaldırıldı; yerini v9'daki `normalizeCatalogNames` aldı). |
+| `format_changes` (yeni) | Eski telefon, e-posta, IBAN, vergi no, plaka, ad ve adreslerin tek biçime çevrilmesinden önceki değerleri: `shop_id?`, `table_name`, `record_id`, `column_name`, `old_value`, `new_value`, `created_at`. Kişisel veri taşır: müşteri ya da işletme silinince satırları da silinir. Eşitlenmez. |
 | `shop_counters` (yeni) | `(shop_id, key)` → `value`: işletme başına sayaç. `plate_sku` stok kodu sırasını atomik tutar (`INSERT … ON CONFLICT DO UPDATE`). Eşitlenmez, günlüğe yazılmaz. |
 | Stok kodu | `TÜR-000123` (tür kodu + işletme sırası; ~13–17 karakter). N kod tek sayaç güncellemesi + tek çakışma sorgusuyla ayrılır. Eski kodlara dokunulmaz; elle girilen kod yine geçerlidir. Alan dükkân kendi sayacından kod alır. |
 | İndeksler | `material_plates (brand, color)` kaldırıldı (sorgular dükkân süzgeciyle ve katlanmış aramayla gelir, btree kullanılmaz); `material_templates (category_id)` eklendi. |

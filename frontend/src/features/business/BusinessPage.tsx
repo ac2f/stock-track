@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -176,7 +177,8 @@ function ProfileCard() {
   if (!form.phone?.trim() && !form.email?.trim()) missing.push('telefon ya da e-posta');
   if (form.labelIds.length === 0) missing.push('en az bir iş kolu');
   const text = (k: 'name' | 'legalName' | 'contactPerson' | 'phone' | 'email' | 'website' | 'addressLine', props: Record<string, unknown> = {}) => (
-    <input
+    <FormatInput
+      kind={k === 'phone' || k === 'email' || k === 'website' ? k : 'name'}
       className="input"
       value={(form[k] as string | null) ?? ''}
       disabled={!canEdit}

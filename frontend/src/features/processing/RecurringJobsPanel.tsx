@@ -181,7 +181,7 @@ function RecurringForm({ onDone }: { onDone: () => void }) {
         </label>
         <label className="block">
           <span className="label">Birim fiyat</span>
-          <NumberInput className="input" inputMode="decimal" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
+          <NumberInput money className="input" inputMode="decimal" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
         </label>
         <label className="block">
           <span className="label">İlk gün</span>

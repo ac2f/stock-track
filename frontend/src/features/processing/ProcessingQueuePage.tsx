@@ -1715,6 +1715,7 @@ function QueueJobCard({
         {/* İş bitimi pazarlık fiyatı (opsiyonel) */}
         {!job.inTotal && <MiniField label="Nihai fiyat (ops.)" hint="Boş = hesaplanan ücret">
           <NumberInput
+            money
             className="input"
             inputMode="decimal"
             min={0}

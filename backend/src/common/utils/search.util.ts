@@ -19,6 +19,16 @@ export function sqlFold(expr: string): string {
   return `lower(translate(coalesce(${expr}, ''), '${TR_FROM}', '${TR_TO}'))`;
 }
 
+/**
+ * Telefon "0532 123 45 67" durur; bitişik yazılan "05321234567" ya da "+905321234567" de bulunsun diye yalnız rakamlar
+ * karşılaştırılır. Sözcük telefon parçası değilse null.
+ */
+export function phoneDigits(word: string): string | null {
+  const d = word.replace(/^\+/, '');
+  return /^\d{4,}$/.test(d) ? d.replace(/^(00)?90(?=\d{10}$)/, '0') : null;
+}
+export const sqlPhoneDigits = (expr: string): string => `regexp_replace(coalesce(${expr}, ''), '\\D', '', 'g')`;
+
 /** LIKE joker karakterlerini (%, _, \) kaçırır. */
 export function escapeLike(s: string): string {
   return s.replace(/[%_\\]/g, (c) => `\\${c}`);

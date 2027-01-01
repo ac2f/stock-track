@@ -1,3 +1,4 @@
+import { FormatInput } from '../../components/ui/FormatInput';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchBrandingAdmin, fetchLicense, saveBranding, saveLicense, type Branding } from '../../api/licensing.api';
@@ -114,8 +115,8 @@ function BrandingCard() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">Ürün adı</span><input className="input" maxLength={60} value={f.productName} onChange={(e) => set('productName', e.target.value)} /></label>
         <label className="block"><span className="label">Logo adresi (https:// ya da /yol)</span><input className="input" maxLength={300} value={f.logoUrl} onChange={(e) => set('logoUrl', e.target.value)} /></label>
-        <label className="block"><span className="label">Destek e-postası</span><input className="input" type="email" maxLength={160} value={f.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} /></label>
-        <label className="block"><span className="label">Destek telefonu</span><input className="input" maxLength={40} value={f.supportPhone} onChange={(e) => set('supportPhone', e.target.value)} /></label>
+        <label className="block"><span className="label">Destek e-postası</span><FormatInput kind="email" className="input" maxLength={160} value={f.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} /></label>
+        <label className="block"><span className="label">Destek telefonu</span><FormatInput kind="phone" className="input" maxLength={40} value={f.supportPhone} onChange={(e) => set('supportPhone', e.target.value)} /></label>
         <label className="block sm:col-span-2"><span className="label">Destek adresi (https://)</span><input className="input" maxLength={300} value={f.supportUrl} onChange={(e) => set('supportUrl', e.target.value)} /></label>
       </div>
       <button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate(f)}>

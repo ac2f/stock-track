@@ -1,3 +1,4 @@
+import { formatText } from '../../../common/utils/text-format.util';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { foldTr } from '../../../common/utils/search.util';
 import { headerKey } from './import-file';
@@ -56,7 +57,7 @@ export const IMPORT_COLUMNS: Record<ImportKind, ImportColumn[]> = {
     col('warehouse', 'Depo', ['depoadi', 'depokodu'], 'Merkez Depo', 'Depo adı ya da kodu; boşsa varsayılan depo.'),
     col('reorder', 'Kritik Seviye', ['kritikseviye', 'kritikstok', 'minstok', 'minimumstok'], '2', 'Bu miktarın altında uyarı verilir.'),
     col('retailPrice', 'Satış Fiyatı', ['fiyat', 'listefiyati', 'satisfiyati'], '1250,50', 'Liste (perakende) satış fiyatı, TL.'),
-    col('sku', 'Stok Kodu', ['stokkodu', 'kod', 'sku'], 'KMP-000123', 'Boşsa otomatik üretilir; doluysa yinelenen kontrolü bununla yapılır.'),
+    col('sku', 'Stok Kodu', ['stokkodu', 'kod', 'sku'], '', 'Yalnız stokta duran kalemi bulmak için (fiyat güncelleme). Yeni kalemde boş bırakın: kodu sistem verir.'),
   ],
 };
 
@@ -134,10 +135,17 @@ export function validateParty(v: Record<string, string>): { data: PartyData; err
   opt('email', 200, 'E-posta');
   opt('taxNumber', 20, 'Vergi no');
   if (data.email && !EMAIL_RE.test(data.email)) errors.push('E-posta geçersiz.');
+  if (data.name) data.name = formatText('name', data.name);
+  if (data.companyName) data.companyName = formatText('name', data.companyName);
+  if (data.contactName) data.contactName = formatText('name', data.contactName);
+  if (data.address) data.address = formatText('lines', data.address);
+  if (data.email) data.email = formatText('email', data.email);
+  if (data.taxNumber) data.taxNumber = formatText('tax', data.taxNumber);
   if (data.taxNumber && !/^\d{10,11}$/.test(data.taxNumber.replace(/\s/g, ''))) {
     errors.push('Vergi no 10 ya da 11 rakam olmalı.');
   } else if (data.taxNumber) data.taxNumber = data.taxNumber.replace(/\s/g, '');
   if (data.phone && !/^[0-9+()\-.\s]{7,30}$/.test(data.phone)) errors.push('Telefon geçersiz.');
+  else if (data.phone) data.phone = formatText('phone', data.phone);
   return { data, errors };
 }
 

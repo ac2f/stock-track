@@ -174,6 +174,7 @@ function RequestCart({
                 )}
                 <Field label={`Birim fiyat (${priceUnitLabel(listing.measurementType).replace('TL', currency)})`}>
                   <NumberInput
+                    money
                     className="input text-right tabular-nums"
                     inputMode="decimal"
                     min={0}

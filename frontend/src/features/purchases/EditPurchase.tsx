@@ -118,6 +118,7 @@ export function EditPurchaseForm({ order, onDone }: { order: PurchaseOrder; onDo
           <label className="block min-w-0">
             <span className="label">Birim alış fiyatı</span>
             <NumberInput
+              money
               className="input text-right tabular-nums"
               inputMode="decimal"
               min={0}

@@ -1,3 +1,5 @@
+import { FormatInput } from '../../components/ui/FormatInput';
+import type { TextKind } from '../../lib/textFormat';
 import { CustomerPricingPanel } from './CustomerPricingPanel';
 import { RunnerPanel } from '../../components/RunnerStatus';
 import { useAuth } from '../../context/AuthContext';
@@ -110,6 +112,7 @@ function Field({
   hint,
   disabled,
   inputMode,
+  kind,
 }: {
   label: string;
   value: string;
@@ -118,18 +121,24 @@ function Field({
   hint?: string;
   disabled?: boolean;
   inputMode?: 'text' | 'tel' | 'url' | 'numeric' | 'decimal';
+  /** Kutudan çıkınca biçimlenen alan. */
+  kind?: TextKind;
 }) {
   return (
     <label className="block min-w-0">
       <span className="label">{label}</span>
-      <input
-        className="input"
-        value={value}
-        placeholder={placeholder}
-        disabled={disabled}
-        inputMode={inputMode}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {kind ? (
+        <FormatInput kind={kind} className="input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input
+          className="input"
+          value={value}
+          placeholder={placeholder}
+          disabled={disabled}
+          inputMode={inputMode}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
       {hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
     </label>
   );
@@ -360,13 +369,13 @@ export function SettingsPage() {
             <Field
               label="Telefon"
               value={form.businessPhone ?? ''}
-              inputMode="tel"
+              kind="phone"
               onChange={(v) => set({ businessPhone: v })}
             />
             <Field
               label="Vergi No (VKN)"
               value={form.businessTaxNo ?? ''}
-              inputMode="numeric"
+              kind="tax"
               onChange={(v) => set({ businessTaxNo: v })}
             />
           </div>
