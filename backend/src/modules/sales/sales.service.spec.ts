@@ -233,6 +233,47 @@ describe('SalesService — konsinye satışta sahip payı', () => {
     });
   });
 
+  describe('müşterinin stokta kayıtlı olmayan malı', () => {
+    const kayitsiz = (p: object = {}) => ({
+      itemName: 'Pleksi 5 mm', billingUnit: MeasurementType.PIECE, quantity: 2, unitPrice: 1000,
+      stockSource: SaleStockSource.THIRD_PARTY_UNTRACKED, ownerSettlement: OwnerSettlementType.COMMISSION_PERCENT, commissionPercent: 20, ...p,
+    });
+    const sat = async (items: object[], ownerCustomerId: string | undefined = OWNER, owners = {}) => {
+      const b = buildService({ owners });
+      const r = await b.service.persist(b.manager, { buyerCustomerId: BUYER, ownerCustomerId, items } as CreateSaleDto, 'u1');
+      return { ...b, sale: r.result.sale };
+    };
+
+    it('alıcı tutarın tamamını borçlanır, sahibine payı yazılır, stoğa dokunulmaz', async () => {
+      const { credits, debits, platesService, sale } = await sat([kayitsiz()]);
+      expect(debits).toEqual([{ customerId: BUYER, amount: 2000 }]);
+      expect(credits).toEqual([{ customerId: OWNER, amount: 1600 }]);
+      expect(platesService.consume).not.toHaveBeenCalled();
+      expect(sale).toMatchObject({ ownerCustomerId: OWNER, ownerAmount: 1600, businessMargin: 400, warehouseId: undefined });
+      expect(sale.items[0]).toMatchObject({ plateId: null, itemName: 'Pleksi 5 mm', stockSource: SaleStockSource.THIRD_PARTY_UNTRACKED, ownerAmount: 1600 });
+    });
+
+    it('sahibine net tutar yazılabilir; yanındaki işletme malı ve serbest kalem paya girmez', async () => {
+      const { credits } = await sat([
+        kayitsiz({ ownerSettlement: OwnerSettlementType.MANUAL_AMOUNT, commissionPercent: undefined, ownerAmount: 750 }),
+        { itemName: 'Dekota', billingUnit: MeasurementType.PIECE, quantity: 1, unitPrice: 500 },
+      ]);
+      expect(credits).toEqual([{ customerId: OWNER, amount: 750 }]);
+    });
+
+    it('serbest kalemde yanlışlıkla gelen başka kaynak yok sayılır', async () => {
+      const { credits, sale } = await sat([kayitsiz({ stockSource: SaleStockSource.CONSIGNMENT_TRACKED })], undefined);
+      expect(credits).toEqual([]);
+      expect(sale.items[0].stockSource).toBeNull();
+    });
+
+    it('sahibi yazılmamışsa ya da stoktaki mal başka sahibinse reddedilir', async () => {
+      const b = buildService({});
+      await expect(b.service.persist(b.manager, { buyerCustomerId: BUYER, items: [kayitsiz()] } as CreateSaleDto, 'u1')).rejects.toThrow('malzeme sahibi');
+      await expect(sat([kayitsiz(), { plateId: PLATE_A, quantity: 1, unitPrice: 10 }], OWNER, { [PLATE_A]: ['baska'] })).rejects.toThrow('farklı müşterilere');
+    });
+  });
+
   it('komisyonlu kalemde sahibe komisyon düşülmüş tutar yansır', async () => {
     const { service, manager, credits } = buildService({
       owners: { [PLATE_A]: [OWNER], [PLATE_B]: [OWNER] },

@@ -14,6 +14,8 @@ import {
 } from 'typeorm';
 import { LedgerSourceType } from '../../common/enums/ledger-source-type.enum';
 import {
+  isOwnersLine,
+  lineStockSource,
   OwnerSettlementType,
   SaleStockSource,
 } from '../../common/enums/sale-source.enum';
@@ -158,13 +160,8 @@ export class SalesService {
       manager,
     );
 
-    // Serbest (stoksuz, plakasız) kalemin stockSource'u yoktur → sahip gerektirmez.
-    const needsOwner = saleItems.some(
-      (i) =>
-        !!i.plateId &&
-        i.stockSource != null &&
-        i.stockSource !== SaleStockSource.BUSINESS,
-    );
+    // Serbest (stoksuz) kalem, müşterinin stokta kayıtlı olmayan malı değilse sahip gerektirmez.
+    const needsOwner = saleItems.some(isOwnersLine);
     if (needsOwner && !ownerCustomerId) {
       throw new BadRequestException(
         'Üçüncü kişi malzemesi satışında malzeme sahibi (ownerCustomerId) zorunludur.',
@@ -174,7 +171,7 @@ export class SalesService {
       await this.customersService.findOne(ownerCustomerId);
     }
 
-    if (opts.inTotal && saleItems.some((i) => i.stockSource && i.stockSource !== SaleStockSource.BUSINESS)) {
+    if (opts.inTotal && needsOwner) {
       throw new BadRequestException(TOTAL_NEEDS_OWN_STOCK);
     }
 
@@ -231,9 +228,7 @@ export class SalesService {
     // kaydedilir) → depo gerekir; aksi halde stok düşümü depo olmadan çalışıyordu.
     const needsWarehouse = saleItems.some(
       (i) =>
-        (i.plateId && i.stockSource == null) ||
-        i.stockSource === SaleStockSource.BUSINESS ||
-        i.stockSource === SaleStockSource.CONSIGNMENT_TRACKED,
+        !!i.plateId && i.stockSource !== SaleStockSource.THIRD_PARTY_UNTRACKED,
     );
 
     const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, buyer.paymentTermDays, manager);
@@ -323,8 +318,8 @@ export class SalesService {
         withholdingTenths: vat ? vat.lines[idx].withholdingTenths : 0,
         netAmount: vat ? vat.lines[idx].net : null,
         vatAmount: vat ? vat.lines[idx].vat : null,
-        // Serbest kalemin stok kaynağı yoktur; plaka kaleminde verilmezse kendi stok.
-        stockSource: adhoc ? null : item.stockSource ?? SaleStockSource.BUSINESS,
+        // Serbest kalemin stok kaynağı yoktur (müşterinin kayıtsız malı dışında); plaka kaleminde verilmezse kendi stok.
+        stockSource: lineStockSource(item),
         ownerSettlement: item.ownerSettlement ?? null,
         commissionPercent: item.commissionPercent ?? null,
         ownerAmount: computedItems[idx].ownerAmount,
@@ -461,7 +456,11 @@ export class SalesService {
     let stays = false; // istekteki sahibin malı olarak kalan kalem var mı
     let anyMoved = false; // devredildiği için sahibi değişen kalem var mı
     const items = dto.items.map((item) => {
-      if (!item.plateId) return item;
+      if (!item.plateId) {
+        // Müşterinin stokta kayıtlı olmayan malı: sahibi istekten gelir.
+        if (isOwnersLine(item)) stays = true;
+        return item;
+      }
       const owner = ownerOf(item.plateId);
       const marked =
         item.stockSource != null &&
@@ -740,15 +739,8 @@ export class SalesService {
   ): { lineTotal: number; ownerAmount: number } {
     const lineTotal = this.lineTotalFor(item, plate);
 
-    // Serbest (stoksuz) kalem: sahip payı yok, tümü işletme geliri.
-    if (!item.plateId) {
-      return { lineTotal, ownerAmount: 0 };
-    }
-
-    if (
-      item.stockSource == null ||
-      item.stockSource === SaleStockSource.BUSINESS
-    ) {
+    // İşletmenin malı ya da serbest (stoksuz) kalem: sahip payı yok, tümü işletme geliri.
+    if (!isOwnersLine(item)) {
       return { lineTotal, ownerAmount: 0 };
     }
 

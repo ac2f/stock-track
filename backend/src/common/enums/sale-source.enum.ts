@@ -19,3 +19,18 @@ export enum OwnerSettlementType {
   MANUAL_AMOUNT = 'manual_amount',
   COMMISSION_PERCENT = 'commission_percent',
 }
+
+/**
+ * Kalemin malının kaynağı; stoksuz (plakasız) kalemde yalnız "müşterinin stokta kayıtlı olmayan malı" anlamlıdır,
+ * öteki değerler yok sayılır. null: serbest kalem, tümü işletmenin geliri.
+ */
+export function lineStockSource(line: { plateId?: string | null; stockSource?: SaleStockSource | null }): SaleStockSource | null {
+  if (line.plateId) return line.stockSource ?? SaleStockSource.BUSINESS;
+  return line.stockSource === SaleStockSource.THIRD_PARTY_UNTRACKED ? line.stockSource : null;
+}
+
+/** Satılan mal bir müşterinin mi: sahibine pay yazılır. */
+export function isOwnersLine(line: { plateId?: string | null; stockSource?: SaleStockSource | null }): boolean {
+  const source = lineStockSource(line);
+  return source != null && source !== SaleStockSource.BUSINESS;
+}

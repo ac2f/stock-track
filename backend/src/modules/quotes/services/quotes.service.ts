@@ -21,7 +21,7 @@ import {
   QuoteLineKind,
   QuoteStatus,
 } from '../../../common/enums/quote-status.enum';
-import { SaleStockSource } from '../../../common/enums/sale-source.enum';
+import { isOwnersLine, lineStockSource, SaleStockSource } from '../../../common/enums/sale-source.enum';
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import {
   buildPaginatedResult,
@@ -44,6 +44,7 @@ import { PlateIntakeService } from '../../materials/services/plate-intake.servic
 import { CurrencyService } from '../../currency/currency.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { CustomerAccountService } from '../../customers/services/customer-account.service';
+import { assertUntrackedOwner } from '../untracked-owner';
 import { SalesService, TOTAL_NEEDS_OWN_STOCK } from '../../sales/sales.service';
 import { ProcessingService } from '../../processing/services/processing.service';
 import { SettingsService } from '../../settings/settings.service';
@@ -816,9 +817,8 @@ export class QuotesService {
             widthMm: l.widthMm != null ? Number(l.widthMm) : undefined,
             heightMm: l.heightMm != null ? Number(l.heightMm) : undefined,
             // Serbest kalemde stok kaynağı yok; plaka kaleminde varsayılan kendi stok.
-            stockSource: l.plateId
-              ? l.stockSource ?? SaleStockSource.BUSINESS
-              : undefined,
+            // (Müşterinin stokta kayıtlı olmayan malı stoksuzdur ama sahibi vardır.)
+            stockSource: lineStockSource(l) ?? undefined,
             ownerSettlement: l.ownerSettlement ?? undefined,
             ownerAmount: l.ownerAmount != null ? Number(l.ownerAmount) : undefined,
             commissionPercent:
@@ -1036,6 +1036,7 @@ export class QuotesService {
     if (dto.ownerCustomerId) {
       await this.customersService.findOne(dto.ownerCustomerId);
     }
+    assertUntrackedOwner(dto);
     const currency = (dto.currency ?? this.defaultCurrency).toUpperCase();
 
     // Asgari fiyatlandırma: süreyle kalemde "iş en az X dakikadan başlar", m²/metre/adette en az
@@ -1263,7 +1264,7 @@ export class QuotesService {
    * bilinmeyen malzeme, işleme ve hizmette formun önerdiği tutar; o da yoksa ötekilerin ortalaması (hiçbirinde yoksa eşit).
    */
   private async spreadTotal(items: QuoteItem[], total: number): Promise<void> {
-    if (items.some((i) => i.plateId && i.stockSource && i.stockSource !== SaleStockSource.BUSINESS)) {
+    if (items.some((i) => i.lineKind === QuoteLineKind.SALE && isOwnersLine(i))) {
       throw new BadRequestException(TOTAL_NEEDS_OWN_STOCK);
     }
     const sold = items.filter((i) => i.lineKind === QuoteLineKind.SALE && i.plateId);

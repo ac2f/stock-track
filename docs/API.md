@@ -555,6 +555,8 @@ Yanıt: `{ payment, customer: { currentBalance } }` — kalan borç anında dön
   ]
 }
 ```
+`third_party_untracked` stoksuz kalemde de geçer (`plateId` yerine `itemName`): mal müşterinindir ama stokta kayıtlı değildir; stok hareketi olmaz, `ownerCustomerId` ve pay zorunludur. Teklif kaleminde de aynıdır ve sahip alıcının kendisi olamaz. Stoksuz kalemde öteki `stockSource` değerleri yok sayılır.
+
 Yanıt: `{ sale, buyerBalance, ownerBalance }` — alıcı borçlanır, sahip alacaklanır, kâr = satış − sahip payı.
 
 Sahibe ödeme (OUTGOING): `POST /customers/:ownerId/payments` gövdesine `"direction": "outgoing"` eklenir.

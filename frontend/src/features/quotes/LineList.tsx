@@ -19,17 +19,40 @@ const Arrow = ({ open }: { open: boolean }) => (
   </span>
 );
 
+/** Başlıktaki seçim kutusu: bölümün ya da grubun bütün kalemleri. */
+export interface PickAll {
+  label: string;
+  state: 'all' | 'some' | 'none';
+  onChange: (on: boolean) => void;
+}
+
+const PickBox = ({ pick }: { pick: PickAll }) => (
+  <input
+    type="checkbox"
+    className="h-4 w-4 shrink-0"
+    aria-label={pick.label}
+    title={pick.label}
+    checked={pick.state === 'all'}
+    ref={(el) => {
+      if (el) el.indeterminate = pick.state === 'some';
+    }}
+    onChange={() => pick.onChange(pick.state !== 'all')}
+  />
+);
+
 /** Kalem türü bölümü: renkli nokta, kalem sayısı, ara toplam; başlığa basınca kapanır. */
 export function LineSectionBox({
   kind,
   count,
   hint,
   total,
+  pick,
   open,
   onToggle,
   children,
 }: {
   kind: LineKind;
+  pick?: PickAll;
   count: number;
   /** Kapalıyken sayının yanında yazan kısa içerik. */
   hint?: string;
@@ -40,7 +63,9 @@ export function LineSectionBox({
 }) {
   return (
     <section aria-label={`${KIND_LABEL[kind]} kalemleri`}>
-      <button type="button" className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-1 text-left text-sm" aria-expanded={open} onClick={onToggle}>
+      <div className="flex items-center gap-1 pl-1">
+      {pick && <PickBox pick={pick} />}
+      <button type="button" className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-sm" aria-expanded={open} onClick={onToggle}>
         <Arrow open={open} />
         <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[kind]}`} aria-hidden />
         <b className="text-slate-900">{KIND_LABEL[kind]}</b>
@@ -49,6 +74,7 @@ export function LineSectionBox({
         </span>
         {total && <b className="shrink-0 tabular-nums text-slate-900">{total}</b>}
       </button>
+      </div>
       <Collapse open={open}>
         <div className="space-y-2 pb-1">{children}</div>
       </Collapse>
@@ -57,11 +83,12 @@ export function LineSectionBox({
 }
 
 /** Aynı malzemenin kalemleri tek çerçevede; tek kalemse başlık yazılmaz. */
-export function LineGroupBox({ title, meta, total, children }: { title?: string; meta?: string; total?: string | null; children: ReactNode }) {
+export function LineGroupBox({ title, meta, total, pick, children }: { title?: string; meta?: string; total?: string | null; pick?: PickAll; children: ReactNode }) {
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700">
       {title && (
         <div className="flex items-center gap-3 rounded-t-xl border-b border-slate-200 bg-slate-500/5 px-3 py-2 text-sm dark:border-slate-700">
+          {pick && <PickBox pick={pick} />}
           <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
             <b className="block truncate text-slate-900" title={title}>{title}</b>
             <span className="block shrink-0 text-xs text-slate-500">{meta}</span>

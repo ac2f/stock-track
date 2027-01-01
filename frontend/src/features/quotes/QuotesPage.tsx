@@ -18,8 +18,12 @@ import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
 import { pickLimitNote } from '../../lib/pickLimit';
+import { BulkLinesBar } from './BulkLinesBar';
+import { OwnerShareBox, SaleSourcePicker, UntrackedOwnerField, type SaleSource } from './UntrackedOwner';
+import { clampPercent, ownerShare } from '../../lib/ownerShare';
 import { LineExtras, LineGroupBox, LineRow, LineSectionBox, QuoteLinesPeek, type LineChip, type LineExtra } from './LineList';
-import { bareMaterialName, groupLines, lineSizeParts, reorderWithin, type LineKind } from '../../lib/lineGroups';
+import { applyBulk, bulkSkipped, commonOf } from '../../lib/bulkLines';
+import { bareMaterialName, groupLines, KIND_LABEL, lineSizeParts, reorderWithin, type LineKind } from '../../lib/lineGroups';
 import { indexAfterInsert, indexAfterRemove, indexAfterReorder } from '../../lib/lineIndex';
 import { bestBundle, bundleLabel } from '../../lib/services';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -145,6 +149,8 @@ type FormItem = QuoteItemInput & {
   ownerFilterId?: string;
   // Serbest (stoksuz) satış kalemi: plaka seçmeden ad/ölçü/fiyat ile satış.
   adhoc?: boolean;
+  /** Stoksuz kalem ama mal başka müşterinin (stokta kayıtlı değil): sahibi ownerCustomerId, payı carisine yazılır. */
+  untracked?: boolean;
   /** Stoksuz kalemin ürün türü (yalnız tarif: marka/renk/kalınlık; stok hareketi yok). */
   adhocTemplateId?: string;
   /** Stoksuz kalemden "işleme olarak da belirt" ile işleme kalemi eklendi. */
@@ -180,7 +186,8 @@ interface QuoteCopy {
  * Kalem kaydedilebilir mi: plaka seçilmiş, yeni malzeme tanımlanmış, hizmette hizmet seçilmiş, serbest (stoksuz)
  * kalemde ad yazılmış ya da müşteri talebinden gelen malzemesiz iş.
  */
-export function lineReady(i: Pick<FormItem, 'lineKind' | 'serviceTypeId' | 'plateId' | 'material' | 'adhoc' | 'itemName' | 'freeWork'>): boolean {
+export function lineReady(i: Pick<FormItem, 'lineKind' | 'serviceTypeId' | 'plateId' | 'material' | 'adhoc' | 'itemName' | 'freeWork' | 'untracked' | 'ownerCustomerId'>): boolean {
+  if (i.untracked && !i.ownerCustomerId) return false;
   if (i.lineKind === 'service') return !!i.serviceTypeId;
   return !!i.plateId || !!i.material || !!((i.adhoc || i.freeWork) && i.itemName?.trim());
 }
@@ -1972,6 +1979,7 @@ function Field({
 function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
   const consignment =
     it.lineKind === 'sale' && it.stockSource && it.stockSource !== 'business';
+  const untracked = it.lineKind === 'sale' && !it.plateId && !it.newMaterial && it.stockSource === 'third_party_untracked';
   // Stoğa onayda girecek malzemenin tarifi (taslak teklif): yeniden "yeni malzeme" taslağı olur.
   const nm = it.newMaterial ?? null;
   const form: FormItem = {
@@ -2022,8 +2030,11 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     commissionPercent:
       it.commissionPercent != null ? Number(it.commissionPercent) : undefined,
     ownerCustomerId: consignment ? quote.ownerCustomerId ?? undefined : undefined,
-    ownerFilterId: consignment ? quote.ownerCustomerId ?? undefined : undefined,
-    ownerMode: consignment ? 'customer' : 'auto',
+    ownerSettlement: it.ownerSettlement ?? undefined,
+    ownerAmount: it.ownerAmount != null ? Number(it.ownerAmount) : undefined,
+    untracked: untracked || undefined,
+    ownerFilterId: consignment && !untracked ? quote.ownerCustomerId ?? undefined : undefined,
+    ownerMode: consignment && !untracked ? 'customer' : 'auto',
   };
   form.pricing = storedStrategy(it, form, quote.buyerCustomerId, quote.currency);
   return form;
@@ -2150,12 +2161,6 @@ function NewQuoteForm({
   };
   // Toplu uygulama: seçili kalemler ve fiyatlandırma türü.
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
-  const [bulkOpen, setBulkOpen] = useState(true);
-  const [applyUnit, setApplyUnit] = useState<'' | MeasurementType>('');
-  // #1 Tüm kalemlere ortak birim fiyat/ücret ve not uygulama.
-  const [applyPrice, setApplyPrice] = useState('');
-  const [applyNote, setApplyNote] = useState('');
-  const [applyDate, setApplyDate] = useState('');
 
   const cachePlate = (p?: Plate) =>
     p && setPlateCache((c) => (c[p.id] ? c : { ...c, [p.id]: p }));
@@ -2499,7 +2504,6 @@ function NewQuoteForm({
       setItems((list) => list.map((it) => (Number(it.unitPrice) ? { ...it, unitPrice: of(Number(it.unitPrice)) } : it)));
       setTotalText((t) => (totalPrice ? String(Math.round(totalPrice * factor * 100) / 100) : t));
     }
-    setApplyPrice('');
     setTargetText('');
     setTargetOpen(false);
     setAppliedTarget(null);
@@ -2527,6 +2531,52 @@ function NewQuoteForm({
         },
       });
   };
+
+  // Toplu uygulama: seçili kalemler ve her birinin malzeme birimi.
+  const bulkContext = (it: FormItem) => ({
+    materialUnit: getPlate(it.plateId)?.measurementType ?? it.material?.measurementType,
+    totalOnly,
+    round: roundPrice,
+  });
+  const bulkLines = items.filter((_, i) => selected.has(i)).map((it) => ({ it, c: bulkContext(it) }));
+  /** Seçilenlerin kopyaları sona eklenir ve seçili gelir: hemen ölçüleri toplu değiştirilebilsin. */
+  const copySelected = () => {
+    const copies = bulkLines.map(({ it }): FormItem => ({ ...withOpen(it, false), priceLocked: false }));
+    setItems((l) => [...l, ...copies]);
+    setSelected(new Set(copies.map((_, k) => items.length + k)));
+    setClosedKinds(new Set());
+    toast.success(`${copies.length} kalem kopyalandı; kopyalar seçili.`);
+  };
+  const removeSelected = () => {
+    const gone = items.map((it, i) => ({ it, i })).filter(({ i }) => selected.has(i));
+    setItems((l) => l.filter((_, i) => !selected.has(i)));
+    shiftLines(() => null);
+    undoToast(`${gone.length} kalem kaldırıldı`, {
+      commit: () => undefined,
+      undo: () => {
+        setItems((l) => {
+          const n = [...l];
+          for (const { it, i } of gone) n.splice(Math.min(i, n.length), 0, it);
+          return n;
+        });
+        shiftLines(() => null);
+      },
+    });
+  };
+  const toggleMany = (indexes: number[], on: boolean) =>
+    setSelected((sel) => {
+      const n = new Set(sel);
+      for (const i of indexes) {
+        if (on) n.add(i);
+        else n.delete(i);
+      }
+      return n;
+    });
+  /** Bölüm ve grup başlığındaki seçim kutusu (tek kalemlik teklifte gerekmez). */
+  const pickOf = (indexes: number[], label: string) =>
+    items.length > 1
+      ? { label, state: indexes.every((i) => selected.has(i)) ? ('all' as const) : indexes.some((i) => selected.has(i)) ? ('some' as const) : ('none' as const), onChange: (on: boolean) => toggleMany(indexes, on) }
+      : undefined;
 
   // Plaka seçimi (sahibe göre filtreli olabilir): seçilen plakayı önbelleğe al,
   // satış kaleminde işleme-kalemi sorusunu tetikle.
@@ -2611,6 +2661,26 @@ function NewQuoteForm({
       plateId: '',
     });
 
+  /** Satılan malın kaynağı değişince malzeme seçimi sıfırlanır; stoksuzlar arasında yazılanlar kalır. */
+  const pickSource = (i: number, source: SaleSource) => {
+    const it = items[i];
+    const free = source !== 'stock';
+    patch(i, {
+      adhoc: free,
+      untracked: source === 'owner' || undefined,
+      plateId: '',
+      // Aynı teklifte tek sahip olur: önceki kalemde seçilmişse hazır gelir.
+      ownerCustomerId: source === 'owner' ? distinctOwners[0] : undefined,
+      ownerSettlement: source === 'owner' ? 'commission_percent' : undefined,
+      ownerAmount: undefined,
+      ownerFilterId: undefined,
+      ownerMode: 'auto',
+      itemName: free ? it.itemName ?? '' : undefined,
+      billingUnit: free ? it.billingUnit ?? 'area' : undefined,
+      ...(free && it.adhoc ? {} : { quantity: 1 }),
+    });
+  };
+
   // Tek teklifte tek malzeme sahibi (satış modeli gereği).
   const distinctOwners = [
     ...new Set(
@@ -2620,13 +2690,21 @@ function NewQuoteForm({
     ),
   ];
   const ownerConflict = distinctOwners.length > 1;
+  // Başka müşterinin stokta kayıtlı olmayan malı alıcının kendisine satılamaz.
+  const ownerIsBuyer = items.some((it) => it.untracked && !!it.ownerCustomerId && it.ownerCustomerId === buyerCustomerId);
+  const { data: saleOwner } = useQuery({
+    queryKey: ['customers', 'one', distinctOwners[0]],
+    queryFn: () => fetchCustomer(distinctOwners[0]),
+    enabled: distinctOwners.length === 1 && items.some((it) => it.untracked),
+  });
 
   const canSubmit =
     buyerCustomerId &&
     items.length > 0 &&
     items.every(lineReady) &&
     (totalOnly ? totalPrice > 0 && !distinctOwners.length : items.every((it) => strategyBlock(it, buyerCustomerId, currency) === 'none')) &&
-    !ownerConflict;
+    !ownerConflict &&
+    !ownerIsBuyer;
 
   // Hizmet kataloğu (hizmet kalemleri ve kombinasyon indirimi).
   const { data: baseCatalog } = useQuery({
@@ -2779,7 +2857,7 @@ function NewQuoteForm({
   const lineChips = (it: FormItem, i: number): LineChip[] => {
     const p = linePreview(it);
     const out: LineChip[] = [];
-    if (!lineReady(it)) out.push({ text: it.lineKind === 'service' ? 'hizmet seçin' : 'malzeme seçin', tone: 'warn' });
+    if (!lineReady(it)) out.push({ text: it.lineKind === 'service' ? 'hizmet seçin' : it.untracked && !it.ownerCustomerId ? 'malın sahibini seçin' : 'malzeme seçin', tone: 'warn' });
     if (!totalOnly && !Number(it.unitPrice)) out.push({ text: 'birim fiyat yok', tone: 'warn' });
     if (!totalOnly && it.copied && Number(it.unitPrice)) out.push({ text: 'birim fiyatı kontrol edin', tone: 'warn' });
     if (!totalOnly && p.unit === 'time' && it.lineKind === 'processing' && p.billedMinutes == null) out.push({ text: 'süre yok', tone: 'warn' });
@@ -2788,7 +2866,8 @@ function NewQuoteForm({
     if (askFor?.index === i && askFor.plateId === it.plateId) out.push({ text: 'işleme de eklensin mi?', tone: 'info' });
     if (!totalOnly && (p.billedMeasure != null || (p.billedMinutes != null && p.billedMinutes > Number(it.durationMinutes ?? 0))))
       out.push({ text: `asgari ${p.billedMeasure != null ? `${formatNumber(p.billedMeasure)} ${UNIT_LABEL[p.unit]}` : `${formatNumber(p.billedMinutes!)} dk`}`, tone: 'info' });
-    if (it.ownerCustomerId && it.lineKind === 'sale') out.push({ text: `müşteri malzemesi %${formatNumber(Number(it.commissionPercent) || 0)}`, tone: 'info' });
+    if (it.untracked && it.ownerCustomerId) out.push({ text: `${saleOwner?.name ?? 'müşteri'} malı · stoksuz`, tone: 'info' });
+    else if (it.ownerCustomerId && it.lineKind === 'sale') out.push({ text: `müşteri malzemesi %${formatNumber(Number(it.commissionPercent) || 0)}`, tone: 'info' });
     if (it.priceLocked && !totalOnly) out.push({ text: '🔒 fiyat sabit', tone: 'info' });
     return out;
   };
@@ -3093,27 +3172,10 @@ function NewQuoteForm({
       <div key={lineGen} className="space-y-2">
           {copiedNote(item, i, item.lineKind === 'sale' ? saleUnit : item.billingUnit)}
           {item.lineKind === 'sale' && !item.plateId && !item.material && materialPanel !== i && (
-            <label className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={!!item.adhoc}
-                onChange={(e) =>
-                  patch(i, {
-                    adhoc: e.target.checked,
-                    plateId: '',
-                    ownerCustomerId: undefined,
-                    ownerFilterId: undefined,
-                    ownerMode: 'auto',
-                    itemName: e.target.checked ? item.itemName ?? '' : undefined,
-                    billingUnit: e.target.checked
-                      ? item.billingUnit ?? 'area'
-                      : undefined,
-                    quantity: 1,
-                  })
-                }
-              />
-              Stoksuz (serbest) kalem — stoktan seçmeden ad/ölçü/fiyat gir
-            </label>
+            <SaleSourcePicker
+              value={item.untracked ? 'owner' : item.adhoc ? 'free' : 'stock'}
+              onChange={(source) => pickSource(i, source)}
+            />
           )}
           {/* Yeni malzeme: stokta yok / müşterinin getirdiği; teklif kaydedilince
               geliş tarihiyle stoğa girer ve bu kalemde kullanılır. */}
@@ -3138,6 +3200,9 @@ function NewQuoteForm({
           )}
           {!item.adhoc && materialPanel !== i && !item.material && !item.plateId && (
             <Field label={item.lineKind === 'sale' ? 'Malzeme kaynağı (işletme stoğu / konsinye sahibi)' : 'Malzeme kaynağı (filtre)'}>{sourceSelect}</Field>
+          )}
+          {item.untracked && (
+            <UntrackedOwnerField ownerId={item.ownerCustomerId} buyerId={buyerCustomerId} onPick={(id) => patch(i, { ownerCustomerId: id || undefined })} />
           )}
           {/* Stoksuz kalemde "işe özel malzeme": ürün türünden (marka/renk/kalınlık)
               seçilir, ebat kalemde yazılır; stoğa girmez, yalnız tarif eder. */}
@@ -3371,7 +3436,8 @@ function NewQuoteForm({
                   </button>
                 )}
               </span>
-              <button
+              {/* Müşterinin malı stoğa işletme malı olarak girmesin. */}
+              {!item.untracked && <button
                 type="button"
                 className="btn-secondary btn-sm"
                 disabled={
@@ -3386,7 +3452,7 @@ function NewQuoteForm({
                 onClick={() => addProcessingFromAdhoc(i)}
               >
                 {item.linkedProcessing ? '✓ İşleme kalemi eklendi' : '⚙ İşleme olarak da belirt'}
-              </button>
+              </button>}
             </div>
           )}
 
@@ -3445,7 +3511,17 @@ function NewQuoteForm({
 
           {/* Konsinye komisyonu (yalnızca sahip seçiliyse) — sahibe yansımaz,
               işletme geliri olarak kalır. */}
-          {item.lineKind === 'sale' && item.ownerCustomerId && (
+          {item.untracked && !totalOnly && (
+            <OwnerShareBox
+              item={item}
+              lineTotal={preview.lineTotal}
+              buyerName={buyerName}
+              ownerTotal={items.reduce((t, x) => (x.ownerCustomerId && x.ownerCustomerId === item.ownerCustomerId && x.lineKind === 'sale' ? t + ownerShare(x, linePreview(x).lineTotal) : t), 0)}
+              plusVat={!!finance?.vatEnabled && vat.mode === 'excluded'}
+              onChange={(p) => patch(i, p)}
+            />
+          )}
+          {item.lineKind === 'sale' && !item.untracked && item.ownerCustomerId && (
             <Field label="İşletme komisyonu % (sahibe görünmez, gelir)" className="sm:max-w-xs">
               <NumberInput
                 className="input"
@@ -3461,7 +3537,7 @@ function NewQuoteForm({
           )}
 
           {/* #D Komisyon geliri önizlemesi (konsinye satış) */}
-          {!totalOnly && item.lineKind === 'sale' && item.ownerCustomerId && (
+          {!totalOnly && item.lineKind === 'sale' && !item.untracked && item.ownerCustomerId && (
             <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
               <span>
                 Komisyon geliriniz (%{Number(item.commissionPercent) || 0})
@@ -3507,12 +3583,7 @@ function NewQuoteForm({
   const estimatedSalesProfit = items.reduce((sum, it) => {
     if (it.lineKind !== 'sale') return sum;
     const line = linePreview(it).lineTotal;
-    return (
-      sum +
-      (it.ownerCustomerId
-        ? (line * (Number(it.commissionPercent) || 0)) / 100
-        : line)
-    );
+    return sum + line - ownerShare(it, line);
   }, 0);
   const hasSale = !totalOnly && items.some((it) => it.lineKind === 'sale');
 
@@ -3528,6 +3599,10 @@ function NewQuoteForm({
     ? 'Önce alıcı müşteriyi seçin.'
     : items.length === 0
       ? 'En az bir satış veya işleme kalemi ekleyin.'
+      : items.some((it) => it.untracked && !it.ownerCustomerId)
+        ? 'Müşterinin malı olan kalemde malın sahibini seçin.'
+      : ownerIsBuyer
+        ? 'Malın sahibi teklifin alıcısı olamaz; başka müşteri seçin.'
       : !items.every(lineReady)
         ? 'Her kalemde malzeme seçin ya da yeni malzeme ekleyin (serbest kalemde malzeme adını yazın).'
         : ownerConflict
@@ -3567,6 +3642,7 @@ function NewQuoteForm({
         ownerMode: _mode,
         ownerFilterId: _filter,
         adhoc,
+        untracked,
         adhocTemplateId: _tpl,
         linkedProcessing: _linked,
         priceLocked: _locked,
@@ -3598,7 +3674,14 @@ function NewQuoteForm({
           ...base,
           nameAuto: !!_tpl && !!it.nameAuto,
           itemName: adhocDisplayName(it, allTemplates?.find((t) => t.id === _tpl)),
-          stockSource: undefined,
+          ...(untracked && oid
+            ? {
+                stockSource: 'third_party_untracked' as const,
+                ownerSettlement: it.ownerSettlement ?? 'commission_percent',
+                commissionPercent: it.ownerSettlement === 'manual_amount' ? undefined : clampPercent(it.commissionPercent),
+                ownerAmount: it.ownerSettlement === 'manual_amount' ? Math.max(0, Number(it.ownerAmount) || 0) : undefined,
+              }
+            : { stockSource: undefined, ownerSettlement: undefined, commissionPercent: undefined, ownerAmount: undefined }),
         };
       }
       if (it.lineKind === 'sale' && oid) {
@@ -3606,10 +3689,8 @@ function NewQuoteForm({
           ...base,
           stockSource: 'consignment_tracked',
           ownerSettlement: 'commission_percent',
-          commissionPercent: Math.min(
-            100,
-            Math.max(0, Number(it.commissionPercent) || 0),
-          ),
+          commissionPercent: clampPercent(it.commissionPercent),
+          ownerAmount: undefined,
         };
       }
       return base;
@@ -4112,6 +4193,7 @@ function NewQuoteForm({
                 count={sec.indexes.length}
                 hint={[...new Set(sec.indexes.map((i) => bareName(items[i])))].join(', ')}
                 total={sumOf(sec.indexes)}
+                pick={pickOf(sec.indexes, `${KIND_LABEL[sec.kind]} kalemlerinin tümünü seç`)}
                 open={!closedKinds.has(sec.kind)}
                 onToggle={() => setClosedKinds((c) => withKind(c, sec.kind, !c.has(sec.kind)))}
               >
@@ -4120,7 +4202,7 @@ function NewQuoteForm({
                   // Açık kalemin malzemesi değişmiş olabilir: başlık gruba gerçekten ait bir kalemden gelir.
                   const named = g.indexes.find((i) => materialKeyOf(items[i]) === g.key) ?? g.indexes[0];
                   return (
-                    <LineGroupBox key={g.key} title={many ? bareName(items[named]) : undefined} meta={groupMeta(sec.kind, g.indexes)} total={sumOf(g.indexes)}>
+                    <LineGroupBox key={g.key} title={many ? bareName(items[named]) : undefined} meta={groupMeta(sec.kind, g.indexes)} total={sumOf(g.indexes)} pick={pickOf(g.indexes, `${bareName(items[named])} kalemlerini seç`)}>
                       {lineList(g.indexes, many)}
                     </LineGroupBox>
                   );
@@ -4235,85 +4317,36 @@ function NewQuoteForm({
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
       {/* Toplu uygulama: en az iki kalem seçilince çıkar; alt çubukta olduğundan kaydırınca ekranda kalır. */}
       {selected.size >= 2 && (
-        <section aria-label="Seçili kalemlere toplu uygula" className="space-y-2 border-b border-blue-200 pb-2.5 dark:border-blue-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-slate-800">{selected.size} kalem seçili</p>
-            <span className="ml-auto flex gap-1">
-              <button type="button" className="btn-ghost btn-sm" aria-expanded={bulkOpen} onClick={() => setBulkOpen((v) => !v)}>
-                {bulkOpen ? 'Küçült ▾' : 'Toplu uygula ▴'}
-              </button>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
-                Seçimi temizle
-              </button>
-            </span>
-          </div>
-          {bulkOpen && <div className={`grid grid-cols-2 items-end gap-2 ${totalOnly ? 'sm:grid-cols-[9rem_minmax(0,1fr)_10rem_auto]' : 'sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto]'}`}>
-            <Field label="Fiyatlandırma türü">
-              <select className="input" value={applyUnit} onChange={(e) => setApplyUnit(e.target.value as '' | MeasurementType)}>
-                <option value="">Değiştirme</option>
-                <option value="area">m²</option>
-                <option value="length">metre</option>
-                <option value="piece">adet</option>
-                <option value="time">süre (işleme)</option>
-              </select>
-            </Field>
-            {!totalOnly && <Field label="Ortak birim fiyat">
-              <NumberInput
-                money
-                className="input"
-                inputMode="decimal"
-                min={0}
-                placeholder="örn. 1000"
-                value={applyPrice}
-                onChange={(e) => setApplyPrice(e.target.value)}
-              />
-            </Field>}
-            <Field label="Ortak not">
-              <input
-                className="input"
-                placeholder="Ekstrede görünür; boşsa değişmez"
-                value={applyNote}
-                onChange={(e) => setApplyNote(e.target.value)}
-              />
-            </Field>
-            <Field label="Tamamlanma tarihi">
-              <input
-                className="input"
-                type="date"
-                max={todayStr()}
-                value={applyDate}
-                onChange={(e) => setApplyDate(e.target.value)}
-              />
-            </Field>
-            <button
-              type="button"
-              className="btn-primary col-span-2 sm:col-span-1"
-              disabled={(totalOnly || applyPrice === '') && !applyNote.trim() && !applyDate && !applyUnit}
-              onClick={() =>
-                setItems((its) =>
-                  its.map((it, idx) => {
-                    if (!selected.has(idx)) return it;
-                    // Tür: hizmette (katalogdan) değişmez; süre yalnız işleme kaleminde.
-                    const unitOk =
-                      !!applyUnit && it.lineKind !== 'service' && !(it.lineKind === 'sale' && applyUnit === 'time');
-                    const sheetSale = it.lineKind === 'sale' && getPlate(it.plateId)?.measurementType === 'area';
-                    return {
-                      ...it,
-                      ...(unitOk
-                        ? { billingUnit: applyUnit as MeasurementType, ...(applyUnit === 'area' && sheetSale ? { quantity: 1 } : {}) }
-                        : {}),
-                      ...(!totalOnly && applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
-                      ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
-                      ...(applyDate ? { itemDate: applyDate } : {}),
-                    };
-                  }),
-                )
-              }
-            >
-              {selected.size} kaleme uygula
-            </button>
-          </div>}
-        </section>
+        <BulkLinesBar
+          key={currency}
+          count={selected.size}
+          common={{
+            widthMm: commonOf(bulkLines.map(({ it }) => it.widthMm)),
+            heightMm: commonOf(bulkLines.map(({ it }) => it.heightMm)),
+            quantity: commonOf(bulkLines.map(({ it }) => Number(it.quantity))),
+            unitPrice: commonOf(bulkLines.map(({ it }) => Number(it.unitPrice))),
+          }}
+          symbol={sym}
+          totalOnly={totalOnly}
+          today={todayStr()}
+          totals={(v) => ({
+            before: money.format(bulkLines.reduce((t, { it }) => t + linePreview(it).lineTotal, 0)),
+            after: money.format(bulkLines.reduce((t, { it, c }) => t + linePreview(applyBulk(it, v, c)).lineTotal, 0)),
+          })}
+          skipped={(v) => bulkSkipped(bulkLines, v)}
+          locked={bulkLines.every(({ it }) => it.priceLocked)}
+          onApply={(v) => {
+            setItems((its) => its.map((it, i) => (selected.has(i) ? applyBulk(it, v, bulkContext(it)) : it)));
+            toast.success(`${selected.size} kaleme uygulandı.`);
+          }}
+          onCopy={copySelected}
+          onLock={() => {
+            const on = !bulkLines.every(({ it }) => it.priceLocked);
+            setItems((its) => its.map((it, i) => (selected.has(i) ? { ...it, priceLocked: on } : it)));
+          }}
+          onRemove={removeSelected}
+          onClear={() => setSelected(new Set())}
+        />
       )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">

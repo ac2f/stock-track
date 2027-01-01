@@ -651,6 +651,7 @@ Diğer seçenekler bunların çeşitleridir.
 | --- | --- | --- | --- |
 | **+ Satış kalemi** (stoktan) | Stoktaki malzemeyi satmak (tabaka parçası, rulo metresi, adet) | Dönüştürünce düşer | Dönüştürünce |
 | **+ Satış kalemi › Stoksuz (serbest) kalem** | Stokta tutmadığınız malzemeyi satmak (ör. dışarıdan getirttiğiniz) | Hiç değişmez | Dönüştürünce |
+| **+ Satış kalemi › Müşterinin malı, stokta kayıtlı değil** | Başka müşterinin dükkânda duran ama stoğa yazılmamış malını satmak | Hiç değişmez | Dönüştürünce; sahibinin payı da onun carisine |
 | **+ İşleme kalemi** | Kesim, baskı, freze … bir malzeme üzerinde yapılan iş | İş tamamlanınca düşer | İş tamamlanınca |
 | **+ Yeni malzemeli işleme** / **➕ Stokta yok mu? Yeni malzeme ekle** | Stokta olmayan ya da müşterinin yeni getireceği malzeme üzerinde iş | Malzeme **teklif kabul edilince** stoğa girer, iş tamamlanınca düşer | İş tamamlanınca |
 | **+ Hizmet kalemi** | Hizmet listesindeki malzemesiz iş: kaplama, montaj, harf büküm | Yok | İş tamamlanınca |
@@ -676,7 +677,12 @@ Ayrıntılar:
   farklı renkte görünür; kuyrukta bekleyen bir tabaka seçilirse sarı uyarı çıkar (engellemez).
 - **Müşterinin malını başkasına satmak:** seçilen malzeme müşteriye aitse kalem kendiliğinden **konsinye** olur;
   **İşletme komisyonu %** alanı çıkar ve altında *Komisyon geliriniz* yazar ([Müşteri malı](#musteri-mali)).
-- **Stoksuz (serbest) kalem:** kutucuğu işaretleyin → **Malzeme adı (serbest)** (ör. "3 mm pleksi levha"),
+- **Başka müşterinin stokta kayıtlı olmayan malını satmak:** satış kaleminin üstündeki seçimden **Müşterinin malı,
+  stokta kayıtlı değil**'e basın, **Malın sahibi**ni seçin, malzemeyi (ürün türünden ya da adıyla), ölçüyü ve fiyatı
+  yazın. **Pay nasıl hesaplansın**: *İşletme payı %* (size kalan yüzde) ya da *Sahibine net tutar*. Yeşil kutu alıcının
+  borcunu, sizin payınızı ve sahibinin carisinin önceki ve sonraki hâlini gösterir. Stok değişmez; cariler teklif satışa
+  dönüşünce değişir, teklif silinince geri gelir. Alıcı malın kime ait olduğunu görmez. Bir teklifte tek mal sahibi olur.
+- **Stoksuz (serbest) kalem:** kalemin üstündeki seçimden **Stoksuz (benim / dışarıdan)**'a basın → **Malzeme adı (serbest)** (ör. "3 mm pleksi levha"),
   **Fiyatlama birimi** (m² / metre / adet), **Adet**, m² ise **En** ve **Boy**. İsterseniz katalogdan ürün türü seçerek
   fiyat çatısından fiyat önerisi alırsınız. Bu malzeme üzerinde iş de yapılacaksa **⚙ İşleme olarak da belirt**:
   aynı malzemeyle bir işleme kalemi eklenir; malzeme teklif kabul edilince stoğa girer ve iş onu kullanır.
@@ -729,9 +735,11 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   ([Fiyat stratejileri](#fiyat-stratejileri)).
 - **Hizmet kalemi:** fiyat seçilen kademeden gelir.
 - **Toplu uygula:** en az iki kalemi işaretleyin ya da **Kalemler** başlığının yanındaki **Tümünü seç**'e basın.
-  Alttaki çubukta *Fiyatlandırma türü*, *Ortak birim fiyat*, *Ortak not* ve *Tamamlanma tarihi* çıkar; sayfayı
-  kaydırsanız da ekranda kalır. Yazıp **… kaleme uygula**'ya basın; boş bırakılan alan değişmez. Yer açmak için
-  **Küçült**'e basın.
+  Tür ve malzeme başlığındaki kutu o bölümün hepsini seçer. Alttaki çubuk sayfayı kaydırsanız da ekranda kalır:
+  *En*, *Boy*, *Adet*, fiyat (*Yeni fiyat*, *% değiştir* ya da *₺ ekle / çıkar*), *Fiyatlandırma türü*, *Fire*, *Not* ve
+  *Tamamlanma tarihi* (telefonda bir kısmı **Diğer alanlar**'da). Seçililerin eski ve yeni toplamı uygulamadan önce
+  yazar. **… kaleme uygula**'ya basın: yalnız doldurduğunuz alan değişir, o alanı olmayan kalem atlanır. Seçilenleri
+  buradan **Kopyala**yabilir, fiyatını **Sabitle**yebilir ya da **Sil**ebilirsiniz. Yer açmak için **Küçült**'e basın.
 - Birim fiyatı 0 olan kalem varsa kaydederken "Ücretsiz kalem var" diye sorulur.
 
 **Toplam fiyat (kalemlere fiyat yazmadan):** formun başındaki **Fiyat** seçiminde **Toplam fiyat**'a basın, kalemleri

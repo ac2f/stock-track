@@ -6,7 +6,7 @@ import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.e
 import { ProcessingStatus } from '../../../common/enums/processing-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
-import { OwnerSettlementType, SaleStockSource } from '../../../common/enums/sale-source.enum';
+import { isOwnersLine, OwnerSettlementType } from '../../../common/enums/sale-source.enum';
 import { round, roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { businessMarginOf, lineTotalOf, ownerShareCommission } from '../../sales/sale-calc.util';
@@ -404,7 +404,7 @@ export class QuoteRepriceService {
 
     const lineOf = (s: SaleItem) => nextLine.get(s.id) ?? num(s.lineTotal);
     const ownerOf = (s: SaleItem) => {
-      if (!s.plateId || s.stockSource == null || s.stockSource === SaleStockSource.BUSINESS) return 0;
+      if (!isOwnersLine(s)) return 0;
       if (s.ownerSettlement === OwnerSettlementType.COMMISSION_PERCENT && s.commissionPercent != null) {
         return ownerShareCommission(lineOf(s), num(s.commissionPercent));
       }
