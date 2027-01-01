@@ -230,4 +230,12 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
     await expect(fs.readFile(log)).rejects.toThrow();
     await expect(service.restore(dump, true)).resolves.toMatchObject({ safetyBackup: null });
   });
+
+  it('geri yükleme başarısızsa yeni emniyet yedeği silinir, eskiler durur', async () => {
+    for (const n of [1, 2, 3]) await fs.writeFile(path.join(dir, `pre-restore-dukkan-2026010${n}-000000.sql.gz`), 'x');
+    await tool('pg_dump', `${LAST}; ${DUMP}`);
+    await tool('psql', `case "$*" in *information_schema*) echo users.id;; *) echo "ERROR: eksik" >&2; exit 3;; esac`);
+    await expect(service.restore(dump)).rejects.toThrow(/değişmedi/);
+    expect((await fs.readdir(dir)).filter((n) => n.startsWith('pre-restore-')).sort()).toEqual([1, 2, 3].map((n) => `pre-restore-dukkan-2026010${n}-000000.sql.gz`));
+  });
 });

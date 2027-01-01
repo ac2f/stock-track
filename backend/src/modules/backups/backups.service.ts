@@ -245,7 +245,7 @@ export class BackupsService implements OnModuleInit {
       const store = fileStore();
       if (store) for (const f of dump.files()) await putFile(store.dir, f.sha, f.data);
       await fs.writeFile(tmp, buffer);
-      await fs.writeFile(clear, full ? CLEAR_SCHEMA_SQL : '');
+      await fs.writeFile(clear, full ? `SET client_min_messages = warning;\n${CLEAR_SCHEMA_SQL}` : '');
       if (full) await fs.writeFile(verify, verifySql(tables));
       await this.run(this.bin('psql'), [
         '-h',
@@ -268,6 +268,8 @@ export class BackupsService implements OnModuleInit {
         ...(full ? ['-f', verify] : []),
       ]);
     } catch (err) {
+      // Veri değişmedi: az önceki yedek gereksiz; kalırsa arka arkaya denemeler eski emniyet yedeklerini iterdi.
+      if (safetyBackup) await this.removeStored(safetyBackup);
       throw new InternalServerErrorException(`Geri yükleme yapılamadı. Veritabanı değişmedi. ${(err as Error).message}`);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
@@ -276,19 +278,22 @@ export class BackupsService implements OnModuleInit {
     await this.cache?.flushAll().catch(() => undefined);
     const after = new Set(await this.columns());
     const missing = await this.settleFiles();
+    const safeties = (await fs.readdir(await this.ensureDir())).filter((n) => n.startsWith(SAFETY_PREFIX) && n.endsWith('.sql.gz')).sort();
+    for (const n of safeties.slice(0, -KEEP_SAFETY)) await this.removeStored(n);
     const verified = full ? { tables: Object.keys(tables).length, rows: Object.values(tables).reduce((a, n) => a + n, 0) } : null;
     this.logger.log(`Geri yükleme bitti${verified ? `: ${verified.tables} tablo, ${verified.rows} kayıt doğrulandı` : ''}${sealed ? '' : ' (özetsiz eski yedek)'}.`);
     return { restartNeeded: before.some((c) => !after.has(c)), missingFiles: missing ?? 0, filesChecked: missing !== null, verified, safetyBackup };
   }
 
+  private async removeStored(name: string): Promise<void> {
+    const file = path.join(await this.ensureDir(), name);
+    await fs.unlink(file).then(() => FileKeeperService.forget(file), () => undefined);
+  }
+
   /** Geri yüklemeden önce şu anki verinin yedeği; alınamazsa geri yükleme başlamaz. */
   private async safetyBackup(): Promise<string> {
     try {
-      const { fileName } = await this.createBackup(true, SAFETY_PREFIX);
-      const dir = await this.ensureDir();
-      const old = (await fs.readdir(dir)).filter((n) => n.startsWith(SAFETY_PREFIX) && /\.sql\.gz$/.test(n)).sort().slice(0, -KEEP_SAFETY);
-      for (const n of old) await fs.unlink(path.join(dir, n)).then(() => FileKeeperService.forget(path.join(dir, n)), () => undefined);
-      return fileName;
+      return (await this.createBackup(true, SAFETY_PREFIX)).fileName;
     } catch (err) {
       throw new ConflictException({
         message: `Geri yüklemeden önce şu anki verilerin yedeği alınamadı; veritabanı değişmedi. ${(err as Error).message}`,
