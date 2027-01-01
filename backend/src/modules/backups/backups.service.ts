@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   Logger,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -18,7 +20,8 @@ import { trClockOf } from '../../common/utils/tr-day.util';
 import { BackupConfig, DatabaseConfig } from '../../config/configuration';
 import { fileStore, findFile, putFile } from '../../common/files/file-store';
 import { appendFiles, shasInDump, splitDump } from './dump-files';
-import { FileKeeperService } from './file-keeper.service';
+import { checkDump, sealDump, verifySql } from './dump-summary';
+import { FileKeeperService, isPersistent } from './file-keeper.service';
 import { CLEAR_SCHEMA_SQL, inspectDump } from './restore-plan.util';
 
 export interface BackupFileInfo {
@@ -35,16 +38,32 @@ export interface CreatedBackup {
   missingFiles: number;
 }
 
+export interface RestoreReport {
+  restartNeeded: boolean;
+  missingFiles: number;
+  /** Görsellerin yerinde olduğu denetlenebildi mi. */
+  filesChecked: boolean;
+  /** Geri yükleme bitmeden sayılıp yedekle bire bir tutan tablo ve kayıt sayısı; tam yedek değilse null. */
+  verified: { tables: number; rows: number } | null;
+  /** Geri yüklemeden hemen önce alınan yedek (şu anki veriler); gerekmediyse null. */
+  safetyBackup: string | null;
+}
+
+/** Geri yüklemeden önce alınan emniyet yedeklerinden kaçı durur. */
+const KEEP_SAFETY = 3;
+const SAFETY_PREFIX = 'pre-restore-';
+
 /**
  * Veritabanı yedekleme/geri yükleme. `pg_dump` ile anlık .sql üretir, `psql` ile
  * geri yükler. Kimlik bilgileri ConfigService.database'den alınır (process.env'e
  * doğrudan erişilmez); parola PGPASSWORD ortam değişkeniyle alt sürece geçirilir.
  */
 @Injectable()
-export class BackupsService {
+export class BackupsService implements OnModuleInit {
   private readonly logger = new Logger(BackupsService.name);
   private readonly db: DatabaseConfig;
   private readonly cfg: BackupConfig;
+  private restoring = false;
 
   constructor(
     configService: ConfigService,
@@ -53,6 +72,11 @@ export class BackupsService {
   ) {
     this.db = configService.get<DatabaseConfig>('database')!;
     this.cfg = configService.get<BackupConfig>('backup')!;
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (await this.isDirPersistent().catch(() => true)) return;
+    this.logger.warn('Yedek klasörü kalıcı bir birime bağlı değil: sunucudaki yedekler güncellemede silinir. docker-compose dosyasına "api_backups:/app/backups" satırını ekleyin.');
   }
 
   /** Yedek dizininin mutlak yolu (gerekirse oluşturur). */
@@ -81,13 +105,14 @@ export class BackupsService {
 
   /**
    * pg_dump ile anlık yedek üretir; dosya yolunu döner.
+   * Dosya bitince baştan sona okunur; sonu eksikse yedek sayılmaz (bkz. dump-summary).
    * @param toDir true → yapılandırılan yedek dizinine (kalıcı, gzip ile sıkıştırılmış .sql.gz),
    *              false → geçici dizine (düz .sql).
    */
-  async createBackup(toDir = true): Promise<CreatedBackup> {
+  async createBackup(toDir = true, prefix = ''): Promise<CreatedBackup> {
     let missingFiles = 0;
     const dir = toDir ? await this.ensureDir() : os.tmpdir();
-    const fileName = this.stampedName(toDir);
+    const fileName = prefix + this.stampedName(toDir);
     // Bitene dek başka adla yazılır: disk dolar ya da süreç kesilirse yarım dosya yedek sanılmasın.
     // Geçici dizinde ad benzersizdir: aynı saniyedeki iki indirme birbirinin dosyasını silmesin.
     const unique = `${fileName}.${randomUUID()}`;
@@ -115,6 +140,7 @@ export class BackupsService {
         '-f',
         partial,
       ]);
+      await sealDump(partial, toDir);
       // İndirilen yedek tek başına yeter: klasördeki görseller de içine konur.
       if (!toDir) missingFiles = await appendFiles(partial, await shasInDump(partial), findFile);
       await fs.rename(partial, filePath);
@@ -158,15 +184,37 @@ export class BackupsService {
 
   /**
    * Yüklenen .sql ya da .sql.gz yedeğini psql ile UYGULAR (mevcut veriyi ÜZERİNE yazabilir).
-   * Tek işlemdir: ilk hatada durur ve hiçbir şey uygulanmamış olur.
+   * Tek işlemdir: ilk hatada durur ve hiçbir şey uygulanmamış olur. İşlem kapanmadan bütün tablolar sayılır; yedektekinden
+   * bir kayıt bile eksikse geri alınır. Öncesinde şu anki verinin yedeği alınır (`skipSafety` ile atlanır).
    * Yedek eski bir sürümdense `restartNeeded` döner (yeni sütunlar açılışta eklenir).
    */
-  async restore(file: Buffer): Promise<{ restartNeeded: boolean; missingFiles: number }> {
+  async restore(file: Buffer, skipSafety = false): Promise<RestoreReport> {
+    if (this.restoring) throw new ConflictException('Başka bir geri yükleme sürüyor. Bitmesini bekleyin.');
+    this.restoring = true;
+    try {
+      return await this.apply(file, skipSafety);
+    } finally {
+      this.restoring = false;
+    }
+  }
+
+  /** Yedek klasöründeki bir yedeği geri yükler. */
+  async restoreStored(name: string, skipSafety = false): Promise<RestoreReport> {
+    if (!(await this.list()).some((f) => f.name === name)) throw new BadRequestException('Bu yedek sunucuda bulunamadı.');
+    return this.restore(await fs.readFile(path.join(await this.ensureDir(), name)), skipSafety);
+  }
+
+  /** Yedek klasörü güncellemeden sonra da duruyor mu? */
+  async isDirPersistent(): Promise<boolean> {
+    return isPersistent(await this.ensureDir());
+  }
+
+  private async apply(file: Buffer, skipSafety: boolean): Promise<RestoreReport> {
     if (!file?.length) {
       throw new BadRequestException('Boş yedek dosyası.');
     }
     const dump = splitDump(await this.unpack(file));
-    const buffer = dump.sql;
+    const { sql: buffer, counts, sealed, altered } = checkDump(dump.sql);
     // Basit içerik doğrulaması — düz metin SQL beklenir.
     const head = buffer.subarray(0, 4096).toString('utf8');
     if (!/(CREATE|INSERT|COPY|SET|--|ALTER|DROP)/i.test(head)) {
@@ -180,16 +228,25 @@ export class BackupsService {
         'Yedek dosyası eksik: yarıda kesilmiş (indirme ya da kopyalama tamamlanmamış). Veritabanı değişmedi; dosyayı yeniden indirip deneyin.',
       );
     }
+    if (altered) {
+      throw new BadRequestException(
+        'Yedek dosyası bozulmuş: içeriği, alındığı andaki parmak izine uymuyor. Veritabanı değişmedi; dosyayı yeniden indirin ya da başka bir yedek seçin.',
+      );
+    }
     const before = await this.columns();
+    const safetyBackup = full && before.length && !skipSafety ? await this.safetyBackup() : null;
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'restore-'));
     const tmp = path.join(tmpDir, 'yedek.sql');
     const clear = path.join(tmpDir, 'temizle.sql');
+    const verify = path.join(tmpDir, 'denetle.sql');
+    const tables = full ? counts.tables : {};
     try {
       // Dosyalar önce yazılır: geri yükleme olmazsa fazladan dosya zararsızdır.
       const store = fileStore();
       if (store) for (const f of dump.files()) await putFile(store.dir, f.sha, f.data);
       await fs.writeFile(tmp, buffer);
       await fs.writeFile(clear, full ? CLEAR_SCHEMA_SQL : '');
+      if (full) await fs.writeFile(verify, verifySql(tables));
       await this.run(this.bin('psql'), [
         '-h',
         this.db.host,
@@ -208,6 +265,7 @@ export class BackupsService {
         clear,
         '-f',
         tmp,
+        ...(full ? ['-f', verify] : []),
       ]);
     } catch (err) {
       throw new InternalServerErrorException(`Geri yükleme yapılamadı. Veritabanı değişmedi. ${(err as Error).message}`);
@@ -217,11 +275,30 @@ export class BackupsService {
     // Önbellekte geri yüklemeden önceki yanıtlar kalmasın.
     await this.cache?.flushAll().catch(() => undefined);
     const after = new Set(await this.columns());
-    return { restartNeeded: before.some((c) => !after.has(c)), missingFiles: await this.settleFiles() };
+    const missing = await this.settleFiles();
+    const verified = full ? { tables: Object.keys(tables).length, rows: Object.values(tables).reduce((a, n) => a + n, 0) } : null;
+    this.logger.log(`Geri yükleme bitti${verified ? `: ${verified.tables} tablo, ${verified.rows} kayıt doğrulandı` : ''}${sealed ? '' : ' (özetsiz eski yedek)'}.`);
+    return { restartNeeded: before.some((c) => !after.has(c)), missingFiles: missing ?? 0, filesChecked: missing !== null, verified, safetyBackup };
   }
 
-  /** Geri yüklenen kayıtların görselleri yerinde mi? Bulunamayanların sayısını döner. */
-  private async settleFiles(): Promise<number> {
+  /** Geri yüklemeden önce şu anki verinin yedeği; alınamazsa geri yükleme başlamaz. */
+  private async safetyBackup(): Promise<string> {
+    try {
+      const { fileName } = await this.createBackup(true, SAFETY_PREFIX);
+      const dir = await this.ensureDir();
+      const old = (await fs.readdir(dir)).filter((n) => n.startsWith(SAFETY_PREFIX) && /\.sql\.gz$/.test(n)).sort().slice(0, -KEEP_SAFETY);
+      for (const n of old) await fs.unlink(path.join(dir, n)).then(() => FileKeeperService.forget(path.join(dir, n)), () => undefined);
+      return fileName;
+    } catch (err) {
+      throw new ConflictException({
+        message: `Geri yüklemeden önce şu anki verilerin yedeği alınamadı; veritabanı değişmedi. ${(err as Error).message}`,
+        safetyFailed: true,
+      });
+    }
+  }
+
+  /** Geri yüklenen kayıtların görselleri yerinde mi? Bulunamayanların sayısını, denetlenemezse null döner. */
+  private async settleFiles(): Promise<number | null> {
     if (!this.files) return 0;
     try {
       if (!fileStore()?.writable) await this.files.moveIn();
@@ -230,7 +307,7 @@ export class BackupsService {
       return missing;
     } catch (err) {
       this.logger.error(`Geri yüklenen görseller denetlenemedi: ${(err as Error).message}`);
-      return 0;
+      return null;
     }
   }
 

@@ -62,6 +62,50 @@ export interface RestoreResult {
   restartNeeded?: boolean;
   /** Kaydı dönen ama dosyası bulunamayan görsel/ek sayısı. */
   missingFiles?: number;
+  /** Görsellerin yerinde olduğu denetlenebildi mi. */
+  filesChecked?: boolean;
+  /** Sayılıp yedekle bire bir tutan tablo ve kayıt sayısı (tam yedekte). */
+  verified?: { tables: number; rows: number } | null;
+  /** Geri yüklemeden hemen önce alınan, sunucuda duran yedek. */
+  safetyBackup?: string | null;
+}
+
+/** Yedeklerin ve şifre çözme anahtarının güncellemeden sonra da durup durmayacağı. */
+export async function fetchBackupSafety(): Promise<{ folderPersistent: boolean; keyCopied: boolean }> {
+  const { data } = await api.get<{ folderPersistent: boolean; keyCopied: boolean }>('/backups/safety');
+  return data;
+}
+
+/** Sunucuda duran yedeği geri yükler. */
+export async function restoreStoredBackup(name: string, skipSafety = false): Promise<RestoreResult> {
+  const { data } = await api.post<RestoreResult>('/backups/restore-stored', { name, skipSafety });
+  return data;
+}
+
+/** Geri yükleme bitince gösterilen özet. */
+export function restoreSummary(r: RestoreResult): string {
+  return [
+    r.verified
+      ? `${r.verified.tables} tablo ve ${r.verified.rows.toLocaleString('tr-TR')} kayıt sayıldı; yedektekiyle bire bir aynı.`
+      : 'Dosyadaki komutlar uygulandı. Bu dosya tam yedek olmadığı için kayıt sayısı denetlenemedi.',
+    r.missingFiles
+      ? `${r.missingFiles} görselin ya da ekin dosyası bulunamadı. Yedek klasöründeki "dosyalar" klasörünü de sunucuya kopyalayın; görseller kendiliğinden yerine gelir.`
+      : r.filesChecked === false
+        ? 'Görsellerin dosyaları denetlenemedi; birkaç kaydın görselini açıp bakın.'
+        : '',
+    r.restartNeeded
+      ? 'Bu yedek uygulamanın eski bir sürümünden: kullanmaya başlamadan önce sunucuyu yeniden başlatın, eksik alanlar açılışta eklenir.'
+      : '',
+    r.safetyBackup ? `Önceki verileriniz sunucuda duruyor: ${r.safetyBackup}` : '',
+    'Sizden yeniden giriş yapmanız istenebilir.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Geri yükleme, önceki verinin yedeği alınamadığı için mi durdu? */
+export function restoreSafetyFailed(error: unknown): boolean {
+  return (error as { response?: { data?: { safetyFailed?: boolean } } })?.response?.data?.safetyFailed === true;
 }
 
 /**
@@ -74,10 +118,12 @@ export interface RestoreResult {
 export async function restoreBackup(
   file: File,
   privateKeyPem?: string,
+  skipSafety = false,
 ): Promise<RestoreResult> {
   const form = new FormData();
   form.append('file', file);
   if (privateKeyPem?.trim()) form.append('privateKeyPem', privateKeyPem.trim());
+  if (skipSafety) form.append('skipSafety', 'true');
   const { data } = await api.post<RestoreResult>(
     '/backups/restore',
     form,
@@ -92,7 +138,11 @@ export function restoreErrorMessage(error: unknown): string {
   if (res?.status === 413) {
     return 'Dosya bu ekrandan yüklenemeyecek kadar büyük (en çok 500 MB). Veritabanı değişmedi. Büyük yedek sunucuda komutla geri yüklenir: Dağıtım belgesi › "Geri dönmek".';
   }
-  return res?.data?.message ?? 'Geri yükleme başarısız.';
+  // Yanıt gelmediyse sunucuda sürüyor ya da bitmiş olabilir; "başarısız" demek yanıltır.
+  if (!res) {
+    return 'Sunucuyla bağlantı koptu. Geri yükleme sunucuda sürüyor olabilir: birkaç dakika sonra sayfayı yenileyip "Bildirim geçmişi"ne bakın. Yarıda kesildiyse veritabanı değişmemiştir.';
+  }
+  return res.data?.message ?? 'Geri yükleme başarısız.';
 }
 
 /** Geri yükleme hatasının "anahtar gerekli" olup olmadığını çözer. */

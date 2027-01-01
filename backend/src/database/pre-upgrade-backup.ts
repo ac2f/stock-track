@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
 import { Client } from 'pg';
+import { sealDump } from '../modules/backups/dump-summary';
 
 const run = promisify(execFile);
 
@@ -13,6 +14,7 @@ const run = promisify(execFile);
  */
 export const UPGRADE_MARKERS: { table: string; column: string; what: string }[] = [
   { table: 'shops', column: 'status', what: 'çok işletmeli kiralama (platform) şeması' },
+  { table: 'system_settings', column: 'backup_keys', what: 'yedek güvenliği' },
 ];
 
 export interface UpgradeProbe {
@@ -109,21 +111,25 @@ export async function preUpgradeBackup(
   const p = (n: number) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const file = path.join(dir, `pre-upgrade-${db.database}-${stamp}.sql`);
+  // Bitene dek başka adla durur: süreç kesilirse yarım dosya yedek sanılmasın.
+  const partial = `${file}.partial`;
   const bin = env.BACKUP_PG_BIN_DIR ? path.join(env.BACKUP_PG_BIN_DIR, 'pg_dump') : 'pg_dump';
   try {
     await fs.mkdir(dir, { recursive: true });
     log(`Veritabanı yükseltilecek (${what}). Önce tam yedek alınıyor: ${file}`);
     await run(
       bin,
-      ['-h', db.host, '-p', String(db.port), '-U', db.user, '-d', db.database, '--no-owner', '--no-privileges', '--clean', '--if-exists', '-f', file],
+      ['-h', db.host, '-p', String(db.port), '-U', db.user, '-d', db.database, '--no-owner', '--no-privileges', '--clean', '--if-exists', '-f', partial],
       { env: { ...env, PGPASSWORD: db.password }, timeout: 15 * 60_000, maxBuffer: 1024 * 1024 },
     );
-    const { size } = await fs.stat(file);
+    const { size } = await fs.stat(partial);
     if (size < 100) throw new Error('yedek dosyası boş');
+    await sealDump(partial, false);
+    await fs.rename(partial, file);
     log(`✓ Yükseltme öncesi yedek hazır (${(size / 1024).toFixed(0)} KB). Geri dönmek için: psql -f ${path.basename(file)}`);
     return { pending: true, status: 'done', file };
   } catch (err) {
-    await fs.unlink(file).catch(() => undefined);
+    await fs.unlink(partial).catch(() => undefined);
     const reason = (err as Error).message;
     log(`✗ YEDEK ALINAMADI (${reason}). pg_dump kurulu ve ${dir} yazılabilir mi?`);
     if (mode === 'required') {

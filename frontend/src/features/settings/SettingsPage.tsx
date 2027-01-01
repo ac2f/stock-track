@@ -55,6 +55,10 @@ import {
   fetchDecryptionKey,
   fetchTelegramBackupState,
   restoreBackup,
+  fetchBackupSafety,
+  restoreSafetyFailed,
+  restoreStoredBackup,
+  restoreSummary,
   restoreErrorMessage,
   restoreNeedsKey,
   sendBackupToTelegram,
@@ -2183,9 +2187,16 @@ function BackupSection() {
   const [keyPrompt, setKeyPrompt] = useState(false);
   const [manualKey, setManualKey] = useState('');
 
+  const { data: safety } = useQuery({
+    queryKey: ['backup-safety'],
+    queryFn: fetchBackupSafety,
+    enabled: active,
+  });
+
+  type RestoreJob = { file?: File; name?: string; key?: string; skipSafety?: boolean };
   const restoreMut = useMutation({
-    mutationFn: ({ file, key }: { file: File; key?: string }) =>
-      restoreBackup(file, key),
+    mutationFn: ({ file, name, key, skipSafety }: RestoreJob) =>
+      file ? restoreBackup(file, key, skipSafety) : restoreStoredBackup(name!, skipSafety),
     onSuccess: async (result) => {
       setRestoreFile(null);
       setKeyPrompt(false);
@@ -2194,14 +2205,7 @@ function BackupSection() {
       // Oturumlar da yedekteki hâline döner; giriş ekranına düşmeden önce sonuç okunsun.
       await confirmDialog({
         title: 'Geri yükleme tamamlandı',
-        message:
-          (result.restartNeeded
-            ? 'Bu yedek uygulamanın eski bir sürümünden: kullanmaya başlamadan önce sunucuyu yeniden başlatın, eksik alanlar açılışta eklenir. '
-            : '') +
-          (result.missingFiles
-            ? `${result.missingFiles} görselin ya da ekin dosyası bulunamadı. Yedek klasöründeki "dosyalar" klasörünü de sunucuya kopyalayın; görseller kendiliğinden yerine gelir. `
-            : '') +
-          'Veriler yedekteki hâline döndü. Sizden yeniden giriş yapmanız istenebilir.',
+        message: restoreSummary(result),
         confirmText: 'Tamam',
         cancelText: 'Kapat',
         danger: false,
@@ -2209,20 +2213,29 @@ function BackupSection() {
       // Geri yükleme sonrası tüm veri değişebilir → önbelleği tazele.
       qc.invalidateQueries();
     },
-    onError: (err) => {
+    onError: async (err, job) => {
       // Sunucunun anahtarı yetmedi → kullanıcıdan iste.
       if (restoreNeedsKey(err)) setKeyPrompt(true);
+      if (
+        restoreSafetyFailed(err) &&
+        (await confirmDialog({
+          title: 'Şu anki veriler yedeklenemedi',
+          message: `${restoreErrorMessage(err)}\n\nYedeksiz devam ederseniz şu anki verilere geri dönemezsiniz.`,
+          confirmText: 'Yedeksiz devam et',
+          danger: true,
+        }))
+      )
+        restoreMut.mutate({ ...job, skipSafety: true });
     },
   });
 
-  async function handleRestore(key?: string) {
-    if (!restoreFile) return;
+  async function handleRestore(job: RestoreJob) {
     if (
       !(await confirmDialog({
         title: 'Geri yükleme',
         message:
-          'DİKKAT: Geri yükleme MEVCUT verinin üzerine yazabilir ve geri alınamaz. ' +
-          'Devam etmeden önce güncel bir yedek indirmeniz önerilir. Devam edilsin mi?',
+          'Bütün veriler yedekteki hâline döner; yedekten sonra girilen kayıtlar silinir. ' +
+          'Önce şu anki verilerin yedeği alınır ve sunucuda saklanır. Devam edilsin mi?',
         confirmText: 'Devam et',
         danger: true,
       }))
@@ -2231,17 +2244,35 @@ function BackupSection() {
     if (
       !(await confirmDialog({
         title: 'Son onay',
-        message: `Son onay: "${restoreFile.name}" yedeği veritabanına uygulanacak. Emin misiniz?`,
+        message: `Son onay: "${job.file?.name ?? job.name}" yedeği veritabanına uygulanacak. Emin misiniz?`,
         confirmText: 'Geri yükle',
         danger: true,
       }))
     )
       return;
-    restoreMut.mutate({ file: restoreFile, key });
+    restoreMut.mutate(job);
   }
 
   return (
     <SettingsSection id="yedek">
+      {safety && (!safety.folderPersistent || !safety.keyCopied) && (
+        <div role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {!safety.folderPersistent && (
+            <p>
+              <b>Yedek klasörü kalıcı değil.</b> Sunucudaki yedekler bir sonraki güncellemede silinir. Güncellemeden önce yedek
+              indirin; docker-compose dosyanızda <code>api</code> servisinin <code>volumes</code> bölümüne{' '}
+              <code className="break-all">api_backups:/app/backups</code> satırını ekleyin.
+            </p>
+          )}
+          {safety.keyCopied ? (
+            <p>Şifre çözme anahtarının kopyası veritabanında duruyor; güncellemede kaybolmaz.</p>
+          ) : (
+            <p>
+              <b>Şifre çözme anahtarının kopyası alınamadı.</b> Aşağıdan anahtarı açıp güvenli bir yere kaydedin.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -2347,7 +2378,7 @@ function BackupSection() {
         <button
           className="btn-danger"
           disabled={!restoreFile || restoreMut.isPending}
-          onClick={() => void handleRestore()}
+          onClick={() => restoreFile && void handleRestore({ file: restoreFile })}
         >
           {restoreMut.isPending && <Spinner />}
           {restoreMut.isPending ? 'Geri yükleniyor…' : 'Seçili yedeği geri yükle'}
@@ -2372,7 +2403,7 @@ function BackupSection() {
             <button
               className="btn-danger"
               disabled={!manualKey.trim() || restoreMut.isPending}
-              onClick={() => void handleRestore(manualKey)}
+              onClick={() => restoreFile && void handleRestore({ file: restoreFile, key: manualKey })}
             >
               {restoreMut.isPending
                 ? 'Çözülüyor…'
@@ -2397,7 +2428,7 @@ function BackupSection() {
       {!!backups?.length && (
         <div>
           <span className="mb-1 block text-sm font-semibold text-slate-600">
-            Sunucudaki otomatik yedekler
+            Sunucudaki yedekler
           </span>
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
             {backups.map((b) => (
@@ -2405,9 +2436,21 @@ function BackupSection() {
                 key={b.name}
                 className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
               >
-                <span className="min-w-0 truncate font-medium">{b.name}</span>
-                <span className="shrink-0 text-xs text-slate-400 sm:text-sm">
+                <span className="min-w-0 break-all font-medium">
+                  {b.name}
+                  {b.name.startsWith('pre-restore-') && <span className="badge ml-2 bg-slate-100 text-slate-600">geri yüklemeden önce</span>}
+                  {b.name.startsWith('pre-upgrade-') && <span className="badge ml-2 bg-slate-100 text-slate-600">güncellemeden önce</span>}
+                </span>
+                <span className="flex shrink-0 items-center justify-between gap-3 text-xs text-slate-400 sm:text-sm">
                   {formatDateTime(b.createdAt)} · {humanSize(b.size)}
+                  <button
+                    className="btn-secondary btn-sm"
+                    aria-label={`${b.name} yedeğini geri yükle`}
+                    disabled={restoreMut.isPending}
+                    onClick={() => void handleRestore({ name: b.name })}
+                  >
+                    Geri yükle
+                  </button>
                 </span>
               </li>
             ))}

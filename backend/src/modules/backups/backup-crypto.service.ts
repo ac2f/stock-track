@@ -1,8 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectDataSource } from '@nestjs/typeorm';
 import * as crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { DataSource } from 'typeorm';
+import { isReplicaRole } from '../sync/sync-role';
 import { BackupConfig } from '../../config/configuration';
 
 /**
@@ -18,15 +21,52 @@ import { BackupConfig } from '../../config/configuration';
  *
  * Çözme yalnızca private key ile mümkündür (arayüzdeki "şifre çözme anahtarı").
  * Depodaki scripts/decrypt-backup.mjs bu zarfı çözer.
+ *
+ * Gizli anahtar iki yerde durur: yedek klasöründeki dosyada ve veritabanında (`system_settings.backup_keys`). Klasör kalıcı
+ * bir birime bağlı değilse dosya güncellemede silinir; o zaman veritabanındaki kopyadan geri konur, yeni anahtar üretilmez.
  */
 @Injectable()
-export class BackupCryptoService {
+export class BackupCryptoService implements OnApplicationBootstrap {
   private readonly logger = new Logger(BackupCryptoService.name);
   private readonly cfg: BackupConfig;
   private keysReady?: Promise<{ publicKeyPem: string; privateKeyPem: string }>;
 
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    @Optional() @InjectDataSource() private readonly ds?: DataSource,
+  ) {
     this.cfg = configService.get<BackupConfig>('backup')!;
+  }
+
+  /** Anahtar ilk yedeği beklemeden hazırlanır ve kopyası alınır: güncelleme araya girerse kaybolmasın. */
+  async onApplicationBootstrap(): Promise<void> {
+    if (isReplicaRole()) return;
+    await this.copyToDatabase().catch((err: Error) => this.logger.error(`Yedek anahtarı hazırlanamadı: ${err.message}`));
+  }
+
+  /** Veritabanındaki anahtarlar (eskiden yeniye). Eski sürümün şemasında sütun yoksa boş. */
+  private async storedKeys(): Promise<string[]> {
+    if (!this.ds) return [];
+    const rows: { k: string }[] = await this.ds
+      .query(`SELECT backup_keys AS k FROM system_settings WHERE deleted_at IS NULL ORDER BY created_at ASC LIMIT 1`)
+      .catch((err: { code?: string }) => {
+        if (err.code === '42703' || err.code === '42P01') return [];
+        throw err; // okunamıyorken "anahtar yok" sayılıp yenisi üretilmesin
+      });
+    return rows[0]?.k?.match(/-----BEGIN PRIVATE KEY-----[\s\S]+?-----END PRIVATE KEY-----\n?/g) ?? [];
+  }
+
+  /** Geçerli anahtarı veritabanına da yazar (varsa dokunmaz; eskiler kalır). Kopya duruyorsa true. */
+  async copyToDatabase(): Promise<boolean> {
+    const { privateKeyPem } = await this.ensureKeys();
+    if (!this.ds) return false;
+    const key = `${privateKeyPem.trim()}\n`;
+    await this.ds.query(
+      `UPDATE system_settings SET backup_keys = backup_keys || $1
+        WHERE id = (SELECT id FROM system_settings WHERE deleted_at IS NULL ORDER BY created_at ASC LIMIT 1) AND position($1 in backup_keys) = 0`,
+      [key],
+    );
+    return (await this.storedKeys()).some((k) => k.trim() === key.trim());
   }
 
   private abs(p: string): string {
@@ -78,20 +118,34 @@ export class BackupCryptoService {
       return { publicKeyPem, privateKeyPem: existing };
     }
 
+    const kept = (await this.storedKeys()).pop();
+    if (kept) {
+      const publicKeyPem = crypto.createPublicKey(kept).export({ type: 'spki', format: 'pem' }).toString();
+      await this.writeKeys(pubPath, publicKeyPem, privPath, kept);
+      this.logger.warn('Yedek anahtarının dosyası yoktu; veritabanındaki kopyadan geri kondu. Yedek klasörünün kalıcı bir birime bağlı olduğunu denetleyin.');
+      return { publicKeyPem, privateKeyPem: kept };
+    }
+
     this.logger.log('Yedek anahtar çifti bulunamadı, yeni RSA-2048 çifti üretiliyor…');
     const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
       modulusLength: 2048,
       publicKeyEncoding: { type: 'spki', format: 'pem' },
       privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     });
-    await fs.mkdir(path.dirname(pubPath), { recursive: true });
-    await fs.mkdir(path.dirname(privPath), { recursive: true });
-    await fs.writeFile(pubPath, publicKey, { mode: 0o600 });
-    await fs.writeFile(privPath, privateKey, { mode: 0o600 });
+    await this.writeKeys(pubPath, publicKey, privPath, privateKey);
     this.logger.log(
       `Yedek anahtarları yazıldı: public=${pubPath}, private=${privPath}`,
     );
     return { publicKeyPem: publicKey, privateKeyPem: privateKey };
+  }
+
+  private async writeKeys(pubPath: string, publicKey: string, privPath: string, privateKey: string): Promise<void> {
+    await fs.mkdir(path.dirname(pubPath), { recursive: true });
+    await fs.mkdir(path.dirname(privPath), { recursive: true });
+    await fs.writeFile(pubPath, publicKey, { mode: 0o600 });
+    // Yarım yazılmış anahtar kalmasın: önce başka adla.
+    await fs.writeFile(`${privPath}.partial`, privateKey, { mode: 0o600 });
+    await fs.rename(`${privPath}.partial`, privPath);
   }
 
   /**
@@ -165,24 +219,30 @@ export class BackupCryptoService {
       throw new Error('Şifreli yedek zarfı eksik alanlar içeriyor.');
     }
 
-    const key = privateKeyPem?.trim() || (await this.ensureKeys()).privateKeyPem;
-    if (!key.includes('PRIVATE KEY')) {
+    // Anahtar verilmediyse geçerli olan, sonra veritabanında duran eskiler denenir (başka sunucudan gelen yedek gibi).
+    const supplied = privateKeyPem?.trim();
+    const keys = supplied
+      ? [supplied]
+      : [(await this.ensureKeys()).privateKeyPem, ...(await this.storedKeys().catch(() => [])).reverse()];
+    if (!keys[0].includes('PRIVATE KEY')) {
       throw new Error(
         'Geçersiz şifre çözme anahtarı — "BEGIN PRIVATE KEY" ile başlayan PEM metnini yapıştırın.',
       );
     }
 
-    let aesKey: Buffer;
-    try {
-      aesKey = crypto.privateDecrypt(
-        {
-          key,
-          padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
-          oaepHash: 'sha256',
-        },
-        Buffer.from(envelope.key, 'base64'),
-      );
-    } catch {
+    let aesKey: Buffer | null = null;
+    for (const key of keys) {
+      try {
+        aesKey = crypto.privateDecrypt(
+          { key, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+          Buffer.from(envelope.key, 'base64'),
+        );
+        break;
+      } catch {
+        // Bu anahtar değil; sıradaki.
+      }
+    }
+    if (!aesKey) {
       throw new Error(
         'Bu anahtar yedeği çözemedi (yedek başka bir anahtarla şifrelenmiş).',
       );

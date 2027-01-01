@@ -42,6 +42,8 @@ docker/data/
 
 # Misc
 *.pem
+*.pem.yeni
+yedek-kurtarma-*/
 .cache/
 
 # Yedekler + yedek anahtar/durum dosyaları (çalışma zamanında üretilir).

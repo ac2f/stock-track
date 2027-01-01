@@ -94,6 +94,7 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
     service = new BackupsService(config as never, { flushAll } as never);
   };
   const LAST = 'for a; do f="$a"; done';
+  const DUMP = `t='-- PostgreSQL database dump complete'; case " $* " in *" -Z "*) echo "$t" | gzip > "$f";; *) echo "$t" > "$f";; esac`;
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'backups-'));
@@ -116,7 +117,7 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
     setup(2);
     const kalan = ['pre-upgrade-dukkan-20261226-120000.sql', 'elle-aldigim.sql'];
     for (const n of [...kalan, 'dukkan-20261224-030000.sql', 'dukkan-20261225-030000.sql']) await fs.writeFile(path.join(dir, n), 'x');
-    await tool('pg_dump', `${LAST}; echo tamam > "$f"`);
+    await tool('pg_dump', `${LAST}; ${DUMP}`);
     const made = await service.createBackup(true);
     expect((await fs.readdir(dir)).sort()).toEqual([...kalan, 'dukkan-20261225-030000.sql', made.fileName].sort());
   });
@@ -160,14 +161,14 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
   it('yedekte olmayan sütun varsa yeniden başlatma gerektiğini söyler', async () => {
     const say = path.join(dir, 'say');
     await tool('psql', `case "$*" in *information_schema*) if [ -f ${say} ]; then echo users.id; else touch ${say}; printf 'users.id\\nusers.yeni\\n'; fi;; esac`);
-    await expect(service.restore(Buffer.from('INSERT INTO customers VALUES (1);'))).resolves.toEqual({ restartNeeded: true, missingFiles: 0 });
+    await expect(service.restore(Buffer.from('INSERT INTO customers VALUES (1);'))).resolves.toMatchObject({ restartNeeded: true, missingFiles: 0 });
   });
 
   it('gece yedeği sıkıştırılır; eski sıkıştırılmamış gece yedekleri de sayılır, listelenir ve ayıklanır', async () => {
     setup(2);
     for (const n of ['dukkan-20261224-030000.sql', 'dukkan-20261225-030000.sql.gz']) await fs.writeFile(path.join(dir, n), 'x');
     const log = path.join(bin, 'log');
-    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; echo tamam > "$f"`);
+    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; ${DUMP}`);
     const made = await service.createBackup(true);
     expect(made.fileName).toMatch(/^dukkan-\d{8}-\d{6}\.sql\.gz$/);
     expect(await fs.readFile(log, 'utf8')).toContain('-Z 6');
@@ -176,7 +177,7 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
 
   it('indirilen ve Telegram\'a giden yedek düz .sql kalır', async () => {
     const log = path.join(bin, 'log');
-    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; echo tamam > "$f"`);
+    await tool('pg_dump', `echo "$@" > ${log}; ${LAST}; ${DUMP}`);
     const made = await service.createBackup(false);
     await fs.unlink(made.filePath);
     expect(made.fileName).toMatch(/\d\.sql$/);
@@ -197,5 +198,36 @@ describe('BackupsService: yedek alma ve geri yükleme', () => {
     const gz = gzipSync('INSERT INTO customers VALUES (1);\n'.repeat(500));
     await expect(service.restore(gz.subarray(0, gz.length - 20))).rejects.toThrow(/yarıda kesilmiş ya da bozuk/);
     await expect(fs.readFile(log)).rejects.toThrow();
+  });
+
+  it('sonu gelmemiş döküm, pg_dump hata vermese de yedek sayılmaz', async () => {
+    await tool('pg_dump', `${LAST}; echo yarim > "$f"`);
+    await expect(service.createBackup(false)).rejects.toThrow('sonu eksik');
+  });
+
+  it('sunucudaki yedek yalnız listedeki adla geri yüklenir', async () => {
+    await expect(service.restoreStored('../../etc/passwd')).rejects.toThrow('bulunamadı');
+  });
+
+  const full = ['users', 'customers', 'material_plates'].map((t) => `CREATE TABLE public.${t} (id int);\nCOPY public.${t} (id) FROM stdin;\n1\n2\n\\.\n`).join('');
+  const dump = Buffer.from(`-- PostgreSQL database dump\n${full}-- PostgreSQL database dump complete\n`);
+
+  it('tam yedekte önce şu anki veri yedeklenir, sayım aynı işlemin son adımıdır', async () => {
+    const got = path.join(bin, 'son');
+    await tool('pg_dump', `${LAST}; ${DUMP}`);
+    await tool('psql', `case "$*" in *information_schema*) echo users.id;; *) ${LAST}; cp "$f" ${got};; esac`);
+    const r = await service.restore(dump);
+    expect(r).toMatchObject({ verified: { tables: 3, rows: 6 }, safetyBackup: expect.stringMatching(/^pre-restore-dukkan-/) });
+    expect(await fs.readFile(got, 'utf8')).toMatch(/count\(\*\) INTO n FROM public\.customers;\s+IF n <> 2/);
+    expect(await fs.readdir(dir)).toContain(r.safetyBackup);
+  });
+
+  it('şu anki veri yedeklenemezse geri yükleme başlamaz; istenirse atlanır', async () => {
+    const log = path.join(bin, 'log');
+    await tool('pg_dump', 'echo "disk dolu" >&2; exit 1');
+    await tool('psql', `case "$*" in *information_schema*) echo users.id;; *) echo cagrildi >> ${log};; esac`);
+    await expect(service.restore(dump)).rejects.toMatchObject({ response: { safetyFailed: true } });
+    await expect(fs.readFile(log)).rejects.toThrow();
+    await expect(service.restore(dump, true)).resolves.toMatchObject({ safetyBackup: null });
   });
 });

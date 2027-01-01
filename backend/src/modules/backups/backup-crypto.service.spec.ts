@@ -120,4 +120,26 @@ describe('BackupCryptoService — şifreli yedeği çözme', () => {
     await expect(again().getPrivateKeyPem()).rejects.toThrow(/key\.priv\.pem/);
     expect(await fs.readFile(path.join(dir, 'key.priv.pem'), 'utf8')).toBe('yarım kalmış');
   });
+
+  it('anahtar dosyası silinince yenisi üretilmez, veritabanındaki kopya geri konur', async () => {
+    let stored = '';
+    const ds = {
+      query: jest.fn(async (sql: string, p?: string[]) => {
+        if (sql.startsWith('UPDATE')) return stored.includes(p![0]) ? [] : ((stored += p![0]), []);
+        return [{ k: stored }];
+      }),
+    };
+    const files = { publicKeyFile: path.join(dir, 'alt', 'a.pub.pem'), privateKeyFile: path.join(dir, 'alt', 'a.priv.pem') };
+    const fresh = () => new BackupCryptoService({ get: () => files } as never, ds as never);
+    const wipe = () => fs.rm(path.join(dir, 'alt'), { recursive: true });
+    const a = fresh();
+    expect(await a.copyToDatabase()).toBe(true);
+    const key = await a.getPrivateKeyPem();
+    await wipe();
+    expect((await fresh().getPrivateKeyPem()).trim()).toBe(key.trim());
+    // Veritabanı okunamıyorken yeni anahtar üretilip eskisinin yerine geçmez.
+    await wipe();
+    ds.query.mockRejectedValueOnce(new Error('bağlantı yok'));
+    await expect(fresh().getPrivateKeyPem()).rejects.toThrow('bağlantı yok');
+  });
 });

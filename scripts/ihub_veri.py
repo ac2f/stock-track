@@ -96,12 +96,8 @@ def geri_yukle(dosya, onayli):
         raise
     docker(*BILESIM, "stop", "api")
     try:
-        sql(kullanici, 'alter database "%s" rename to "%s"' % (ad, onceki))
-        try:
-            sql(kullanici, 'alter database "%s" rename to "%s"' % (yeni, ad))
-        except Hata:
-            sql(kullanici, 'alter database "%s" rename to "%s"' % (onceki, ad))
-            raise
+        # Tek işlem: iki ad birlikte değişir; arada elektrik kesilse de veritabanı adsız kalmaz.
+        sql(kullanici, 'begin; alter database "%s" rename to "%s"; alter database "%s" rename to "%s"; commit' % (ad, onceki, yeni, ad))
     finally:
         docker(*BILESIM, "start", "api")
     print("Geri yüklendi. Eski veritabanı %s adıyla duruyor." % onceki)

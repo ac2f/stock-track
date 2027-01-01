@@ -612,21 +612,27 @@ sahibine** gelir. Corel özelliği kapalı işletmede `corel` konusu listelenmez
 | GET | `/backups/usage` | Yedek klasörü kullanımı (dosya sayısı, toplam bayt) |
 | DELETE | `/backups?keep=5` | Eski yedek dosyalarını siler (zamanına göre en yeni `keep` korunur; 0 → hepsi; boş ya da geçersiz → 5) |
 | GET | `/backups/download` | Anlık yedek (.sql) indir; görseller ve ekler de içindedir |
+| GET | `/backups/safety` | `{ folderPersistent, keyCopied }`: yedek klasörü güncellemede kalır mı, şifre çözme anahtarının veritabanında kopyası var mı |
+| POST | `/backups/restore-stored` | Sunucudaki yedeği geri yükle: `{ name, skipSafety? }` |
 | POST | `/backups/restore` | Yedeği geri yükle. Düz `.sql`, sıkıştırılmış `.sql.gz` **veya** şifreli `.enc` kabul edilir |
 | POST | `/backups/telegram` | Şifreli yedeği elle Telegram'a gönder |
 | GET | `/backups/telegram/state` | O güne ait Telegram yedek durumu |
 | GET | `/backups/decryption-key` | Şifre çözme (private) anahtarı + public parmak izi |
 
-`POST /backups/restore` — `multipart/form-data`: `file` (zorunlu) ve
-`privateKeyPem` (opsiyonel). Şifreli dosyada anahtar sırası: istekte anahtar
+`POST /backups/restore` — `multipart/form-data`: `file` (zorunlu),
+`privateKeyPem` ve `skipSafety` (opsiyonel). Şifreli dosyada anahtar sırası: istekte anahtar
 geldiyse o kullanılır; gelmediyse **önce sunucudaki geçerli şifre çözme
-anahtarı** denenir. O da çözemezse yanıt `400` olur ve gövdede
+anahtarı**, sonra veritabanındaki eski anahtarlar denenir. O da çözemezse yanıt `400` olur ve gövdede
 `needsKey: true` döner → arayüz kullanıcıdan anahtarı ister (eski bir
 anahtarla şifrelenmiş yedekler için). Başarılı yanıt:
-`{ restored: true, decrypted: <bool>, restartNeeded: <bool>, missingFiles: <sayı> }`; `missingFiles` dosyası bulunamayan görsel/ek sayısıdır, `restartNeeded` yedek eski bir sürümdense
+`{ restored: true, decrypted: <bool>, restartNeeded: <bool>, missingFiles: <sayı>, filesChecked: <bool>, verified: { tables, rows } | null, safetyBackup: <dosya adı> | null }`; `missingFiles` dosyası bulunamayan görsel/ek sayısıdır, `restartNeeded` yedek eski bir sürümdense
 `true` olur (eksik sütunlar sunucu yeniden başlayınca eklenir). Geri yükleme tek işlemdir: hata olursa
 veritabanı değişmez. Sonu olmayan (yarıda kesilmiş) dosya `400` ile reddedilir. Tam yedek, sonradan
 eklenmiş tabloları da kaldırarak veritabanını yedekteki hâline getirir.
+Tam yedekte önce şu anki verinin yedeği alınır (`pre-restore-…`, en yeni 3'ü durur); alınamazsa `409` ve
+`safetyFailed: true` döner, `skipSafety: true` ile atlanır. İşlem kapanmadan her tablonun kaydı sayılır: bir tablo
+bile yedekten farklıysa bütün geri yükleme geri alınır. Yedekte SQL'in parmak izi de durur; dosya sonradan
+bozulduysa `400` ile reddedilir. Aynı anda ikinci geri yükleme `409` alır.
 
 ### Telegram bot komutları
 | Komut | Nerede | Ne yapar |

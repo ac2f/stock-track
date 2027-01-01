@@ -60,7 +60,19 @@ get_env() { grep -E "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2- || true; }
 # nedenle DB parolası sabit/deterministik bırakılır — böylece kalıcı volume ile
 # .env arasında parola uyuşmazlığı (bağlantı hatası) hiç oluşmaz. JWT secret'ları
 # güvenlik açısından kritik olduğundan rastgele üretilir.
+PROJECT="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+volume() { docker volume ls -q --filter label=com.docker.compose.project="$PROJECT" --filter label=com.docker.compose.volume="$1" | head -n1; }
+
+# Proje klasörü yenilenmiş ve ayar dosyası kaybolmuşsa yedek birimindeki kopyası geri konur: yeni gizli anahtar
+# üretilseydi iki adımlı doğrulama ve kayıtlı bağlantılar çözülemezdi.
 NEWENV=0
+if [ ! -f backend/.env ] && BVOL="$(volume api_backups)" && [ -n "$BVOL" ]; then
+  if CID="$(docker create -v "$BVOL:/b" postgres:16-alpine 2>/dev/null)" && [ -n "$CID" ]; then
+    docker cp "$CID:/b/kurulum-ayarlari.env" backend/.env >/dev/null 2>&1 && { chmod 600 backend/.env; ok "backend/.env kayıptı; yedek birimindeki kopyası geri kondu."; }
+    docker rm "$CID" >/dev/null 2>&1 || true
+  fi
+  [ -f backend/.env ] || warn "backend/.env kayıp ve kopyası yok: yeni gizli anahtarlar üretilecek (iki adımlı doğrulama yeniden kurulmalı)."
+fi
 if [ ! -f backend/.env ]; then
   NEWENV=1
   cp backend/.env.example backend/.env
@@ -137,6 +149,22 @@ if [ "$BUILT" -ne 1 ]; then
   fi
   exit 1
 fi
+# Eski kurulumda yedek klasörü kalıcı birime bağlı değilse yedekler ve anahtar eski konteynerin içindedir; konteyner
+# yenilenince silinirdi. Önce dışarı alınır, API açılmadan kalıcı birime konur.
+MOUNTS="$(docker inspect stocktrack-api --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>/dev/null)" && case " $MOUNTS " in
+  *" /app/backups "*) ;;
+  *)
+    OLD="yedek-kurtarma-$(date +%Y%m%d-%H%M%S)"
+    if docker cp stocktrack-api:/app/backups "./$OLD" >/dev/null 2>&1; then
+      chmod 700 "./$OLD"
+      $PROD up --no-start
+      docker cp "./$OLD/." stocktrack-api:/app/backups || { err "Eski yedekler ve anahtar kalıcı klasöre konamadı. Kopyaları duruyor: $OLD"; exit 1; }
+      ok "Eski yedekler ve şifre çözme anahtarı kalıcı klasöre taşındı (kopyası: $OLD)."
+    else
+      warn "Eski konteynerde taşınacak yedek bulunamadı."
+    fi
+    ;;
+esac || true
 $PROD up -d
 ok "Container'lar başlatıldı."
 
@@ -185,6 +213,19 @@ EOF
   exit 1
 fi
 ok "API hazır."
+
+# Ayarların kopyası yedek birimine, yedek anahtarının kopyası bu klasöre: biri silinse öteki kalır.
+docker cp backend/.env stocktrack-api:/app/backups/kurulum-ayarlari.env >/dev/null 2>&1 || warn "Ayar dosyasının kopyası alınamadı."
+KEYTMP="$(mktemp)"
+if docker cp stocktrack-api:/app/backups/backup-key.priv.pem "$KEYTMP" >/dev/null 2>&1 && [ -s "$KEYTMP" ]; then
+  # Eski anahtar başka yedekleri açabilir: farklıysa üzerine yazılmaz, yanında saklanır.
+  if [ -f yedek-anahtari.pem ] && ! cmp -s "$KEYTMP" yedek-anahtari.pem; then mv yedek-anahtari.pem "yedek-anahtari-eski-$(date +%Y%m%d-%H%M%S).pem"; fi
+  cp "$KEYTMP" yedek-anahtari.pem && chmod 600 yedek-anahtari.pem
+  ok "Yedek anahtarının kopyası: yedek-anahtari.pem (bu bilgisayar dışında da saklayın)."
+else
+  warn "Yedek anahtarının kopyası alınamadı; Ayarlar › Veritabanı yedekleme ekranından indirin."
+fi
+rm -f "$KEYTMP"
 
 # 8) İlk hesap/varsayılanları kesinleştir (idempotent + görünür) ─────────────
 say "İlk kullanıcı ve varsayılanlar kontrol ediliyor…"

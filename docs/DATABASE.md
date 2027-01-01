@@ -695,6 +695,7 @@ dükkân bağlamı olmadan okur, her sorgu `shop_id` koşulunu açıkça yazar. 
 | `shop_showcase_items` (yeni) | Öne çıkarılan öğe: `shop_id`, `kind` (`profile`\|`card`), `title`, `body`, `image`(bytea,`select:false`)/`image_mime`, `is_active`, `ends_at`, `created_by_id`, `removed_note`; soft-delete |
 | `plans` | `max_showcase_featured` (öntanımlı 1; `null` sınırsız) |
 | `system_settings` | `showcase_enabled` (true), `reviews_enabled` (true) |
+| `system_settings` | `backup_keys` text (''): yedek şifre çözme anahtarlarının kopyası; yerel sunucuya gitmez, hiçbir yanıtta dönmez |
 
 `shops.limits` jsonb `showcaseFeatured` anahtarını da taşıyabilir. Sayım tanımı: `common/licensing/usage-sql.ts › SHOWCASE_FEATURED_SQL` (silinmemiş, `is_active`, `ends_at` boş ya da gelecekte); limit şube başınadır.
 Boot geçişi yoktur: profil satırı işletmenin ilk "Profil ve vitrin" açılışında (kısa ad üretilerek) oluşur.

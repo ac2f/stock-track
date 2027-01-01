@@ -101,4 +101,8 @@ export class SystemSetting extends BaseEntity {
 
   @Column({ name: 'vapid_private', type: 'varchar', length: 300, default: '' })
   vapidPrivate: string;
+
+  /** Yedek şifre çözme anahtarlarının kopyası (PEM, art arda): yedek klasörü silinse de anahtar kaybolmaz. Hiçbir yanıtta dönmez. */
+  @Column({ name: 'backup_keys', type: 'text', default: '', select: false })
+  backupKeys: string;
 }

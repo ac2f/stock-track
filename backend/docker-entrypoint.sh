@@ -12,6 +12,8 @@ if [ "$(id -u)" = "0" ]; then
     if [ "$(stat -c %U "$DIR" 2>/dev/null)" != "node" ]; then
       chown -R node:node "$DIR"
     fi
+    # Kurulum betiğinin kopyaladığı dosyalar (kurtarılan yedekler, anahtar) root'un olur; yalnız üst düzeydekilere bakılır.
+    find "$DIR" -mindepth 1 -maxdepth 1 ! -user node -exec chown -R node:node {} +
   done
   exec su-exec node:node "$@"
 fi

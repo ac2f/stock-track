@@ -13,13 +13,29 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { Response } from 'express';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
-import { BackupsService } from './backups.service';
+import { BackupsService, type RestoreReport } from './backups.service';
+import { NotificationType } from '../notifications/enums/notification.enums';
+import { NotificationsService } from '../notifications/notifications.service';
 import { BackupCryptoService } from './backup-crypto.service';
 import { TelegramBackupService } from './telegram-backup.service';
 import { NoShop } from '../../common/shop/shop-access.decorator';
+
+type RestoreResponse = RestoreReport & { restored: true; decrypted: boolean };
+
+class RestoreStoredDto {
+  @IsString()
+  @MaxLength(200)
+  name: string;
+
+  /** Önceki verinin yedeği alınamıyorsa (disk dolu, bozuk veritabanı) onu atlayarak geri yükler. */
+  @IsOptional()
+  @IsBoolean()
+  skipSafety?: boolean;
+}
 
 /** Arayüzden yüklenebilen en büyük yedek (nginx.conf'taki sınırla aynı); büyüğü sunucuda komutla yüklenir. */
 const RESTORE_MAX_BYTES = 500 * 1024 * 1024;
@@ -41,12 +57,23 @@ export class BackupsController {
     private readonly backups: BackupsService,
     private readonly crypto: BackupCryptoService,
     private readonly telegramBackups: TelegramBackupService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Diskteki kalıcı (otomatik) yedeklerin listesi. */
   @Get()
   list() {
     return this.backups.list();
+  }
+
+  /** Yedeklerin ve anahtarın güncellemeden sonra da durup durmayacağı. */
+  @Get('safety')
+  async safety(): Promise<{ folderPersistent: boolean; keyCopied: boolean }> {
+    const [folderPersistent, keyCopied] = await Promise.all([
+      this.backups.isDirPersistent(),
+      this.crypto.copyToDatabase().catch(() => false),
+    ]);
+    return { folderPersistent, keyCopied };
   }
 
   /** Yedek klasörünün disk kullanımı (bakım ekranı). */
@@ -124,7 +151,8 @@ export class BackupsController {
   async restore(
     @UploadedFile() file?: UploadedBackupFile,
     @Body('privateKeyPem') privateKeyPem?: string,
-  ): Promise<{ restored: true; decrypted: boolean; restartNeeded: boolean; missingFiles: number }> {
+    @Body('skipSafety') skipSafety?: string,
+  ): Promise<RestoreResponse> {
     if (!file?.buffer?.length) {
       throw new BadRequestException('Yedek dosyası (file) gerekli.');
     }
@@ -145,7 +173,31 @@ export class BackupsController {
       }
     }
 
-    const { restartNeeded, missingFiles } = await this.backups.restore(payload);
-    return { restored: true, decrypted: encrypted, restartNeeded, missingFiles };
+    return this.finish(await this.backups.restore(payload, skipSafety === 'true'), encrypted);
+  }
+
+  /** Sunucudaki yedeği (gece, güncelleme öncesi, geri yükleme öncesi) indirmeden geri yükler. */
+  @Post('restore-stored')
+  async restoreStored(@Body() dto: RestoreStoredDto): Promise<RestoreResponse> {
+    return this.finish(await this.backups.restoreStored(dto.name, dto.skipSafety), false);
+  }
+
+  private async finish(report: RestoreReport, decrypted: boolean): Promise<RestoreResponse> {
+    // Veritabanı yedekteki anahtarlarla geldi: bu sunucunun anahtarı yeniden eklenir.
+    await this.crypto.copyToDatabase().catch(() => false);
+    // Tarayıcının bağlantısı kopmuş olsa da sonuç bildirim geçmişinde durur.
+    const v = report.verified;
+    await this.notifications
+      .notify({
+        type: NotificationType.BACKUP,
+        subject: 'Yedek geri yüklendi',
+        body:
+          (v ? `${v.tables} tablo ve ${v.rows} kayıt yedektekiyle bire bir doğrulandı.` : 'Yedek uygulandı.') +
+          (report.safetyBackup ? ` Önceki veriler: ${report.safetyBackup}.` : '') +
+          (report.missingFiles ? ` ${report.missingFiles} görselin ya da ekin dosyası bulunamadı.` : ''),
+        relatedType: 'backup',
+      })
+      .catch(() => undefined);
+    return { restored: true, decrypted, ...report };
   }
 }

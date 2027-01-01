@@ -44,12 +44,12 @@ class VeriTest(unittest.TestCase):
             V.geri_yukle(self.dosya, True)
         self.assertFalse([c for c in self.cagri if "rename" in c or " stop " in c])
 
-    def test_ad_degismezse_eskisi_geri_gelir(self):
+    def test_adlar_tek_islemde_degisir(self):
         V.yedek(self.dosya)
         self.boz = '_ihub_yeni" rename'
         with self.assertRaises(V.Hata):
             V.geri_yukle(self.dosya, True)
-        self.assertIn('rename to "stocktrack"', self.cagri[-2])
+        self.assertRegex(self.cagri[-2], r'begin; alter .*stocktrack_onceki_.*; alter .*rename to "stocktrack"; commit')
         self.assertTrue(self.cagri[-1].endswith("start api"))
 
     def test_onaysiz_ve_replikada_calismaz(self):

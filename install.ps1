@@ -87,6 +87,18 @@ Ok 'Docker hazir.'
 $prod = @('compose', '-f', 'docker-compose.prod.yml')
 
 # 3) backend/.env  (Postgres host'a acik degil → DB parolasi sabit; JWT rastgele)
+$project = ((Split-Path -Leaf (Get-Location).Path).ToLowerInvariant() -replace '[^a-z0-9_-]', '')
+# Proje klasoru yenilenmis ve ayar dosyasi kaybolmussa yedek birimindeki kopyasi geri konur: yeni gizli anahtar
+# uretilseydi iki adimli dogrulama ve kayitli baglantilar cozulemezdi.
+if (-not (Test-Path 'backend/.env')) {
+  $bvol = docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.volume=api_backups' | Select-Object -First 1
+  if ($bvol) {
+    $tmpc = docker create -v "${bvol}:/b" postgres:16-alpine | Select-Object -Last 1
+    if ($tmpc) { docker cp "${tmpc}:/b/kurulum-ayarlari.env" 'backend/.env'; docker rm $tmpc | Out-Null }
+    if (Test-Path 'backend/.env') { Ok 'backend/.env kayipti; yedek birimindeki kopyasi geri kondu.' }
+    else { Warn 'backend/.env kayip ve kopyasi yok: yeni gizli anahtarlar uretilecek (iki adimli dogrulama yeniden kurulmali).' }
+  }
+}
 $newEnv = -not (Test-Path 'backend/.env')
 if ($newEnv) {
   Copy-Item 'backend/.env.example' 'backend/.env'
@@ -156,6 +168,22 @@ if (-not $built) {
   Show-BuildHelp
   Wait-Enter 'Cikmak icin Enter'; exit 1
 }
+# Eski kurulumda yedek klasoru kalici birime bagli degilse yedekler ve anahtar eski konteynerin icindedir; konteyner
+# yenilenince silinirdi. Once disari alinir, API acilmadan kalici birime konur.
+$apiId = docker ps -aq --filter 'name=^/?stocktrack-api$' | Select-Object -First 1
+if ($apiId) {
+  $mounts = "$(docker inspect $apiId --format '{{range .Mounts}}{{.Destination}} {{end}}')"
+  if (-not (" $mounts " -like '* /app/backups *')) {
+    $old = 'yedek-kurtarma-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    docker cp "${apiId}:/app/backups" "./$old"
+    if ($LASTEXITCODE -eq 0) {
+      docker @prod up --no-start
+      docker cp "./$old/." 'stocktrack-api:/app/backups'
+      if ($LASTEXITCODE -ne 0) { Fail "Eski yedekler ve anahtar kalici klasore konamadi. Kopyalari duruyor: $old"; Wait-Enter 'Cikmak icin Enter'; exit 1 }
+      Ok "Eski yedekler ve sifre cozme anahtari kalici klasore tasindi (kopyasi: $old)."
+    } else { Warn 'Eski konteynerde tasinacak yedek bulunamadi.' }
+  }
+}
 docker @prod up -d
 if ($LASTEXITCODE -ne 0) { Fail 'docker compose basarisiz oldu.'; Wait-Enter 'Cikmak icin Enter'; exit 1 }
 Ok 'Container''lar baslatildi.'
@@ -196,6 +224,19 @@ if (-not $ready) {
   Wait-Enter 'Cikmak icin Enter'; exit 1
 }
 Ok 'API hazir.'
+
+# Ayarlarin kopyasi yedek birimine, yedek anahtarinin kopyasi bu klasore: biri silinse oteki kalir.
+docker cp 'backend/.env' 'stocktrack-api:/app/backups/kurulum-ayarlari.env'
+if ($LASTEXITCODE -ne 0) { Warn 'Ayar dosyasinin kopyasi alinamadi.' }
+docker cp 'stocktrack-api:/app/backups/backup-key.priv.pem' 'yedek-anahtari.pem.yeni'
+if ($LASTEXITCODE -eq 0 -and (Test-Path 'yedek-anahtari.pem.yeni')) {
+  # Eski anahtar baska yedekleri acabilir: farkliysa uzerine yazilmaz, yaninda saklanir.
+  if ((Test-Path 'yedek-anahtari.pem') -and ((Get-FileHash 'yedek-anahtari.pem').Hash -ne (Get-FileHash 'yedek-anahtari.pem.yeni').Hash)) {
+    Move-Item 'yedek-anahtari.pem' ('yedek-anahtari-eski-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.pem')
+  }
+  Move-Item -Force 'yedek-anahtari.pem.yeni' 'yedek-anahtari.pem'
+  Ok 'Yedek anahtarinin kopyasi: yedek-anahtari.pem (bu bilgisayar disinda da saklayin).'
+} else { Warn 'Yedek anahtarinin kopyasi alinamadi; Ayarlar > Veritabani yedekleme ekranindan indirin.' }
 
 # 7b) Ilk hesap/varsayilanlari kesinlestir (idempotent + gorunur)
 Say 'Ilk kullanici ve varsayilanlar kontrol ediliyor...'

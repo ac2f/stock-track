@@ -1412,6 +1412,11 @@ sistem sahibine sorun.
   (ya da tablo tablo CSV) indirir. Düzenli yedek için bunu kullanın.
 - **Görseller ve yedek** (sistem sahibi): *Yedek indir* ile aldığınız dosyada görseller ve ekler de vardır. Sunucudaki gece
   yedeklerini elle kopyalıyorsanız yanlarındaki `dosyalar` klasörünü de alın.
+- **Yedeğe dönmek** (sistem sahibi): *Ayarlar › Veritabanı yedekleme*'de dosya seçin ya da sunucudaki yedeğin yanındaki
+  *Geri yükle*'ye basın. Önce şu anki verilerinizin yedeği alınır. Kayıtlar tek tek sayılır; yedekten bir kayıt bile
+  eksikse ya da işlem yarıda kesilirse hiçbir şey değişmez. Bitince kaç kaydın geldiği yazar.
+- **Yedek anahtarı** (sistem sahibi): Telegram'a giden şifreli yedekleri açar. Kopyası veritabanında ve kurulum klasöründeki
+  `yedek-anahtari.pem` dosyasında durur. Sunucu tümden bozulursa diye bir kopyasını da başka bir yerde saklayın.
 - **Müşteri anonimleştirme** (*Cari › müşteri › Sil*): hareketi olmayan müşteri silinir; satış, tahsilat ya da teklifi
   olan müşterinin kişisel bilgileri (telefon, e-posta, adres, vergi no) temizlenir, tutarlar ve defter kalır.
   Müşterinin kendi verisini isteyen talebi için *müşteri verisini dışa aktar* seçeneği vardır.

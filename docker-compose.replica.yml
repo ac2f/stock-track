@@ -62,6 +62,10 @@ services:
       DB_SYNCHRONIZE: 'true'
       SYNC_ROLE: replica
       SEED_ON_BOOT: 'false'
+    # SİLMEYİN. Yedekler ile yedek anahtarı ve görseller: bağlı değilse güncellemede silinir.
+    volumes:
+      - replica_backups:/app/backups
+      - replica_files:/app/files
     ports:
       - '3000:3000'
 
@@ -100,4 +104,6 @@ services:
   #     REPLICA_DB_URL: postgres://${DB_USERNAME:-stocktrack}:${DB_PASSWORD:-stocktrack}@replica-db:5432/${DB_NAME:-stocktrack}
 
 volumes:
+  replica_backups:
+  replica_files:
   replica_pgdata:
