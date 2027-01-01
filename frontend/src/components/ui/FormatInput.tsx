@@ -1,4 +1,4 @@
-import type { FocusEvent, InputHTMLAttributes } from 'react';
+import { useLayoutEffect, useRef, useState, type FocusEvent, type InputHTMLAttributes } from 'react';
 import { formatText, textProblem, type TextKind } from '../../lib/textFormat';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {
@@ -22,16 +22,25 @@ const MODES: Partial<Record<TextKind, InputHTMLAttributes<HTMLInputElement>>> = 
  */
 export function FormatInput({ kind, value, onChange, onBlur, ...rest }: Props) {
   const problem = textProblem(kind, formatText(kind, value));
+  const ref = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => ref.current?.setCustomValidity(problem ?? ''), [problem]);
+  // Hata yazarken değil, kutudan çıkınca gösterilir.
+  const [left, setLeft] = useState(false);
+  const shown = left ? problem : null;
   return (
     <input
       {...MODES[kind]}
       {...rest}
-      ref={(el) => el?.setCustomValidity(problem ?? '')}
-      title={problem ?? rest.title}
-      aria-invalid={problem ? true : undefined}
+      ref={ref}
+      title={shown ?? rest.title}
+      aria-invalid={shown ? true : undefined}
       value={value}
-      onChange={onChange}
+      onChange={(e) => {
+        setLeft(false);
+        onChange(e);
+      }}
       onBlur={(e: FocusEvent<HTMLInputElement>) => {
+        setLeft(true);
         const next = formatText(kind, e.target.value);
         if (next !== value) onChange({ target: { value: next } });
         onBlur?.(e);

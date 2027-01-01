@@ -55,7 +55,7 @@ function CategoryForm({
           if (e.key === 'Escape') onCancel();
         }}
       />
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select
           className="input"
           aria-label="Ölçü birimi"
