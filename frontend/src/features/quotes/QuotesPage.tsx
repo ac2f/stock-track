@@ -4268,7 +4268,7 @@ function NewQuoteForm({
       )}
 
       {/* Genel toplam + kaydet: kaydırırken ekranın altında sabit kalır (telefonda alt menünün üstünde). */}
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3.7rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">

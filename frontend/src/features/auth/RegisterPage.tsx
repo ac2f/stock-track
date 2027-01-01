@@ -311,7 +311,7 @@ export function RegisterPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full items-start justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-8 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60 sm:items-center">
+    <div className="glass-page flex min-h-full items-start justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-8 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60 sm:items-center">
       <div className="w-full max-w-2xl">{children}</div>
     </div>
   );

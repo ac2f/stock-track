@@ -61,8 +61,8 @@ export function PublicQuotePage() {
           : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-28 dark:bg-slate-900">
-      <header className="bg-white px-4 py-4 shadow-sm dark:bg-slate-800">
+    <div className="glass-page min-h-screen bg-slate-50 pb-28 dark:bg-slate-900">
+      <header className="glass-bar mx-auto max-w-[calc(100%-1.25rem)] translate-y-2 rounded-[1.2rem] px-4 py-3 sm:max-w-2xl">
         <div className="mx-auto max-w-2xl">
           <div className="text-lg font-bold">{d.business.name}</div>
           <div className="text-xs text-slate-500">
@@ -169,7 +169,7 @@ export function PublicQuotePage() {
       </main>
 
       {!done && !mode && (d.canRespond || d.status === 'sent') && (
-        <div className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-slate-700 dark:bg-slate-800">
+        <div className="glass-bar glass-blur fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] mx-auto max-w-2xl rounded-[1.2rem] p-3">
           <div className="mx-auto flex max-w-2xl gap-2">
             <button className="btn-secondary flex-1" onClick={() => setMode('revision')}>
               Değişiklik iste

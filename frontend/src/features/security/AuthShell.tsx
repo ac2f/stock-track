@@ -11,7 +11,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
     document.title = `${title} · ${brand}`;
   }, [title, brand]);
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-10 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
+    <div className="glass-page flex min-h-full items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-10 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
       <div className="w-full max-w-sm">
         <div className="mb-5 text-center">
           <p className="text-sm font-semibold text-slate-500">{brand}</p>

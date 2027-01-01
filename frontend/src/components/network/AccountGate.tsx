@@ -22,7 +22,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const pending = shop!.status === 'pending';
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-900">
+    <div className="glass-page flex min-h-full items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-900">
       <div className="card w-full max-w-md space-y-4 p-6 text-center shadow-lg" role="status">
         <div className="text-5xl" aria-hidden>
           {pending ? '⏳' : '⛔'}

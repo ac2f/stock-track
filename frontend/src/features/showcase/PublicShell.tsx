@@ -12,8 +12,8 @@ export function PublicShell({ title, children }: { title: string; children: Reac
     document.title = title ? `${title} · StockTrack Vitrin` : 'StockTrack Vitrin';
   }, [title]);
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-800/95">
+    <div className="glass-page min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <header className="glass-bar glass-blur sticky top-2 z-10 mx-2.5 rounded-[1.2rem] sm:mx-auto sm:max-w-5xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
           <Link to="/vitrin" className="flex items-center gap-2 text-base font-semibold">
             <span aria-hidden>🪪</span> Vitrin

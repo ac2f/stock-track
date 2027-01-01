@@ -23,7 +23,7 @@ export function LegalGate({ children }: { children: ReactNode }) {
   const all = pending.every((d) => checked[d.id]);
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-900">
+    <div className="glass-page flex min-h-full items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-900">
       <div className="card w-full max-w-2xl space-y-4 p-6 shadow-lg" role="dialog" aria-modal="true" aria-label="Yasal metinler">
         <h1 className="text-xl font-bold">Devam etmeden önce</h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">

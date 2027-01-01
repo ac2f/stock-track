@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Katmanlı cam: 0 zemin ışığı · 1 kart · 2 menü ve çubuk · 3 pencere. Buradaki değerler kâğıt (yazdırma) içindir;
+ * ekranınkiler dosyanın sonundadır. Bulanıklık yalnız altından içerik geçen çubuklarda ve pencerelerdedir (eski telefon).
+ */
+:root {
+  --zemin: #fff;
+  --kart: #fff;
+  --kart-kenar: #e2e8f0;
+  --kart-golge: none;
+  --ic: #f8fafc;
+  --ic-2: #f1f5f9;
+  --alan: #fff;
+  --alan-kenar: #cbd5e1;
+}
+
 @layer base {
   html,
   body,
@@ -17,7 +32,8 @@
     font-size: 19px;
   }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased dark:text-slate-100;
+    @apply text-slate-900 antialiased dark:text-slate-100;
+    background-color: var(--zemin);
     /* Rakamlar eşit genişlikte: tutarlar alt alta hizalı okunur. */
     font-variant-numeric: tabular-nums;
   }
@@ -87,7 +103,8 @@
     @apply btn bg-blue-600 text-white shadow-sm hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500;
   }
   .btn-secondary {
-    @apply btn bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600;
+    @apply btn text-slate-800 dark:text-slate-100;
+    background-color: var(--ic-2);
   }
   .btn-ghost {
     @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700;
@@ -108,16 +125,23 @@
     @apply min-h-[34px] rounded-md px-2.5 text-xs md:min-h-[28px] md:px-2;
   }
   .card {
-    @apply rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800;
-  }
-  /* Koyu temada kart zeminden bir kademe ayrışsın: biraz daha açık çerçeve ve üst kenarda ince bir ışık. */
-  .dark .card {
-    border-color: #3b4a5f;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    @apply border p-3;
+    border-radius: 1rem;
+    border-color: var(--kart-kenar);
+    background-color: var(--kart);
+    box-shadow: var(--kart-golge);
   }
   /* Telefonda 16px: iOS odaklanınca sayfayı yakınlaştırmasın. */
   .input {
-    @apply min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-base outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 md:min-h-[34px] md:text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-blue-500;
+    @apply min-h-[40px] w-full rounded-lg border px-2.5 text-base outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 md:min-h-[34px] md:text-sm dark:text-slate-100 dark:placeholder-slate-500;
+    background-color: var(--alan);
+    border-color: var(--alan-kenar);
+  }
+  .input:focus {
+    border-color: #3b82f6;
+  }
+  .input:disabled {
+    background-color: var(--ic-2);
   }
   select.input {
     @apply appearance-none pr-9;
@@ -172,11 +196,11 @@
 }
 
 /*
- * Okunabilirlik: açık temada en soluk gri (slate-400) beyaz zeminde yeterince
+ * Okunabilirlik: açık temada soluk griler (slate-400/500) renkli ışığın üstünde yeterince
  * okunmuyordu; bir ton koyulaştırılır. Çok küçük (10px) yazılar 11px olur.
  */
-html:not(.dark) .text-slate-400 {
-  color: #64748b;
+html:not(.dark) :is(.text-slate-400, .text-slate-500, .label) {
+  color: #526075;
 }
 .text-\[10px\] {
   font-size: 11px;
@@ -554,7 +578,6 @@ form [role='alert'],
   background-color: #1e293b;
 }
 /* Sayfa zemini kartlardan (#1e293b) bir kademe koyu: kartlar zeminden ayrışır. */
-.dark body,
 .dark .bg-slate-50 {
   background-color: #0b1222;
 }
@@ -763,8 +786,173 @@ main .rounded-2xl.p-4 {
   padding: 0.75rem;
 }
 main .rounded-2xl {
-  border-radius: 0.75rem;
+  border-radius: 1rem;
 }
 main .shadow-sm {
   box-shadow: none;
+}
+
+/* ── Katmanlı cam: ekran ─────────────────────────────────────────────── */
+@media screen {
+  :root {
+    --zemin: #eaf1fb;
+    --isik-1: rgb(96 165 250 / 0.3);
+    --isik-2: rgb(45 212 191 / 0.18);
+    --isik-3: rgb(129 140 248 / 0.18);
+    --kart: rgb(255 255 255 / 0.84);
+    --kart-kenar: rgb(148 170 205 / 0.35);
+    --kart-golge: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(30 58 110 / 0.05), 0 6px 18px -10px rgb(30 58 110 / 0.18);
+    --cubuk: rgb(255 255 255 / 0.62);
+    --pencere: rgb(250 252 255 / 0.94);
+    --pencere-kenar: rgb(255 255 255 / 0.9);
+    --pencere-golge: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 24px 64px -16px rgb(15 30 70 / 0.42);
+    --ortu: rgb(30 41 80 / 0.34);
+    --ic: rgb(15 23 42 / 0.035);
+    --ic-2: rgb(15 23 42 / 0.065);
+    --ic-3: rgb(15 23 42 / 0.12);
+    --cizgi: rgb(15 23 42 / 0.1);
+    --alan: rgb(255 255 255 / 0.85);
+    --alan-kenar: rgb(15 23 42 / 0.2);
+  }
+  .dark {
+    --zemin: #0a1120;
+    --isik-1: rgb(37 99 235 / 0.32);
+    --isik-2: rgb(13 148 136 / 0.18);
+    --isik-3: rgb(79 70 229 / 0.22);
+    --kart: rgb(30 42 64 / 0.78);
+    --kart-kenar: rgb(148 170 205 / 0.18);
+    --kart-golge: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 6px 18px -10px rgb(0 0 0 / 0.5);
+    --cubuk: rgb(22 32 52 / 0.66);
+    --pencere: rgb(28 39 61 / 0.95);
+    --pencere-kenar: rgb(148 170 205 / 0.24);
+    --pencere-golge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 24px 70px -16px rgb(0 0 0 / 0.8);
+    --ortu: rgb(3 7 18 / 0.55);
+    --ic: rgb(255 255 255 / 0.045);
+    --ic-2: rgb(255 255 255 / 0.09);
+    --ic-3: rgb(255 255 255 / 0.16);
+    --cizgi: rgb(255 255 255 / 0.11);
+    --alan: rgb(8 14 28 / 0.5);
+    --alan-kenar: rgb(255 255 255 / 0.2);
+  }
+  /* Saydamlığı azaltmak ya da karşıtlığı artırmak isteyene dolu zemin. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    :root {
+      --kart: #fff;
+      --cubuk: #fff;
+      --pencere: #fff;
+      --alan: #fff;
+    }
+    .dark {
+      --kart: #1e293b;
+      --cubuk: #1e293b;
+      --pencere: #1e293b;
+      --alan: #0f172a;
+    }
+  }
+
+  /* 0 Zemin ışığı: sabit durur, sayfayla kaymaz. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(52rem 38rem at 6% -4%, var(--isik-1), transparent 70%),
+      radial-gradient(46rem 36rem at 102% 34%, var(--isik-2), transparent 70%),
+      radial-gradient(50rem 34rem at 42% 108%, var(--isik-3), transparent 70%);
+  }
+  /* Kendi zeminini boyayan tam sayfalar (giriş, vitrin, teklif bağlantısı …) ışığı göstersin. */
+  .glass-page {
+    background: transparent !important;
+  }
+
+  /*
+   * 1 Kart içi yüzeyler: ekranların çoğu doğrudan bg-white / bg-slate-50 kullanır. Altından içerik geçenler (sticky, absolute,
+   * pencere) ve düğmeler dolu kalır. `:where`: üzerine gelme renkleri baskın kalsın.
+   */
+  :where(main, .glass-page) .bg-white:where(:not(button, a, input, select, textarea, .sticky, .absolute, .fixed, .fixed *, .rounded-full, .shadow-sm)),
+  .dark :where(main, .glass-page) .bg-white:where(:not(button, a, input, select, textarea, .sticky, .absolute, .fixed, .fixed *, .rounded-full, .shadow-sm)) {
+    background-color: var(--kart);
+  }
+  :where(.card, .bg-white) .bg-white:where(:not(button, a, input, select, textarea, .sticky, .absolute, .fixed, .fixed *, .rounded-full, .shadow-sm)),
+  .dark :where(.card, .bg-white) .bg-white:where(:not(button, a, input, select, textarea, .sticky, .absolute, .fixed, .fixed *, .rounded-full, .shadow-sm)),
+  .card .card:where(:not([class*='bg-'])) {
+    background-color: var(--ic);
+  }
+  .card .card {
+    box-shadow: none;
+  }
+  .bg-slate-50:where(:not(.sticky, .glass-page)),
+  .dark .bg-slate-50:where(:not(.sticky, .glass-page)) {
+    background-color: var(--ic);
+  }
+  .bg-slate-100:where(:not(.sticky)),
+  .dark .bg-slate-100:where(:not(.sticky)) {
+    background-color: var(--ic-2);
+  }
+  .btn-secondary:hover:not(:disabled),
+  .btn.bg-slate-100:hover,
+  .dark .btn.bg-slate-100:hover {
+    background-color: var(--ic-3);
+  }
+  .border-slate-100,
+  .border-slate-200,
+  .dark .border-slate-100,
+  .dark .border-slate-200 {
+    border-color: var(--cizgi);
+  }
+  .btn-primary {
+    background-image: linear-gradient(rgb(255 255 255 / 0.14), transparent 55%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 4px 12px -4px rgb(37 99 235 / 0.5);
+  }
+
+  /* 2 Menü ve çubuklar. */
+  .glass-bar {
+    border: 1px solid var(--kart-kenar);
+    background-color: var(--cubuk);
+    box-shadow: var(--kart-golge);
+  }
+  .glass-blur {
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+  }
+  /* Üst şeritler (çevrimdışı, abonelik, e-posta doğrulama …): kenardan ayrık, yuvarlak. */
+  .glass-notes > :not(.h-1, .fixed) {
+    width: calc(100% - 1.25rem);
+    margin: 0.5rem 0.625rem 0;
+    border-width: 1px;
+    border-radius: 0.875rem;
+  }
+  @media (min-width: 768px) {
+    .glass-notes > :not(.h-1, .fixed) {
+      width: calc(100% - 2rem);
+      margin-left: 1rem;
+      margin-right: 1rem;
+    }
+  }
+
+  /* 3 Pencere ve açılan menü. */
+  .animate-pop.bg-white,
+  .animate-slide-up.bg-white,
+  .st-menu-expand.bg-white,
+  .fixed > .bg-white,
+  .absolute.shadow-lg.bg-white,
+  .dark :is(.animate-pop, .animate-slide-up, .st-menu-expand).bg-white,
+  .dark .fixed > .bg-white,
+  .dark .absolute.shadow-lg.bg-white {
+    border: 1px solid var(--pencere-kenar);
+    background-color: var(--pencere);
+    box-shadow: var(--pencere-golge);
+  }
+  /* Arkasında perde olmayan açılır menüler: alttaki yazı seçilmesin. */
+  .absolute.bg-white:is(.animate-pop, .st-menu-expand, .shadow-lg) {
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
+  .fixed.inset-0:is(.bg-slate-900\/50, .bg-slate-900\/60, .bg-black\/40, .bg-black\/60) {
+    background-color: var(--ortu);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
 }

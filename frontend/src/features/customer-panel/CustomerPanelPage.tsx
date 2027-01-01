@@ -67,7 +67,7 @@ export function CustomerPanelPage() {
   const badge = (t: Tab) => (t === 'quotes' ? summary?.quotesAwaiting : t === 'requests' ? summary?.openRequests : t === 'orders' ? summary?.proofsAwaiting : 0);
 
   return (
-    <div className="mx-auto flex min-h-full max-w-3xl flex-col pb-20">
+    <div className="mx-auto flex min-h-full max-w-3xl flex-col pb-24">
       <header className="flex items-center justify-between gap-2 px-4 py-3">
         <div className="min-w-0">
           <h1 className="text-lg font-semibold">Müşteri paneli</h1>
@@ -82,7 +82,9 @@ export function CustomerPanelPage() {
           </button>
         </div>
       </header>
-      <EmailVerifyBanner />
+      <div className="glass-notes mb-2">
+        <EmailVerifyBanner />
+      </div>
       <main className="flex-1 px-4">
         {tab === 'requests' && <RequestsTab />}
         {tab === 'quotes' && <QuotesTab />}
@@ -90,7 +92,7 @@ export function CustomerPanelPage() {
         {tab === 'accounts' && <AccountsTab />}
         {tab === 'profile' && <ProfileTab />}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95" aria-label="Müşteri paneli">
+      <nav className="glass-bar glass-blur fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-20 mx-auto max-w-3xl rounded-[1.4rem]" aria-label="Müşteri paneli">
         <ul className="mx-auto grid max-w-3xl grid-cols-5">
           {TABS.map((t) => (
             <li key={t.id}>

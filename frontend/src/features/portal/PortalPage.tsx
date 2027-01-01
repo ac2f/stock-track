@@ -309,7 +309,7 @@ function Shell({
   const name = brand?.trim() || 'Hesap Portalı';
   const letter = (name[0] ?? 'H').toLocaleUpperCase('tr-TR');
   return (
-    <div className="min-h-full bg-slate-50 px-3 py-4 sm:px-4 sm:py-8">
+    <div className="glass-page min-h-full bg-slate-50 px-3 py-4 sm:px-4 sm:py-8">
       <div className="mx-auto max-w-lg space-y-4 sm:max-w-2xl">
         {/* <header> değil: yazdırırken başlıklar gizlenir, ekstrede işletme adı kalmalı. */}
         <div className="flex items-center justify-center gap-3 py-2">

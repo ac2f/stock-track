@@ -217,7 +217,7 @@ function CountDetail({ id, onBack }: { id: string; onBack: () => void }) {
       {!shown.length && <EmptyState compact icon="🔎" title="Gösterilecek satır yok" />}
 
       {editable && (
-        <div className="sticky bottom-14 z-10 flex flex-wrap gap-2 rounded-xl bg-white/90 p-2 shadow backdrop-blur sm:bottom-2 dark:bg-slate-900/90">
+        <div className="sticky -bottom-6 z-10 flex flex-wrap gap-2 rounded-xl bg-white/90 p-2 shadow backdrop-blur md:bottom-2 dark:bg-slate-900/90">
           <button className="btn-primary" disabled={!dirty || invalid || save.isPending} onClick={() => save.mutate()}>Girişleri kaydet</button>
           {isShopAdmin && (
             <button

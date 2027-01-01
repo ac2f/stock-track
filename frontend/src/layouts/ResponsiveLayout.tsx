@@ -191,7 +191,7 @@ export function ResponsiveLayout() {
       <div className="flex h-full flex-col md:flex-row">
         {/* Masaüstü yan menü */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] md:flex ${
+          className={`glass-bar my-2.5 ml-2.5 hidden shrink-0 flex-col rounded-[1.25rem] transition-[width] md:flex ${
             collapsed ? 'w-[60px]' : 'w-56'
           }`}
         >
@@ -267,17 +267,19 @@ export function ResponsiveLayout() {
         </aside>
 
         {/* İçerik sütunu — min-h-0: flex çocuğu küçülebilsin ki main kayabilsin. */}
-        <div className="flex min-h-0 flex-1 flex-col">
-          <ShopColorBar />
-          <EnteredBusinessBar />
-          <ExpiredBar />
-          <ExpiringBar />
-          <EmailVerifyBanner />
-          <OfflineBar />
-          <SyncStatusBar />
-          <LoadFailedBar />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="glass-notes shrink-0">
+            <ShopColorBar />
+            <EnteredBusinessBar />
+            <ExpiredBar />
+            <ExpiringBar />
+            <EmailVerifyBanner />
+            <OfflineBar />
+            <SyncStatusBar />
+            <LoadFailedBar />
+          </div>
           <SetupGate />
-          <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 md:hidden">
+          <header className="glass-bar mx-2.5 mt-2 flex items-center gap-2 rounded-[1.2rem] px-3 py-2 md:hidden">
             <BrandMark name={brandName} small />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold leading-tight">{page?.title ?? brandName}</div>
@@ -310,7 +312,7 @@ export function ResponsiveLayout() {
 
         {/* Mobil alt çubuk: dört ana öğe + Menü */}
         <nav
-          className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 dark:bg-slate-800/95 pb-safe-bottom backdrop-blur md:hidden"
+          className="glass-bar glass-blur no-print fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 flex rounded-[1.4rem] md:hidden"
           aria-label="Ana menü"
         >
           {primary.slice(0, 2).map((item) => (

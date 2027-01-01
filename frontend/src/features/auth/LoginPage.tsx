@@ -110,7 +110,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-10 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
+    <div className="glass-page flex min-h-full items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-100/60 px-4 py-10 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <div
