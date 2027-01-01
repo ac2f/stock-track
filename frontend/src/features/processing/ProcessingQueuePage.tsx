@@ -66,6 +66,7 @@ import { loadText, type JobLoad } from '../../lib/machineLoad';
 import { FieldButton } from '../field/FieldButton';
 import type { ProcessingJob, ProcessingStatus } from '../../types';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { currencySymbol } from '../../lib/money';
 
 /** Geçmiş işini "Müşteri · Kategori" ile gruplar (kuyruk kendi gruplamasını kullanır). */
 /** İşin adı: malzemesi (işleme) ya da hizmetin adı (malzemesiz hizmet işi). */
@@ -191,9 +192,9 @@ function RecentSales() {
         {totalCount > 0 && (
           <span className="text-xs text-slate-500">
             {totalCount} satış · Ciro:{' '}
-            <span className="font-semibold text-slate-800">{money.format(totalSales)}</span> · İşletme payı:{' '}
+            <span className="font-semibold text-slate-800">{formatMoney(totalSales)}</span> · İşletme payı:{' '}
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-              {money.format(totalProfit)}
+              {formatMoney(totalProfit)}
             </span>
           </span>
         )}
@@ -230,10 +231,10 @@ function RecentSales() {
                 ) : (
                   <>
                     <span className="block font-bold">
-                      {money.format(Number(s.saleTotal))}
+                      {formatMoney(s.saleTotal, s.currency)}
                     </span>
                     <span className="block text-xs text-emerald-700 dark:text-emerald-400">
-                      payınız {money.format(Number(s.businessMargin || 0))}
+                      payınız {formatMoney(s.businessMargin || 0, s.currency)}
                     </span>
                   </>
                 )}
@@ -252,7 +253,7 @@ function RecentSales() {
               <li key={idx} className="flex justify-between gap-3">
                 <span className="min-w-0">
                   {it.displayName ?? it.plate?.name ?? it.itemName ?? '—'} · {saleItemMeasureText(it)}
-                  {!s.inTotal && ` × ${formatMoney(it.unitPrice, 'TRY', 4)}`}
+                  {!s.inTotal && ` × ${formatMoney(it.unitPrice, s.currency, 4)}`}
                   {it.origin && (
                     <span
                       className="ml-1 whitespace-nowrap text-sky-700 dark:text-sky-300"
@@ -263,7 +264,7 @@ function RecentSales() {
                   )}
                 </span>
                 <span className="shrink-0 text-right font-medium">
-                  {!s.inTotal && money.format(Number(it.lineTotal))}
+                  {!s.inTotal && formatMoney(it.lineTotal, s.currency)}
                 </span>
               </li>
             ))}
@@ -276,11 +277,6 @@ function RecentSales() {
     </section>
   );
 }
-
-const money = new Intl.NumberFormat('tr-TR', {
-  style: 'currency',
-  currency: 'TRY',
-});
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Bekliyor',
@@ -882,7 +878,7 @@ function HistoryJobCard({
 
 /** İşin tutarı; toplam fiyatlı teklifin işinde ayrı tutar yoktur. */
 const jobAmount = (job: ProcessingJob) =>
-  job.inTotal ? <span className="text-xs font-medium text-slate-500">Teklif toplamında</span> : money.format(Number(job.totalCost));
+  job.inTotal ? <span className="text-xs font-medium text-slate-500">Teklif toplamında</span> : formatMoney(job.totalCost, job.currency);
 
 /** İşin ölçüsü; asgariyle ücretlenen işte ücret ölçüsü de yazılır. */
 const jobMeasure = (job: ProcessingJob) => jobMeasureText(job, { billed: true });
@@ -1713,13 +1709,13 @@ function QueueJobCard({
         className={`${optsOpen ? 'grid' : 'hidden'} grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 md:grid lg:grid-cols-4 dark:bg-slate-900/40`}
       >
         {/* İş bitimi pazarlık fiyatı (opsiyonel) */}
-        {!job.inTotal && <MiniField label="Nihai fiyat (ops.)" hint="Boş = hesaplanan ücret">
+        {!job.inTotal && <MiniField label={`Nihai fiyat (${currencySymbol(job.currency)}, ops.)`} hint="Boş = hesaplanan ücret">
           <NumberInput
             money
             className="input"
             inputMode="decimal"
             min={0}
-            placeholder={money.format(job.totalCost)}
+            placeholder={formatMoney(job.totalCost, job.currency)}
             value={finalPrice}
             onChange={(e) => setFinalPrice(e.target.value)}
           />

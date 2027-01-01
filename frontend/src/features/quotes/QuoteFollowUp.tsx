@@ -23,6 +23,7 @@ import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote, QuoteItemInput } from '../../types';
+import { Approx } from '../../components/Money';
 
 /** Gönderilmiş ve yanıt bekleyen teklifin kaç gündür beklediği (paylaşım ya da son güncellemeden). */
 export function waitingDays(q: Pick<Quote, 'status' | 'sharedAt' | 'updatedAt' | 'createdAt'>, now = Date.now()): number | null {
@@ -251,6 +252,7 @@ export function QuoteStatsPanel() {
             {TOTALS.find((t) => t.key === choice.total)?.label} teklif toplamı · {count} teklif
           </div>
           <div className="text-xl font-bold tabular-nums">{formatMoney(amount)}</div>
+          <Approx amount={amount} />
         </div>
         <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
           <select className="input min-w-0 flex-1" aria-label="Özet dönemi" value={choice.period} onChange={(e) => pick({ period: e.target.value as SummaryPeriod })}>

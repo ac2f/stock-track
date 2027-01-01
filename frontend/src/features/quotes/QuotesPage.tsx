@@ -27,7 +27,7 @@ import { computeVatDocument } from '../../lib/vatCalc';
 import { fetchFinanceSettings } from '../../api/settings.api';
 import { VatPanel, defaultVatChoice, type VatChoice } from './VatPanel';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   convertQuote,
@@ -77,6 +77,9 @@ import { QuoteStrategyBadges, QuoteStrategyDialog } from '../price-strategies/St
 import { QuotePriceMode, QuoteTotalSplit } from './QuotePriceMode';
 import { storedStrategy, strategyBlock, strategyInput, type LineStrategy } from '../../lib/lineStrategy';
 import { LineStrategyPanel } from './LineStrategyPanel';
+import { catalogIn, cutPricingIn, QuoteCurrencyField, QuoteMoneyProvider, roundPrice, useQuoteCurrency } from './quoteMoney';
+import { Approx } from '../../components/Money';
+import { currencySymbol, LEDGER_CURRENCY } from '../../lib/money';
 import { QuoteHistoryBadge, QuoteHistoryDialog } from './QuoteHistory';
 import {
   QuoteCutReport,
@@ -577,13 +580,15 @@ function quoteProfit(
   let revenue = 0;
   let cost = 0;
   let lines = 0;
+  // Alış maliyeti ₺ tutulur: teklifin tutarı kendi kuruyla ₺'ye çevrilir.
+  const rate = Number(q.total) > 0 && q.baseTotal != null ? Number(q.baseTotal) / Number(q.total) : 1;
   for (const it of q.items) {
     if (it.lineKind !== 'sale' || !it.plateId || !isOwnStock(it)) continue;
     const c = costs[it.plateId];
     const price = Number(it.unitPrice);
     const total = Number(it.lineTotal);
     if (!c?.unitCost || !(price > 0)) continue;
-    revenue += total;
+    revenue += total * rate;
     cost += c.unitCost * (total / price);
     lines++;
   }
@@ -1355,11 +1360,12 @@ export function QuotesPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className={`font-bold text-slate-900 ${mini ? 'text-base' : 'text-lg'}`}>
-                      {money.format(q.total)}
+                      {formatMoney(q.total, q.currency)}
                     </p>
+                    <Approx amount={q.total} currency={q.currency} className="block" />
                     {quoteDiscount > 0 && (
                       <p className="text-xs text-emerald-700 dark:text-emerald-400" title={q.discountLabel ?? 'Kombinasyon indirimi'}>
-                        indirim −{money.format(quoteDiscount)}
+                        indirim −{formatMoney(quoteDiscount, q.currency)}
                       </p>
                     )}
                     {(() => {
@@ -1996,7 +2002,7 @@ function quoteItemToForm(it: Quote['items'][number], quote: Quote): FormItem {
     ownerFilterId: consignment ? quote.ownerCustomerId ?? undefined : undefined,
     ownerMode: consignment ? 'customer' : 'auto',
   };
-  form.pricing = storedStrategy(it, form, quote.buyerCustomerId);
+  form.pricing = storedStrategy(it, form, quote.buyerCustomerId, quote.currency);
   return form;
 }
 
@@ -2016,6 +2022,10 @@ function NewQuoteForm({
 }) {
   // Formu dolduran teklif: düzenlenen ya da kopyalanan. (Tarih, teslim günü ve klasör seçimi kopyaya geçmez.)
   const seed = editQuote ?? copyFrom?.quote;
+  // Teklifin birimi: kayıtlı teklifteki, yenisinde işletmenin ana birimi. Katalog ve ücretler ₺ tutulur, buna çevrilir.
+  const { qm: money, setCurrency } = useQuoteCurrency(seed?.currency);
+  const currency = money.currency;
+  const sym = currencySymbol(currency);
   // Silinmiş müşteri kopyaya gelmez, alıcı yeniden seçilir.
   const seedBuyer = copyFrom && seed?.buyerCustomer?.deletedAt ? undefined : seed?.buyerCustomer;
   // Müşterinin yanıt bekleyen değişiklik isteği: düzenlemede kabul edilir ya da yerine yeni teklif verilir.
@@ -2088,7 +2098,8 @@ function NewQuoteForm({
   // Satış kaleminde malzeme seçilince "işleme kalemi olarak da ekleyelim mi?" sorusu.
   const [askFor, setAskFor] = useState<{ index: number; plateId: string } | null>(null);
   // Süreyle/m² ile işleme: varsayılan saatlik ve m² ücreti, asgari süre.
-  const { data: cutPricing } = useCutPricing();
+  const { data: baseCutPricing } = useCutPricing();
+  const cutPricing = useMemo(() => cutPricingIn(baseCutPricing, money), [baseCutPricing, money]);
   const minMinutes = cutPricing?.minMinutes ?? 0;
   // Asgari fiyatlandırma (Ayarlar › Fiyatlandırma): teklif genelinde ya da kalem kalem kapatılır.
   const [minimumOff, setMinimumOff] = useState(seed?.minimumOff ?? false);
@@ -2385,10 +2396,26 @@ function NewQuoteForm({
         if (pricing?.commissionPercent) l.commissionPercent = pricing.commissionPercent;
       }
     }
-    setItems((it) => [...it, ...lines]);
+    // Şablondaki fiyatlar ₺ saklanır.
+    const priced = lines.map((l) => (Number(l.unitPrice) ? { ...l, unitPrice: money.fromBase(Number(l.unitPrice)) } : l));
+    setItems((it) => [...it, ...priced]);
     setQuoteNote((n) => (tpl.note && !n.trim() ? tpl.note : n));
     toast.success(`"${tpl.name}" şablonundan ${lines.length} kalem eklendi.`);
     if (missing) toast.warning(`${missing} kalemin malzemesi stokta bulunamadı`, 'O kalemlerde yeni malzeme seçin.');
+  };
+
+  /** Birim değişti: yazılı fiyatlar kurla çarpılır (rakamlar aynı kalacaksa 1). Stratejiyle hesaplananlar yeniden hesap ister. */
+  const changeCurrency = (next: string, factor: number) => {
+    const of = (n: number) => roundPrice(n * factor);
+    if (factor !== 1) {
+      setItems((list) => list.map((it) => (Number(it.unitPrice) ? { ...it, unitPrice: of(Number(it.unitPrice)) } : it)));
+      setTotalText((t) => (totalPrice ? String(Math.round(totalPrice * factor * 100) / 100) : t));
+    }
+    setApplyPrice('');
+    setTargetText('');
+    setTargetOpen(false);
+    setAppliedTarget(null);
+    setCurrency(next);
   };
 
   const patch = (i: number, p: Partial<FormItem>) =>
@@ -2472,8 +2499,8 @@ function NewQuoteForm({
         fetchPlatePricing(plateId)
           .then((pricing) => {
             const next: Partial<FormItem> = {};
-            if (pricing.suggestedUnitPrice != null && !keep) {
-              next.unitPrice = pricing.suggestedUnitPrice;
+            if (pricing.suggestedUnitPrice != null && !keep && money.rate) {
+              next.unitPrice = money.fromBase(pricing.suggestedUnitPrice);
             }
             if (p.ownerCustomerId && pricing.commissionPercent && !(keep && line.commissionPercent != null)) {
               next.commissionPercent = pricing.commissionPercent;
@@ -2508,15 +2535,16 @@ function NewQuoteForm({
     buyerCustomerId &&
     items.length > 0 &&
     items.every(lineReady) &&
-    (totalOnly ? totalPrice > 0 && !distinctOwners.length : items.every((it) => strategyBlock(it, buyerCustomerId) === 'none')) &&
+    (totalOnly ? totalPrice > 0 && !distinctOwners.length : items.every((it) => strategyBlock(it, buyerCustomerId, currency) === 'none')) &&
     !ownerConflict;
 
   // Hizmet kataloğu (hizmet kalemleri ve kombinasyon indirimi).
-  const { data: serviceCatalog } = useQuery({
+  const { data: baseCatalog } = useQuery({
     queryKey: ['service-catalog', 'active'],
     queryFn: () => fetchServiceCatalog(true),
     staleTime: 60_000,
   });
+  const serviceCatalog = useMemo(() => catalogIn(baseCatalog, money), [baseCatalog, money]);
   // Bu teklifte kombinasyon indirimi kaldırıldı mı (kendiliğinden eklenen satır).
   const [discountOff, setDiscountOff] = useState(seed?.discountOff ?? false);
 
@@ -2681,11 +2709,11 @@ function NewQuoteForm({
   const hasSale = !totalOnly && items.some((it) => it.lineKind === 'sale');
 
   // Gönder düğmesi neden pasif? Kullanıcıya eksik olanı söyle.
-  const strategyLineNo = items.findIndex((it) => strategyBlock(it, buyerCustomerId) !== 'none');
+  const strategyLineNo = items.findIndex((it) => strategyBlock(it, buyerCustomerId, currency) !== 'none');
   const strategyHint =
     strategyLineNo < 0
       ? null
-      : strategyBlock(items[strategyLineNo], buyerCustomerId) === 'stale'
+      : strategyBlock(items[strategyLineNo], buyerCustomerId, currency) === 'stale'
         ? `${strategyLineNo + 1}. kalemde hesaptan sonra bir şey değişti: fiyat stratejisini yeniden hesaplayın ya da kaldırın.`
         : `${strategyLineNo + 1}. kalemde fiyat stratejisi seçili ama hesaplanmadı: fiyatı hesaplayın ya da stratejiyi kaldırın.`;
   const submitHint = !buyerCustomerId
@@ -2780,7 +2808,7 @@ function NewQuoteForm({
       buyerCustomerId,
       ownerCustomerId: ownerCustomerId || undefined,
       machineId: machineId || undefined,
-      currency: 'TRY',
+      currency,
       // Düzenlemede silinen not boş metin gider; gönderilmezse eski not kalırdı.
       note: quoteNote.trim() || (editQuote ? '' : undefined),
       // Teklif tarihi yalnız geçmişe girildiyse gönderilir (bugünse kayıt anı
@@ -2813,6 +2841,7 @@ function NewQuoteForm({
 
   useLeaveGuard(rootRef);
   return (
+    <QuoteMoneyProvider value={money}>
     <div ref={rootRef} className="card scroll-mb-20 space-y-4 md:scroll-mb-4">
       {!editQuote && <UsageLimitNotice kind="quote" />}
       {/* Form başlığı: ne yapıldığı + canlı özet (kalem sayısı, tahmini toplam) */}
@@ -2872,7 +2901,9 @@ function NewQuoteForm({
       </Field>
       )}
 
-      <QuotePriceMode totalOnly={totalOnly} onMode={changeMode} value={totalText} onValue={setTotalText} vatMode={finance?.vatEnabled ? vat.mode : 'none'} />
+      <QuotePriceMode totalOnly={totalOnly} onMode={changeMode} value={totalText} onValue={setTotalText} vatMode={finance?.vatEnabled ? vat.mode : 'none'}>
+        <QuoteCurrencyField hasPrices={items.some((it) => Number(it.unitPrice) > 0) || totalPrice > 0} onChange={changeCurrency} />
+      </QuotePriceMode>
 
       <QuoteMachineField value={machineId} onChange={setMachineId} perLine={machinePerLine} onPerLine={setMachinePerLine} />
 
@@ -3211,7 +3242,7 @@ function NewQuoteForm({
 
       {/* Hazır şablonlar: kalemleri tek tıkla doldur / bu teklifi şablon yap. */}
       <QuoteTemplateBar
-        items={items}
+        items={currency === LEDGER_CURRENCY ? items : items.map((it) => ({ ...it, unitPrice: roundPrice(money.toBase(Number(it.unitPrice) || 0)) }))}
         note={quoteNote}
         onApply={(tpl) => void applyTemplate(tpl)}
       />
@@ -3881,11 +3912,11 @@ function NewQuoteForm({
               label={
                 item.lineKind === 'sale'
                   ? saleUnit === 'area'
-                    ? 'Birim satış fiyatı (TL/m²)'
+                    ? `Birim satış fiyatı (${sym}/m²)`
                     : saleUnit === 'length'
-                      ? 'Birim satış fiyatı (TL/metre)'
-                      : 'Birim satış fiyatı'
-                  : 'Birim işleme ücreti'
+                      ? `Birim satış fiyatı (${sym}/metre)`
+                      : `Birim satış fiyatı (${sym})`
+                  : `Birim işleme ücreti (${sym})`
               }
             >
               <NumberInput
@@ -3911,14 +3942,14 @@ function NewQuoteForm({
             <div className="space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/60">
               <SalePricingNote
                 plateId={item.plateId}
-                unitPrice={Number(item.unitPrice) || 0}
-                onPriceSuggested={(p) => patch(i, { unitPrice: p })}
+                unitPrice={money.toBase(Number(item.unitPrice) || 0)}
+                onPriceSuggested={(p) => money.rate && patch(i, { unitPrice: money.fromBase(p) })}
               />
               {/* Satın alınan (işletmenin) malzemede alışa göre kâr. */}
               {!item.ownerCustomerId && isOwnStock(item) && (
                 <ProfitNote
                   plateId={item.plateId}
-                  unitPrice={Number(item.unitPrice) || 0}
+                  unitPrice={money.toBase(Number(item.unitPrice) || 0)}
                   measure={preview.measure}
                 />
               )}
@@ -4041,14 +4072,14 @@ function NewQuoteForm({
                       preview.billedMinutes > Number(item.durationMinutes ?? 0)
                         ? ' (asgari)'
                         : ''
-                    } × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}/saat`
+                    } × ${money.unit(item.unitPrice)}/saat`
                   : 'Tutar için süre (dk) girin'
                 : preview.measure != null
                   ? preview.billedMeasure != null
-                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}`
+                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${money.unit(item.unitPrice)}`
                     : `${preview.measure.toLocaleString('tr-TR', {
                         maximumFractionDigits: 2,
-                      })} ${UNIT_LABEL[preview.unit]} × ${formatMoney(item.unitPrice || 0, 'TRY', 4)}`
+                      })} ${UNIT_LABEL[preview.unit]} × ${money.unit(item.unitPrice)}`
                   : 'Tutar için ebat/fiyat girin'}
             </span>
             <span className="ml-auto whitespace-nowrap">
@@ -4281,6 +4312,7 @@ function NewQuoteForm({
               <span className="text-xl font-bold tabular-nums text-slate-900 dark:text-white" aria-live="polite">
                 <AnimatedNumber value={grandTotal} format={(v) => money.format(v)} duration={350} />
               </span>
+              <Approx amount={grandTotal} currency={currency} />
             </div>
             {(discount > 0 || (hasSale && estimatedSalesProfit > 0)) && (
               <p className="text-xs text-slate-500">
@@ -4351,5 +4383,6 @@ function NewQuoteForm({
         )}
       </div>
     </div>
+    </QuoteMoneyProvider>
   );
 }

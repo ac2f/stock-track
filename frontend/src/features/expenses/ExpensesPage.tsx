@@ -35,6 +35,8 @@ import { toCsv } from '../../lib/csv';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { closeSaved } from '../../lib/closeSaved';
+import { Approx, CurrencySelect } from '../../components/Money';
+import { useMoney } from '../../hooks/useMoney';
 
 
 /** Filtrelerden sorgu dizesi üretir (boş alanlar atlanır). */
@@ -67,6 +69,7 @@ const refreshExpenses = (qc: QueryClient) =>
 
 /** Gider yönetimi: giderler + özet + gider türleri ve iş/proje katalogları. */
 export function ExpensesPage() {
+  const { main, currencies } = useMoney();
   const qc = useQueryClient();
   const [pageSize, setPageSize] = usePageSize('expenses', 50);
   const [filters, setFilters] = useUrlState<ExpenseFilters>({ page: 1, limit: pageSize }, {
@@ -246,6 +249,7 @@ export function ExpensesPage() {
                 Toplam gider{activeCount > 0 ? ' (filtreye göre)' : ''}
               </p>
               <p className="text-2xl font-bold tabular-nums">{formatMoney(summary.total)}</p>
+              <Approx amount={summary.total} />
             </div>
             <div className="flex flex-wrap gap-2">
               <button className="btn-secondary btn-sm" disabled={csvMut.isPending} onClick={() => csvMut.mutate()}>
@@ -340,12 +344,14 @@ export function ExpensesPage() {
           </label>
           <label className="block min-w-0">
             <span className="label">
-              Tutar (₺)
+              Tutar
               <Req />
             </span>
+            <span className="flex gap-2">
+            {currencies.length > 1 && <CurrencySelect className="input !w-24 shrink-0" label="Giderin para birimi" value={form.currency ?? main} onChange={(currency) => setForm({ ...form, currency })} />}
             <NumberInput
               money
-              className="input text-right tabular-nums"
+              className="input min-w-0 text-right tabular-nums"
               inputMode="decimal"
               min={0}
               step="any"
@@ -353,6 +359,7 @@ export function ExpensesPage() {
               value={form.amount || ''}
               onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
             />
+            </span>
           </label>
           <label className="block min-w-0">
             <span className="label">Tarih</span>
@@ -377,7 +384,7 @@ export function ExpensesPage() {
           <button
             className="btn-primary"
             disabled={!form.categoryId || form.amount <= 0 || createMut.isPending}
-            onClick={() => createMut.mutate(form)}
+            onClick={() => createMut.mutate({ ...form, currency: form.currency ?? main })}
           >
             {createMut.isPending ? 'Kaydediliyor…' : 'Gideri Kaydet'}
           </button>

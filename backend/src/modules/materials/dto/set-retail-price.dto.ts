@@ -1,4 +1,5 @@
 import { IsIn, IsNumber, IsOptional, Min } from 'class-validator';
+import { CURRENCIES } from '../../../common/money/currency';
 
 /** Perakende fiyat girişi. Para birimi verilmezse sistemin baz birimi (TRY). */
 export class SetRetailPriceDto {
@@ -8,7 +9,7 @@ export class SetRetailPriceDto {
 
   /** Desteklenen para birimleri — varsayılan TRY. */
   @IsOptional()
-  @IsIn(['TRY', 'USD', 'EUR'])
+  @IsIn(CURRENCIES)
   currency?: string;
 
   /** Bu malzemeye özel kâr yüzdesi; verilmezse ayarlardaki genel oran. */

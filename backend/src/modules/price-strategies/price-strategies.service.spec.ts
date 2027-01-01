@@ -19,7 +19,7 @@ const line = { widthMm: 1000, heightMm: 2000, quantity: 2 };
 function service(opts: { found?: PriceStrategy | null; jobs?: number } = {}) {
   const repo = { findOne: jest.fn(async () => (opts.found === undefined ? row : opts.found)) };
   const ds = { query: jest.fn(async () => [{ n: String(opts.jobs ?? 0), total: '0' }]) };
-  return { repo, ds, s: new PriceStrategiesService(repo as unknown as Repository<PriceStrategy>, ds as unknown as DataSource, {} as LimitsService) };
+  return { repo, ds, s: new PriceStrategiesService(repo as unknown as Repository<PriceStrategy>, ds as unknown as DataSource, {} as LimitsService, { baseCurrency: 'TRY', convert: async (a: number) => ({ amount: Math.round((a / 40) * 100) / 100, rate: 1 / 40 }) } as never) };
 }
 const inShop = <T>(fn: () => Promise<T>) => ShopContext.forShop(SHOP, fn);
 

@@ -38,12 +38,13 @@ export function strategyLine(it: Line): StrategyLine {
   };
 }
 
-export function strategyKey(it: Line, customerId: string): string {
-  return JSON.stringify([customerId, strategyLine(it)]);
+/** Hesaplanan tutar teklifin birimindedir: birim değişince de yeniden hesap gerekir. */
+export function strategyKey(it: Line, customerId: string, currency = 'TRY'): string {
+  return JSON.stringify([customerId, strategyLine(it), currency]);
 }
 
 /** Kayıtlı kalemin stratejisi forma: yeniden hesaplanmadıkça eski hesap olduğu gibi kalır. */
-export function storedStrategy(it: Pick<QuoteItem, 'id' | 'strategy'>, form: Line, customerId: string): LineStrategy | undefined {
+export function storedStrategy(it: Pick<QuoteItem, 'id' | 'strategy'>, form: Line, customerId: string, currency = 'TRY'): LineStrategy | undefined {
   const s = it.strategy;
   if (!s) return undefined;
   const typed = s.inputs.filter((x) => x.source === 'manual');
@@ -56,7 +57,7 @@ export function storedStrategy(it: Pick<QuoteItem, 'id' | 'strategy'>, form: Lin
     price: Number(s.price),
     inputs: s.inputs,
     steps: s.steps,
-    key: strategyKey(form, customerId),
+    key: strategyKey(form, customerId, currency),
     keepItemId: it.id,
   };
 }
@@ -68,10 +69,10 @@ export function strategyInput(s: LineStrategy | undefined): QuoteStrategyInput |
 }
 
 /** Kaydı durduran sebep: seçilmiş ama hesaplanmamış ya da hesaptan sonra ölçüsü değişmiş kalem. */
-export function strategyBlock(it: Line & { pricing?: LineStrategy }, customerId: string): 'none' | 'uncalculated' | 'stale' {
+export function strategyBlock(it: Line & { pricing?: LineStrategy }, customerId: string, currency = 'TRY'): 'none' | 'uncalculated' | 'stale' {
   if (!it.pricing) return 'none';
   if (it.pricing.price === undefined) return 'uncalculated';
-  return it.pricing.key === strategyKey(it, customerId) ? 'none' : 'stale';
+  return it.pricing.key === strategyKey(it, customerId, currency) ? 'none' : 'stale';
 }
 
 /** Hesaplanan fiyat kalemin TUTARIDIR: birim fiyat faturalanan ölçüye bölünür. Ölçü yoksa null (önce ölçü yazılmalı). */

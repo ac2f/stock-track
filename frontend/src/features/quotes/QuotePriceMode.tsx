@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { currencySymbol } from '../../lib/money';
+import { useQuoteMoney } from './quoteMoney';
 import type { VatMode } from '../../lib/vatCalc';
 import { formatMoney } from '../../lib/format';
 import { NumberInput } from '../../components/ui/NumberInput';
@@ -12,13 +15,17 @@ export function QuotePriceMode({
   value,
   onValue,
   vatMode,
+  children,
 }: {
   totalOnly: boolean;
   onMode: (totalOnly: boolean) => void;
   value: string;
   onValue: (v: string) => void;
   vatMode: VatMode;
+  /** Yanındaki alan (para birimi). */
+  children?: ReactNode;
 }) {
+  const { currency } = useQuoteMoney();
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
@@ -42,9 +49,10 @@ export function QuotePriceMode({
             ))}
           </div>
         </div>
+        {children}
         {totalOnly && (
           <label className="block min-w-0">
-            <span className="label">Toplam (₺)</span>
+            <span className="label">Toplam ({currencySymbol(currency)})</span>
             <span className="flex items-center gap-2">
               <NumberInput
                 money

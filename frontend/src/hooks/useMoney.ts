@@ -21,6 +21,7 @@ export function useMoney() {
     queryKey: ['currency-settings'],
     queryFn: fetchCurrencySettings,
     staleTime: 5 * 60_000,
+    refetchInterval: 10 * 60_000,
     meta: { ambient: true },
   });
   const chosen = useSyncExternalStore(subscribe, readView);

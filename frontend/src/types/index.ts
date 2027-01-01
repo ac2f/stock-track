@@ -552,6 +552,8 @@ export interface Quote {
   currency: string;
   subtotal: number;
   total: number;
+  /** Toplamın ₺ karşılığı (teklif günündeki kurla). */
+  baseTotal?: number;
   /** Toplam fiyatlı teklif: kalem tutarları yalnız iç dağılımdır, müşteri görmez. */
   totalOnly?: boolean;
   /** KDV: 'none' (yok) | 'excluded' (fiyatlar KDV hariç) | 'included' (KDV dahil). */

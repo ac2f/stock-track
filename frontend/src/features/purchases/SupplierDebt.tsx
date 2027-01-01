@@ -13,6 +13,7 @@ import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import { apiErrorMessage } from '../../lib/toast';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { CURRENCIES } from '../../lib/money';
 
 /** Tedarikçi borcu değişince yenilenecekler: hesaplar, panodaki "Ödenecek", günün özeti. */
 export const SUPPLIER_DEBT_KEYS = ['supplier-accounts', 'dashboard', 'morning-summary-preview'];
@@ -62,7 +63,6 @@ export function SupplierDebtLine({ balances }: { balances?: SupplierBalance[] })
   );
 }
 
-const CURRENCIES = ['TRY', 'USD', 'EUR'];
 
 /** Ödeme ya da açılış borcu yazma. */
 export function SupplierEntryForm({

@@ -10,6 +10,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { CURRENCIES } from '../../../common/money/currency';
 import {
   MeasurementType,
   UnitOfMeasure,
@@ -122,7 +123,7 @@ export class CreatePlateDto {
 
   /** Perakende fiyatın para birimi — varsayılan TRY. */
   @IsOptional()
-  @IsIn(['TRY', 'USD', 'EUR'])
+  @IsIn(CURRENCIES)
   retailCurrency?: string;
 
   /** Bu malzemeye özel kâr yüzdesi; boşsa ayarlardaki genel oran geçerlidir. */

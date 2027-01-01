@@ -32,7 +32,7 @@ interface CartLine {
   heightMm?: number;
 }
 
-const CURRENCIES = ['TRY', 'USD', 'EUR'] as const;
+const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'] as const;
 
 const lineTotal = (l: CartLine): number =>
   l.listing.measurementType === 'area'

@@ -10,6 +10,7 @@ export type SectionId =
   | 'isletme'
   | 'gorunum'
   | 'fiyatlandirma'
+  | 'doviz'
   | 'fiyat-duzeltme'
   | 'musteri-gruplari'
   | 'mali'
@@ -69,6 +70,15 @@ export const SECTIONS: SectionMeta[] = [
     description: 'Birim ücretler, kâr, komisyon',
     keywords:
       'fiyat ücret birim metre m2 metrekare süre saatlik dakika adet kâr kar yüzde marj markup konsinye komisyon perakende kesim işçilik asgari',
+  },
+  {
+    id: 'doviz',
+    icon: '💱',
+    title: 'Döviz',
+    short: 'Döviz',
+    description: 'Ana para birimi, kurlar',
+    keywords: 'döviz doviz kur para birimi dolar euro avro sterlin lira usd eur gbp try tl çevir karşılık',
+    adminOnly: true,
   },
   {
     id: 'musteri-gruplari',
@@ -213,7 +223,7 @@ export function visibleSections(
 /** Ayarlar menüsünün grupları (soldaki sıra). Her bölüm tam bir gruptadır. */
 export const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
   { title: 'İşletme ve belgeler', ids: ['isletme', 'gorunum', 'mali'] },
-  { title: 'Fiyatlar', ids: ['fiyatlandirma', 'musteri-gruplari', 'fiyat-duzeltme'] },
+  { title: 'Fiyatlar', ids: ['fiyatlandirma', 'doviz', 'musteri-gruplari', 'fiyat-duzeltme'] },
   { title: 'Bildirimler', ids: ['olay-bildirimleri', 'musteri-bildirimleri', 'telegram', 'sabah-ozeti', 'bildirimler'] },
   { title: 'Sistem', ids: ['kilit', 'katalog', 'corel', 'yerel-sunucu', 'yedek', 'bakim'] },
 ];

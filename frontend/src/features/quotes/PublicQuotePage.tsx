@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from '../../lib/format';
 import { ReplyNotice } from '../../components/ReplyNotice';
 import { perUnitText, quoteLineMeasureText } from '../../lib/quoteLineMeasure';
 import { SheetDiagram } from '../../components/SheetDiagram';
+import { totalText } from '../../lib/money';
 
 /**
  * Herkese açık teklif (oturumsuz): müşteri WhatsApp/e-postayla gelen bağlantıdan teklifi görür,
@@ -121,9 +122,12 @@ export function PublicQuotePage() {
               <span>{money(d.vatTotal)}</span>
             </div>
           )}
-          <div className="flex justify-between p-3 text-lg font-bold">
+          <div className="flex justify-between gap-3 p-3 text-lg font-bold">
             <span>Toplam</span>
-            <span>{money(d.total)}</span>
+            <span className="text-right">
+              {money(d.total)}
+              {d.equivalent && <span className="block text-xs font-normal text-slate-500">{totalText(d.equivalent)}, bilgi için</span>}
+            </span>
           </div>
         </div>
 

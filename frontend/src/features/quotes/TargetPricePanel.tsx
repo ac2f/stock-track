@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { solveTargetPrice, type TargetResult } from '../../lib/targetPrice';
 import { NumberInput } from '../../components/ui/NumberInput';
-import { formatMoney } from '../../lib/format';
+import { useQuoteMoney, type QuoteMoney } from './quoteMoney';
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
 export interface TargetRow {
   name: string;
@@ -15,7 +14,7 @@ export interface TargetRow {
 }
 
 /** Nihai fiyatın neden uygulanamadığı (kullanıcı metni). */
-export function targetProblem(r: TargetResult): string | null {
+export function targetProblem(r: TargetResult, money: Pick<QuoteMoney, 'format'>): string | null {
   if (r.ok) return null;
   switch (r.reason) {
     case 'no-target':
@@ -53,6 +52,7 @@ export function TargetPricePanel({
   onApply: (prices: number[], target: number, total: number) => void;
   onClose: () => void;
 }) {
+  const money = useQuoteMoney();
   const value = Number(target) || 0;
   const key = JSON.stringify(rows.map((r) => [r.unitPrice, r.measure, r.locked]));
   const result = useMemo(
@@ -61,7 +61,7 @@ export function TargetPricePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, value, currentTotal],
   );
-  const problem = targetProblem(result);
+  const problem = targetProblem(result, money);
   const exact = result.ok && result.difference === 0;
 
   return (
@@ -131,7 +131,7 @@ export function TargetPricePanel({
               </span>
               <span className="ml-auto text-right tabular-nums">
                 <span className={changed ? 'text-xs text-slate-400 line-through' : 'text-slate-600'}>
-                  {formatMoney(r.unitPrice, 'TRY', 4)}
+                  {money.unit(r.unitPrice)}
                 </span>
                 {changed && <span className="ml-2 font-semibold text-indigo-700 dark:text-indigo-300">{money.format(next)}</span>}
                 <span className="text-xs text-slate-500">/{r.unitLabel}</span>

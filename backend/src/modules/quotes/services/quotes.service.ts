@@ -1165,7 +1165,7 @@ export class QuotesService {
           consumeWhole: sheet ? itemDto.consumeWhole ?? true : null,
           strategy:
             rawDto.strategy && rawDto.lineKind === QuoteLineKind.PROCESSING
-              ? await this.lineStrategy(rawDto, dto.buyerCustomerId, lineIndex + 1, previous)
+              ? await this.lineStrategy(rawDto, dto.buyerCustomerId, lineIndex + 1, previous, currency)
               : null,
         }),
       );
@@ -1178,7 +1178,7 @@ export class QuotesService {
     // bu teklifte kaldırmadıysa); ayrı satır olarak görünür.
     const discount =
       !totalOnly && !dto.discountOff && items.some((i) => i.serviceTypeId)
-        ? bestBundle(await this.services.activeBundles(), items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: Number(i.lineTotal) })))
+        ? bestBundle(await this.bundlesIn(currency), items.map((i) => ({ serviceTypeId: i.serviceTypeId, lineTotal: Number(i.lineTotal) })))
         : null;
     const discountAmount = discount?.amount ?? 0;
     // KDV: işletmede kapalıysa `vat` null ve toplam eskisi gibidir (docs/MALI.md). İndirim yalnız pakete
@@ -1287,11 +1287,22 @@ export class QuotesService {
     });
   }
 
+  /** Kombinasyon indirimleri; sabit tutarlı olan ₺ yazılıdır, teklif başka birimdeyse bugünkü kurla çevrilir. */
+  private async bundlesIn(currency: string) {
+    const list = await this.services.activeBundles();
+    if (currency === this.currencyService.baseCurrency) return list;
+    return Promise.all(
+      list.map(async (b) =>
+        b.discountKind === 'fixed' ? { ...b, discountValue: (await this.currencyService.convert(Number(b.discountValue), this.currencyService.baseCurrency, currency)).amount } : b,
+      ),
+    );
+  }
+
   /**
    * Kalemin fiyat stratejisi. Değişmeden taşınan kalemde (düzenleme, kopyalama) eski hesap olduğu gibi kalır: strateji
    * değişmiş ya da silinmiş olsa da eski teklifin fiyatı oynamaz. Yeni hesapta sunucu yeniden hesaplar.
    */
-  private async lineStrategy(dto: QuoteItemDto, customerId: string, lineNo: number, previous: QuoteItem[]): Promise<QuoteItem['strategy']> {
+  private async lineStrategy(dto: QuoteItemDto, customerId: string, lineNo: number, previous: QuoteItem[], currency: string): Promise<QuoteItem['strategy']> {
     const s = dto.strategy!;
     if (s.keepItemId) {
       const kept =
@@ -1318,6 +1329,7 @@ export class QuotesService {
       },
       customerId,
       lineNo,
+      currency,
     );
   }
 

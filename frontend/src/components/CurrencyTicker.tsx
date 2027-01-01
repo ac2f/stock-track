@@ -1,6 +1,8 @@
 import { FX_HINT } from '../lib/disclaimer';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchCurrencyTicker, syncCurrencyRates } from '../api/currency.api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { syncCurrencyRates } from '../api/currency.api';
+import { useMoney } from '../hooks/useMoney';
+import { currencySymbol } from '../lib/money';
 import { useAuth } from '../context/AuthContext';
 
 /** Kurun ne kadar eski olduğunu insan diliyle söyler. */
@@ -13,36 +15,31 @@ function ageLabel(asOf: string | null): string {
 }
 
 /**
- * Üst şeritte sürekli görünen döviz kurları (USD, EUR).
+ * Üst şeritte sürekli görünen döviz kurları (işletmenin kullandığı birimler).
  *
  * Kurlar sunucuda günlük olarak açık bir API'den çekilir; burada yalnızca
  * gösterilir ve 10 dakikada bir tazelenir. İşletme Sahibi kur rozetine
  * tıklayarak anında yeniden çekilmesini isteyebilir.
  */
-const SYMBOL: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' };
-
 export function CurrencyTicker({ className = '', compact = false }: { className?: string; compact?: boolean }) {
   const qc = useQueryClient();
   const { hasRole } = useAuth();
-  const { data } = useQuery({
-    queryKey: ['currency-ticker'],
-    queryFn: () => fetchCurrencyTicker(),
-    // Kur günlük güncellenir; 10 dakikada bir tazelemek fazlasıyla yeterli.
-    refetchInterval: 10 * 60_000,
-    staleTime: 5 * 60_000,
-    meta: { ambient: true },
-  });
+  // İşletmenin kullandığı birimler; kendi yazdığı kur varsa o (useMoney 10 dakikada bir tazelenir).
+  const { settings } = useMoney();
+  const shown = (settings?.rates ?? []).filter((r) => settings!.currencies.includes(r.currency));
 
   const syncMut = useMutation({
     mutationFn: syncCurrencyRates,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['currency-ticker'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['currency-settings'] });
+    },
   });
 
-  if (!data?.rates.length) return null;
+  if (!shown.length) return null;
 
   const isOwner = hasRole('owner');
-  const stale = data.rates.some(
-    (r) => !r.asOf || Date.now() - new Date(r.asOf).getTime() > 48 * 3_600_000,
+  const stale = shown.some(
+    (r) => r.own == null && (!r.asOf || Date.now() - new Date(r.asOf).getTime() > 48 * 3_600_000),
   );
 
   return (
@@ -54,7 +51,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
           : `Güncel döviz kurları. ${FX_HINT}`
       }
     >
-      {data.rates.map((r) => (
+      {shown.map((r) => (
         <button
           key={r.currency}
           type="button"
@@ -65,11 +62,9 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
               ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
               : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
           } ${isOwner ? 'hover:bg-slate-200 dark:hover:bg-slate-700' : ''}`}
-          title={`${r.currency}/${data.baseCurrency} · ${ageLabel(r.asOf)}${
-            r.source === 'manual' ? ' · elle girildi' : ''
-          } · ${FX_HINT}`}
+          title={r.own != null ? `1 ${r.currency} = kendi kurunuz (Ayarlar → Döviz)` : `${r.currency}/${settings!.base} · ${ageLabel(r.asOf)} · ${FX_HINT}`}
         >
-          {compact ? SYMBOL[r.currency] ?? r.currency : r.currency}{' '}
+          {compact ? currencySymbol(r.currency) : r.currency}{' '}
           {r.rate != null ? (
             <span className="font-bold">
               {r.rate.toLocaleString('tr-TR', {
@@ -80,6 +75,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
           ) : (
             <span className="text-slate-400">—</span>
           )}
+          {r.own != null && <span aria-label="kendi kurunuz"> ✎</span>}
         </button>
       ))}
       {syncMut.isPending && (

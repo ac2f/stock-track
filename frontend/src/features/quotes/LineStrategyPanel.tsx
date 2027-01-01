@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { calculateStrategy, fetchUsableStrategies, type AskedInput, type StrategyOutcome } from '../../api/priceStrategies.api';
-import { formatMoney } from '../../lib/format';
 import { isEdited, strategyKey, strategyLine, unitPriceForTotal, type LineStrategy } from '../../lib/lineStrategy';
 import type { LinePreview } from '../../lib/quoteCalc';
 import { apiErrorMessage } from '../../lib/toast';
 import type { QuoteItemInput } from '../../types';
 import { AskField } from '../price-strategies/AskField';
 import { StrategyBreakdown } from '../price-strategies/StrategyBreakdown';
+import { useQuoteMoney } from './quoteMoney';
 
 type Line = QuoteItemInput & { pricing?: LineStrategy; material?: { templateId: string } };
 
@@ -19,14 +19,15 @@ export function LineStrategyPanel({ item, preview, customerId, onChange }: { ite
   const { data: strategies } = useQuery({ queryKey: ['price-strategies', 'usable'], queryFn: fetchUsableStrategies, staleTime: 60_000 });
   const s = item.pricing;
   const chosen = strategies?.find((x) => x.id === s?.strategyId);
-  const key = strategyKey(item, customerId);
+  const { currency, format: formatMoney } = useQuoteMoney();
+  const key = strategyKey(item, customerId, currency);
 
   // Yanıt gelene kadar başka strateji seçilmiş ya da değer yazılmış olabilir: güncel hâlin üstüne yazılmaz.
   const latest = useRef(s);
   latest.current = s;
 
   const calc = useMutation({
-    mutationFn: (v: { s: LineStrategy; key: string; preview: LinePreview }): Promise<StrategyOutcome> => calculateStrategy(v.s.strategyId, { customerId, line: strategyLine(item), values: v.s.values }),
+    mutationFn: (v: { s: LineStrategy; key: string; preview: LinePreview }): Promise<StrategyOutcome> => calculateStrategy(v.s.strategyId, { customerId, line: strategyLine(item), values: v.s.values, currency }),
     onSuccess: (r, v) => {
       const now = latest.current;
       if (!now || now.strategyId !== v.s.strategyId) return;
@@ -120,7 +121,7 @@ export function LineStrategyPanel({ item, preview, customerId, onChange }: { ite
             <details>
               <summary className="cursor-pointer text-xs text-violet-800 dark:text-violet-300">Hesabın dökümü</summary>
               <div className="mt-2">
-                <StrategyBreakdown inputs={s.inputs} steps={s.steps} price={s.price} />
+                <StrategyBreakdown inputs={s.inputs} steps={s.steps} price={s.price} currency={currency} />
               </div>
             </details>
           )}

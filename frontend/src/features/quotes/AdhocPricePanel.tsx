@@ -4,8 +4,8 @@ import { fetchTemplatePricing } from '../../api/materials.api';
 import { fetchPriceRules } from '../../api/price-rules.api';
 import type { MeasurementType } from '../../types';
 import { UNIT_SHORT } from '../../lib/services';
+import { useQuoteMoney } from './quoteMoney';
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
 /**
  * Stoksuz kalemde fiyat çatısı: ürün türüne uyan en özel çatının önerdiği fiyat (kâr dahil), ya da
@@ -22,6 +22,7 @@ export function AdhocPricePanel({
   billingUnit?: MeasurementType;
   onApply: (unitPrice: number) => void;
 }) {
+  const money = useQuoteMoney();
   const [ruleId, setRuleId] = useState('');
   const { data: pricing, isFetching } = useQuery({
     queryKey: ['template-pricing', templateId, ruleId],
@@ -34,7 +35,7 @@ export function AdhocPricePanel({
     staleTime: 60_000,
   });
   const active = (rules ?? []).filter((r) => r.isActive);
-  const price = pricing?.suggestedUnitPrice ?? null;
+  const price = pricing?.suggestedUnitPrice != null && money.rate ? money.fromBase(pricing.suggestedUnitPrice) : null;
   const unitDiffers = !!pricing && !!billingUnit && pricing.unit !== billingUnit;
 
   return (

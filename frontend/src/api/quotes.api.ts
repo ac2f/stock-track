@@ -301,6 +301,8 @@ export interface PublicQuote {
   discountLabel: string | null;
   vatTotal: number;
   total: number;
+  /** Başka birimdeki karşılığı (işletme kapattıysa yok). */
+  equivalent?: { amount: number; currency: string; rates: Record<string, number> } | null;
   items: { strategyCode?: string | null; name: string; description: string | null; kind: string; quantity: number; unit: string | null; measure?: QuoteLineMeasure | null; widthMm: number | null; heightMm: number | null; sheetWidthMm?: number | null; sheetHeightMm?: number | null; unitPrice: number | null; lineTotal: number | null }[];
   decision: 'accepted' | 'rejected' | 'revision' | null;
   decisionNote: string | null;

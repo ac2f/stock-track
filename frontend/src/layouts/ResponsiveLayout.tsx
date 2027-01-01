@@ -290,6 +290,7 @@ export function ResponsiveLayout() {
               <div className="truncate text-sm font-bold leading-tight">{page?.title ?? brandName}</div>
               {shop && <ShopChip compact className="max-w-full" />}
             </div>
+            <ViewCurrencyToggle compact />
             <CurrencyTicker compact />
             <AlertBell className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg" />
             <button

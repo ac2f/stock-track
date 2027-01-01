@@ -9,12 +9,13 @@ import {
   type RepricePlan,
 } from '../../api/quotes.api';
 import { useAuth } from '../../context/AuthContext';
-import { formatMoney, formatNumber } from '../../lib/format';
+import { formatMoney as moneyText, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { Spinner, SkeletonLines } from '../../components/ui/Loading';
 import type { Quote } from '../../types';
 import { useSeed } from '../../hooks/useSeed';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { currencySymbol } from '../../lib/money';
 
 const WINDOW_KEY = ['quotes', 'price-edit'] as const;
 
@@ -119,13 +120,14 @@ export function PriceEditBanner() {
   );
 }
 
-const signed = (n: number) => `${n > 0 ? '+' : ''}${formatMoney(n)}`;
-
 /** Onaylı teklifte kalem kalem birim fiyat düzeltme: önizle → kaydet. */
 export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { secondsLeft, win } = usePriceEditWindow();
   const { data: quote, isLoading } = useQuery({ queryKey: ['quotes', 'one', quoteId], queryFn: () => fetchQuote(quoteId) });
+  const currency = quote?.currency ?? 'TRY';
+  const formatMoney = (n: number | string, digits?: number) => moneyText(n, currency, digits);
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${formatMoney(n)}`;
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState<RepricePlan | null>(null);
   // Toplam fiyatlı teklif: tek tutar düzeltilir (KDV biçimi teklifteki gibi).
@@ -193,7 +195,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
               {totalOnly && (
                 <label className="block">
                   <span className="label">
-                    Toplam (₺){quote.vatMode === 'excluded' ? ', KDV hariç' : quote.vatMode === 'included' ? ', KDV dahil' : ''}
+                    Toplam ({currencySymbol(currency)}){quote.vatMode === 'excluded' ? ', KDV hariç' : quote.vatMode === 'included' ? ', KDV dahil' : ''}
                   </span>
                   <NumberInput money className="input !w-48" inputMode="decimal" min={0} step="any" value={total} onChange={(e) => setTotal(e.target.value)} />
                 </label>
@@ -206,7 +208,7 @@ export function RepriceDialog({ quoteId, onClose }: { quoteId: string; onClose: 
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">{it.displayName ?? it.itemName ?? it.plate?.name ?? 'Kalem'}</div>
                         <div className="text-xs text-slate-500">
-                          {formatNumber(Number(it.quantity), 2)} × {formatMoney(it.unitPrice, 'TRY', 4)} = {formatMoney(Number(it.lineTotal))}
+                          {formatNumber(Number(it.quantity), 2)} × {formatMoney(it.unitPrice, 4)} = {formatMoney(Number(it.lineTotal))}
                           {row && row.newLineTotal !== row.oldLineTotal && (
                             <span className="ml-1 font-semibold text-amber-700"> → {formatMoney(row.newLineTotal)}</span>
                           )}

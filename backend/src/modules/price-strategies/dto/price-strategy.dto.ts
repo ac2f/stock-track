@@ -14,6 +14,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 
 export class CreatePriceStrategyDto {
@@ -107,6 +108,11 @@ export class CalculateStrategyDto {
   @IsOptional()
   @IsObject()
   values?: Record<string, unknown>;
+
+  /** Teklifin birimi: strateji ₺ ile hesaplar, sonuç bugünkü kurla bu birime çevrilir. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
 }
 
 /**

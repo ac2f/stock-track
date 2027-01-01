@@ -3,8 +3,9 @@ import type { MeasurementType, QuoteItemInput } from '../../types';
 import type { ServiceCatalog, ServiceType } from '../../api/services.api';
 import { pickTier, tierRange, UNIT_SHORT } from '../../lib/services';
 import { NumberInput } from '../../components/ui/NumberInput';
+import { useQuoteMoney } from './quoteMoney';
+import { currencySymbol } from '../../lib/money';
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
 /**
  * Teklifte hizmet kalemi: hizmeti seç (gruplu liste), gerekiyorsa ölçüyü yaz (ör. harf boyu) —
@@ -36,6 +37,7 @@ export function ServiceLineCard({
   onChange: (patch: Partial<QuoteItemInput>) => void;
   onRemove: () => void;
 }) {
+  const money = useQuoteMoney();
   const types = useMemo(() => catalog?.groups.flatMap((g) => g.types) ?? [], [catalog]);
   const type = types.find((t) => t.id === item.serviceTypeId);
   const tier = type?.tiers.find((t) => t.id === item.serviceTierId) ?? null;
@@ -165,7 +167,7 @@ export function ServiceLineCard({
             />
           </label>
           {!hidePrice && <label className="block min-w-0">
-            <span className="label">Birim fiyat (₺/{UNIT_SHORT[unit]})</span>
+            <span className="label">Birim fiyat ({currencySymbol(money.currency)}/{UNIT_SHORT[unit]})</span>
             <NumberInput
               money
               className="input"

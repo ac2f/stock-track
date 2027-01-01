@@ -569,7 +569,7 @@ export async function fetchPlateOwners(): Promise<{ id: string; name: string }[]
 }
 
 /** Perakende fiyatın girilebileceği para birimleri. */
-export const RETAIL_CURRENCIES = ['TRY', 'USD', 'EUR'] as const;
+export const RETAIL_CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'] as const;
 export type RetailCurrency = (typeof RETAIL_CURRENCIES)[number];
 
 export interface SetRetailPriceInput {

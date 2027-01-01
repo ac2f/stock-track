@@ -5,7 +5,7 @@ import type { Quote, StrategyUsedInput } from '../../types';
 const SOURCE: Record<StrategyUsedInput['source'], string> = { system: 'sistemden', manual: 'elle girildi', default: 'varsayılan' };
 
 /** Hesabın adım adım dökümü: kullanılan girdiler ve her adımın sonucu. */
-export function StrategyBreakdown({ inputs, steps, price }: { inputs: StrategyUsedInput[]; steps: { name: string; value: number }[]; price?: number }) {
+export function StrategyBreakdown({ inputs, steps, price, currency }: { inputs: StrategyUsedInput[]; steps: { name: string; value: number }[]; price?: number; currency?: string }) {
   return (
     <div className="space-y-2 text-xs">
       {inputs.length > 0 && (
@@ -33,7 +33,7 @@ export function StrategyBreakdown({ inputs, steps, price }: { inputs: StrategyUs
       {price !== undefined && (
         <p className="flex justify-between gap-2 border-t border-slate-200 pt-1 text-sm font-semibold dark:border-slate-600">
           <span>Hesaplanan fiyat</span>
-          <span>{formatMoney(price)}</span>
+          <span>{formatMoney(price, currency)}</span>
         </p>
       )}
     </div>
@@ -75,7 +75,7 @@ export function QuoteStrategyDialog({ q, onClose }: { q: Quote; onClose: () => v
                 <p className="text-xs text-slate-500">
                   {it.strategy.name} · <b>{it.strategy.code}</b>
                 </p>
-                <StrategyBreakdown inputs={it.strategy.inputs} steps={it.strategy.steps} price={Number(it.strategy.price)} />
+                <StrategyBreakdown inputs={it.strategy.inputs} steps={it.strategy.steps} price={Number(it.strategy.price)} currency={q.currency} />
                 {isEdited(Number(it.strategy.price), Number(it.lineTotal)) && (
                   <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                     ✏️ Fiyat elle değiştirildi: kalemin tutarı <b>{formatMoney(it.lineTotal, q.currency)}</b>

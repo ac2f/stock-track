@@ -15,6 +15,7 @@ import {
   TestPriceStrategyDto,
   UpdatePriceStrategyDto,
 } from './dto/price-strategy.dto';
+import { CurrencyService } from '../currency/currency.service';
 import { PriceStrategy } from './entities/price-strategy.entity';
 import type { StoredStrategy } from './stored-strategy';
 import {
@@ -53,6 +54,7 @@ export class PriceStrategiesService {
     @InjectRepository(PriceStrategy) private readonly repo: Repository<PriceStrategy>,
     private readonly ds: DataSource,
     private readonly limits: LimitsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   async list() {
@@ -174,7 +176,15 @@ export class PriceStrategiesService {
   /** Teklif formunda: kalemin ölçüleri ve müşteriyle hesap. Hiçbir şey kaydetmez. */
   async calculate(id: string, dto: CalculateStrategyDto) {
     const s = await this.findOne(id);
-    return { code: s.code, name: s.name, ...(await this.run(s.definition, dto.line, dto.customerId, dto.values ?? {})) };
+    return { code: s.code, name: s.name, ...(await this.inCurrency(await this.run(s.definition, dto.line, dto.customerId, dto.values ?? {}), dto.currency)) };
+  }
+
+  /** Strateji ₺ ile hesaplar; teklif başka birimdeyse sonuç bugünkü kurla çevrilir, dökümde son adım olarak görünür. */
+  private async inCurrency(r: StrategyOutcome, currency?: string): Promise<StrategyOutcome> {
+    if (!r.ok || !currency || currency === this.currency.baseCurrency) return r;
+    const { amount: price, rate } = await this.currency.convert(r.price, this.currency.baseCurrency, currency);
+    const kur = (1 / rate).toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+    return { ...r, price, steps: [...r.steps, { name: `${currency} karşılığı (1 ${currency} = ${kur} ${this.currency.baseCurrency})`, value: price }] };
   }
 
   private async run(def: StrategyDefinition, line: StrategyLineDto, customerId: string, values: Record<string, unknown>): Promise<StrategyOutcome> {
@@ -226,14 +236,14 @@ export class PriceStrategiesService {
    * Kaydedilen teklif kalemine yazılacak kopya. Hesap sunucuda yeniden yapılır; ekranda görülen fiyat artık tutmuyorsa
    * (strateji ya da müşterinin geçmişi bu arada değişti) kayıt durur, kimse görmediği fiyatı kaydetmez.
    */
-  async forQuoteLine(dto: QuoteItemStrategyDto, line: StrategyLineDto, customerId: string, lineNo: number): Promise<StoredStrategy> {
+  async forQuoteLine(dto: QuoteItemStrategyDto, line: StrategyLineDto, customerId: string, lineNo: number, currency?: string): Promise<StoredStrategy> {
     // Yerel sunucudan aktarılan teklif merkezde geri çevrilmez: kişi o fiyatı görüp kaydetti.
     const replay = !!ShopContext.current()?.sync?.replay;
     const changed = (why: string) =>
       new ConflictException({ code: 'STRATEGY_CHANGED', message: `${lineNo}. kalem: ${why} Fiyatı yeniden hesaplayın ya da stratejiyi kaldırın.` });
     const s = dto.strategyId ? await this.repo.findOne({ where: { id: dto.strategyId }, withDeleted: replay }) : null;
     if (!s) throw changed('kullanılan fiyat stratejisi artık yok.');
-    const r = await this.run(s.definition, line, customerId, dto.values ?? {});
+    const r = await this.inCurrency(await this.run(s.definition, line, customerId, dto.values ?? {}), currency);
     if (!r.ok) throw new BadRequestException(`${lineNo}. kalem, fiyat stratejisi: ${r.message}`);
     if (!replay && dto.price !== undefined && Math.abs(dto.price - r.price) >= 0.005) {
       throw changed('ölçüler, müşterinin geçmişi ya da strateji hesaptan sonra değişti.');

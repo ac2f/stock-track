@@ -47,9 +47,23 @@ export function CurrencySelect({
 }
 
 /** Kur şeridinin yanındaki ₺ / $ / € seçimi: ekranlar hangi birimde karşılık göstersin. */
-export function ViewCurrencyToggle({ className = '' }: { className?: string }) {
+export function ViewCurrencyToggle({ className = '', compact = false }: { className?: string; compact?: boolean }) {
   const { viewable, view, setView } = useMoney();
   if (viewable.length < 2) return null;
+  // Telefonda tek düğme: dokundukça sıradaki birime geçer.
+  if (compact) {
+    const next = viewable[(viewable.indexOf(view) + 1) % viewable.length];
+    return (
+      <button
+        type="button"
+        onClick={() => setView(next)}
+        aria-label={`Tutarlar ${currencyName(view)} olarak gösteriliyor; ${currencyName(next)} için dokunun`}
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg font-bold text-blue-700 dark:bg-slate-800 dark:text-blue-300 ${className}`}
+      >
+        {currencySymbol(view)}
+      </button>
+    );
+  }
   return (
     <div className={`inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800 ${className}`} role="group" aria-label="Tutarları görüntüleme birimi">
       {viewable.map((c) => (

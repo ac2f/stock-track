@@ -116,6 +116,6 @@ export async function previewSharedStrategy(code: string): Promise<SharedStrateg
 export async function copySharedStrategy(code: string): Promise<PriceStrategy> {
   return (await api.post(`${BASE}/shared/copy`, { code })).data;
 }
-export async function calculateStrategy(id: string, body: { customerId: string; line: StrategyLine; values: StrategyValues }): Promise<StrategyOutcome & { code: string; name: string }> {
+export async function calculateStrategy(id: string, body: { customerId: string; line: StrategyLine; values: StrategyValues; currency?: string }): Promise<StrategyOutcome & { code: string; name: string }> {
   return (await api.post(`${BASE}/${id}/calculate`, body)).data;
 }

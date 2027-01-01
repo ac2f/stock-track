@@ -5,8 +5,8 @@ import type { CutPricing } from '../../api/settings.api';
 import type { CopiedLine } from '../../lib/quoteCopy';
 import { pickTier, UNIT_SHORT } from '../../lib/services';
 import type { MeasurementType, QuoteItemInput } from '../../types';
+import { useQuoteMoney } from './quoteMoney';
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 
 /**
  * Kopyalanan kalemin notu: eski malzeme stokta yoksa neyin seçileceği, güncel fiyat eskisinden farklıysa güncel fiyat.
@@ -29,6 +29,7 @@ export function CopiedLineNote({
   /** Toplam fiyatlı teklif: kalem fiyatı önerilmez. */
   hidePrice?: boolean;
 }) {
+  const money = useQuoteMoney();
   const sale = item.lineKind === 'sale';
   const plateId = sale && item.copied ? item.plateId : undefined;
   const templateId = sale && item.copied && !item.plateId ? item.adhocTemplateId : undefined;
@@ -57,7 +58,7 @@ export function CopiedLineNote({
     current = tier ? Number(tier.price) : null;
   } else if (sale) {
     const pricing = plateId ? platePricing : templatePricing;
-    current = pricing && pricing.unit === unit ? pricing.suggestedUnitPrice : null;
+    current = pricing && pricing.unit === unit && pricing.suggestedUnitPrice != null ? money.fromBase(pricing.suggestedUnitPrice) : null;
   } else {
     current =
       unit === 'time' ? cutPricing?.hourlyRate : unit === 'area' ? cutPricing?.areaRate : unit === 'length' ? cutPricing?.meterRate : unit === 'piece' ? cutPricing?.pieceRate : null;

@@ -88,6 +88,7 @@ import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib
 import { SetupReopenCard } from '../setup/SetupReopenCard';
 import { CustomerNoticesPanel } from './CustomerNoticesPanel';
 import { AlertPrefsPanel } from '../alerts/AlertPrefsPanel';
+import { CurrencyCard } from './CurrencyCard';
 import { SECTION_GROUPS, SECTIONS, visibleSections, type SectionId, type SectionMeta } from './sections';
 import {
   createReplica,
@@ -410,6 +411,11 @@ export function SettingsPage() {
 
         <DisplaySettingsCard />
         <PricingCard />
+        {(isOwner || isShopAdmin) && (
+          <SettingsSection id="doviz">
+            <CurrencyCard />
+          </SettingsSection>
+        )}
         {(isOwner || isShopAdmin) && <CustomerPricingCard />}
         {(isOwner || isShopAdmin) && <PriceEditCard />}
         <FinanceCard />
