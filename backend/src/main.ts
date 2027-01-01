@@ -1,5 +1,6 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { StripNulPipe } from './common/pipes/strip-nul.pipe';
+import { InputGuardPipe } from './common/pipes/input-guard.pipe';
 import { PlausibleYearPipe } from './common/pipes/plausible-year.pipe';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -169,6 +170,7 @@ async function bootstrap(): Promise<void> {
       transform: true,
       transformOptions: { enableImplicitConversion: true },
     }),
+    new InputGuardPipe(),
   );
 
   // Çapraz kesen davranışlar tek yerden.

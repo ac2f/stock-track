@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
   IsDateString,
   IsEnum,
@@ -5,7 +6,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   Min,
 } from 'class-validator';
@@ -36,7 +36,7 @@ export class UpdatePaymentDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()

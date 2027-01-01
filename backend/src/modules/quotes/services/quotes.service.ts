@@ -1,3 +1,4 @@
+import { Warehouse } from '../../warehouses/entities/warehouse.entity';
 import { atMost } from '../../../common/utils/in-order';
 import { stockTransaction } from '../../../common/shop/stock-transaction';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -1204,6 +1205,10 @@ export class QuotesService {
     }
     const total = vat ? vat.grandTotal : roundMoney(subtotal - discountAmount);
     const termDays = await this.fiscal.resolveTermDays(dto.paymentTermDays, buyer.paymentTermDays);
+    // Depo bu işletmenin olmalı (arayüz yalnız onları gösterir; kimlik doğrudan istekle gelebilir).
+    if (dto.warehouseId && !(await this.dataSource.getRepository(Warehouse).existsBy({ id: dto.warehouseId }))) {
+      throw new BadRequestException('Depo bulunamadı.');
+    }
     const conv = await this.currencyService.convert(
       total,
       currency,

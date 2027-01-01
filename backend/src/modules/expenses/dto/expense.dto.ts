@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { OmitType, PartialType } from '@nestjs/swagger';
 import {
   IsBoolean,
@@ -6,7 +7,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   Min,
   MinLength,
@@ -71,7 +71,7 @@ export class CreateExpenseDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   // Verilmezse bugün.

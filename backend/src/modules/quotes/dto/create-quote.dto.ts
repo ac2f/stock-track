@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -11,7 +12,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
@@ -222,7 +222,7 @@ export class CreateQuoteDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()

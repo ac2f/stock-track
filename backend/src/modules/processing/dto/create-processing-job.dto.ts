@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -7,7 +8,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Min,
   ValidateIf,
   MaxLength,
@@ -122,7 +122,7 @@ export class CreateProcessingJobDto {
   // İşleme ücretinin para birimi (yabancı para ise baz tutara çevrilir).
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   // Stoğun düşeceği depo; verilmezse varsayılan (Merkez) depo.

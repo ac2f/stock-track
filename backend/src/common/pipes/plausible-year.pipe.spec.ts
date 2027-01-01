@@ -16,6 +16,15 @@ describe('PlausibleYearPipe', () => {
     expect(pipe.transform(v, { type: 'body' })).toBe(v);
   });
 
+  it('takvimde olmayan gün ve olmuş işe ileri tarih reddedilir; yarın sınırı saat farkına pay bırakır', () => {
+    expect(body({ startsAt: '2027-02-31T10:00:00Z' })).toThrow('böyle bir gün yok');
+    expect(body({ startsAt: '2028-02-29T10:00:00Z' })).not.toThrow();
+    const gun = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    expect(body({ quoteDate: gun(2) })).toThrow('İleri tarih girilemez');
+    expect(body({ items: [{ itemDate: gun(30) }] })).toThrow('İleri tarih girilemez');
+    expect(body({ quoteDate: gun(0), validUntil: gun(30), promisedDate: gun(5) })).not.toThrow();
+  });
+
   it('sorgu süzgeçlerine dokunmaz', () => {
     expect(() => pipe.transform({ from: '0001-01-01' }, { type: 'query' })).not.toThrow();
   });

@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { IsDateString, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateSupplierPaymentDto {
@@ -8,7 +9,7 @@ export class CreateSupplierPaymentDto {
 
   /** Borcun para birimi; verilmezse TRY. */
   @IsOptional()
-  @Matches(/^[A-Z]{3}$/)
+  @IsCurrency()
   currency?: string;
 
   /** Ödeme günü (YYYY-AA-GG); verilmezse bugün. */

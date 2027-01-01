@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -12,7 +13,6 @@ import {
   IsString,
   IsUUID,
   Length,
-  Matches,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -62,7 +62,7 @@ export class ServiceTierDto {
   price: number;
 
   @IsOptional()
-  @Matches(/^[A-Za-z]{3}$/)
+  @IsCurrency()
   currency?: string;
 }
 

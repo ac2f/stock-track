@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/swagger';
-import { IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 
 export class CreateRecurringJobDto {
@@ -7,6 +7,7 @@ export class CreateRecurringJobDto {
   customerId: string;
 
   @IsString()
+  @MinLength(1)
   @MaxLength(160)
   title: string;
 

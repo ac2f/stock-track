@@ -1,3 +1,4 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -11,7 +12,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   MaxLength,
   Min,
   IsArray,
@@ -118,7 +118,7 @@ export class UpsertPriceRuleEntryDto {
   /** TRY ya da döviz (USD, EUR ...); hesapta son kurla TRY'ye çevrilir. */
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()

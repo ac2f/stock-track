@@ -1,8 +1,8 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
   IsBoolean,
   IsOptional,
   IsString,
-  Length,
   MinLength,
 } from 'class-validator';
 
@@ -29,7 +29,7 @@ export class CreateBankAccountDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()

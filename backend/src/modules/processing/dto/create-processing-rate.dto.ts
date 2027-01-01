@@ -1,10 +1,10 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
   IsBoolean,
   IsEnum,
   IsNumber,
   IsOptional,
   IsString,
-  Length,
   Min,
   MinLength,
 } from 'class-validator';
@@ -26,7 +26,7 @@ export class CreateProcessingRateDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()

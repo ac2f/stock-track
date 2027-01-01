@@ -1,10 +1,10 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import {
   IsEnum,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Min,
 } from 'class-validator';
 import { PriceUnit } from '../../../common/enums/price-unit.enum';
@@ -23,7 +23,7 @@ export class UpsertSupplierPriceDto {
 
   @IsOptional()
   @IsString()
-  @Length(3, 3)
+  @IsCurrency()
   currency?: string;
 
   @IsOptional()
