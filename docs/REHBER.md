@@ -1487,7 +1487,7 @@ sistem sahibine sorun.
 <a id="yeni-saha"></a>
 ### 11.7 Saha ve üretim: dosyalar, prova onayı, aşamalar, takvim
 
-Teklif ya da iş kartındaki **📎 Saha** düğmesi dört sekmeli bir pencere açar (ayrıntı: `docs/SAHA.md`):
+Teklif ya da iş kartındaki **📎 Saha** düğmesi (telefonda teklif kartının **⋯** menüsünde) dört sekmeli bir pencere açar (ayrıntı: `docs/SAHA.md`):
 
 - **Dosyalar:** tasarım görseli, ölçü fotoğrafı ya da PDF ekleyin (JPG, PNG, WebP, PDF; dosya başına en çok 5 MB).
   İşin ekini isterseniz **Müşteriye açık** işaretleyin; varsayılan gizlidir. Teklif ekleri her zaman iç kullanımdır.
@@ -1521,7 +1521,7 @@ Bildirim türleri: teklif gönderildi/kabul edildi; iş kuyruğa alındı/başla
 **Gönderim günlüğü:** Her ileti kayda geçer (alıcı maskeli). Başarısız olan en çok 3 kez yeniden denenir. Telefon/e-posta yoksa, müşteri vazgeçtiyse, kimlik yoksa ya da günlük limit dolduysa "atlandı" görünür.
 Aynı olay için aynı müşteriye iki kez ileti gitmez.
 
-**WhatsApp ile bildir düğmesi:** Teklif ve iş kartlarındaki düğme, hazır metinle WhatsApp'ı açar; otomatik gönderim kapalı olsa bile çalışır, mesajı siz gönderirsiniz.
+**WhatsApp ile bildir düğmesi:** Teklif ve iş kartlarındaki düğme (telefonda teklif kartının **⋯** menüsünde), hazır metinle WhatsApp'ı açar; otomatik gönderim kapalı olsa bile çalışır, mesajı siz gönderirsiniz.
 
 **Kurulum sihirbazı ne zaman kendiliğinden açılır?** Yalnız işletme yöneticisine, işletme hesabı **14 günden yeniyse**, kurulum tamamlanmamış/ertelenmemişse ve **"Bir daha gösterme"** seçilmemişse (hem sunucuda hem bu cihazda).
 14 günden eski hesapta kendiliğinden hiç açılmaz; yalnız siz tıklarsanız (Ayarlar › Kurulum sihirbazı) açılır.

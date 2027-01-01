@@ -12,6 +12,7 @@ export function PageHeader({
   icon,
   actions,
   help,
+  stretch = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -19,6 +20,8 @@ export function PageHeader({
   actions?: ReactNode;
   /** Kullanım rehberindeki bölüm adresi (ör. "teklif" → /help#teklif). */
   help?: string;
+  /** Telefonda düğmeler başlığın altında tam satır olur; ana düğme (btn-primary) kalan yeri doldurur. */
+  stretch?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -49,7 +52,11 @@ export function PageHeader({
           )}
           {help && <HelpLink section={help} className="ml-1" />}
         </h1>
-        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div
+            className={`flex min-w-0 max-w-full flex-wrap items-center gap-2 ${stretch ? 'max-sm:w-full max-sm:[&>.btn-primary]:flex-1' : ''}`}
+          >
+            {actions}
+          </div>}
       </div>
       {subtitle && open && <p className="mt-1 max-w-3xl text-xs text-slate-500">{subtitle}</p>}
     </div>

@@ -5,9 +5,10 @@ import { Chevron } from '../../components/motion/SlideIn';
 import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
-import { WaNotifyButton } from '../../components/WaNotifyButton';
+import { openWaNotify, WaNotifyButton } from '../../components/WaNotifyButton';
 import { Can } from '../../components/Can';
 import { FieldButton } from '../field/FieldButton';
+import { FieldDialog } from '../field/FieldDialog';
 import { ServiceLineCard } from './ServiceLineCard';
 import { TargetPricePanel } from './TargetPricePanel';
 import { MachineSelect, QuoteMachineDialog, QuoteMachineField } from './QuoteMachine';
@@ -754,6 +755,7 @@ export function QuotesPage() {
   const [strategyOf, setStrategyOf] = useState<Quote | null>(null);
   // 🛠️ Makineye bağlanan teklif (yalnız rapor/kuyruk).
   const [machineFor, setMachineFor] = useState<Quote | null>(null);
+  const [fieldOf, setFieldOf] = useState<Quote | null>(null);
   const { data: machines } = useMachines();
   const machineNames = new Map((machines ?? []).map((m) => [m.id, m.name]));
   // Corel/runner/klasör: yalnız sistem sahibinin açtığı işletmelerde (kapalıysa ad bile görünmez).
@@ -1060,6 +1062,7 @@ export function QuotesPage() {
         title="Teklifler"
         icon="📝"
         help="teklif"
+        stretch
         subtitle="Satış ve işleme kalemlerini tek teklifte toplayın; kabul edilen teklifi satışa ve üretim kuyruğuna dönüştürün."
         actions={
           <>
@@ -1097,6 +1100,7 @@ export function QuotesPage() {
           }}
         />
       )}
+      {fieldOf && <FieldDialog kind="quotes" id={fieldOf.id} title={`${fieldOf.quoteNo} — saha`} onClose={() => setFieldOf(null)} />}
       {machineFor && <QuoteMachineDialog q={machineFor} onClose={() => setMachineFor(null)} />}
       {repricingId && <RepriceDialog quoteId={repricingId} onClose={() => setRepricingId(null)} />}
 
@@ -1326,6 +1330,18 @@ export function QuotesPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold text-slate-900">{q.quoteNo}</span>
                       <span className={`badge ${st.cls}`}>{st.label}</span>
+                    </div>
+                    <p className={`truncate font-medium text-slate-700 ${mini ? 'text-xs' : 'mt-0.5 text-sm'}`}>
+                      {q.buyerCustomer?.name ?? '—'}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {q.items.length} kalem{kinds && ` (${kinds})`} · {formatDate(q.quoteDate ?? q.createdAt)}
+                      {!mini && q.validUntil && ` · geçerlilik ${formatDate(q.validUntil)}`}
+                    </p>
+                    {/* Rozetler tek sırada, adın altında: müşteri adı her kartta aynı yerde durur. */}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
+                      {/* Dönüşen teklifte gün işlerdedir (kuyrukta tek tek değişebilir), burada yazılmaz. */}
+                      {q.promisedDate && (undecided || q.status === 'accepted') && <PromisedBadge day={q.promisedDate} />}
                       <QuoteFollowBadges q={q} />
                       <QuoteHistoryBadge q={q} onOpen={() => setHistoryOf(q)} />
                       <QuoteStrategyBadges q={q} onOpen={() => setStrategyOf(q)} />
@@ -1348,19 +1364,6 @@ export function QuotesPage() {
                         </span>
                       )}
                     </div>
-                    <p className={`truncate font-medium text-slate-700 ${mini ? 'text-xs' : 'mt-0.5 text-sm'}`}>
-                      {q.buyerCustomer?.name ?? '—'}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {q.items.length} kalem{kinds && ` (${kinds})`} · {formatDate(q.quoteDate ?? q.createdAt)}
-                      {!mini && q.validUntil && ` · geçerlilik ${formatDate(q.validUntil)}`}
-                    </p>
-                    {/* Dönüşen teklifte gün işlerdedir (kuyrukta tek tek değişebilir), burada yazılmaz. */}
-                    {q.promisedDate && (undecided || q.status === 'accepted') && (
-                      <p className="mt-0.5">
-                        <PromisedBadge day={q.promisedDate} />
-                      </p>
-                    )}
                     {(() => {
                       const ids = [...new Set([q.machineId, ...q.items.map((it) => it.machineId)].filter((v): v is string => !!v))];
                       if (!ids.length) return null;
@@ -1433,7 +1436,7 @@ export function QuotesPage() {
 
                 {/* Eylemler: sıradaki adım dolgulu, diğerleri ikincil, Sil en sonda. */}
                 <div
-                  className={`flex flex-wrap items-center gap-2 ${
+                  className={`st-row-actions flex flex-wrap items-center gap-2 ${
                     mini ? '' : 'border-t border-slate-100 pt-3'
                   }`}
                 >
@@ -1459,7 +1462,7 @@ export function QuotesPage() {
                     <>
                       {/* İşleme kalemi yoksa "tamamlanmış ekle" seçeneğinin anlamı yok. */}
                       {procCount > 0 && (
-                        <label className="flex min-h-[36px] items-center gap-2 text-xs text-slate-600">
+                        <label className="flex min-h-[36px] items-center gap-2 text-xs text-slate-600 max-sm:basis-full">
                           <input
                             type="checkbox"
                             checked={!!completeOnConvert[q.id]}
@@ -1474,7 +1477,7 @@ export function QuotesPage() {
                         </label>
                       )}
                       <button
-                        className="btn-primary btn-sm"
+                        className="btn-primary btn-sm max-sm:basis-full"
                         disabled={convertMut.isPending}
                         onClick={() =>
                           convertMut.mutate({
@@ -1534,13 +1537,15 @@ export function QuotesPage() {
                       Kopyala
                     </button>
                   )}
-                  <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} />
-                  {q.buyerCustomerId && <WaNotifyButton relatedType="quote" relatedId={q.id} />}
+                  <FieldButton kind="quotes" id={q.id} title={`${q.quoteNo} — saha`} className="btn-secondary btn-sm hidden sm:inline-flex" />
+                  {q.buyerCustomerId && <WaNotifyButton relatedType="quote" relatedId={q.id} className="btn-ghost btn-sm hidden sm:inline-flex" />}
                   {/* Dar ekranda ikincil işlemler "⋯" menüsünde: kart iki satır düğmeyle uzamasın. */}
                   <MoreMenu
                     className="ml-auto sm:hidden"
                     label={`${q.quoteNo} — diğer işlemler`}
                     items={[
+                      ...(can('quotes') ? [{ label: '📎 Saha', onSelect: () => setFieldOf(q) }] : []),
+                      ...(q.buyerCustomerId ? [{ label: 'WhatsApp ile bildir', onSelect: () => void openWaNotify('quote', q.id) }] : []),
                       ...(undecided
                         ? [{ label: 'Reddet', disabled: statusMut.isPending, onSelect: () => setRejecting(q) }]
                         : []),

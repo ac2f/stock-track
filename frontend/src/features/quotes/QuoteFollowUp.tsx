@@ -117,7 +117,7 @@ export function ShareQuoteButton({
   return (
     <>
       <button className={className} disabled={share.isPending} title="Teklifi bağlantıyla gönder: müşteri online onaylasın" onClick={() => share.mutate()}>
-        {share.isPending ? <Spinner /> : '🔗'} {label}
+        {share.isPending ? <Spinner /> : <span className="st-row-icon">🔗</span>} {label}
       </button>
       {shared && url && (
         <div className="animate-fade fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Teklif bağlantısı">
@@ -177,7 +177,7 @@ export function RemindQuoteButton({ q, className = 'btn-warning btn-sm' }: { q: 
   });
   return (
     <button className={className} disabled={mut.isPending} title="WhatsApp'tan hatırlatma mesajı aç" onClick={() => mut.mutate()}>
-      ⏰ Hatırlat
+      <span className="st-row-icon">⏰</span> Hatırlat
     </button>
   );
 }

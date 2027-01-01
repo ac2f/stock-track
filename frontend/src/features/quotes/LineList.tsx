@@ -219,7 +219,8 @@ export function LineExtras({
   const late = more ? '' : 'max-sm:hidden';
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
+      {/* Telefonda "Diğer ayarlar" açılınca düğmeler iki eşit sütuna dizilir. */}
+      <div className={`flex flex-wrap gap-1.5 ${more ? 'max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:w-full max-sm:[&>button]:max-w-none max-sm:[&>button]:justify-center' : ''}`}>
         {extras.map((e) => (
           <button
             key={e.id}
@@ -276,7 +277,7 @@ export function QuoteLinesPeek({ quote }: { quote: Quote }) {
   const sum = (idx: number[]) => (totalOnly ? null : formatMoney(idx.reduce((s, i) => s + Number(items[i].lineTotal), 0), currency));
   return (
     <details className="group text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
+      <summary className="-my-1 inline-flex min-h-[36px] cursor-pointer list-none items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
         Kalemleri göster
         <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
       </summary>

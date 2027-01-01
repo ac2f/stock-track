@@ -7,7 +7,7 @@ import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { useUrlState } from '../../hooks/useUrlState';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   createPlate,
   createPlatesBatch,
@@ -68,6 +68,7 @@ import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { formatDate, formatMoney, formatNumber, todayIso } from '../../lib/format';
 import { useUrlParam } from '../../hooks/useUrlParam';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useAuth } from '../../context/AuthContext';
 import { SelectedCard } from '../../components/ui/SelectedCard';
 import {
@@ -1620,13 +1621,18 @@ function OwnerTargetPicker({
   );
 }
 
+/** Müşterinin malı mı? Telefonun sade satırında yalnız bu yazılır; yazmıyorsa mal işletmenindir. */
+function isConsigned(plate: Plate): boolean {
+  return !!plate.owners?.length && ownerLabel(plate) !== 'İşletme';
+}
+
 /**
  * Sahip rozeti: işletme stoğu sade gri, müşteriye ait (konsinye) mor — miktar
  * rozetinin yeşil/sarı/kırmızı anlamıyla karışmasın.
  */
 function OwnerChip({ plate, className = '' }: { plate: Plate; className?: string }) {
   const owner = ownerLabel(plate);
-  const consigned = !!plate.owners?.length && owner !== 'İşletme';
+  const consigned = isConsigned(plate);
   return (
     <span
       className={`badge whitespace-normal break-words ${
@@ -1670,10 +1676,13 @@ function HistoryLink({ plate }: { plate: Plate }) {
 }
 
 /** Başka işletmeye satış bağlantısı (ticaret özelliği açık işletmede, satış yazma izni olana). */
-function SellToShopLink({ plate, compact = false }: { plate: Plate; compact?: boolean }) {
+function useCanSellToShop(plate: Plate): boolean {
   const { can, hasFeature } = useAuth();
-  if (!hasFeature('trade') || !can('sales', 'write')) return null;
-  if (!(Number(plate.quantityInStock) > 0)) return null;
+  return hasFeature('trade') && can('sales', 'write') && Number(plate.quantityInStock) > 0;
+}
+
+function SellToShopLink({ plate, compact = false }: { plate: Plate; compact?: boolean }) {
+  if (!useCanSellToShop(plate)) return null;
   return (
     <Link
       className="btn-secondary btn-sm"
@@ -1715,7 +1724,7 @@ const PlateSelCtx = createContext<Selection<Plate> | null>(null);
 function PlatePick({ plates, label }: { plates: Plate[]; label: string }) {
   const sel = useContext(PlateSelCtx);
   if (!sel) return null;
-  return <SelectBox state={sel.stateOf(plates)} onChange={() => sel.toggleMany(plates)} label={label} />;
+  return <SelectBox state={sel.stateOf(plates)} onChange={() => sel.toggleMany(plates)} label={label} className="!justify-start pl-2" />;
 }
 
 /** Seçili kart/satır görünümü. */
@@ -1799,18 +1808,25 @@ function PlateCard({ plate }: { plate: Plate }) {
   );
 }
 
+/** Mini satırın adı; telefonda kendi satırındadır ki ölçü rozetleri hep aynı hizada başlasın. */
+function MiniName({ plate }: { plate: Plate }) {
+  return <span className="min-w-0 break-words font-semibold max-sm:basis-full">{titleName(plate)}</span>;
+}
+
 /** #4 Mini görünüm: tek satırda ad · kalan ebat · sahip · adet + düzenle. */
-function PlateMiniRow({ plate }: { plate: Plate }) {
+function PlateMiniRow({ plate, bare = false }: { plate: Plate; bare?: boolean }) {
   const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  const canSell = useCanSellToShop(plate);
   const picked = usePicked([plate]);
   const dims = plateDimsText(plate);
   return (
     <div className={`px-3 py-2 text-sm ${picked ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'bg-white dark:bg-slate-800'}`}>
-      {/* Telefonda düğmeler alt satıra iner; yan yana kalınca ad hece hece bölünüyor, adet ölçünün üstüne biniyordu. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
+      {/* Telefonda düğmeler "⋯" menüsündedir: her satır aynı yükseklikte, adetler alt alta kalır. */}
+      <div className="flex items-center justify-between gap-2">
         <PlatePick plates={[plate]} label={`${displayPlateName(plate)} seç`} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 break-words font-semibold">{titleName(plate)}</span>
+          {!(bare && hasSheetSize(plate)) && <MiniName plate={plate} />}
           {hasSheetSize(plate) ? (
             <SizeChip plate={plate} partial={isPartialSheet(plate)} small />
           ) : isPartialSheet(plate) ? (
@@ -1820,11 +1836,20 @@ function PlateMiniRow({ plate }: { plate: Plate }) {
           ) : (
             dims && <span className="text-xs text-slate-500">{dims}</span>
           )}
-          <OwnerChip plate={plate} />
+          <OwnerChip plate={plate} className={isConsigned(plate) ? '' : 'max-sm:hidden'} />
           <OriginChip plate={plate} />
         </div>
         <QtyBadge plate={plate} />
-        <div className="flex shrink-0 basis-full items-center justify-end gap-2 sm:basis-auto">
+        <MoreMenu
+          className="shrink-0 sm:hidden"
+          label={`${displayPlateName(plate)} — işlemler`}
+          items={[
+            { label: editing ? 'Düzenlemeyi kapat' : 'Düzenle', onSelect: () => setEditing((v) => !v) },
+            { label: '📒 Hareket geçmişi', onSelect: () => navigate(`/stock-tools?tab=movements&plate=${plate.id}`) },
+            ...(canSell ? [{ label: '🔁 İşletmeye sat', onSelect: () => navigate(`/shop-transfers?plate=${plate.id}`) }] : []),
+          ]}
+        />
+        <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
           <HistoryLink plate={plate} />
           <SellToShopLink plate={plate} compact />
           <button
@@ -1859,7 +1884,7 @@ function stackDates(stack: PlateStack): string {
  * dizilmiş kart katmanları). Karta tıklayınca parçalar tek tek açılır; düzenleme
  * ve dükkâna satış parça düzeyinde yapılır.
  */
-function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
+function PlateStackCard({ stack, mini, bare = false }: { stack: PlateStack; mini: boolean; bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const picked = usePicked(stack.plates);
   const pick = <PlatePick plates={stack.plates} label={`${displayPlateName(stack.first)} — ${stack.count} parçanın tümünü seç`} />;
@@ -1897,7 +1922,7 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
       }
     >
       {stack.plates.map((p) =>
-        mini ? <PlateMiniRow key={p.id} plate={p} /> : <PlateCard key={p.id} plate={p} />,
+        mini ? <PlateMiniRow key={p.id} plate={p} bare={bare} /> : <PlateCard key={p.id} plate={p} />,
       )}
     </div>
   );
@@ -1917,9 +1942,11 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
           onKeyDown={onKey}
         >
           {pick}
-          <Chevron side open={open} className="shrink-0 text-slate-400" />
+          <span className="hidden shrink-0 text-slate-400 sm:block">
+            <Chevron side open={open} />
+          </span>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 break-words font-semibold">{titleName(plate)}</span>
+            {!(bare && hasSheetSize(plate)) && <MiniName plate={plate} />}
             {hasSheetSize(plate) ? (
               <SizeChip plate={plate} partial={partial} small />
             ) : partial ? (
@@ -1929,11 +1956,15 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
             ) : (
               dims && <span className="text-xs text-slate-500">{dims}</span>
             )}
-            <OwnerChip plate={plate} />
+            <OwnerChip plate={plate} className={isConsigned(plate) ? '' : 'max-sm:hidden'} />
             <OriginChip plate={plate} />
           </div>
           {stackBadge}
           <QtyBadge plate={total} />
+          {/* Telefonda ok, tekil satırların "⋯" düğmesiyle aynı sütundadır. */}
+          <span className="flex w-10 shrink-0 justify-center text-slate-400 sm:hidden">
+            <Chevron open={open} />
+          </span>
         </div>
         {opened}
       </>
@@ -2011,23 +2042,23 @@ function PlateStackCard({ stack, mini }: { stack: PlateStack; mini: boolean }) {
  * Parça listesi: birebir aynı parçalar istiflenir (×N); tekil parça normal
  * kart/satır olarak kalır. `mini` → tek satırlık görünüm.
  */
-function StackedPlates({ plates, mini, className = '' }: { plates: Plate[]; mini: boolean; className?: string }) {
+function StackedPlates({ plates, mini, bare = false, className = '' }: { plates: Plate[]; mini: boolean; /** Ad başlıkta yazılı: satırda yalnız ebat görünür. */ bare?: boolean; className?: string }) {
   const stacks = stackPlates(plates);
   const items = stacks.map((st) =>
     st.count === 1 ? (
       mini ? (
-        <PlateMiniRow key={st.first.id} plate={st.first} />
+        <PlateMiniRow key={st.first.id} plate={st.first} bare={bare} />
       ) : (
         <PlateCard key={st.first.id} plate={st.first} />
       )
     ) : (
-      <PlateStackCard key={st.key} stack={st} mini={mini} />
+      <PlateStackCard key={st.key} stack={st} mini={mini} bare={bare} />
     ),
   );
   return mini ? (
     <div
       ref={flipList}
-      className={`divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700 ${className}`}
+      className={`divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700 [&>*:first-child]:rounded-t-lg [&>*:last-child]:rounded-b-lg ${className}`}
     >
       {items}
     </div>
@@ -2414,8 +2445,8 @@ function MaterialGroupRow({
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-      <div className="flex items-center bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+      <div className="flex items-center rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
       <span className="shrink-0 pl-3 empty:hidden">
         <PlatePick plates={plates} label={`${stripNamePlaceholders(label) || displayPlateName(plates[0])} — ${plates.length} kaydın tümünü seç`} />
       </span>
@@ -2460,8 +2491,8 @@ function MaterialGroupRow({
       </div>
 
       {open && (
-        <div className="p-2">
-          <StackedPlates plates={plates} mini={miniView} />
+        <div className={miniView ? 'sm:p-2' : 'p-2'}>
+          <StackedPlates plates={plates} mini={miniView} bare className={miniView ? 'max-sm:rounded-t-none max-sm:border-x-0 max-sm:border-b-0' : ''} />
         </div>
       )}
     </div>
@@ -2479,6 +2510,7 @@ const PLATE_URL_KEYS = [
 ] as const;
 
 export function PlatesListPage() {
+  const navigate = useNavigate();
   const { can } = useAuth();
   const canWrite = can('stock', 'write');
   // Toplu seçim (stok yazma izni): sayfalar/süzgeçler arasında korunur.
@@ -2600,14 +2632,15 @@ export function PlatesListPage() {
         icon="📦"
         title="Stok / Plakalar"
         subtitle="Plakalar, kesilmiş parçalar ve müşteriye ait (konsinye) malzemeler."
+        stretch
         actions={
           <>
             <QrScanButton />
-            <Link to="/stock-history" className="btn-secondary btn-sm">
+            <Link to="/stock-history" className="btn-secondary btn-sm hidden sm:inline-flex">
               Stok geçmişi
             </Link>
             <Can module="catalog">
-              <Link to="/catalog" className="btn-secondary btn-sm">
+              <Link to="/catalog" className="btn-secondary btn-sm hidden sm:inline-flex">
                 Katalog
               </Link>
             </Can>
@@ -2623,6 +2656,14 @@ export function PlatesListPage() {
                 </button>
               </Can>
             )}
+            <MoreMenu
+              className="ml-auto sm:hidden"
+              label="Diğer stok ekranları"
+              items={[
+                { label: 'Stok geçmişi', onSelect: () => navigate('/stock-history') },
+                ...(can('catalog') ? [{ label: 'Katalog', onSelect: () => navigate('/catalog') }] : []),
+              ]}
+            />
           </>
         }
       />
@@ -2739,34 +2780,43 @@ export function PlatesListPage() {
       </Filters>
 
       {/* Sonuç sayısı + toplu seçim + görünüm ayarları (gruplama / mini). */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
-          <span>{data?.meta ? `${formatNumber(data.meta.total, 0)} kayıt` : ''}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-slate-500 sm:gap-2">
+        {/* Telefonda iki satır: üstte sayfa seçimi + görünüm, altta kayıt sayısı + tümünü seç. */}
+        <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
+          <span className="order-4 sm:order-none">{data?.meta ? `${formatNumber(data.meta.total, 0)} kayıt` : ''}</span>
           {canWrite && !!data?.items.length && (
             <>
-              <span className="flex items-center gap-1.5">
+              <span className="order-1 flex items-center gap-1.5 sm:order-none">
                 <SelectBox
                   state={sel.stateOf(data.items)}
                   onChange={() => sel.toggleMany(data.items)}
                   label={`Bu sayfadaki ${data.items.length} kaydı seç`}
-                  className="!m-0"
+                  className="!m-0 max-sm:!min-w-0"
                 />
                 Bu sayfayı seç ({data.items.length})
               </span>
               {data.meta.total > data.items.length && (
                 <button
                   type="button"
-                  className="text-blue-700 underline disabled:opacity-60 dark:text-blue-300"
+                  className="order-5 text-blue-700 underline sm:order-none disabled:opacity-60 dark:text-blue-300"
                   disabled={loadingAll}
                   onClick={selectAllMatching}
                 >
-                  {loadingAll ? 'Seçiliyor…' : `Süzgece uyan ${formatNumber(data.meta.total, 0)} kaydın tümünü seç`}
+                  {loadingAll ? (
+                    'Seçiliyor…'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Tümünü seç ({formatNumber(data.meta.total, 0)})</span>
+                      <span className="hidden sm:inline">Süzgece uyan {formatNumber(data.meta.total, 0)} kaydın tümünü seç</span>
+                    </>
+                  )}
                 </button>
               )}
             </>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <span aria-hidden className="order-3 basis-full sm:hidden" />
+        <div className="order-2 ml-auto flex items-center gap-2 sm:order-none">
           <GroupToggle grouped={groupByType} onToggle={toggleGroup} />
           <DensityToggle mini={miniView} onToggle={toggleMini} />
         </div>
