@@ -2143,8 +2143,9 @@ function NewQuoteForm({
     const u = unit === 'time' ? 'dk' : unit === 'area' ? 'm²' : unit === 'length' ? 'm' : 'adet';
     return `en az ${formatNumber(Number(v))} ${u}`;
   };
-  // Toplu uygulama: seçili kalemler (hiç seçim yoksa tüm kalemler) ve fiyatlandırma türü.
+  // Toplu uygulama: seçili kalemler ve fiyatlandırma türü.
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [bulkOpen, setBulkOpen] = useState(true);
   const [applyUnit, setApplyUnit] = useState<'' | MeasurementType>('');
   // #1 Tüm kalemlere ortak birim fiyat/ücret ve not uygulama.
   const [applyPrice, setApplyPrice] = useState('');
@@ -4054,9 +4055,25 @@ function NewQuoteForm({
       {/* Kalemler: tür → aynı malzeme → tek satırlık kalem; basınca alanları açılır. ⠿ ile grup içinde sıralanır. */}
       <div ref={linesRef} className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <span className="flex items-center gap-3">
           <h3 className="text-sm font-semibold text-slate-700">
             Kalemler{items.length > 0 && <span className="ml-1.5 font-normal text-slate-500">{items.length}</span>}
           </h3>
+          {items.length > 1 && (
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={selected.size === items.length}
+                ref={(el) => {
+                  if (el) el.indeterminate = selected.size > 0 && selected.size < items.length;
+                }}
+                onChange={() => setSelected(selected.size === items.length ? new Set() : new Set(items.map((_, i) => i)))}
+              />
+              Tümünü seç
+            </label>
+          )}
+          </span>
           {items.length > 0 && (
             <span className="flex items-center gap-1">
               <button type="button" className="btn-ghost btn-sm" onClick={() => toggleAll(!items.every(isLineOpen))}>
@@ -4171,98 +4188,6 @@ function NewQuoteForm({
         </button>
       </div>
 
-      {/* #1 Tüm kalemlere ortak birim fiyat/ücret ve not uygula. */}
-      {items.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold text-slate-600">
-              Toplu uygula —{' '}
-              {selected.size > 0 ? `${selected.size} seçili kalem` : 'tüm kalemler (kalem başındaki kutudan seçebilirsiniz)'}
-            </p>
-            <span className="ml-auto flex gap-1">
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set(items.map((_, idx) => idx)))}>
-                Tümünü seç
-              </button>
-              {selected.size > 0 && (
-                <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
-                  Seçimi temizle
-                </button>
-              )}
-            </span>
-          </div>
-          <div className={`grid grid-cols-1 gap-2 sm:items-end ${totalOnly ? 'sm:grid-cols-[9rem_minmax(0,1fr)_10rem_auto]' : 'sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto]'}`}>
-            <Field label="Fiyatlandırma türü">
-              <select className="input" value={applyUnit} onChange={(e) => setApplyUnit(e.target.value as '' | MeasurementType)}>
-                <option value="">Değiştirme</option>
-                <option value="area">m²</option>
-                <option value="length">metre</option>
-                <option value="piece">adet</option>
-                <option value="time">süre (yalnız işleme)</option>
-              </select>
-            </Field>
-            {!totalOnly && <Field label="Ortak birim fiyat/ücret">
-              <NumberInput
-                money
-                className="input"
-                inputMode="decimal"
-                min={0}
-                placeholder="örn. 1000"
-                value={applyPrice}
-                onChange={(e) => setApplyPrice(e.target.value)}
-              />
-            </Field>}
-            <Field label="Ortak not (ekstrede görünür)">
-              <input
-                className="input"
-                placeholder="Tüm kalemlere yazılacak not…"
-                value={applyNote}
-                onChange={(e) => setApplyNote(e.target.value)}
-              />
-            </Field>
-            <Field label="Ortak tamamlanma tarihi">
-              <input
-                className="input"
-                type="date"
-                max={todayStr()}
-                value={applyDate}
-                onChange={(e) => setApplyDate(e.target.value)}
-              />
-            </Field>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={(totalOnly || applyPrice === '') && !applyNote.trim() && !applyDate && !applyUnit}
-              onClick={() =>
-                setItems((its) =>
-                  its.map((it, idx) => {
-                    if (selected.size > 0 && !selected.has(idx)) return it;
-                    // Tür: hizmette (katalogdan) değişmez; süre yalnız işleme kaleminde.
-                    const unitOk =
-                      !!applyUnit && it.lineKind !== 'service' && !(it.lineKind === 'sale' && applyUnit === 'time');
-                    const sheetSale = it.lineKind === 'sale' && getPlate(it.plateId)?.measurementType === 'area';
-                    return {
-                      ...it,
-                      ...(unitOk
-                        ? { billingUnit: applyUnit as MeasurementType, ...(applyUnit === 'area' && sheetSale ? { quantity: 1 } : {}) }
-                        : {}),
-                      ...(!totalOnly && applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
-                      ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
-                      ...(applyDate ? { itemDate: applyDate } : {}),
-                    };
-                  }),
-                )
-              }
-            >
-              {selected.size > 0 ? `Seçili ${selected.size} kaleme uygula` : `Tüm kalemlere uygula (${items.length})`}
-            </button>
-          </div>
-          <p className="text-xs text-slate-500">
-            Girilen alanlar seçili kalemlere (seçim yoksa hepsine) yazılır; boş bırakılan alan değiştirilmez. Hizmet
-            kaleminin türü katalogdan gelir, değişmez. Sonrasında kalem bazında yine düzenleyebilirsiniz.
-          </p>
-        </div>
-      )}
-
       {/* #2 Teklif (tümü) notu — cari ekstrede satış açıklamasına eklenir. */}
       <Field label="Teklif notu (ekstrede görünür, opsiyonel)">
         <textarea
@@ -4303,6 +4228,88 @@ function NewQuoteForm({
 
       {/* Genel toplam + kaydet: kaydırırken ekranın altında sabit kalır (telefonda alt menünün üstünde). */}
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-3rem)] z-20 -mx-3 space-y-2 border-t border-blue-200 bg-blue-50/95 px-3 py-2.5 shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.35)] backdrop-blur dark:border-blue-900 dark:bg-slate-900/95 md:-bottom-4">
+      {/* Toplu uygulama: en az iki kalem seçilince çıkar; alt çubukta olduğundan kaydırınca ekranda kalır. */}
+      {selected.size >= 2 && (
+        <section aria-label="Seçili kalemlere toplu uygula" className="space-y-2 border-b border-blue-200 pb-2.5 dark:border-blue-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-slate-800">{selected.size} kalem seçili</p>
+            <span className="ml-auto flex gap-1">
+              <button type="button" className="btn-ghost btn-sm" aria-expanded={bulkOpen} onClick={() => setBulkOpen((v) => !v)}>
+                {bulkOpen ? 'Küçült ▾' : 'Toplu uygula ▴'}
+              </button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setSelected(new Set())}>
+                Seçimi temizle
+              </button>
+            </span>
+          </div>
+          {bulkOpen && <div className={`grid grid-cols-2 items-end gap-2 ${totalOnly ? 'sm:grid-cols-[9rem_minmax(0,1fr)_10rem_auto]' : 'sm:grid-cols-[9rem_9rem_minmax(0,1fr)_10rem_auto]'}`}>
+            <Field label="Fiyatlandırma türü">
+              <select className="input" value={applyUnit} onChange={(e) => setApplyUnit(e.target.value as '' | MeasurementType)}>
+                <option value="">Değiştirme</option>
+                <option value="area">m²</option>
+                <option value="length">metre</option>
+                <option value="piece">adet</option>
+                <option value="time">süre (işleme)</option>
+              </select>
+            </Field>
+            {!totalOnly && <Field label="Ortak birim fiyat">
+              <NumberInput
+                money
+                className="input"
+                inputMode="decimal"
+                min={0}
+                placeholder="örn. 1000"
+                value={applyPrice}
+                onChange={(e) => setApplyPrice(e.target.value)}
+              />
+            </Field>}
+            <Field label="Ortak not">
+              <input
+                className="input"
+                placeholder="Ekstrede görünür; boşsa değişmez"
+                value={applyNote}
+                onChange={(e) => setApplyNote(e.target.value)}
+              />
+            </Field>
+            <Field label="Tamamlanma tarihi">
+              <input
+                className="input"
+                type="date"
+                max={todayStr()}
+                value={applyDate}
+                onChange={(e) => setApplyDate(e.target.value)}
+              />
+            </Field>
+            <button
+              type="button"
+              className="btn-primary col-span-2 sm:col-span-1"
+              disabled={(totalOnly || applyPrice === '') && !applyNote.trim() && !applyDate && !applyUnit}
+              onClick={() =>
+                setItems((its) =>
+                  its.map((it, idx) => {
+                    if (!selected.has(idx)) return it;
+                    // Tür: hizmette (katalogdan) değişmez; süre yalnız işleme kaleminde.
+                    const unitOk =
+                      !!applyUnit && it.lineKind !== 'service' && !(it.lineKind === 'sale' && applyUnit === 'time');
+                    const sheetSale = it.lineKind === 'sale' && getPlate(it.plateId)?.measurementType === 'area';
+                    return {
+                      ...it,
+                      ...(unitOk
+                        ? { billingUnit: applyUnit as MeasurementType, ...(applyUnit === 'area' && sheetSale ? { quantity: 1 } : {}) }
+                        : {}),
+                      ...(!totalOnly && applyPrice !== '' ? { unitPrice: Number(applyPrice) } : {}),
+                      ...(applyNote.trim() ? { description: applyNote.trim() } : {}),
+                      ...(applyDate ? { itemDate: applyDate } : {}),
+                    };
+                  }),
+                )
+              }
+            >
+              {selected.size} kaleme uygula
+            </button>
+          </div>}
+        </section>
+      )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">

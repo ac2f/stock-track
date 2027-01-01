@@ -728,8 +728,10 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
   ücret **Birim işleme ücreti**ne gelir. Kendi hesabınız varsa **🧮 Fiyat stratejisi** seçin
   ([Fiyat stratejileri](#fiyat-stratejileri)).
 - **Hizmet kalemi:** fiyat seçilen kademeden gelir.
-- **Tüm kalemlere toplu uygula:** *Ortak birim fiyat/ücret*, *Ortak not*, *Ortak tamamlanma tarihi* yazıp
-  **Tüm kalemlere uygula** — boş bırakılan alan değişmez.
+- **Toplu uygula:** en az iki kalemi işaretleyin ya da **Kalemler** başlığının yanındaki **Tümünü seç**'e basın.
+  Alttaki çubukta *Fiyatlandırma türü*, *Ortak birim fiyat*, *Ortak not* ve *Tamamlanma tarihi* çıkar; sayfayı
+  kaydırsanız da ekranda kalır. Yazıp **… kaleme uygula**'ya basın; boş bırakılan alan değişmez. Yer açmak için
+  **Küçült**'e basın.
 - Birim fiyatı 0 olan kalem varsa kaydederken "Ücretsiz kalem var" diye sorulur.
 
 **Toplam fiyat (kalemlere fiyat yazmadan):** formun başındaki **Fiyat** seçiminde **Toplam fiyat**'a basın, kalemleri
