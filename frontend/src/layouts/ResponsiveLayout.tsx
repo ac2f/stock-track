@@ -390,6 +390,29 @@ function CountBadge({ n, floating = false }: { n?: number; floating?: boolean })
   );
 }
 
+/** Menü grubunun başlık simgesi: grubun renginde küçük kutu. */
+function GroupIcon({ group }: { group: NavGroup }) {
+  return (
+    <span
+      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
+      style={{ background: group.color }}
+      aria-hidden
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={group.path} />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * Yan menü grubu: başlığına basınca açılır/kapanır ve hatırlanır. Açık ekranın grubu kendiliğinden açılır. Tek öğeli grup
  * (ör. yetkisi az çalışan) başlıksızdır. Daraltılmış menüde yer zaten az olduğundan hepsi simge olarak görünür.
@@ -449,25 +472,34 @@ function SideGroup({
   }
   const waiting = group.items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
   return (
-    <div ref={box} className="mt-1.5">
+    <div ref={box} className="mt-1.5 rounded-xl border border-slate-200 bg-white/50 dark:bg-white/5">
       <button
         type="button"
         aria-expanded={open}
         onClick={toggle}
-        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13px] font-bold text-slate-900 hover:bg-slate-100"
       >
-        <span className={`text-[9px] leading-none transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>
-          ▶
-        </span>
+        <GroupIcon group={group} />
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
         {!open && waiting > 0 && <CountBadge n={waiting} />}
-        {!open && waiting === 0 && (
-          <span className="font-normal text-slate-500" aria-hidden>
-            {group.items.length}
-          </span>
-        )}
+        <svg
+          viewBox="0 0 24 24"
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </button>
-      <Collapse open={open}>{links}</Collapse>
+      <Collapse open={open}>
+        <div className="mb-1.5 ml-5 mr-1.5 border-l-2 pl-1.5" style={{ borderColor: group.color }}>
+          {links}
+        </div>
+      </Collapse>
     </div>
   );
 }
@@ -792,7 +824,10 @@ function MobileMenu({
 
         {groups.map((g) => (
           <div key={g.label} className="mt-4">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.label}</div>
+            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
+              <GroupIcon group={g} />
+              {g.label}
+            </div>
             <div className="grid grid-cols-4 gap-1.5">
               {g.items.map((item) => (
                 <NavLink
