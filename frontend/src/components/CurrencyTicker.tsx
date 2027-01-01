@@ -38,9 +38,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
   if (!shown.length) return null;
 
   const isOwner = hasRole('owner');
-  const stale = shown.some(
-    (r) => r.own == null && (!r.asOf || Date.now() - new Date(r.asOf).getTime() > 48 * 3_600_000),
-  );
+  const stale = (r: (typeof shown)[number]) => r.own == null && (!r.asOf || Date.now() - new Date(r.asOf).getTime() > 48 * 3_600_000);
 
   return (
     <div
@@ -58,7 +56,7 @@ export function CurrencyTicker({ className = '', compact = false }: { className?
           disabled={!isOwner || syncMut.isPending}
           onClick={() => isOwner && syncMut.mutate()}
           className={`rounded-lg font-semibold tabular-nums ${compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'} ${
-            stale
+            stale(r)
               ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
               : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
           } ${isOwner ? 'hover:bg-slate-200 dark:hover:bg-slate-700' : ''}`}

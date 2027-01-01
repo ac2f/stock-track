@@ -12,7 +12,7 @@ export function BalanceText({ balances, className = '' }: { balances: Balances; 
   const { approxTotal } = useMoney();
   const total = approxTotal(balances);
   return (
-    <span className={`inline-block ${className}`}>
+    <span className={`inline-block align-top ${className}`}>
       {balancesText(balances)}
       {total && <span className="block text-xs font-normal tabular-nums text-slate-500 dark:text-slate-400">{total}</span>}
     </span>
@@ -58,7 +58,7 @@ export function ViewCurrencyToggle({ className = '', compact = false }: { classN
         type="button"
         onClick={() => setView(next)}
         aria-label={`Tutarlar ${currencyName(view)} olarak gösteriliyor; ${currencyName(next)} için dokunun`}
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg font-bold text-blue-700 dark:bg-slate-800 dark:text-blue-300 ${className}`}
+        className={`flex h-10 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-base font-bold text-blue-700 dark:bg-slate-800 dark:text-blue-300 ${className}`}
       >
         {currencySymbol(view)}
       </button>

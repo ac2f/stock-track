@@ -1091,7 +1091,7 @@ function CustomerRow({
             </h3>
           </div>
           <span className={`whitespace-nowrap font-bold ${balanceTone(balance)}`}>
-            <BalanceText balances={balances} className="text-right" />
+            <BalanceText balances={balances} className="text-left sm:text-right" />
             <PendingHint totals={customer.pendingTotals} />
           </span>
           {actions}
@@ -1731,7 +1731,7 @@ function CustomerStatement({
             </h4>
             <span className="text-sm text-slate-600">
               Güncel borç:{' '}
-              <span className="font-bold text-red-600"><BalanceText balances={balances} /></span>
+              <span className="font-bold text-red-600"><BalanceText balances={balances} className="text-right" /></span>
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-end">
