@@ -6,11 +6,14 @@ export type TemplateLine = QuoteItemInput & {
   adhoc?: boolean;
   adhocTemplateId?: string;
   freeWork?: boolean;
+  /** Satırın ekrandaki hâli; şablona yazılmaz. */
+  open?: boolean;
+  heldKey?: string;
 };
 
 /** Şablona yazılacak kalemler: bekleyen yeni malzeme tarifi ve tarih girmez, stoksuz kalemin ürün türü girer. */
 export function linesToTemplate(items: TemplateLine[]): Partial<QuoteItemInput>[] {
-  return items.map(({ itemDate: _d, newMaterial: _m, adhocTemplateId, ...rest }) => ({
+  return items.map(({ itemDate: _d, newMaterial: _m, adhocTemplateId, open: _o, heldKey: _h, ...rest }) => ({
     ...rest,
     templateId: rest.adhoc ? adhocTemplateId : undefined,
   }));

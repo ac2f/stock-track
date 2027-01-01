@@ -58,9 +58,9 @@ export function OffcutHint({
     }
   };
   return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30" data-testid="offcut-hint">
-      <p className="mb-1 font-medium text-emerald-800 dark:text-emerald-300">♻️ Bu parça stoktaki daha küçük bir artığa sığıyor</p>
-      <ul className="space-y-1">
+    <details className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30" data-testid="offcut-hint">
+      <summary className="flex min-h-[36px] cursor-pointer items-center font-medium text-emerald-800 dark:text-emerald-300">♻️ Bu parça stoktaki daha küçük bir artığa sığıyor ({list.length}) ▾</summary>
+      <ul className="space-y-1 pb-2">
         {list.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 flex-1">
@@ -73,6 +73,6 @@ export function OffcutHint({
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }

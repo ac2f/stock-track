@@ -17,6 +17,8 @@ import { useMachines } from '../../hooks/useReferenceData';
 import { AdhocPricePanel } from './AdhocPricePanel';
 import { fetchServiceCatalog } from '../../api/services.api';
 import { pickLimitNote } from '../../lib/pickLimit';
+import { LineExtras, LineGroupBox, LineRow, LineSectionBox, QuoteLinesPeek, type LineChip, type LineExtra } from './LineList';
+import { bareMaterialName, groupLines, lineSizeParts, reorderWithin, type LineKind } from '../../lib/lineGroups';
 import { indexAfterInsert, indexAfterRemove, indexAfterReorder } from '../../lib/lineIndex';
 import { bestBundle, bundleLabel } from '../../lib/services';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -59,7 +61,7 @@ import { downloadFile, openPdf } from '../../api/documents.api';
 import { fetchQueuePlateIds } from '../../api/processing.api';
 import { isPartialSheet, platePickSublabel, plateRemainingLabel, stripNamePlaceholders, usedPlateName, usedTemplateName } from '../../lib/plateLabel';
 import { SheetDiagram } from '../../components/SheetDiagram';
-import { groupPlates, plateCategory } from '../../lib/plateGrouping';
+import { groupPlates, materialKey, plateCategory } from '../../lib/plateGrouping';
 import { SearchSelect } from '../../components/SearchSelect';
 import { minimumSkipped, quoteLinePreview, UNIT_LABEL, type Minimums } from '../../lib/quoteCalc';
 import { ConsumeChoice, MinimumChoice } from './LineStockControls';
@@ -76,6 +78,7 @@ import { fetchCustomer } from '../../api/customers.api';
 import { QuoteStrategyBadges, QuoteStrategyDialog } from '../price-strategies/StrategyBreakdown';
 import { QuotePriceMode, QuoteTotalSplit } from './QuotePriceMode';
 import { storedStrategy, strategyBlock, strategyInput, type LineStrategy } from '../../lib/lineStrategy';
+import { fetchUsableStrategies } from '../../api/priceStrategies.api';
 import { LineStrategyPanel } from './LineStrategyPanel';
 import { catalogIn, cutPricingIn, QuoteCurrencyField, QuoteMoneyProvider, roundPrice, useQuoteCurrency } from './quoteMoney';
 import { Approx } from '../../components/Money';
@@ -155,6 +158,9 @@ type FormItem = QuoteItemInput & {
   copied?: CopiedLine;
   /** Seçilen fiyat stratejisi ve hesabı (gönderilen hâli: strategy). */
   pricing?: LineStrategy;
+  /** Satırın alanları açık mı ve açıkken durduğu grup (yalnız arayüz durumu). */
+  open?: boolean;
+  heldKey?: string;
 };
 
 /** Kopyadan açılan yeni teklif: eski teklif, hazır kalemler ve bugünkü malzemeler. */
@@ -694,6 +700,29 @@ const QUOTE_URL_KEYS = ['status', 'categoryId', 'from', 'to', 'search', 'page'] 
 
 /** Form kalemlerinin sürükle-bırak kimliği: sıra numarası (kalemler sırayla anahtarlanır). */
 const lineId = (x: { i: number }) => String(x.i);
+
+/** Kalemler gruplu mu gösterilsin: kişinin tarayıcısında hatırlanır. */
+const GROUPED_KEY = 'st_quote_lines_grouped';
+const readGrouped = () => {
+  try {
+    return localStorage.getItem(GROUPED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+const writeGrouped = (on: boolean) => {
+  try {
+    localStorage.setItem(GROUPED_KEY, on ? '1' : '0');
+  } catch {
+    // saklanamıyorsa yalnız bu ekranda geçerli
+  }
+};
+const withKind = (set: Set<LineKind>, kind: LineKind, on: boolean) => {
+  const n = new Set(set);
+  if (on) n.add(kind);
+  else n.delete(kind);
+  return n;
+};
 
 export function QuotesPage() {
   const qc = useQueryClient();
@@ -1375,6 +1404,7 @@ export function QuotesPage() {
                     )}
                   </div>
                 </div>
+                {q.items.length > 0 && <QuoteLinesPeek quote={q} />}
                 {!mini && q.note && (
                   <p className="line-clamp-2 text-xs italic text-slate-500">“{q.note}”</p>
                 )}
@@ -2126,6 +2156,52 @@ function NewQuoteForm({
   const getPlate = (id?: string): Plate | undefined =>
     id ? plateCache[id] : undefined;
 
+  // Kalem satırı açık mı: eklenen kalem açık gelir, kayıttan gelen kapalı (malzemesi eksikse açık).
+  const isLineOpen = (it: FormItem) => it.open ?? !lineReady(it);
+  /** Aynı malzeme: ürün türü; yoksa ad. */
+  const materialKeyOf = (it: FormItem): string => {
+    if (it.lineKind === 'service') return it.serviceTypeId ? `s:${it.serviceTypeId}` : 'n:';
+    const p = getPlate(it.plateId);
+    if (p) return materialKey(p);
+    const t = it.adhocTemplateId ?? it.material?.templateId;
+    return t ? `t:${t}` : `n:${bareMaterialName(it.itemName ?? '').toLocaleLowerCase('tr')}`;
+  };
+  // Açık kalem, alanları değişirken yerinden oynamaz: grubu kapanınca yeniden belirlenir.
+  const groupKeyOf = (it: FormItem) => it.heldKey ?? materialKeyOf(it);
+  const newLineNo = useRef(0);
+  const fresh = (): Pick<FormItem, 'open' | 'heldKey'> => ({ open: true, heldKey: `yeni:${++newLineNo.current}` });
+  const withOpen = (it: FormItem, open: boolean): FormItem => ({ ...it, open, heldKey: open ? groupKeyOf(it) : undefined });
+  const [grouped, setGrouped] = useState(() => readGrouped());
+  const toggleGrouped = () => {
+    setGrouped(!grouped);
+    writeGrouped(!grouped);
+  };
+  const [closedKinds, setClosedKinds] = useState<Set<LineKind>>(() => new Set());
+  const sections = groupLines(items.map((it) => ({ kind: it.lineKind, key: groupKeyOf(it) })));
+  // Ekrandaki sıra numarası (gruplama açıkken kayıttaki sıradan farklı olabilir).
+  const shownOrder = grouped ? sections.flatMap((x) => x.indexes) : items.map((_, i) => i);
+  const lineNo = (i: number) => shownOrder.indexOf(i) + 1;
+  const toggleLine = (i: number, open: boolean) => setItems((l) => l.map((x, k) => (k === i ? withOpen(x, open) : x)));
+  const toggleAll = (open: boolean) => {
+    setItems((l) => l.map((x) => withOpen(x, open)));
+    if (open) setClosedKinds(new Set());
+  };
+  // Eklenen kalem kendi bölümüne girer: bölüm açılır ve kalem ekrana gelir.
+  const linesRef = useRef<HTMLDivElement>(null);
+  const [reveal, setReveal] = useState<{ i: number } | null>(null);
+  const revealLine = (i: number, kind: LineKind) => {
+    setClosedKinds((c) => withKind(c, kind, false));
+    setReveal({ i });
+  };
+  const revealNo = reveal ? lineNo(reveal.i) : 0;
+  useEffect(() => {
+    if (!reveal || !revealNo) return;
+    const t = window.setTimeout(() => linesRef.current?.querySelector(`[data-line="${revealNo}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal]);
+  const { data: usableStrategies } = useQuery({ queryKey: ['price-strategies', 'usable'], queryFn: fetchUsableStrategies, staleTime: 60_000 });
+
   // Halihazırda üretim kuyruğunda (PENDING/IN_PROGRESS — başlatılmamış olsa bile)
   // olan plakaların id'leri: kaleme eklenince sarı uyarı gösterilir (engellenmez).
   // Yalnız plaka kimlikleri istenir (bütün kuyruk değil); ['queue', ...]
@@ -2250,23 +2326,36 @@ function NewQuoteForm({
   });
 
 
-  const addItem = (lineKind: 'sale' | 'processing' | 'service') =>
+  const addItem = (lineKind: LineKind) => {
+    const ui = fresh();
     setItems((it) => [
       ...it,
       lineKind === 'sale'
-        ? { lineKind, plateId: '', quantity: 1, unitPrice: 0, stockSource: 'business' }
+        ? { ...ui, lineKind, plateId: '', quantity: 1, unitPrice: 0, stockSource: 'business' }
         : lineKind === 'service'
-          ? { lineKind, quantity: 1, unitPrice: 0 }
-          : { lineKind, plateId: '', quantity: 1, unitPrice: 0, billingUnit: 'area' },
+          ? { ...ui, lineKind, quantity: 1, unitPrice: 0 }
+          : { ...ui, lineKind, plateId: '', quantity: 1, unitPrice: 0, billingUnit: 'area' },
     ]);
+    revealLine(items.length, lineKind);
+  };
+
+  /** Kalemi hemen altına kopyalar (ölçüsü değiştirilmek üzere açık gelir). */
+  const duplicate = (i: number) => {
+    setItems((l) => [...l.slice(0, i + 1), { ...withOpen(l[i], true), priceLocked: false }, ...l.slice(i + 1)]);
+    shiftLines((open) => indexAfterInsert(open, i + 1));
+    revealLine(i + 1, items[i].lineKind);
+  };
 
   // Aynı malzemeyi işleme kalemi olarak ekler (satış kalemindeki soruya "Evet" yanıtı). İşlenen malzeme
   // satış kaleminin ebadındadır: 150×300 tabakadan 150×120 satıldıysa işleme de 150×120 (adediyle).
   const addProcessingForPlate = (plateId: string, from?: FormItem) => {
     const area = !from || (from.billingUnit ?? 'area') === 'area';
+    const ui = fresh();
+    revealLine(items.length, 'processing');
     setItems((it) => [
       ...it,
       {
+        ...ui,
         lineKind: 'processing',
         plateId,
         quantity: area && from ? Number(from.quantity) || 1 : 1,
@@ -2282,9 +2371,11 @@ function NewQuoteForm({
   // "Yeni malzemeli işleme": stokta olmayan / müşterinin getirdiği malzeme için
   // boş bir işleme kalemi ekler ve malzeme panelini açar.
   const addNewMaterialLine = () => {
+    const ui = fresh();
+    revealLine(items.length, 'processing');
     setItems((it) => [
       ...it,
-      { lineKind: 'processing', plateId: '', quantity: 1, unitPrice: 0, billingUnit: 'area' },
+      { ...ui, lineKind: 'processing', plateId: '', quantity: 1, unitPrice: 0, billingUnit: 'area' },
     ]);
     setMaterialPanel(items.length);
   };
@@ -2349,9 +2440,12 @@ function NewQuoteForm({
       ownerLabel: 'işletme stoğu',
       addedAt: it.itemDate ?? (quoteDate || undefined),
     };
+    const ui = fresh();
+    revealLine(items.length, 'processing');
     setItems((all) => [
       ...all.map((x, idx) => (idx === i ? { ...x, linkedProcessing: true } : x)),
       {
+        ...ui,
         lineKind: 'processing' as const,
         plateId: '',
         quantity: 1,
@@ -2406,15 +2500,16 @@ function NewQuoteForm({
     setCurrency(next);
   };
 
+  // Alanı değişen kalem o an nasılsa öyle kalır: malzemesi seçilince kendiliğinden kapanmaz, başka gruba atlamaz.
   const patch = (i: number, p: Partial<FormItem>) =>
-    setItems((it) => it.map((x, idx) => (idx === i ? { ...x, ...p } : x)));
+    setItems((it) => it.map((x, idx) => (idx === i ? { ...(x.open === undefined ? withOpen(x, isLineOpen(x)) : x), ...p } : x)));
   const remove = (i: number) => {
     const gone = items[i];
     setItems((it) => it.filter((_, idx) => idx !== i));
     shiftLines((open) => indexAfterRemove(open, i));
     // 13 Kalem hemen kalkar; 5 sn içinde "Geri al" ile aynı sıraya geri döner.
     if (gone)
-      undoToast(`${i + 1}. kalem kaldırıldı`, {
+      undoToast(`${lineNo(i)}. kalem kaldırıldı`, {
         commit: () => undefined,
         undo: () => {
           setItems((it) => {
@@ -2644,7 +2739,7 @@ function NewQuoteForm({
         <span>🛠️ Makine</span>
         <MachineSelect
           className="input !w-full sm:!w-64"
-          label={`${i + 1}. kalemin makinesi`}
+          label={`${lineNo(i)}. kalemin makinesi`}
           emptyLabel="Teklifin makinesi"
           value={it.machineId}
           onChange={(id) => patch(i, { machineId: id ?? undefined })}
@@ -2665,23 +2760,741 @@ function NewQuoteForm({
     it.copied && (
       <CopiedLineNote item={it} unit={unit} catalog={serviceCatalog} cutPricing={cutPricing} onApply={(unitPrice) => patch(i, { unitPrice })} hidePrice={totalOnly} />
     );
-  /** Kalem başlığındaki kilit: fiyatı nihai fiyat hesabında sabit kalsın. */
-  const lockButton = (it: FormItem, i: number) => !totalOnly && (
-    <button
-      type="button"
-      className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm ${
-        it.priceLocked
-          ? 'bg-indigo-600 text-white'
-          : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
-      }`}
-      aria-pressed={!!it.priceLocked}
-      aria-label={`${i + 1}. kalemin fiyatı nihai fiyatta sabit kalsın`}
-      title={it.priceLocked ? 'Fiyat sabit: nihai fiyat hesabında değişmez' : 'Nihai fiyat hesabında bu kalemin fiyatını sabit tut'}
-      onClick={() => patch(i, { priceLocked: !it.priceLocked })}
-    >
-      {it.priceLocked ? '🔒' : '🔓'}
-    </button>
+  /** Kalemin açık satırda gösterilen hesabı: "0,5 m² × ₺1.200,00". Toplam fiyatlı teklifte ve ölçü eksikken boş. */
+  const lineCalc = (it: FormItem): string => {
+    const p = linePreview(it);
+    if (totalOnly || !Number(it.unitPrice)) return '';
+    if (p.unit === 'time' && it.lineKind !== 'service')
+      return p.billedMinutes != null ? `${formatNumber(p.billedMinutes)} dk × ${money.unit(it.unitPrice)}/saat` : '';
+    const m = p.billedMeasure ?? p.measure;
+    return m != null ? `${formatNumber(m)} ${UNIT_LABEL[p.unit]} × ${money.unit(it.unitPrice)}` : '';
+  };
+  /** Kapalı satırda görünen uyarılar. */
+  const lineChips = (it: FormItem, i: number): LineChip[] => {
+    const p = linePreview(it);
+    const out: LineChip[] = [];
+    if (!lineReady(it)) out.push({ text: it.lineKind === 'service' ? 'hizmet seçin' : 'malzeme seçin', tone: 'warn' });
+    if (!totalOnly && !Number(it.unitPrice)) out.push({ text: 'birim fiyat yok', tone: 'warn' });
+    if (!totalOnly && it.copied && Number(it.unitPrice)) out.push({ text: 'birim fiyatı kontrol edin', tone: 'warn' });
+    if (!totalOnly && p.unit === 'time' && it.lineKind === 'processing' && p.billedMinutes == null) out.push({ text: 'süre yok', tone: 'warn' });
+    if (!totalOnly && strategyBlock(it, buyerCustomerId, currency) !== 'none') out.push({ text: 'fiyatı hesaplayın', tone: 'warn' });
+    if (it.plateId && queuedPlateIds.has(it.plateId)) out.push({ text: 'üretim kuyruğunda', tone: 'warn' });
+    if (askFor?.index === i && askFor.plateId === it.plateId) out.push({ text: 'işleme de eklensin mi?', tone: 'info' });
+    if (!totalOnly && (p.billedMeasure != null || (p.billedMinutes != null && p.billedMinutes > Number(it.durationMinutes ?? 0))))
+      out.push({ text: `asgari ${p.billedMeasure != null ? `${formatNumber(p.billedMeasure)} ${UNIT_LABEL[p.unit]}` : `${formatNumber(p.billedMinutes!)} dk`}`, tone: 'info' });
+    if (it.ownerCustomerId && it.lineKind === 'sale') out.push({ text: `müşteri malzemesi %${formatNumber(Number(it.commissionPercent) || 0)}`, tone: 'info' });
+    if (it.priceLocked && !totalOnly) out.push({ text: '🔒 fiyat sabit', tone: 'info' });
+    return out;
+  };
+  const lineUnit = (it: FormItem): MeasurementType => it.billingUnit ?? getPlate(it.plateId)?.measurementType ?? (it.adhoc ? 'area' : 'piece');
+  const bareName = (it: FormItem): string =>
+    it.lineKind === 'service' ? itemName(it) : bareMaterialName(getPlate(it.plateId)?.name ?? itemName(it));
+  /** `inGroup`: malzemenin adı grubun başlığında; satırda ölçü yazar. */
+  const lineRow = (i: number, handle: ReactNode, inGroup: boolean): ReactNode => {
+    const it = items[i];
+    const { size, count } = lineSizeParts(it, lineUnit(it));
+    const note = it.description && !isLineOpen(it) ? `“${it.description}”` : '';
+    const title = inGroup ? size || count || 'Ölçü yok' : bareName(it);
+    const meta = [!inGroup && size, (size || !inGroup) && count, note].filter(Boolean).join(' · ');
+    return (
+      <LineRow
+        showKind={!grouped}
+        kind={it.lineKind}
+        no={lineNo(i)}
+        handle={handle}
+        checked={selected.has(i)}
+        onCheck={(on) =>
+          setSelected((sel) => {
+            const n = new Set(sel);
+            if (on) n.add(i);
+            else n.delete(i);
+            return n;
+          })
+        }
+        title={title}
+        faded={!lineReady(it)}
+        meta={meta}
+        calc={lineCalc(it)}
+        total={totalOnly ? null : money.format(linePreview(it).lineTotal)}
+        chips={isLineOpen(it) ? [] : lineChips(it, i)}
+        open={isLineOpen(it)}
+        onToggle={() => toggleLine(i, !isLineOpen(it))}
+      >
+        {lineBody(it, i)}
+      </LineRow>
+    );
+  };
+  const lineList = (indexes: number[], inGroup: boolean) => (
+    <SortableList
+      controlled
+      className="divide-y divide-slate-100 dark:divide-slate-700"
+      items={indexes.map((i) => ({ i }))}
+      getId={lineId}
+      onReorder={(ids) => {
+        const order = reorderWithin(items.length, ids.map(Number));
+        setItems((it) => order.map((k) => it[k]).filter(Boolean));
+        shiftLines((open) => indexAfterReorder(open, order.map(String)));
+      }}
+      render={({ i }, handle) => lineRow(i, handle, inGroup)}
+    />
   );
+  const sumOf = (indexes: number[]) => (totalOnly ? null : money.format(indexes.reduce((s, i) => s + linePreview(items[i]).lineTotal, 0)));
+  const groupMeta = (kind: LineKind, indexes: number[]) => {
+    const all = indexes.map((i) => linePreview(items[i]));
+    const area = all.every((p) => p.unit === 'area') ? all.reduce((s, p) => s + (p.measure ?? 0), 0) : 0;
+    return `${indexes.length} ${kind === 'sale' ? 'parça' : 'iş'}${area ? ` · ${formatNumber(area)} m²` : ''}`;
+  };
+
+  /** Açık kalemin alanları. Az kullanılanlar alttaki küçük düğmelerdedir (LineExtras). */
+  const lineBody = (item: FormItem, i: number): ReactNode => {
+    const no = lineNo(i);
+    // Kalem notu cari ekstrede satış açıklamasına eklenir.
+    const noteField = (
+            <Field label="Kalem notu (ekstrede görünür, opsiyonel)">
+              <input
+                className="input"
+                placeholder="Örn. özel kesim / iskonto sebebi…"
+                value={item.description ?? ''}
+                onChange={(e) => patch(i, { description: e.target.value || undefined })}
+              />
+            </Field>
+    );
+    if (item.lineKind === 'service') {
+      return (
+        <div key={lineGen} className="space-y-2">
+          <ServiceLineCard item={item} catalog={serviceCatalog} onChange={(p) => patch(i, p)} hidePrice={totalOnly} />
+          {copiedNote(item, i, item.billingUnit)}
+          {lineMachine(item, i)}
+          <LineExtras
+            no={no}
+            extras={[{ id: 'not', label: item.description ? `Not: ${item.description}` : 'Not ekle', active: !!item.description, pinned: true, content: noteField }]}
+            locked={item.priceLocked}
+            onLock={totalOnly ? undefined : () => patch(i, { priceLocked: !item.priceLocked })}
+            onCopy={() => duplicate(i)}
+            onRemove={() => remove(i)}
+          />
+        </div>
+      );
+    }
+        const plate = getPlate(item.plateId);
+        const preview = linePreview(item);
+        // Satış kaleminin ölçü birimi: serbest kalemde kalemin billingUnit'i,
+        // plaka seçilmişse plakanın ölçüm tipi. Adet/ebat alanlarını bu belirler.
+        // (Stoktaki malzemede kalemde seçilen fiyatlandırma türü önce gelir: tabaka adetle de satılır.)
+        const saleUnit: MeasurementType | undefined = item.adhoc
+          ? item.billingUnit ?? 'area'
+          : item.billingUnit ?? plate?.measurementType;
+        // Tabaka (m²) malzeme: onayda tamamı mı yalnız kesilen parça mı düşülecek.
+        const sheet =
+          plate?.measurementType === 'area'
+            ? { w: plate.widthMm, h: plate.heightMm }
+            : item.material && item.material.measurementType === 'area'
+              ? { w: item.material.widthMm, h: item.material.heightMm }
+              : null;
+        const minText = totalOnly ? null : minimumText(preview.unit);
+        const isLengthSale = item.lineKind === 'sale' && saleUnit === 'length';
+        const isAreaSale = item.lineKind === 'sale' && saleUnit === 'area';
+        // #7 Bu teklifte başka bir kaleme zaten eklenmiş plakalar (seçicide ayrı
+        // renkte gösterilir; aynı özellikli tabakaları ayırt etmek için).
+        const otherPlateIds = new Set(
+          items
+            .filter((_, idx) => idx !== i)
+            .map((x) => x.plateId)
+            .filter((v): v is string => !!v),
+        );
+    const adhocTemplate = item.adhocTemplateId ? allTemplates?.find((t) => t.id === item.adhocTemplateId) : undefined;
+    const time = item.lineKind === 'processing' && item.billingUnit === 'time';
+    // En × boy yalnız ölçüsü ebattan gelen kalemde yazılır (tabaka satışında adetle satılsa da kesilen ebat için).
+    const sized = item.adhoc ? (item.billingUnit ?? 'area') === 'area' : item.lineKind === 'sale' ? plate?.measurementType === 'area' || (isAreaSale && !!item.material) : item.billingUnit === 'area' || time;
+    const sourceSelect = (
+      <div className="space-y-1">
+              <select
+                className="input"
+                value={item.ownerMode ?? 'auto'}
+                onChange={(e) =>
+                  patch(i, {
+                    ownerMode: e.target.value as FormItem['ownerMode'],
+                    ownerFilterId: undefined,
+                    ownerCustomerId: undefined,
+                    plateId: '',
+                  })
+                }
+              >
+                <option value="auto">
+                  {item.lineKind === 'processing'
+                    ? 'Alıcının malzemeleri (varsayılan)'
+                    : 'Tümü (alıcının kendi malzemeleri hariç)'}
+                </option>
+                <option value="business">İşletme stoğu</option>
+                <option value="customer">Müşteri malzemesi (aratın)</option>
+              </select>
+              {item.ownerMode === 'customer' && (
+                <CustomerPicker
+                  placeholder="Sahibini aratarak malzemeyi bulun…"
+                  onChange={(id) => onOwnerPick(i, id)}
+                />
+              )}
+      </div>
+    );
+    const extras: LineExtra[] = [
+      { id: 'not', label: item.description ? `Not: ${item.description}` : 'Not ekle', active: !!item.description, pinned: true, content: noteField },
+      {
+        id: 'tarih',
+        label: item.itemDate ? `Tarih: ${formatDate(item.itemDate)}` : 'Tarih',
+        active: !!item.itemDate,
+        content: (
+            <Field label="Tamamlanma / işlenme tarihi">
+              <input
+                className="input"
+                type="date"
+                max={todayStr()}
+                value={item.itemDate ?? ''}
+                onChange={(e) => patch(i, { itemDate: e.target.value || undefined })}
+              />
+              <span className="mt-0.5 block text-[11px] text-slate-400">
+                {item.itemDate ? (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => patch(i, { itemDate: undefined })}
+                  >
+                    temizle (teklif tarihi geçerli olsun)
+                  </button>
+                ) : (
+                  `boşsa teklif tarihi (${formatDate(quoteDate)})`
+                )}
+              </span>
+            </Field>
+        ),
+      },
+    ];
+    if (item.lineKind === 'sale' && !item.adhoc && plate)
+      extras.push({
+        id: 'tur',
+        label: `Fiyat: ${saleUnit === 'area' ? 'm² ile' : saleUnit === 'length' ? 'metre ile' : 'adet ile'}`,
+        content: (
+            <Field label="Fiyatlandırma türü" className="sm:max-w-xs">
+              <select
+                className="input"
+                value={saleUnit ?? 'piece'}
+                onChange={(e) => {
+                  const unit = e.target.value as MeasurementType;
+                  // Tabaka m² ile satılırken tutar ebattan gelir: adet 1.
+                  patch(i, { billingUnit: unit, ...(unit === 'area' && plate.measurementType === 'area' ? { quantity: 1 } : {}) });
+                }}
+              >
+                <option value="area">m² ile</option>
+                <option value="length">metre ile</option>
+                <option value="piece">adet ile</option>
+              </select>
+            </Field>
+        ),
+      });
+    if (sheet && !item.adhoc)
+      extras.push({
+        id: 'fire',
+        label: (item.consumeWhole ?? true) ? 'Fire: tamamı düşer' : 'Fire: yalnız kesilen düşer',
+        active: item.consumeWhole === false,
+        content: (
+          <div className="space-y-2">
+            {(item.billingUnit ?? 'area') === 'area' && (
+            <SheetDiagram
+              sheetWidthMm={sheet.w}
+              sheetHeightMm={sheet.h}
+              cutWidthMm={item.widthMm ?? sheet.w}
+              cutHeightMm={item.heightMm ?? sheet.h}
+              quantity={Number(item.quantity) || 1}
+            />
+            )}
+            <ConsumeChoice
+              sheetWidthMm={sheet.w}
+              sheetHeightMm={sheet.h}
+              cutWidthMm={item.widthMm}
+              cutHeightMm={item.heightMm}
+              quantity={Number(item.quantity) || 1}
+              whole={item.consumeWhole ?? true}
+              onChange={(whole) => patch(i, { consumeWhole: whole })}
+            />
+          </div>
+        ),
+      });
+    if (!totalOnly && item.lineKind === 'sale' && item.plateId)
+      extras.push({
+        id: 'kar',
+        label: 'Alış ve kâr',
+        startOpen: !Number(item.unitPrice),
+        content: (
+            <div className="space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/60">
+              <SalePricingNote
+                plateId={item.plateId}
+                unitPrice={money.toBase(Number(item.unitPrice) || 0)}
+                onPriceSuggested={(p) => money.rate && patch(i, { unitPrice: money.fromBase(p) })}
+              />
+              {/* Satın alınan (işletmenin) malzemede alışa göre kâr. */}
+              {!item.ownerCustomerId && isOwnStock(item) && (
+                <ProfitNote
+                  plateId={item.plateId}
+                  unitPrice={money.toBase(Number(item.unitPrice) || 0)}
+                  measure={preview.measure}
+                />
+              )}
+              <AveragePriceNote plateId={item.plateId} />
+            </div>
+        ),
+      });
+    if (!totalOnly && item.adhoc && adhocTemplate)
+      extras.push({
+        id: 'oneri',
+        label: 'Fiyat önerisi',
+        startOpen: !Number(item.unitPrice),
+        content: (
+<AdhocPricePanel
+                        templateId={adhocTemplate.id}
+                        categoryId={adhocTemplate.categoryId}
+                        billingUnit={item.billingUnit ?? 'area'}
+                        onApply={(price) => patch(i, { unitPrice: price })}
+                      />
+        ),
+      });
+    if (item.lineKind === 'processing' && !totalOnly && (item.pricing || usableStrategies?.length))
+      extras.push({
+        id: 'strateji',
+        label: item.pricing ? `Strateji: ${item.pricing.name}` : 'Fiyat stratejisi',
+        active: !!item.pricing,
+        startOpen: !!item.pricing,
+        content: (
+            <LineStrategyPanel item={item} preview={preview} customerId={buyerCustomerId} onChange={(p) => patch(i, p)} />
+        ),
+      });
+    if (minText)
+      extras.push({
+        id: 'asgari',
+        label: minimumSkipped(item.minimumMode, minimumOff) ? 'Asgari uygulanmaz' : `Asgari: ${minText}`,
+        active: !!item.minimumMode,
+        content: (
+            <MinimumChoice
+              value={item.minimumMode}
+              quoteOff={minimumOff}
+              minimumText={minText}
+              onChange={(v) => patch(i, { minimumMode: v })}
+            />
+        ),
+      });
+    if (!item.adhoc && !item.material && item.plateId)
+      extras.push({ id: 'kaynak', label: 'Malzeme kaynağı', content: <Field label="Malzeme kaynağı (değişince malzeme yeniden seçilir)">{sourceSelect}</Field> });
+
+    return (
+      <div key={lineGen} className="space-y-2">
+          {copiedNote(item, i, item.lineKind === 'sale' ? saleUnit : item.billingUnit)}
+          {item.lineKind === 'sale' && !item.plateId && !item.material && materialPanel !== i && (
+            <label className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={!!item.adhoc}
+                onChange={(e) =>
+                  patch(i, {
+                    adhoc: e.target.checked,
+                    plateId: '',
+                    ownerCustomerId: undefined,
+                    ownerFilterId: undefined,
+                    ownerMode: 'auto',
+                    itemName: e.target.checked ? item.itemName ?? '' : undefined,
+                    billingUnit: e.target.checked
+                      ? item.billingUnit ?? 'area'
+                      : undefined,
+                    quantity: 1,
+                  })
+                }
+              />
+              Stoksuz (serbest) kalem — stoktan seçmeden ad/ölçü/fiyat gir
+            </label>
+          )}
+          {/* Yeni malzeme: stokta yok / müşterinin getirdiği; teklif kaydedilince
+              geliş tarihiyle stoğa girer ve bu kalemde kullanılır. */}
+          {!item.adhoc && materialPanel === i && (
+            <QuickMaterialPanel
+              buyerId={buyerCustomerId}
+              buyerName={buyerName}
+              defaultDate={item.itemDate ?? quoteDate}
+              initial={item.material}
+              onSave={(d) => attachMaterial(i, d)}
+              onCancel={() => setMaterialPanel(null)}
+            />
+          )}
+          {!item.adhoc && materialPanel !== i && item.material && (
+            <SelectedCard
+              title={`🆕 ${item.material.label}`}
+              subtitle={draftSummary(item.material)}
+              titleHint="Yeni malzemeyi düzenlemek için karta tıklayın"
+              actionLabel="Düzenle"
+              onChange={() => setMaterialPanel(i)}
+            />
+          )}
+          {!item.adhoc && materialPanel !== i && !item.material && !item.plateId && (
+            <Field label={item.lineKind === 'sale' ? 'Malzeme kaynağı (işletme stoğu / konsinye sahibi)' : 'Malzeme kaynağı (filtre)'}>{sourceSelect}</Field>
+          )}
+          {/* Stoksuz kalemde "işe özel malzeme": ürün türünden (marka/renk/kalınlık)
+              seçilir, ebat kalemde yazılır; stoğa girmez, yalnız tarif eder. */}
+          {item.adhoc && (
+            <div className="space-y-2">
+              {adhocPick === i ? (
+                <TemplateFinder
+                  templates={allTemplates ?? []}
+                  selectedId={item.adhocTemplateId}
+                  onPick={(id) => pickAdhocTemplate(i, id)}
+                  onCreated={(res) => pickAdhocTemplate(i, res.template.id, res.template)}
+                  createLabel="Ürün türünü kaydet ve kullan"
+                  createHint="Aradığınız ürün türü kayıtlı değil. Alanlar aramanızdan dolduruldu; kaydedince bu kalemde kullanılır."
+                />
+              ) : item.adhocTemplateId && allTemplates?.some((x) => x.id === item.adhocTemplateId) ? (
+                (() => {
+                  const t = allTemplates!.find((x) => x.id === item.adhocTemplateId)!;
+                  return (
+                    <div className="space-y-2">
+                      <SelectedCard
+                        title={stripNamePlaceholders(t.name) || t.name}
+                        subtitle={`${t.category?.name ?? ''} · stoksuz: stoktan düşülmez`}
+                        titleHint="Başka ürün türü seçmek için karta tıklayın"
+                        onChange={() => setAdhocPick(i)}
+                      />
+                    </div>
+                  );
+                })()
+              ) : (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setAdhocPick(i)}>
+                  📋 Ürün türünden seç (marka / renk / kalınlık)
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-start">
+            {item.adhoc && (
+              <Field label="Malzeme adı (serbest)" required className="col-span-3 sm:flex-[3_1_14rem]">
+                <input
+                  className="input"
+                  placeholder="Örn. 3mm Pleksi levha"
+                  value={item.itemName ?? ''}
+                  onChange={(e) => patch(i, { itemName: e.target.value, nameAuto: false })}
+                />
+              </Field>
+            )}
+            {!item.adhoc && materialPanel !== i && !item.material && (
+              <div className={`col-span-3 min-w-0 ${item.plateId ? 'sm:flex-[3_1_18rem]' : 'sm:basis-full'}`}>
+          <Field
+            label={
+              item.freeWork ? 'Malzeme / plaka (isteğe bağlı)' : item.ownerCustomerId ? 'Sahibin malzemesi / plaka' : 'Malzeme / plaka'
+            }
+            required={!item.freeWork}
+          >
+            {item.lineKind === 'sale' ? (
+              <SalePlatePicker
+                businessOnly={item.ownerMode === 'business'}
+                ownerCustomerId={
+                  item.ownerMode === 'business' ? undefined : item.ownerFilterId
+                }
+                excludeOwnerCustomerId={buyerCustomerId || undefined}
+                value={item.plateId ?? ''}
+                selectedPlate={getPlate(item.plateId)}
+                highlightIds={otherPlateIds}
+                onPick={(plateId, p) =>
+                  onPlatePick(i, item.lineKind, plateId, p)
+                }
+              />
+            ) : (
+            <PlatePicker
+              // Kaynak: 'business' → yalnızca işletme stoğu; 'customer' → seçilen
+              // sahibin malzemeleri; 'auto' → TÜMÜ (işletme şeritleri dahil) —
+              // işlemede alıcının malzemeleri EN ÜSTTE gruplanır (#5).
+              businessOnly={item.ownerMode === 'business'}
+              ownerCustomerId={
+                item.ownerMode === 'business' ? undefined : item.ownerFilterId
+              }
+              // İşleme kaleminde alıcının malzemeleri listenin EN ÜSTÜNDE.
+              preferOwnerName={
+                (item.ownerMode ?? 'auto') === 'auto'
+                  ? buyerName || undefined
+                  : undefined
+              }
+              value={item.plateId ?? ''}
+              selectedPlate={getPlate(item.plateId)}
+              highlightIds={otherPlateIds}
+              onPick={(plateId, p) => onPlatePick(i, item.lineKind, plateId, p)}
+            />
+            )}
+          </Field>
+              </div>
+            )}
+            {item.adhoc && (
+              <Field label="Fiyatlama birimi" className="col-span-3 sm:flex-[1_1_6rem]">
+                <select
+                  className="input"
+                  value={item.billingUnit ?? 'area'}
+                  onChange={(e) =>
+                    patch(i, {
+                      billingUnit: e.target.value as QuoteItemInput['billingUnit'],
+                      quantity: 1,
+                    })
+                  }
+                >
+                  <option value="area">m²</option>
+                  <option value="length">metre</option>
+                  <option value="piece">adet</option>
+                </select>
+              </Field>
+            )}
+            {item.lineKind === 'processing' && (
+              <Field label="Ücret birimi" className="col-span-3 sm:flex-[1_1_6rem]">
+                <select
+                  className="input"
+                  value={item.billingUnit}
+                  onChange={(e) => {
+                    const unit = e.target.value as QuoteItemInput['billingUnit'];
+                    // Birim seçilince Ayarlar › Fiyatlandırma'daki ücret hazır gelir:
+                    // süre → saatlik, m² → m² ücreti, metre → metre ücreti, adet → adet ücreti
+                    // (tanımlıysa).
+                    const rate =
+                      unit === 'time'
+                        ? cutPricing?.hourlyRate
+                        : unit === 'area'
+                          ? cutPricing?.areaRate
+                          : unit === 'length'
+                            ? cutPricing?.meterRate
+                            : unit === 'piece'
+                              ? cutPricing?.pieceRate
+                              : undefined;
+                    patch(i, {
+                      billingUnit: unit,
+                      ...(rate ? { unitPrice: rate } : {}),
+                    });
+                  }}
+                >
+                  <option value="area">m²</option>
+                  <option value="time">süre</option>
+                  <option value="length">metre</option>
+                  <option value="piece">adet</option>
+                </select>
+              </Field>
+            )}
+            {time && (
+              <Field label="Süre (dk)" className="sm:flex-[1_1_5rem]">
+                <NumberInput className="input" inputMode="decimal" min={0} placeholder="dk" value={item.durationMinutes ?? ''} onChange={(e) => patch(i, { durationMinutes: num(e.target.value) })} />
+              </Field>
+            )}
+            {item.lineKind === 'processing' && item.billingUnit === 'length' && (
+              <Field label="Uzunluk (metre)" className="sm:flex-[1_1_6rem]">
+                <NumberInput className="input" inputMode="decimal" placeholder="metre" value={item.lengthMeters ?? ''} onChange={(e) => patch(i, { lengthMeters: Number(e.target.value) })} />
+              </Field>
+            )}
+            {sized && (
+              <>
+                <Field label={time ? 'Kullanılan en' : 'En (mm)'} className="sm:flex-[1_1_5rem]">
+                  <NumberInput className="input" inputMode="numeric" placeholder="en (mm)" value={item.widthMm ?? ''} onChange={(e) => patch(i, { widthMm: num(e.target.value) })} />
+                </Field>
+                <Field label={time ? 'Kullanılan boy' : 'Boy (mm)'} className="sm:flex-[1_1_5rem]">
+                  <NumberInput className="input" inputMode="numeric" placeholder="boy (mm)" value={item.heightMm ?? ''} onChange={(e) => patch(i, { heightMm: num(e.target.value) })} />
+                </Field>
+              </>
+            )}
+            {/* Stoktaki tabakanın m² satışında adet yoktur (tutar ebattan); metreyle satışta metre adet alanında taşınır. */}
+            {isLengthSale ? (
+              <Field label="Uzunluk (metre)" className="sm:flex-[1_1_6rem]">
+                <NumberInput className="input" inputMode="decimal" min={0} step="0.01" placeholder="Uzunluk (m)" value={item.quantity} onChange={(e) => patch(i, { quantity: Number(e.target.value) })} />
+              </Field>
+            ) : (
+              (!isAreaSale || item.adhoc) && (
+                <Field label="Adet" className="sm:flex-[1_1_4rem]">
+                  <NumberInput className="input" inputMode="decimal" placeholder="Adet" value={item.quantity} onChange={(e) => patch(i, { quantity: Number(e.target.value) })} />
+                </Field>
+              )
+            )}
+            {!totalOnly && <Field
+              className={`${isAreaSale && !item.adhoc ? '' : 'col-span-3'} sm:flex-[1_1_8rem]`}
+              label={
+                item.lineKind === 'sale'
+                  ? saleUnit === 'area'
+                    ? `Birim fiyat (${sym}/m²)`
+                    : saleUnit === 'length'
+                      ? `Birim fiyat (${sym}/metre)`
+                      : `Birim fiyat (${sym})`
+                  : `Birim ücret (${sym})`
+              }
+            >
+              <NumberInput
+                money
+                className={`input ${
+                  !Number(item.unitPrice)
+                    ? 'border-amber-400 bg-amber-50 dark:border-amber-500 dark:bg-amber-900/20'
+                    : ''
+                }`}
+                inputMode="decimal"
+                value={item.unitPrice}
+                onChange={(e) => patch(i, { unitPrice: Number(e.target.value) })}
+              />
+              {!Number(item.unitPrice) && (
+                <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  ⚠ Birim fiyat 0 — bu kalem ücretsiz sayılır.
+                </p>
+              )}
+            </Field>}
+          </div>
+          {item.lineKind === 'sale' && plate?.measurementType === 'area' && !(Number(item.widthMm) === Number(plate.widthMm) && Number(item.heightMm) === Number(plate.heightMm)) && (
+            <button type="button" className="btn-ghost btn-sm" onClick={() => patch(i, { widthMm: plate.widthMm, heightMm: plate.heightMm })}>
+              Tamamını sat ({formatNumber(plate.widthMm)} × {formatNumber(plate.heightMm)} mm)
+            </button>
+          )}
+          {!item.adhoc && materialPanel !== i && !item.material && !item.plateId && (
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setMaterialPanel(i)}
+            title="Aradığınız malzeme stokta yoksa buradan tanımlayın; ürün türü de yoksa kaydedilir"
+          >
+            ➕ Stokta yok mu? Yeni malzeme ekle
+          </button>
+          )}
+          {item.adhoc && item.adhocTemplateId && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs dark:bg-slate-800/50">
+              <span className="min-w-0 flex-1 basis-48 text-slate-500">
+                Satırda görünen ad: <b className="text-slate-700 dark:text-slate-200">{adhocDisplayName(item, allTemplates?.find((t) => t.id === item.adhocTemplateId))}</b>
+                {item.nameAuto ? (
+                  <span className="ml-1 text-emerald-700 dark:text-emerald-400">· türden otomatik</span>
+                ) : (
+                  <button type="button" className="ml-1 underline" onClick={() => patch(i, { nameAuto: true })}>
+                    türden üret
+                  </button>
+                )}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                disabled={
+                  item.linkedProcessing ||
+                  ((item.billingUnit ?? 'area') === 'area' && !(item.widthMm && item.heightMm))
+                }
+                title={
+                  (item.billingUnit ?? 'area') === 'area' && !(item.widthMm && item.heightMm)
+                    ? 'Önce ebadı (en × boy) yazın'
+                    : 'Aynı malzemeyle bir işleme kalemi ekler; malzeme teklif onaylanınca stoğa girer ve işlenir'
+                }
+                onClick={() => addProcessingFromAdhoc(i)}
+              >
+                {item.linkedProcessing ? '✓ İşleme kalemi eklendi' : '⚙ İşleme olarak da belirt'}
+              </button>
+            </div>
+          )}
+
+          {/* Bu plaka halihazırda üretim kuyruğunda mı? Engellenmez, ama sarı ve
+              belirgin bir uyarı gösterilir (başlat'a basılmamış olsa bile). */}
+          {item.plateId && queuedPlateIds.has(item.plateId) && (
+            <div
+              role="alert"
+              className="rounded-lg border-2 border-amber-400 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900"
+            >
+              ⚠️ Bu ürün halihazırda üretim kuyruğunda (başlatılmamış olsa bile).
+              Yine de teklife ekleyebilirsiniz — mükerrer işleme olmadığından emin
+              olun.
+            </div>
+          )}
+
+          {item.lineKind === 'sale' &&
+            askFor &&
+            askFor.index === i &&
+            askFor.plateId === item.plateId && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 p-2 text-sm dark:bg-blue-950/40">
+                <span className="min-w-0 flex-1 basis-56 text-blue-900 dark:text-blue-200">
+                  Bu malzemeyi işleme (kesim/üretim) kalemi olarak da ekleyelim mi?
+                </span>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => {
+                      addProcessingForPlate(item.plateId!, item);
+                      setAskFor(null);
+                    }}
+                  >
+                    Evet, ekle
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setAskFor(null)}
+                  >
+                    Hayır
+                  </button>
+                </div>
+              </div>
+            )}
+
+          {item.lineKind === 'processing' && item.billingUnit === 'time' && (
+            <p className="text-xs text-slate-500">
+              {!totalOnly && 'Birim fiyat saatliktir.'}
+              {!totalOnly && minMinutes > 0 && ` İş en az ${minMinutes} dk üzerinden ücretlendirilir.`} En/boy,
+              tabakanın kullanılan parçası: stoktan o kadarı düşülür
+              {corel && ' ve takım yolu klasörüne parça dosyası (u1350x1000) yazılır'}. Tamamı
+              kullanıldıysa tabakanın ölçüsü kalsın.
+            </p>
+          )}
+
+          {/* Konsinye komisyonu (yalnızca sahip seçiliyse) — sahibe yansımaz,
+              işletme geliri olarak kalır. */}
+          {item.lineKind === 'sale' && item.ownerCustomerId && (
+            <Field label="İşletme komisyonu % (sahibe görünmez, gelir)" className="sm:max-w-xs">
+              <NumberInput
+                className="input"
+                inputMode="decimal"
+                min={0}
+                max={100}
+                value={item.commissionPercent ?? 0}
+                onChange={(e) =>
+                  patch(i, { commissionPercent: Number(e.target.value) })
+                }
+              />
+            </Field>
+          )}
+
+          {/* #D Komisyon geliri önizlemesi (konsinye satış) */}
+          {!totalOnly && item.lineKind === 'sale' && item.ownerCustomerId && (
+            <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
+              <span>
+                Komisyon geliriniz (%{Number(item.commissionPercent) || 0})
+              </span>
+              <span className="font-semibold">
+                {money.format(
+                  (preview.lineTotal * (Number(item.commissionPercent) || 0)) / 100,
+                )}
+              </span>
+            </div>
+          )}
+          {/* Artık eşleştirme: parça daha küçük bir stok artığına sığıyorsa öner. */}
+          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && item.plateId && (
+            <OffcutHint
+              plateId={item.plateId}
+              widthMm={item.widthMm}
+              heightMm={item.heightMm}
+              customerId={item.lineKind === 'processing' ? buyerCustomerId || undefined : undefined}
+              onPick={(plate) => {
+                const keep = { widthMm: item.widthMm, heightMm: item.heightMm };
+                onPlatePick(i, item.lineKind, plate.id, plate);
+                patch(i, keep);
+              }}
+            />
+          )}
+
+          {lineMachine(item, i)}
+          <LineExtras
+            no={no}
+            extras={extras}
+            locked={item.priceLocked}
+            onLock={totalOnly ? undefined : () => patch(i, { priceLocked: !item.priceLocked })}
+            onCopy={() => duplicate(i)}
+            onRemove={() => remove(i)}
+          />
+      </div>
+    );
+  };
+
 
   // #D Tahmini kâr (yalnızca MALZEME SATIŞLARINDAN): konsinye ise komisyon geliri,
   // işletmenin kendi malıysa satış tutarının tamamı (maliyet ayrı/giderde tutulur).
@@ -2703,8 +3516,8 @@ function NewQuoteForm({
     strategyLineNo < 0
       ? null
       : strategyBlock(items[strategyLineNo], buyerCustomerId, currency) === 'stale'
-        ? `${strategyLineNo + 1}. kalemde hesaptan sonra bir şey değişti: fiyat stratejisini yeniden hesaplayın ya da kaldırın.`
-        : `${strategyLineNo + 1}. kalemde fiyat stratejisi seçili ama hesaplanmadı: fiyatı hesaplayın ya da stratejiyi kaldırın.`;
+        ? `${lineNo(strategyLineNo)}. kalemde hesaptan sonra bir şey değişti: fiyat stratejisini yeniden hesaplayın ya da kaldırın.`
+        : `${lineNo(strategyLineNo)}. kalemde fiyat stratejisi seçili ama hesaplanmadı: fiyatı hesaplayın ya da stratejiyi kaldırın.`;
   const submitHint = !buyerCustomerId
     ? 'Önce alıcı müşteriyi seçin.'
     : items.length === 0
@@ -2752,6 +3565,8 @@ function NewQuoteForm({
         linkedProcessing: _linked,
         priceLocked: _locked,
         copied: _copied,
+        open: _open,
+        heldKey: _held,
         pricing,
         freeWork: _free,
         material,
@@ -3236,866 +4051,62 @@ function NewQuoteForm({
         onApply={(tpl) => void applyTemplate(tpl)}
       />
 
-      {/* Kalemler */}
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-700">
-          Kalemler{items.length > 0 && ` (${items.length})`}
-        </h3>
-        {items.length > 0 && (
-          <span className="text-xs text-slate-500">
-            <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
-            satış
-            <span className="ml-3 mr-1 inline-block h-2 w-2 rounded-full bg-indigo-500" aria-hidden />
-            işleme
-            <span className="ml-3 mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" aria-hidden />
-            hizmet
-          </span>
-        )}
-      </div>
-      {items.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
-          Henüz kalem yok. Aşağıdan satış, işleme ya da hizmet kalemi ekleyin
-          {buyerCustomerId ? ' veya yukarıdaki stok listesinden toplu seçin.' : '.'}
-        </p>
-      )}
-
-      {/* 11 Kalemler ⠿ tutamağından sürüklenerek yeniden sıralanır. */}
-      <SortableList
-        controlled
-        className="space-y-3"
-        items={items.map((item, i) => ({ item, i }))}
-        getId={lineId}
-        onReorder={(ids) => {
-          setItems((it) => ids.map((id) => it[Number(id)]).filter(Boolean));
-          shiftLines((open) => indexAfterReorder(open, ids));
-        }}
-        render={({ item, i }, handle) => {
-        if (item.lineKind === 'service') {
-          return (
-            <ServiceLineCard
-              key={`${lineGen}-${i}`}
-              handle={handle}
-              index={i}
-              item={item}
-              catalog={serviceCatalog}
-              onChange={(p) => patch(i, p)}
-              onRemove={() => remove(i)}
-              hidePrice={totalOnly}
-              actions={lockButton(item, i)}
-              footer={
-                <>
-                  {copiedNote(item, i, item.billingUnit)}
-                  {lineMachine(item, i)}
-                </>
-              }
-            />
-          );
-        }
-        const plate = getPlate(item.plateId);
-        const preview = linePreview(item);
-        // Satış kaleminin ölçü birimi: serbest kalemde kalemin billingUnit'i,
-        // plaka seçilmişse plakanın ölçüm tipi. Adet/ebat alanlarını bu belirler.
-        // (Stoktaki malzemede kalemde seçilen fiyatlandırma türü önce gelir: tabaka adetle de satılır.)
-        const saleUnit: MeasurementType | undefined = item.adhoc
-          ? item.billingUnit ?? 'area'
-          : item.billingUnit ?? plate?.measurementType;
-        // Tabaka (m²) malzeme: onayda tamamı mı yalnız kesilen parça mı düşülecek.
-        const sheet =
-          plate?.measurementType === 'area'
-            ? { w: plate.widthMm, h: plate.heightMm }
-            : item.material && item.material.measurementType === 'area'
-              ? { w: item.material.widthMm, h: item.material.heightMm }
-              : null;
-        const minText = totalOnly ? null : minimumText(preview.unit);
-        const isLengthSale = item.lineKind === 'sale' && saleUnit === 'length';
-        const isAreaSale = item.lineKind === 'sale' && saleUnit === 'area';
-        // #7 Bu teklifte başka bir kaleme zaten eklenmiş plakalar (seçicide ayrı
-        // renkte gösterilir; aynı özellikli tabakaları ayırt etmek için).
-        const otherPlateIds = new Set(
-          items
-            .filter((_, idx) => idx !== i)
-            .map((x) => x.plateId)
-            .filter((v): v is string => !!v),
-        );
-        return (
-        <div
-          key={`${lineGen}-${i}`}
-          className={`space-y-3 rounded-xl border border-l-4 border-slate-200 bg-white p-3 dark:border-slate-700 ${
-            item.lineKind === 'sale'
-              ? '!border-l-emerald-500'
-              : '!border-l-indigo-500'
-          }`}
-        >
-          {/* Kalem başlığı: seç · sıra no · tür · malzeme · satır tutarı · sil */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2 text-xs">
-              {handle}
-              <input
-                type="checkbox"
-                className="h-4 w-4 shrink-0"
-                aria-label={`${i + 1}. kalemi toplu uygulama için seç`}
-                title="Toplu fiyat / fiyatlandırma türü uygulamak için seç"
-                checked={selected.has(i)}
-                onChange={(e) =>
-                  setSelected((sel) => {
-                    const n = new Set(sel);
-                    if (e.target.checked) n.add(i);
-                    else n.delete(i);
-                    return n;
-                  })
-                }
-              />
-              <span className="shrink-0 rounded-full bg-slate-200 px-1.5 py-0.5 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                {i + 1}
-              </span>
-              <span
-                className={`badge shrink-0 ${
-                  item.lineKind === 'sale'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                    : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'
-                }`}
-              >
-                {item.lineKind === 'sale' ? 'Satış' : 'İşleme'}
-              </span>
-              <span
-                className={`truncate text-sm ${
-                  plate?.name || item.itemName || item.material
-                    ? 'font-medium text-slate-800'
-                    : 'italic text-slate-400'
-                }`}
-              >
-                {itemName(item)}
-              </span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1">
-              {!totalOnly && <span className="text-base font-bold text-slate-900">
-                {money.format(preview.lineTotal)}
-              </span>}
-              {lockButton(item, i)}
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                title="Kalemi sil"
-                aria-label={`${i + 1}. kalemi sil`}
-                onClick={() => remove(i)}
-              >
-                ✕
+      {/* Kalemler: tür → aynı malzeme → tek satırlık kalem; basınca alanları açılır. ⠿ ile grup içinde sıralanır. */}
+      <div ref={linesRef} className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h3 className="text-sm font-semibold text-slate-700">
+            Kalemler{items.length > 0 && <span className="ml-1.5 font-normal text-slate-500">{items.length}</span>}
+          </h3>
+          {items.length > 0 && (
+            <span className="flex items-center gap-1">
+              <button type="button" className="btn-ghost btn-sm" onClick={() => toggleAll(!items.every(isLineOpen))}>
+                {items.every(isLineOpen) ? 'Tümünü kapat' : 'Tümünü aç'}
               </button>
-            </span>
-          </div>
-
-          {copiedNote(item, i, item.lineKind === 'sale' ? saleUnit : item.billingUnit)}
-
-          {/* #5 Serbest (stoksuz) kalem: yalnızca satış kaleminde. Açıkken plaka
-              seçilmez; ad/ölçü/fiyat girilir, stok hareketi olmaz. */}
-          {item.lineKind === 'sale' && (
-            <label className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={!!item.adhoc}
-                onChange={(e) =>
-                  patch(i, {
-                    adhoc: e.target.checked,
-                    plateId: '',
-                    ownerCustomerId: undefined,
-                    ownerFilterId: undefined,
-                    ownerMode: 'auto',
-                    itemName: e.target.checked ? item.itemName ?? '' : undefined,
-                    billingUnit: e.target.checked
-                      ? item.billingUnit ?? 'area'
-                      : undefined,
-                    quantity: 1,
-                  })
-                }
-              />
-              Stoksuz (serbest) kalem — stoktan seçmeden ad/ölçü/fiyat gir
-            </label>
-          )}
-
-          {/* Malzeme kaynağı: işletme stoğu / müşteri (konsinye) / tümü.
-              Satış kaleminde müşteri seçilirse konsinye (sahip payı) hesabı
-              uygulanır; işleme kaleminde yalnızca arama/filtre kolaylığıdır. */}
-          {/* Yeni malzeme: stokta yok / müşterinin getirdiği; teklif kaydedilince
-              geliş tarihiyle stoğa girer ve bu kalemde kullanılır. */}
-          {!item.adhoc && materialPanel === i && (
-            <QuickMaterialPanel
-              buyerId={buyerCustomerId}
-              buyerName={buyerName}
-              defaultDate={item.itemDate ?? quoteDate}
-              initial={item.material}
-              onSave={(d) => attachMaterial(i, d)}
-              onCancel={() => setMaterialPanel(null)}
-            />
-          )}
-          {!item.adhoc && materialPanel !== i && item.material && (
-            <SelectedCard
-              title={`🆕 ${item.material.label}`}
-              subtitle={draftSummary(item.material)}
-              titleHint="Yeni malzemeyi düzenlemek için karta tıklayın"
-              actionLabel="Düzenle"
-              onChange={() => setMaterialPanel(i)}
-            />
-          )}
-          {!item.adhoc && materialPanel !== i && !item.material && (
-          <>
-          <Field
-            label={
-              item.lineKind === 'sale'
-                ? 'Malzeme kaynağı (işletme stoğu / konsinye sahibi)'
-                : 'Malzeme kaynağı (filtre)'
-            }
-          >
-            <div className="space-y-1">
-              <select
-                className="input"
-                value={item.ownerMode ?? 'auto'}
-                onChange={(e) =>
-                  patch(i, {
-                    ownerMode: e.target.value as FormItem['ownerMode'],
-                    ownerFilterId: undefined,
-                    ownerCustomerId: undefined,
-                    plateId: '',
-                  })
-                }
-              >
-                <option value="auto">
-                  {item.lineKind === 'processing'
-                    ? 'Alıcının malzemeleri (varsayılan)'
-                    : 'Tümü (alıcının kendi malzemeleri hariç)'}
-                </option>
-                <option value="business">İşletme stoğu</option>
-                <option value="customer">Müşteri malzemesi (aratın)</option>
-              </select>
-              {item.ownerMode === 'customer' && (
-                <CustomerPicker
-                  placeholder="Sahibini aratarak malzemeyi bulun…"
-                  onChange={(id) => onOwnerPick(i, id)}
-                />
-              )}
-            </div>
-          </Field>
-
-          <Field
-            label={
-              item.freeWork ? 'Malzeme / plaka (isteğe bağlı)' : item.ownerCustomerId ? 'Sahibin malzemesi / plaka' : 'Malzeme / plaka'
-            }
-            required={!item.freeWork}
-          >
-            {item.lineKind === 'sale' ? (
-              <SalePlatePicker
-                businessOnly={item.ownerMode === 'business'}
-                ownerCustomerId={
-                  item.ownerMode === 'business' ? undefined : item.ownerFilterId
-                }
-                excludeOwnerCustomerId={buyerCustomerId || undefined}
-                value={item.plateId ?? ''}
-                selectedPlate={getPlate(item.plateId)}
-                highlightIds={otherPlateIds}
-                onPick={(plateId, p) =>
-                  onPlatePick(i, item.lineKind, plateId, p)
-                }
-              />
-            ) : (
-            <PlatePicker
-              // Kaynak: 'business' → yalnızca işletme stoğu; 'customer' → seçilen
-              // sahibin malzemeleri; 'auto' → TÜMÜ (işletme şeritleri dahil) —
-              // işlemede alıcının malzemeleri EN ÜSTTE gruplanır (#5).
-              businessOnly={item.ownerMode === 'business'}
-              ownerCustomerId={
-                item.ownerMode === 'business' ? undefined : item.ownerFilterId
-              }
-              // İşleme kaleminde alıcının malzemeleri listenin EN ÜSTÜNDE.
-              preferOwnerName={
-                (item.ownerMode ?? 'auto') === 'auto'
-                  ? buyerName || undefined
-                  : undefined
-              }
-              value={item.plateId ?? ''}
-              selectedPlate={getPlate(item.plateId)}
-              highlightIds={otherPlateIds}
-              onPick={(plateId, p) => onPlatePick(i, item.lineKind, plateId, p)}
-            />
-            )}
-          </Field>
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={() => setMaterialPanel(i)}
-            title="Aradığınız malzeme stokta yoksa buradan tanımlayın; ürün türü de yoksa kaydedilir"
-          >
-            ➕ Stokta yok mu? Yeni malzeme ekle
-          </button>
-          </>
-          )}
-
-          {/* Stoksuz kalemde "işe özel malzeme": ürün türünden (marka/renk/kalınlık)
-              seçilir, ebat kalemde yazılır; stoğa girmez, yalnız tarif eder. */}
-          {item.adhoc && (
-            <div className="space-y-2">
-              {adhocPick === i ? (
-                <TemplateFinder
-                  templates={allTemplates ?? []}
-                  selectedId={item.adhocTemplateId}
-                  onPick={(id) => pickAdhocTemplate(i, id)}
-                  onCreated={(res) => pickAdhocTemplate(i, res.template.id, res.template)}
-                  createLabel="Ürün türünü kaydet ve kullan"
-                  createHint="Aradığınız ürün türü kayıtlı değil. Alanlar aramanızdan dolduruldu; kaydedince bu kalemde kullanılır."
-                />
-              ) : item.adhocTemplateId && allTemplates?.some((x) => x.id === item.adhocTemplateId) ? (
-                (() => {
-                  const t = allTemplates!.find((x) => x.id === item.adhocTemplateId)!;
-                  return (
-                    <div className="space-y-2">
-                      <SelectedCard
-                        title={stripNamePlaceholders(t.name) || t.name}
-                        subtitle={`${t.category?.name ?? ''} · stoksuz: stoktan düşülmez`}
-                        titleHint="Başka ürün türü seçmek için karta tıklayın"
-                        onChange={() => setAdhocPick(i)}
-                      />
-                      {!totalOnly && <AdhocPricePanel
-                        templateId={t.id}
-                        categoryId={t.categoryId}
-                        billingUnit={item.billingUnit ?? 'area'}
-                        onApply={(price) => patch(i, { unitPrice: price })}
-                      />}
-                    </div>
-                  );
-                })()
-              ) : (
-                <button type="button" className="btn-secondary btn-sm" onClick={() => setAdhocPick(i)}>
-                  📋 Ürün türünden seç (marka / renk / kalınlık)
+              {items.length > 1 && (
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  aria-pressed={grouped}
+                  title="Açıkken kalemler türe ve malzemeye göre toplanır; kapalıyken teklifteki sırasıyla durur ve serbestçe sürüklenir"
+                  onClick={toggleGrouped}
+                >
+                  Gruplama: {grouped ? 'açık' : 'kapalı'}
                 </button>
               )}
-            </div>
-          )}
-
-          {/* #5 Serbest (stoksuz) kalem alanları: ad + fiyatlama birimi (+ ebat). */}
-          {item.adhoc && (
-            <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/50 sm:grid-cols-6">
-              <Field label="Malzeme adı (serbest)" required className="col-span-2 sm:col-span-3">
-                <input
-                  className="input"
-                  placeholder="Örn. 3mm Pleksi levha"
-                  value={item.itemName ?? ''}
-                  onChange={(e) => patch(i, { itemName: e.target.value, nameAuto: false })}
-                />
-              </Field>
-              <Field
-                label="Fiyatlama birimi"
-                className={
-                  item.billingUnit === 'area' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-3'
-                }
-              >
-                <select
-                  className="input"
-                  value={item.billingUnit ?? 'area'}
-                  onChange={(e) =>
-                    patch(i, {
-                      billingUnit: e.target.value as QuoteItemInput['billingUnit'],
-                      quantity: 1,
-                    })
-                  }
-                >
-                  <option value="area">m²</option>
-                  <option value="length">metre</option>
-                  <option value="piece">adet</option>
-                </select>
-              </Field>
-              {item.billingUnit === 'area' && (
-                <>
-                  <Field label="En (mm)">
-                    <NumberInput
-                      className="input"
-                      inputMode="numeric"
-                      placeholder="en (mm)"
-                      value={item.widthMm ?? ''}
-                      onChange={(e) => patch(i, { widthMm: num(e.target.value) })}
-                    />
-                  </Field>
-                  <Field label="Boy (mm)">
-                    <NumberInput
-                      className="input"
-                      inputMode="numeric"
-                      placeholder="boy (mm)"
-                      value={item.heightMm ?? ''}
-                      onChange={(e) => patch(i, { heightMm: num(e.target.value) })}
-                    />
-                  </Field>
-                </>
-              )}
-            </div>
-          )}
-
-          {item.adhoc && item.adhocTemplateId && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs dark:bg-slate-800/50">
-              <span className="min-w-0 flex-1 basis-48 text-slate-500">
-                Satırda görünen ad: <b className="text-slate-700 dark:text-slate-200">{adhocDisplayName(item, allTemplates?.find((t) => t.id === item.adhocTemplateId))}</b>
-                {item.nameAuto ? (
-                  <span className="ml-1 text-emerald-700 dark:text-emerald-400">· türden otomatik</span>
-                ) : (
-                  <button type="button" className="ml-1 underline" onClick={() => patch(i, { nameAuto: true })}>
-                    türden üret
-                  </button>
-                )}
-              </span>
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                disabled={
-                  item.linkedProcessing ||
-                  ((item.billingUnit ?? 'area') === 'area' && !(item.widthMm && item.heightMm))
-                }
-                title={
-                  (item.billingUnit ?? 'area') === 'area' && !(item.widthMm && item.heightMm)
-                    ? 'Önce ebadı (en × boy) yazın'
-                    : 'Aynı malzemeyle bir işleme kalemi ekler; malzeme teklif onaylanınca stoğa girer ve işlenir'
-                }
-                onClick={() => addProcessingFromAdhoc(i)}
-              >
-                {item.linkedProcessing ? '✓ İşleme kalemi eklendi' : '⚙ İşleme olarak da belirt'}
-              </button>
-            </div>
-          )}
-
-          {/* Bu plaka halihazırda üretim kuyruğunda mı? Engellenmez, ama sarı ve
-              belirgin bir uyarı gösterilir (başlat'a basılmamış olsa bile). */}
-          {item.plateId && queuedPlateIds.has(item.plateId) && (
-            <div
-              role="alert"
-              className="rounded-lg border-2 border-amber-400 bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900"
-            >
-              ⚠️ Bu ürün halihazırda üretim kuyruğunda (başlatılmamış olsa bile).
-              Yine de teklife ekleyebilirsiniz — mükerrer işleme olmadığından emin
-              olun.
-            </div>
-          )}
-
-          {item.lineKind === 'sale' &&
-            askFor &&
-            askFor.index === i &&
-            askFor.plateId === item.plateId && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 p-2 text-sm dark:bg-blue-950/40">
-                <span className="min-w-0 flex-1 basis-56 text-blue-900 dark:text-blue-200">
-                  Bu malzemeyi işleme (kesim/üretim) kalemi olarak da ekleyelim mi?
-                </span>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    className="btn-primary btn-sm"
-                    onClick={() => {
-                      addProcessingForPlate(item.plateId!, item);
-                      setAskFor(null);
-                    }}
-                  >
-                    Evet, ekle
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary btn-sm"
-                    onClick={() => setAskFor(null)}
-                  >
-                    Hayır
-                  </button>
-                </div>
-              </div>
-            )}
-
-          {/* İşleme: faturalama birimi + ölçü (süre / metre / en-boy). */}
-          {item.lineKind === 'processing' && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Field
-                label="Ücret birimi"
-                className={
-                  item.billingUnit === 'area' || item.billingUnit === 'piece'
-                    ? 'col-span-2 sm:col-span-1'
-                    : ''
-                }
-              >
-                <select
-                  className="input"
-                  value={item.billingUnit}
-                  onChange={(e) => {
-                    const unit = e.target.value as QuoteItemInput['billingUnit'];
-                    // Birim seçilince Ayarlar › Fiyatlandırma'daki ücret hazır gelir:
-                    // süre → saatlik, m² → m² ücreti, metre → metre ücreti, adet → adet ücreti
-                    // (tanımlıysa).
-                    const rate =
-                      unit === 'time'
-                        ? cutPricing?.hourlyRate
-                        : unit === 'area'
-                          ? cutPricing?.areaRate
-                          : unit === 'length'
-                            ? cutPricing?.meterRate
-                            : unit === 'piece'
-                              ? cutPricing?.pieceRate
-                              : undefined;
-                    patch(i, {
-                      billingUnit: unit,
-                      ...(rate ? { unitPrice: rate } : {}),
-                    });
-                  }}
-                >
-                  <option value="area">m²</option>
-                  <option value="time">süre</option>
-                  <option value="length">metre</option>
-                  <option value="piece">adet</option>
-                </select>
-              </Field>
-              {item.billingUnit === 'time' && (
-                <Field label="Süre (dk)">
-                  <NumberInput
-                    className="input"
-                    inputMode="decimal"
-                    min={0}
-                    placeholder="dk"
-                    value={item.durationMinutes ?? ''}
-                    onChange={(e) => patch(i, { durationMinutes: num(e.target.value) })}
-                  />
-                </Field>
-              )}
-              {item.billingUnit === 'length' && (
-                <Field label="Uzunluk (metre)">
-                  <NumberInput
-                    className="input"
-                    inputMode="decimal"
-                    placeholder="metre"
-                    value={item.lengthMeters ?? ''}
-                    onChange={(e) => patch(i, { lengthMeters: Number(e.target.value) })}
-                  />
-                </Field>
-              )}
-              {(item.billingUnit === 'area' || item.billingUnit === 'time') && (
-                <>
-                  <Field label={item.billingUnit === 'time' ? 'Kullanılan en (mm)' : 'En (mm)'}>
-                    <NumberInput
-                      className="input"
-                      inputMode="numeric"
-                      placeholder="en (mm)"
-                      value={item.widthMm ?? ''}
-                      onChange={(e) => patch(i, { widthMm: Number(e.target.value) })}
-                    />
-                  </Field>
-                  <Field label={item.billingUnit === 'time' ? 'Kullanılan boy (mm)' : 'Boy (mm)'}>
-                    <NumberInput
-                      className="input"
-                      inputMode="numeric"
-                      placeholder="boy (mm)"
-                      value={item.heightMm ?? ''}
-                      onChange={(e) => patch(i, { heightMm: Number(e.target.value) })}
-                    />
-                  </Field>
-                </>
-              )}
-            </div>
-          )}
-          {item.lineKind === 'processing' && !totalOnly && (
-            <LineStrategyPanel item={item} preview={preview} customerId={buyerCustomerId} onChange={(p) => patch(i, p)} />
-          )}
-          {item.lineKind === 'processing' && item.billingUnit === 'time' && (
-            <p className="text-xs text-slate-500">
-              {!totalOnly && 'Birim fiyat saatliktir.'}
-              {!totalOnly && minMinutes > 0 && ` İş en az ${minMinutes} dk üzerinden ücretlendirilir.`} En/boy,
-              tabakanın kullanılan parçası: stoktan o kadarı düşülür
-              {corel && ' ve takım yolu klasörüne parça dosyası (u1350x1000) yazılır'}. Tamamı
-              kullanıldıysa tabakanın ölçüsü kalsın.
-            </p>
-          )}
-
-          {/* Stoktaki malzemenin satışında fiyatlandırma türü (varsayılan malzemenin kendi türü). */}
-          {item.lineKind === 'sale' && !item.adhoc && plate && (
-            <Field label="Fiyatlandırma türü" className="sm:max-w-xs">
-              <select
-                className="input"
-                value={saleUnit ?? 'piece'}
-                onChange={(e) => {
-                  const unit = e.target.value as MeasurementType;
-                  // Tabaka m² ile satılırken tutar ebattan gelir: adet 1.
-                  patch(i, { billingUnit: unit, ...(unit === 'area' && plate.measurementType === 'area' ? { quantity: 1 } : {}) });
-                }}
-              >
-                <option value="area">m² ile</option>
-                <option value="length">metre ile</option>
-                <option value="piece">adet ile</option>
-              </select>
-            </Field>
-          )}
-
-          {/* #11 Tabaka (m²) satışında satılacak ebat + "Tamamını sat" */}
-          {item.lineKind === 'sale' &&
-            (() => {
-              const plate = getPlate(item.plateId);
-              if (!plate || plate.measurementType !== 'area') return null;
-              return (
-                <div className="space-y-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/50">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-600">
-                      {saleUnit === 'area'
-                        ? 'Satılacak ebat (en × boy, mm) — m² üzerinden fiyatlanır'
-                        : 'Kesilecek ebat (en × boy, mm) — yalnız kesilen parça düşülecekse gerekir'}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={() =>
-                        patch(i, { widthMm: plate.widthMm, heightMm: plate.heightMm })
-                      }
-                    >
-                      Tamamını sat ({plate.widthMm}×{plate.heightMm})
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Field label="En (mm)">
-                      <NumberInput
-                        className="input"
-                        inputMode="numeric"
-                        placeholder="en (mm)"
-                        value={item.widthMm ?? ''}
-                        onChange={(e) => patch(i, { widthMm: num(e.target.value) })}
-                      />
-                    </Field>
-                    <Field label="Boy (mm)">
-                      <NumberInput
-                        className="input"
-                        inputMode="numeric"
-                        placeholder="boy (mm)"
-                        value={item.heightMm ?? ''}
-                        onChange={(e) => patch(i, { heightMm: num(e.target.value) })}
-                      />
-                    </Field>
-                  </div>
-                </div>
-              );
-            })()}
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {/* Tabaka (AREA) SATIŞINDA adet yoktur: tutar tamamen ebattan (m²)
-                hesaplanır. Şerit/rulo (LENGTH) SATIŞINDA yalnızca METRE girilir
-                (metre quantity alanında taşınır; satır = metre × TL/m).
-                Diğer satış/işleme kalemlerinde adet girilir. */}
-            {isLengthSale ? (
-              <Field label="Uzunluk (metre)">
-                <NumberInput
-                  className="input"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  placeholder="Uzunluk (m)"
-                  value={item.quantity}
-                  onChange={(e) => patch(i, { quantity: Number(e.target.value) })}
-                />
-              </Field>
-            ) : (
-              !isAreaSale && (
-                <Field label="Adet">
-                  <NumberInput
-                    className="input"
-                    inputMode="decimal"
-                    placeholder="Adet"
-                    value={item.quantity}
-                    onChange={(e) => patch(i, { quantity: Number(e.target.value) })}
-                  />
-                </Field>
-              )
-            )}
-            {!totalOnly && <Field
-              label={
-                item.lineKind === 'sale'
-                  ? saleUnit === 'area'
-                    ? `Birim satış fiyatı (${sym}/m²)`
-                    : saleUnit === 'length'
-                      ? `Birim satış fiyatı (${sym}/metre)`
-                      : `Birim satış fiyatı (${sym})`
-                  : `Birim işleme ücreti (${sym})`
-              }
-            >
-              <NumberInput
-                money
-                className={`input ${
-                  !Number(item.unitPrice)
-                    ? 'border-amber-400 bg-amber-50 dark:border-amber-500 dark:bg-amber-900/20'
-                    : ''
-                }`}
-                inputMode="decimal"
-                value={item.unitPrice}
-                onChange={(e) => patch(i, { unitPrice: Number(e.target.value) })}
-              />
-              {!Number(item.unitPrice) && (
-                <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                  ⚠ Birim fiyat 0 — bu kalem ücretsiz sayılır.
-                </p>
-              )}
-            </Field>}
-          </div>
-
-          {!totalOnly && item.lineKind === 'sale' && item.plateId && (
-            <div className="space-y-1 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/60">
-              <SalePricingNote
-                plateId={item.plateId}
-                unitPrice={money.toBase(Number(item.unitPrice) || 0)}
-                onPriceSuggested={(p) => money.rate && patch(i, { unitPrice: money.fromBase(p) })}
-              />
-              {/* Satın alınan (işletmenin) malzemede alışa göre kâr. */}
-              {!item.ownerCustomerId && isOwnStock(item) && (
-                <ProfitNote
-                  plateId={item.plateId}
-                  unitPrice={money.toBase(Number(item.unitPrice) || 0)}
-                  measure={preview.measure}
-                />
-              )}
-              <AveragePriceNote plateId={item.plateId} />
-            </div>
-          )}
-
-          {/* Konsinye komisyonu (yalnızca sahip seçiliyse) — sahibe yansımaz,
-              işletme geliri olarak kalır. */}
-          {item.lineKind === 'sale' && item.ownerCustomerId && (
-            <Field label="İşletme komisyonu % (sahibe görünmez, gelir)" className="sm:max-w-xs">
-              <NumberInput
-                className="input"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                value={item.commissionPercent ?? 0}
-                onChange={(e) =>
-                  patch(i, { commissionPercent: Number(e.target.value) })
-                }
-              />
-            </Field>
-          )}
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            {/* #2 Kalem notu — cari ekstrede satış açıklamasına eklenir. */}
-            <Field label="Kalem notu (ekstrede görünür, opsiyonel)">
-              <input
-                className="input"
-                placeholder="Örn. özel kesim / iskonto sebebi…"
-                value={item.description ?? ''}
-                onChange={(e) => patch(i, { description: e.target.value || undefined })}
-              />
-            </Field>
-            {/* #2 Kaleme özel işlenme/teslim tarihi — dönüşümde işleme işinin
-                (processedAt) / satışın (saleDate) tarihine yansır. */}
-            <Field label="Tamamlanma / işlenme tarihi">
-              <input
-                className="input"
-                type="date"
-                max={todayStr()}
-                value={item.itemDate ?? ''}
-                onChange={(e) => patch(i, { itemDate: e.target.value || undefined })}
-              />
-              <span className="mt-0.5 block text-[11px] text-slate-400">
-                {item.itemDate ? (
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => patch(i, { itemDate: undefined })}
-                  >
-                    temizle (teklif tarihi geçerli olsun)
-                  </button>
-                ) : (
-                  `boşsa teklif tarihi (${formatDate(quoteDate)})`
-                )}
-              </span>
-            </Field>
-          </div>
-
-          {/* Tabaka çizimi: stoktaki tabakadan kullanılan kısım renkli. */}
-          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && (item.billingUnit ?? 'area') === 'area' && (
-            <SheetDiagram
-              sheetWidthMm={sheet.w}
-              sheetHeightMm={sheet.h}
-              cutWidthMm={item.widthMm ?? sheet.w}
-              cutHeightMm={item.heightMm ?? sheet.h}
-              quantity={Number(item.quantity) || 1}
-            />
-          )}
-
-          {/* Tabaka malzemede onayda stoktan düşüm (varsayılan: tamamı). */}
-          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && (
-            <ConsumeChoice
-              sheetWidthMm={sheet.w}
-              sheetHeightMm={sheet.h}
-              cutWidthMm={item.widthMm}
-              cutHeightMm={item.heightMm}
-              quantity={Number(item.quantity) || 1}
-              whole={item.consumeWhole ?? true}
-              onChange={(whole) => patch(i, { consumeWhole: whole })}
-            />
-          )}
-
-          {/* Artık eşleştirme: parça daha küçük bir stok artığına sığıyorsa öner. */}
-          {sheet && (item.lineKind === 'sale' || item.lineKind === 'processing') && !item.adhoc && item.plateId && (
-            <OffcutHint
-              plateId={item.plateId}
-              widthMm={item.widthMm}
-              heightMm={item.heightMm}
-              customerId={item.lineKind === 'processing' ? buyerCustomerId || undefined : undefined}
-              onPick={(plate) => {
-                const keep = { widthMm: item.widthMm, heightMm: item.heightMm };
-                onPlatePick(i, item.lineKind, plate.id, plate);
-                patch(i, keep);
-              }}
-            />
-          )}
-
-          {/* Asgari fiyatlandırma: kalemde ayrıca uygula / uygulama. */}
-          {minText && (
-            <MinimumChoice
-              value={item.minimumMode}
-              quoteOff={minimumOff}
-              minimumText={minText}
-              onChange={(v) => patch(i, { minimumMode: v })}
-            />
-          )}
-
-          {lineMachine(item, i)}
-
-          {/* Satır tutarı önizleme (teklif oluşturulmadan) */}
-          {!totalOnly && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
-            <span className="min-w-0 text-slate-500">
-              {preview.unit === 'time'
-                ? preview.billedMinutes != null
-                  ? `${preview.billedMinutes.toLocaleString('tr-TR', {
-                      maximumFractionDigits: 2,
-                    })} dk${
-                      preview.billedMinutes > Number(item.durationMinutes ?? 0)
-                        ? ' (asgari)'
-                        : ''
-                    } × ${money.unit(item.unitPrice)}/saat`
-                  : 'Tutar için süre (dk) girin'
-                : preview.measure != null
-                  ? preview.billedMeasure != null
-                    ? `${preview.billedMeasure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${UNIT_LABEL[preview.unit]} (asgari; ölçü ${preview.measure.toLocaleString('tr-TR', { maximumFractionDigits: 2 })}) × ${money.unit(item.unitPrice)}`
-                    : `${preview.measure.toLocaleString('tr-TR', {
-                        maximumFractionDigits: 2,
-                      })} ${UNIT_LABEL[preview.unit]} × ${money.unit(item.unitPrice)}`
-                  : 'Tutar için ebat/fiyat girin'}
             </span>
-            <span className="ml-auto whitespace-nowrap">
-              <span className="mr-1 text-xs text-slate-500">Satır tutarı</span>
-              <span className="text-base font-bold text-slate-900">
-                {money.format(preview.lineTotal)}
-              </span>
-            </span>
-          </div>}
-
-          {/* #D Komisyon geliri önizlemesi (konsinye satış) */}
-          {!totalOnly && item.lineKind === 'sale' && item.ownerCustomerId && (
-            <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400">
-              <span>
-                Komisyon geliriniz (%{Number(item.commissionPercent) || 0})
-              </span>
-              <span className="font-semibold">
-                {money.format(
-                  (preview.lineTotal * (Number(item.commissionPercent) || 0)) / 100,
-                )}
-              </span>
-            </div>
           )}
         </div>
-        );
-        }}
-      />
+        {items.length === 0 && (
+          <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+            Henüz kalem yok. Aşağıdan satış, işleme ya da hizmet kalemi ekleyin
+            {buyerCustomerId ? ' veya yukarıdaki stok listesinden toplu seçin.' : '.'}
+          </p>
+        )}
+        {grouped
+          ? sections.map((sec) => (
+              <LineSectionBox
+                key={sec.kind}
+                kind={sec.kind}
+                count={sec.indexes.length}
+                hint={[...new Set(sec.indexes.map((i) => bareName(items[i])))].join(', ')}
+                total={sumOf(sec.indexes)}
+                open={!closedKinds.has(sec.kind)}
+                onToggle={() => setClosedKinds((c) => withKind(c, sec.kind, !c.has(sec.kind)))}
+              >
+                {sec.groups.map((g) => {
+                  const many = g.indexes.length > 1;
+                  // Açık kalemin malzemesi değişmiş olabilir: başlık gruba gerçekten ait bir kalemden gelir.
+                  const named = g.indexes.find((i) => materialKeyOf(items[i]) === g.key) ?? g.indexes[0];
+                  return (
+                    <LineGroupBox key={g.key} title={many ? bareName(items[named]) : undefined} meta={groupMeta(sec.kind, g.indexes)} total={sumOf(g.indexes)}>
+                      {lineList(g.indexes, many)}
+                    </LineGroupBox>
+                  );
+                })}
+              </LineSectionBox>
+            ))
+          : items.length > 0 && <LineGroupBox>{lineList(items.map((_, i) => i), false)}</LineGroupBox>}
+      </div>
 
       {/* Hizmet kombinasyonu indirimi: kalemlerin altında ayrı satır (kaldırılabilir). */}
       {bundleHit && (

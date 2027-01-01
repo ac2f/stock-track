@@ -655,6 +655,19 @@ Diğer seçenekler bunların çeşitleridir.
 | **+ Yeni malzemeli işleme** / **➕ Stokta yok mu? Yeni malzeme ekle** | Stokta olmayan ya da müşterinin yeni getireceği malzeme üzerinde iş | Malzeme **teklif kabul edilince** stoğa girer, iş tamamlanınca düşer | İş tamamlanınca |
 | **+ Hizmet kalemi** | Hizmet listesindeki malzemesiz iş: kaplama, montaj, harf büküm | Yok | İş tamamlanınca |
 
+**Kalemlerin görünümü:** kalemler önce türe (Satış, İşleme, Hizmet), sonra aynı malzemeye göre toplanır; her
+başlıkta kalem sayısı ve ara toplam yazar. Her kalem tek satırdır: ölçü, adet, hesap ve tutar. Satıra dokununca
+alanları açılır; yeni eklenen kalem açık gelir. Eksik ya da kontrol isteyen kalem kapalıyken de uyarısını
+gösterir (*malzeme seçin*, *birim fiyat yok*, *asgari 30 dk* …).
+
+- Açık kalemin altındaki küçük düğmeler: **Not ekle**, **Tarih**, **Fiyat: m² ile**, **Fire**, **Alış ve kâr**,
+  **Asgari**, **Malzeme kaynağı**, **Fiyatı sabitle**, **Kopyala**, **Sil**. Telefonda çoğu **Diğer ayarlar** içindedir.
+- **Tümünü aç / kapat** bütün satırlara uygulanır. Tür başlığına dokununca o bölüm kapanır.
+- ⠿ tutamağından sürükleyince kalem kendi malzemesinin içinde yer değiştirir. **Gruplama: kapalı** yapınca
+  kalemler teklifteki sırasıyla durur ve serbestçe sürüklenir. Gruplama yalnız ekran içindir: müşterinin gördüğü
+  teklif ve PDF değişmez.
+- Teklif listesindeki kartta **Kalemleri göster** aynı düzeni açar.
+
 Ayrıntılar:
 
 - **Satış kalemi (stoktan):** **Malzeme kaynağı** — *Tümü*, *İşletme stoğu* ya da *Müşteri malzemesi (aratın)*.
@@ -664,7 +677,7 @@ Ayrıntılar:
 - **Müşterinin malını başkasına satmak:** seçilen malzeme müşteriye aitse kalem kendiliğinden **konsinye** olur;
   **İşletme komisyonu %** alanı çıkar ve altında *Komisyon geliriniz* yazar ([Müşteri malı](#musteri-mali)).
 - **Stoksuz (serbest) kalem:** kutucuğu işaretleyin → **Malzeme adı (serbest)** (ör. "3 mm pleksi levha"),
-  **Fiyatlama birimi** (m² / metre / adet), m² ise **En** ve **Boy**. İsterseniz katalogdan ürün türü seçerek
+  **Fiyatlama birimi** (m² / metre / adet), **Adet**, m² ise **En** ve **Boy**. İsterseniz katalogdan ürün türü seçerek
   fiyat çatısından fiyat önerisi alırsınız. Bu malzeme üzerinde iş de yapılacaksa **⚙ İşleme olarak da belirt**:
   aynı malzemeyle bir işleme kalemi eklenir; malzeme teklif kabul edilince stoğa girer ve iş onu kullanır.
 - **Yeni malzeme:** **➕ Yeni malzeme ekle** paneli: ürün türü, ebat (ya da rulo yüksekliği / uzunluğu),
@@ -687,7 +700,7 @@ Birim fiyat her zaman **ölçü birimi başınadır**: m² malzemede "500" girdi
 | **adet** | Adet | adet | 12 adet |
 | **süre** (yalnız işleme) | Süre (dk) | dk ÷ 60 saat (asgari süre uygulanır) | 45 dk × 600 ₺/saat = 450 ₺ |
 
-- **Tabaka satışında adet yoktur:** tutar tamamen ebattan hesaplanır. Birden çok aynı parça için ebadı toplam
+- **Stoktaki tabakanın satışında adet yoktur** (stoksuz kalemde vardır)**:** tutar tamamen ebattan hesaplanır. Birden çok aynı parça için ebadı toplam
   alana göre yazın ya da her parçayı ayrı kalem yapın. **Tamamını sat (1500×3050)** düğmesi tabakanın kalan
   ebadının tamamını yazar.
 - **İşleme kaleminde m²:** en, boy ve adet girilir (ör. 10 adet 300×200 harf zemini = 0,6 m²).

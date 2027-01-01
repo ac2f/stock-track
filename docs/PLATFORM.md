@@ -42,7 +42,7 @@ hem de API'den kalkar — ilgili uçlar `403 … bu hesapta etkin değil` döner
 
 | Özellik | Kapalıyken işletme ne görmez / yapamaz | Varsayılan |
 |---|---|---|
-| **Corel eklentisi ve klasör oluşturucu** (`corel`) | Ayarlar › Corel entegrasyonu, runner durumu/rozeti, otomatik klasörler ve "klasör açılmasın" seçeneği, makine hızı / asgari alan ayarları, "Corel ve klasörler" Telegram konusu; Corel anahtarı (eskiden üretilmiş olsa bile) çalışmaz. **Corel, runner ve CDR Auto Renamer adları hiçbir ekranda geçmez.** | **Kapalı** |
+| **Corel eklentisi ve klasör oluşturucu** (`corel`) | Ayarlar › Corel entegrasyonu, runner durumu (yalnız bu ayar bölümünde görünür), otomatik klasörler ve "klasör açılmasın" seçeneği, makine hızı / asgari alan ayarları, "Corel ve klasörler" Telegram konusu; Corel anahtarı (eskiden üretilmiş olsa bile) çalışmaz. **Corel, runner ve CDR Auto Renamer adları hiçbir ekranda geçmez.** | **Kapalı** |
 | **Müşteri ve borç ağı** (`network`) | Aynı telefonla başka işletmede kayıtlı müşteri önerisi ve borç uyarısı (hem alma hem verme) | Açık |
 | **İşletme rehberi** (`directory`) | Rehber ekranı; işletme rehberde listelenmez | Açık |
 | **İşletmeler arası satış ve stok paylaşımı** (`trade`) | İşletmeler Arası ekranı, satış teklifi/alım talebi, ortak yetkileri, "bende var" listesi, pazar yeri ve "benzer ürün türleri" önerisi; işletme başkalarının aramasında/pazar yerinde de çıkmaz | Açık |
