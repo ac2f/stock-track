@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  MoreThan,
   ObjectLiteral,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
+import { LEDGER_CURRENCY, balanceValueSql } from '../../../common/money/currency';
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { CurrencyService } from '../../currency/currency.service';
@@ -25,11 +25,13 @@ export interface AgingBuckets {
 }
 
 export interface CustomerAging extends AgingBuckets {
+  currency: string;
   customerId: string;
   customerName: string;
 }
 
 export interface ProfitLoss {
+  currency: string;
   from?: string;
   to?: string;
   processingRevenue: number;
@@ -65,6 +67,12 @@ export interface OverBilledQuote {
   openJobs: number;
 }
 
+/** Bakiyenin rapor birimindeki değeri (güncel kur). */
+export interface BalanceValue {
+  balanceValue: number;
+  balanceCurrency: string;
+}
+
 interface PurchaseDayTotal {
   cur: string;
   day: string;
@@ -95,10 +103,12 @@ export class FinancialReportsService {
    * edilir (eskiden boşa düşüyor, yaşlandırma toplamı bakiyeyi aşabiliyordu).
    * Ham SQL dükkân süzgecinden geçmez; koşul elle yazılır.
    */
-  async aging(customerId?: string, asOf?: Date): Promise<CustomerAging[]> {
+  async aging(customerId?: string, asOf?: Date, currency = LEDGER_CURRENCY): Promise<CustomerAging[]> {
+    // Her birimin borcu kendi alacağıyla kapanır; kalan, güncel (ya da istenen günün) kuruyla rapor birimine çevrilir.
+    const rates = await this.currency.rates(asOf);
     const params: unknown[] = [ShopContext.requireShopId()];
     // Geçmiş bir güne göre: o günden sonraki hareketler sayılmaz, bugünkü bakiyeye bakılmaz.
-    let customerCond = asOf ? 'TRUE' : 'c.current_balance > 0';
+    let customerCond = asOf ? 'TRUE' : `(c.current_balance > 0 OR EXISTS (SELECT 1 FROM jsonb_each_text(c.other_balances) b WHERE b.value::numeric > 0))`;
     let dateCond = '';
     if (asOf) {
       params.push(asOf);
@@ -112,6 +122,7 @@ export class FinancialReportsService {
       customer_id: string;
       customer_name: string;
       occurred_at: Date | string;
+      currency?: string;
       remaining: string;
     }[] = await this.ledgerRepo.query(
       `WITH cust AS (
@@ -120,29 +131,29 @@ export class FinancialReportsService {
           WHERE c.shop_id = $1 AND c.deleted_at IS NULL AND ${customerCond}
        ),
        l AS (
-         SELECT e.id, e.customer_id, e.entry_type, e.amount, e.occurred_at
+         SELECT e.id, e.customer_id, e.entry_type, e.amount, e.currency, e.occurred_at
            FROM customer_ledger_entries e
            JOIN cust ON cust.id = e.customer_id
           WHERE e.shop_id = $1 AND e.deleted_at IS NULL ${dateCond}
        ),
        credit AS (
-         SELECT customer_id, SUM(amount) AS total
+         SELECT customer_id, currency, SUM(amount) AS total
            FROM l WHERE entry_type = '${LedgerEntryType.CREDIT}'
-          GROUP BY customer_id
+          GROUP BY customer_id, currency
        ),
        debit AS (
-         SELECT customer_id, amount, occurred_at,
+         SELECT customer_id, currency, amount, occurred_at,
                 SUM(amount) OVER (
-                  PARTITION BY customer_id ORDER BY occurred_at, id
+                  PARTITION BY customer_id, currency ORDER BY occurred_at, id
                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                 ) AS running
            FROM l WHERE entry_type = '${LedgerEntryType.DEBIT}'
        )
-       SELECT d.customer_id, cust.name AS customer_name, d.occurred_at,
+       SELECT d.customer_id, cust.name AS customer_name, d.occurred_at, d.currency,
               LEAST(d.amount, d.running - COALESCE(cr.total, 0)) AS remaining
          FROM debit d
          JOIN cust ON cust.id = d.customer_id
-         LEFT JOIN credit cr ON cr.customer_id = d.customer_id
+         LEFT JOIN credit cr ON cr.customer_id = d.customer_id AND cr.currency = d.currency
         WHERE d.running - COALESCE(cr.total, 0) > 0
         ORDER BY d.customer_id, d.occurred_at`,
       params,
@@ -159,22 +170,22 @@ export class FinancialReportsService {
         entry = { name: r.customer_name, open: [] };
         byCustomer.set(r.customer_id, entry);
       }
-      entry.open.push({ remaining: Number(r.remaining), date: new Date(r.occurred_at) });
+      entry.open.push({ remaining: (Number(r.remaining) * (rates[r.currency ?? LEDGER_CURRENCY] ?? 1)) / (rates[currency] ?? 1), date: new Date(r.occurred_at) });
     }
 
     const result: CustomerAging[] = [];
     for (const [id, { name, open }] of byCustomer) {
       const buckets = this.bucketize(open, asOf ?? new Date());
       if (buckets.total > 0.009) {
-        result.push({ customerId: id, customerName: name, ...buckets });
+        result.push({ customerId: id, customerName: name, currency, ...buckets });
       }
     }
     return result.sort((a, b) => b.total - a.total);
   }
 
-  async profitLoss(from?: Date, to?: Date): Promise<ProfitLoss> {
+  async profitLoss(from?: Date, to?: Date, currency = LEDGER_CURRENCY): Promise<ProfitLoss> {
     // Ekrandaki kâr analiziyle aynı kaynak: iki yerde iki ayrı "net" görünmesin.
-    const { totals: t } = await this.profitAnalysis.analyze(from ?? new Date(0), to ?? todayPeriod().end);
+    const { totals: t } = await this.profitAnalysis.analyze(from ?? new Date(0), to ?? todayPeriod().end, currency);
 
     const purchasesQb = this.purchasesRepo
       .createQueryBuilder('po')
@@ -185,10 +196,11 @@ export class FinancialReportsService {
       .groupBy('cur')
       .addGroupBy('day');
     this.applyDateRange(purchasesQb, 'po.purchase_date', from, to);
-    const purchases = await this.purchaseTotals(await purchasesQb.getRawMany<PurchaseDayTotal>());
+    const purchases = await this.purchaseTotals(await purchasesQb.getRawMany<PurchaseDayTotal>(), currency);
 
     const salesMargin = roundMoney(t.salesRevenue - t.unknownCostRevenue - t.materialCost);
     return {
+      currency,
       from: from?.toISOString(),
       to: to?.toISOString(),
       processingRevenue: t.processingRevenue,
@@ -206,14 +218,15 @@ export class FinancialReportsService {
   }
 
   /** Alımlar para birimine bakılmadan toplanmaz: döviz, alım gününün kuruyla çevrilir (o günden önce kur yoksa son kur). */
-  private async purchaseTotals(rows: PurchaseDayTotal[]): Promise<{ total: number; other: ProfitLoss['purchaseCostOther'] }> {
+  private async purchaseTotals(rows: PurchaseDayTotal[], currency: string): Promise<{ total: number; other: ProfitLoss['purchaseCostOther'] }> {
     let total = 0;
     const other = new Map<string, number>();
     for (const r of rows) {
       const amount = Number(r.v);
       const base = await this.currency
-        .toBase(amount, r.cur, new Date(r.day))
-        .catch(() => this.currency.toBase(amount, r.cur))
+        .convert(amount, r.cur, currency, new Date(r.day))
+        .catch(() => this.currency.convert(amount, r.cur, currency))
+        .then((c) => c.amount)
         .catch(() => null);
       if (base == null) other.set(r.cur, roundMoney((other.get(r.cur) ?? 0) + amount));
       else total += base;
@@ -222,22 +235,29 @@ export class FinancialReportsService {
   }
 
   /** En borçlu müşteriler (pozitif bakiye). */
-  topDebtors(limit = 10): Promise<Customer[]> {
-    return this.customersRepo.find({
-      where: { currentBalance: MoreThan(0) },
-      order: { currentBalance: 'DESC' },
-      take: limit,
-    });
+  topDebtors(limit = 10, currency = LEDGER_CURRENCY): Promise<(Customer & BalanceValue)[]> {
+    return this.topBalances('DESC', limit, currency);
   }
 
   /** İşletmenin borçlu olduğu (negatif bakiye) müşteriler/sahipler. */
-  async topCreditors(limit = 10): Promise<Customer[]> {
-    return this.customersRepo
+  topCreditors(limit = 10, currency = LEDGER_CURRENCY): Promise<(Customer & BalanceValue)[]> {
+    return this.topBalances('ASC', limit, currency);
+  }
+
+  /** Bütün birimlerdeki bakiyenin güncel kurla değerine göre sıralı cariler. */
+  private async topBalances(dir: 'ASC' | 'DESC', limit: number, currency: string): Promise<(Customer & BalanceValue)[]> {
+    const rates = await this.currency.rates();
+    const value = balanceValueSql('c', rates);
+    const { entities, raw } = await this.customersRepo
       .createQueryBuilder('c')
-      .where('c.current_balance < 0')
-      .orderBy('c.current_balance', 'ASC')
-      .take(limit)
-      .getMany();
+      .addSelect(value, 'balance_value')
+      .where(`${value} ${dir === 'DESC' ? '>' : '<'} 0`)
+      .orderBy('balance_value', dir)
+      .limit(limit)
+      .getRawAndEntities<{ balance_value: string }>();
+    return entities.map((c, i) =>
+      Object.assign(c, { balanceValue: roundMoney(Number(raw[i].balance_value) / (rates[currency] ?? 1)), balanceCurrency: currency }),
+    );
   }
 
   /**

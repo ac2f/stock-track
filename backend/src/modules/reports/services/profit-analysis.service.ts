@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
+import { LEDGER_CURRENCY } from '../../../common/money/currency';
+import { reportAmountSql, reportDivisorSql, reportLedgerSql } from '../../../common/money/rate-sql';
 import { roundMoney } from '../../../common/utils/area.util';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { todayIn } from '../../processing/services/recurring-date.util';
@@ -20,6 +22,8 @@ export interface ProfitRow {
 }
 
 export interface ProfitAnalysis {
+  /** Tutarların birimi. */
+  currency: string;
   from: string;
   to: string;
   totals: {
@@ -57,6 +61,7 @@ export interface MachineEarningRow {
 }
 
 export interface MachineEarnings {
+  currency: string;
   from: string;
   to: string;
   machines: MachineEarningRow[];
@@ -91,7 +96,7 @@ interface RevenueFact {
   cid: string | null;
   cname: string | null;
   cat: string | null;
-  /** KDV'siz, ana para biriminde. */
+  /** KDV'siz, rapor biriminde (işlem günü kuruyla). */
   revenue: number;
 }
 
@@ -112,6 +117,9 @@ interface SaleCostRow {
   height_mm: string | null;
   unit: string | null;
   rate: string;
+  currency?: string;
+  /** Satış günü 1 rapor birimi = kaç hesap birimi. */
+  fx?: string;
 }
 
 /** Satış kaleminin malzeme maliyeti: konsinyede sahibin payı, kendi malında son alış; bilinmiyorsa null. */
@@ -119,6 +127,15 @@ export function saleCost(r: SaleCostRow, unitCosts: Record<string, { unitCost: n
   if ((r.stock_source ?? 'business') !== 'business') return Number(r.owner_amount) * (Number(r.rate) || 1);
   const uc = r.plate_id ? unitCosts[r.plate_id]?.unitCost : null;
   return uc != null ? uc * saleMeasure(r.unit, Number(r.quantity), Number(r.width_mm), Number(r.height_mm)) : null;
+}
+
+/** Satırın rapor birimindeki cirosu ve maliyeti: satış zaten o birimdeyse kendi tutarı, değilse satış günü kuruyla. */
+function saleFigures(r: SaleCostRow & { line_total: string }, to: string, unitCosts: Parameters<typeof saleCost>[1]): { revenue: number; cost: number | null } {
+  const fx = Number(r.fx) || 1;
+  const factor = to !== LEDGER_CURRENCY && r.currency === to ? 1 : (Number(r.rate) || 1) / fx;
+  const base = saleCost(r, unitCosts);
+  const consigned = (r.stock_source ?? 'business') !== 'business';
+  return { revenue: Number(r.line_total) * factor, cost: base == null ? null : consigned ? Number(r.owner_amount) * factor : base / fx };
 }
 
 class Acc {
@@ -160,7 +177,7 @@ export class ProfitAnalysisService {
   ) {}
 
   /** Dönemin satış, iş, gider ve indirimleri günleriyle; kâr analizi ve karşılaştırmalı rapor aynı kayıtlardan hesaplanır. */
-  async facts(from: Date, to: Date): Promise<ProfitFacts> {
+  async facts(from: Date, to: Date, currency = LEDGER_CURRENCY): Promise<ProfitFacts> {
     const shopId = ShopContext.requireShopId();
     const jobAt = `CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END`;
     const [sales, jobs, expenses, discounts]: [
@@ -183,7 +200,7 @@ export class ProfitAnalysisService {
                 COALESCE(t.name, si.item_name) AS name,
                 si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity,
                 si.width_mm, si.height_mm, COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit,
-                s.exchange_rate AS rate, s.buyer_customer_id AS cid, c.name AS cname, cat.name AS cat
+                s.exchange_rate AS rate, s.currency, ${reportDivisorSql(currency, 's.sale_date', shopId)} AS fx, s.buyer_customer_id AS cid, c.name AS cname, cat.name AS cat
            FROM sale_items si
            JOIN sales s ON s.id = si.sale_id AND s.deleted_at IS NULL
            LEFT JOIN customers c ON c.id = s.buyer_customer_id
@@ -195,7 +212,7 @@ export class ProfitAnalysisService {
       ),
       this.ds.query(
         `SELECT ${TR_DAY(jobAt)} AS day, COALESCE(j.quote_id, j.id) AS job, COALESCE(st.name, j.title, r.name, t.name || ' işleme', 'İşleme') AS name,
-                j.base_total_cost AS v, j.customer_id AS cid, c.name AS cname, cat.name AS cat, g.name AS svc
+                ${reportAmountSql(currency, { currency: 'j.currency', amount: 'j.total_cost', base: 'j.base_total_cost', at: `(${jobAt})` }, shopId)} AS v, j.customer_id AS cid, c.name AS cname, cat.name AS cat, g.name AS svc
            FROM processing_jobs j
            LEFT JOIN customers c ON c.id = j.customer_id
            LEFT JOIN material_plates p ON p.id = j.plate_id
@@ -208,7 +225,7 @@ export class ProfitAnalysisService {
         [shopId, from, to],
       ),
       this.ds.query(
-        `SELECT expense_date::date::text AS day, COALESCE(SUM(amount), 0) AS v FROM expenses
+        `SELECT expense_date::date::text AS day, COALESCE(SUM(${reportLedgerSql(currency, { currency: 'currency', amount: 'amount', at: '(expense_date + 1)' }, shopId)}), 0) AS v FROM expenses
           WHERE shop_id = $1 AND deleted_at IS NULL AND expense_date >= $2::date AND expense_date < $3::date
           GROUP BY 1`,
         // Gider günü saatsizdir: sınırlar Türkiye günü olarak verilir. `Date` verilince UTC sunucuda gün
@@ -218,7 +235,7 @@ export class ProfitAnalysisService {
       // Alacaktan vazgeçilen tutar: ekstredeki "İndirim" satırları (doğrudan indirim ve borç kapatma farkı).
       this.ds.query(
         `SELECT ${TR_DAY('e.occurred_at')} AS day, e.customer_id AS cid, c.name AS cname,
-                SUM(CASE WHEN e.entry_type = 'credit' THEN e.amount ELSE -e.amount END) AS v
+                SUM(CASE WHEN e.entry_type = 'credit' THEN 1 ELSE -1 END * ${reportLedgerSql(currency, { currency: 'e.currency', amount: 'e.amount', at: 'e.occurred_at' }, shopId)}) AS v
            FROM customer_ledger_entries e LEFT JOIN customers c ON c.id = e.customer_id
           WHERE e.shop_id = $1 AND e.deleted_at IS NULL AND e.source_type = 'discount' AND e.occurred_at >= $2 AND e.occurred_at < $3
           GROUP BY 1, e.customer_id, c.name`,
@@ -235,8 +252,7 @@ export class ProfitAnalysisService {
         cid: r.cid,
         cname: r.cname,
         cat: r.cat,
-        revenue: Number(r.line_total) * (Number(r.rate) || 1),
-        cost: saleCost(r, unitCosts),
+        ...saleFigures(r, currency, unitCosts),
       })),
       jobs: jobs.map((j) => ({ ...j, revenue: Number(j.v) || 0 })),
       expenses: expenses.map((e) => ({ day: e.day, v: Number(e.v) || 0 })),
@@ -244,8 +260,8 @@ export class ProfitAnalysisService {
     };
   }
 
-  async analyze(from: Date, to: Date): Promise<ProfitAnalysis> {
-    const f = await this.facts(from, to);
+  async analyze(from: Date, to: Date, currency = LEDGER_CURRENCY): Promise<ProfitAnalysis> {
+    const f = await this.facts(from, to, currency);
     const byCustomer = new Acc();
     const byCategory = new Acc();
     let salesRevenue = 0;
@@ -275,6 +291,7 @@ export class ProfitAnalysisService {
     const gross = revenue - unknown - materialCost;
     const known = revenue - unknown;
     return {
+      currency,
       from: from.toISOString(),
       to: to.toISOString(),
       totals: {
@@ -298,7 +315,7 @@ export class ProfitAnalysisService {
    * Makine kazancı: dönemde cariye yansıyan işler (işleme/hizmet) ve malzeme satışları, bağlı oldukları makineye göre.
    * Tarih ve maliyet kuralı kâr analiziyle aynıdır; bağ yalnız bu rapor içindir (fiyat ve cari değişmez).
    */
-  async machineEarnings(from: Date, to: Date): Promise<MachineEarnings> {
+  async machineEarnings(from: Date, to: Date, currency = LEDGER_CURRENCY): Promise<MachineEarnings> {
     const shopId = ShopContext.requireShopId();
     const [sales, jobs, machines]: [
       (SaleCostRow & { line_total: string; machine_id: string | null; quote_id: string | null })[],
@@ -307,8 +324,8 @@ export class ProfitAnalysisService {
     ] = await Promise.all([
       this.ds.query(
         `SELECT si.plate_id, si.stock_source, ${NET_LINE} AS line_total, ${NET_OWNER} AS owner_amount, si.quantity, si.width_mm, si.height_mm,
-                COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit, s.exchange_rate AS rate,
-                si.machine_id, q.id AS quote_id
+                COALESCE(p.measurement_type::text, si.billing_unit::text) AS unit, s.exchange_rate AS rate, s.currency,
+                ${reportDivisorSql(currency, 's.sale_date', shopId)} AS fx, si.machine_id, q.id AS quote_id
            FROM sale_items si
            JOIN sales s ON s.id = si.sale_id AND s.deleted_at IS NULL
            LEFT JOIN material_plates p ON p.id = si.plate_id
@@ -317,7 +334,7 @@ export class ProfitAnalysisService {
         [shopId, from, to],
       ),
       this.ds.query(
-        `SELECT j.base_total_cost AS v, j.machine_id, j.quote_id
+        `SELECT ${reportAmountSql(currency, { currency: 'j.currency', amount: 'j.total_cost', base: 'j.base_total_cost', at: 'COALESCE(CASE WHEN j.bill_on_completion THEN j.completed_at END, j.processed_at)' }, shopId)} AS v, j.machine_id, j.quote_id
            FROM processing_jobs j
           WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.is_billed = true
             AND CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= $2
@@ -345,8 +362,7 @@ export class ProfitAnalysisService {
       }
     };
     for (const r of sales) {
-      const revenue = Number(r.line_total) * (Number(r.rate) || 1);
-      const cost = saleCost(r, unitCosts);
+      const { revenue, cost } = saleFigures(r, currency, unitCosts);
       add(r.machine_id, r.quote_id, (t) => {
         t.sales += revenue;
         if (cost == null) t.unknown += revenue;
@@ -368,6 +384,7 @@ export class ProfitAnalysisService {
       return { machineId, name: m ? `${m.name}${m.deleted ? ' (silinmiş)' : ''}` : 'Makinesiz', ...figures(t) };
     });
     return {
+      currency,
       from: from.toISOString(),
       to: to.toISOString(),
       machines: rows.filter((r) => r.machineId).sort((a, b) => b.earning - a.earning || a.name.localeCompare(b.name, 'tr')),

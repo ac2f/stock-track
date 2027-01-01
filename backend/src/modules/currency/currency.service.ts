@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { roundMoney } from '../../common/utils/area.util';
 import { trDayEndOf } from '../../common/utils/tr-day.util';
-import { Balances, CURRENCIES, LEDGER_CURRENCY, sortCurrencies } from '../../common/money/currency';
+import { BalanceTotal, Balances, CURRENCIES, LEDGER_CURRENCY, sortCurrencies } from '../../common/money/currency';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ShopExchangeRate } from './entities/shop-exchange-rate.entity';
 import { ExchangeRate } from './entities/exchange-rate.entity';
@@ -14,13 +14,6 @@ export interface CurrencyPrefs {
   main: string;
   currencies: string[];
   showEquivalent: boolean;
-}
-
-export interface Equivalent {
-  amount: number;
-  currency: string;
-  /** 1 belge birimi = kaç karşılık birimi. */
-  rate: number;
 }
 
 export function prefsOf(main?: string | null, currencies?: string[] | null, show?: boolean | null): CurrencyPrefs {
@@ -223,18 +216,47 @@ export class CurrencyService {
    * Müşterinin gördüğü belgede tutarın altına yazılacak karşılık: belge ana birimden başkaysa ana birimde, ana birim
    * TRY değilken ana birimdeki belgede TRY. Ayar kapalıysa, gerek yoksa ya da kur bilinmiyorsa null.
    */
-  async equivalent(amount: number, currency: string, prefs?: CurrencyPrefs): Promise<Equivalent | null> {
+  async equivalent(amount: number, currency: string, prefs?: CurrencyPrefs): Promise<BalanceTotal | null> {
     const p = prefs ?? (await this.shopPrefs());
     const to = p.showEquivalent ? equivalentCurrency(currency, p.main) : null;
     if (!to) return null;
     const r = await this.convert(amount, currency, to).catch(() => null);
-    return r ? { amount: r.amount, currency: to, rate: r.rate } : null;
+    return r ? { amount: r.amount, currency: to, rates: { [currency]: r.rate } } : null;
+  }
+
+  /**
+   * Cari bakiyenin tek tutarı: birden çok birim varsa ana birimde toplam (ayardan bağımsız), tek birimse
+   * {@link equivalent}. Bakiye yoksa ya da kur bilinmiyorsa null.
+   */
+  async balanceTotal(b: Balances, prefs?: CurrencyPrefs): Promise<BalanceTotal | null> {
+    const list = Object.keys(b);
+    if (!list.length) return null;
+    const p = prefs ?? (await this.shopPrefs());
+    if (list.length === 1) return this.equivalent(b[list[0]], list[0], p);
+    const parts = await Promise.all(list.map((c) => this.convert(b[c], c, p.main))).catch(() => null);
+    if (!parts) return null;
+    return {
+      amount: roundMoney(parts.reduce((s, x) => s + x.amount, 0)),
+      currency: p.main,
+      rates: Object.fromEntries(parts.filter((x) => x.from !== x.to).map((x) => [x.from, x.rate])),
+    };
   }
 
   /** İşletmenin kendi kurunu yazar; `null` otomatik kura döndürür. */
   async setShopRate(currency: string, rate: number | null): Promise<void> {
-    await this.ratesRepo.manager.getRepository(ShopExchangeRate).save({ currency: currency.toUpperCase(), rate, asOf: new Date() });
+    const cur = currency.toUpperCase();
+    // Aynı kur yeniden kaydedilmez: geçmiş gereksiz uzamasın.
+    if (((await this.ownRates())[cur] ?? null) === rate) return;
+    const repo = this.ratesRepo.manager.getRepository(ShopExchangeRate);
+    await repo.save(repo.create({ currency: cur, rate, asOf: new Date() }));
     this.rateCache.clear();
+  }
+
+  /** Ekrandaki kur listesi: geçerli kur, otomatik kur ve (varsa) işletmenin kendi kuru. */
+  async rateList(): Promise<{ currency: string; rate: number | null; auto: number | null; own: number | null; asOf: string | null }[]> {
+    const list = CURRENCIES.filter((c) => c !== this.baseCurrency.toUpperCase());
+    const [own, auto] = await Promise.all([this.ownRates(), this.ticker([...list])]);
+    return auto.rates.map((r) => ({ currency: r.currency, rate: own[r.currency] ?? r.rate, auto: r.rate, own: own[r.currency] ?? null, asOf: r.asOf }));
   }
 
   /** İşletmenin şu an kendi yazdığı kurlar. */

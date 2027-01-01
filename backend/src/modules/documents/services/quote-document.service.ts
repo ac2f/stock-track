@@ -5,7 +5,9 @@ import { trDateText } from '../../../common/utils/tr-day.util';
 import { logoImg } from './document-html.service';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { Injectable } from '@nestjs/common';
+import { totalRow } from '../../../common/money/currency';
+import { CurrencyService } from '../../currency/currency.service';
+import { Injectable, Optional } from '@nestjs/common';
 import { MeasurementType } from '../../../common/enums/measurement-type.enum';
 import { SettingsService } from '../../settings/settings.service';
 import { QuoteLineKind, QuoteStatus } from '../../../common/enums/quote-status.enum';
@@ -65,6 +67,7 @@ export class QuoteDocumentService {
   constructor(
     private readonly quotesService: QuotesService,
     private readonly settings: SettingsService,
+    @Optional() private readonly currency?: CurrencyService,
   ) {
     this.money = new Intl.NumberFormat('tr-TR', {
       minimumFractionDigits: 2,
@@ -93,6 +96,7 @@ export class QuoteDocumentService {
         : []),
     ].join('\n');
 
+    const equal = await this.currency?.equivalent(Number(q.total) - Number(q.withholdingTotal ?? 0), q.currency);
     const map: Record<string, string> = {
       businessLogo: logoImg(business.logoPng),
       businessName: esc(business.name || 'StockTrack'),
@@ -113,6 +117,9 @@ export class QuoteDocumentService {
       subtotal: this.money.format(Number(q.subtotal)),
       total: this.money.format(Number(q.total)),
       currency: esc(q.currency),
+      equivalentRow: equal
+        ? cols(fitColumns(`<tr><td colspan="5" class="num muted">${esc(totalRow(equal)[0])}</td><td class="num">${esc(totalRow(equal)[1])}</td></tr>`, detail))
+        : '',
       note: esc(q.note ?? ''),
       disclaimer: esc(QUOTE_DISCLAIMER),
     };

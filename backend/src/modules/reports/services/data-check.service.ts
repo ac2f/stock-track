@@ -1,3 +1,4 @@
+import { CURRENCIES, LEDGER_CURRENCY } from '../../../common/money/currency';
 import { isCleanPhone, isValidIban, isValidTaxNumber } from '../../../common/utils/text-format.util';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -54,12 +55,15 @@ export class DataCheckService {
     const [bank, balances, warehouse, nameless, metres, traces, formats] = await Promise.all([
       this.orphanBank(shop),
       this.ds.query(
-        `SELECT c.id, c.name, c.current_balance AS stored, l.sum AS ledger
+        // Her birimin bakiyesi kendi hareketlerinin toplamıdır.
+        `SELECT c.id, c.name, u.cur AS currency, b.v AS stored, l.sum AS ledger
            FROM customers c
+           CROSS JOIN (VALUES ${CURRENCIES.map((x) => `('${x}')`).join(', ')}) AS u(cur)
+           CROSS JOIN LATERAL (SELECT CASE WHEN u.cur = '${LEDGER_CURRENCY}' THEN c.current_balance ELSE COALESCE((c.other_balances ->> u.cur)::numeric, 0) END AS v) b
            LEFT JOIN LATERAL (SELECT COALESCE(SUM(CASE WHEN e.entry_type = 'debit' THEN e.amount ELSE -e.amount END), 0) AS sum
-                                FROM customer_ledger_entries e WHERE e.customer_id = c.id AND e.deleted_at IS NULL) l ON TRUE
-          WHERE c.shop_id = $1 AND c.deleted_at IS NULL AND abs(c.current_balance - l.sum) >= 0.01
-          ORDER BY abs(c.current_balance - l.sum) DESC LIMIT ${MAX_ROWS}`,
+                                FROM customer_ledger_entries e WHERE e.customer_id = c.id AND e.currency = u.cur AND e.deleted_at IS NULL) l ON TRUE
+          WHERE c.shop_id = $1 AND c.deleted_at IS NULL AND abs(b.v - l.sum) >= 0.01
+          ORDER BY abs(b.v - l.sum) DESC LIMIT ${MAX_ROWS}`,
         [shop],
       ),
       this.ds.query(

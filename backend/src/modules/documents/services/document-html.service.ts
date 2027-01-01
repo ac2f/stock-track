@@ -6,6 +6,8 @@ import {
   flattenStatement,
   textWithoutTag,
 } from '../../customers/services/statement-view';
+import { CurrencyService } from '../../currency/currency.service';
+import { BalanceTotal, Balances, CURRENCIES, LEDGER_CURRENCY, addBalance, balancesOf, balancesText, currencyOf, docMoney, totalRow } from '../../../common/money/currency';
 import { Injectable, Optional } from '@nestjs/common';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { ShopAccessService } from '../../shops/shop-access.service';
@@ -53,6 +55,8 @@ const UNIT_LABELS: Record<string, string> = {
   [MeasurementType.TIME]: 'saat',
 };
 
+const docBalances = (b: Balances): string => balancesText(b, LEDGER_CURRENCY, docMoney);
+
 /** Toplam fiyatlı teklifin satış/iş belgesinde tutar yerine yazılır. */
 const TOTAL_IN_QUOTE = 'Tutar teklifin toplamındadır';
 
@@ -75,6 +79,7 @@ export class DocumentHtmlService {
     private readonly settings: SettingsService,
     private readonly ownerMaterials: OwnerMaterialsService,
     @Optional() private readonly access?: ShopAccessService,
+    @Optional() private readonly currency?: CurrencyService,
   ) {
     this.money = new Intl.NumberFormat('tr-TR', {
       minimumFractionDigits: 2,
@@ -110,6 +115,7 @@ export class DocumentHtmlService {
             : []),
         ]
       : [['Toplam', this.cur(Number(sale.saleTotal), sale.currency)]];
+    if (!sale.inTotal) foot.push(...(await this.equivalentRow(Number(sale.saleTotal) - Number(sale.withholdingTotal ?? 0), sale.currency)));
     // Fiş müşteriye verilir: işletme kârı ve malzeme sahibinin payı yazılmaz (raporlarda durur).
 
     return this.layout({
@@ -152,7 +158,7 @@ export class DocumentHtmlService {
     }
     const discount = Number(job.laborCost) + Number(job.extraCost) - Number(job.totalCost);
     if (discount > 0.004) foot.push(['İndirim', `−${this.cur(discount, job.currency)}`]);
-    foot.push(['Genel toplam', this.cur(Number(job.totalCost), job.currency)]);
+    foot.push(['Genel toplam', this.cur(Number(job.totalCost), job.currency)], ...(await this.equivalentRow(Number(job.totalCost), job.currency)));
     if (job.inTotal) foot.splice(0, foot.length, [TOTAL_IN_QUOTE, '']);
 
     return this.layout({
@@ -222,14 +228,15 @@ export class DocumentHtmlService {
     });
 
     // Gün → teklif/satış grubu → malzeme türü → kalem (ekrandakiyle aynı yapı).
-    const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS, business.defaultCurrency);
-    const m = (v: number | null) => (v == null ? '' : this.money.format(v));
+    const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS, LEDGER_CURRENCY);
+    // Yalnız hesap biriminde hareket varsa tutarlar sembolsüz; dövizli ekstrede her tutar kendi birimiyle.
+    const m = (v: number | null, currency: string) => (v == null ? '' : statement.foreign ? docMoney(v, currency) : this.money.format(v));
     const rows = flat.map((r) => [
       r.style === 'opening' && r.date ? `${r.text} · ${dayLabel(r.date).split(' ')[0]}` : textWithoutTag(r),
-      m(r.lineAmount),
-      m(r.debit),
-      m(r.credit),
-      m(r.balance),
+      m(r.lineAmount, r.currency),
+      m(r.debit, r.currency),
+      m(r.credit, r.currency),
+      statement.foreign && r.balances ? docBalances(r.balances) : m(r.balance, r.currency),
     ]);
     const rowStyles = flat.map((r) => r.style);
     const rowTags = flat.map((r) => r.tag);
@@ -238,13 +245,13 @@ export class DocumentHtmlService {
     const sum = (type: 'debit' | 'credit') =>
       statement.entries
         .filter((e) => e.entryType === type)
-        .reduce((s, e) => s + Number(e.amount), 0);
-    const cur = business.defaultCurrency;
+        .reduce((s, e) => addBalance(s, currencyOf(e.currency), Number(e.amount)), {} as Balances);
 
     const foot: [string, string][] = [
-      ['Dönem borç toplamı', this.cur(sum('debit'), cur)],
-      ['Dönem alacak toplamı', this.cur(sum('credit'), cur)],
-      ['Dönem sonu bakiye', this.cur(statement.closingBalance, cur)],
+      ['Dönem borç toplamı', docBalances(sum('debit'))],
+      ['Dönem alacak toplamı', docBalances(sum('credit'))],
+      ['Dönem sonu bakiye', docBalances(statement.closing)],
+      ...this.totalRow(statement.total, Object.keys(statement.closing).length > 1),
     ];
     const daily = query.view === 'daily' ? dailyTable(statement) : null;
 
@@ -263,7 +270,7 @@ export class DocumentHtmlService {
             {
               headers: daily.headers,
               aligns: daily.headers.map((_, i) => (i < 2 ? 'left' : 'right')),
-              rows: daily.rows.map((r) => [...r.cells, ...r.amounts.map(m)]),
+              rows: daily.rows.map((r) => [...r.cells, ...r.amounts.map((v) => m(v, r.currency))]),
               emphasizeLast: true,
               foot,
             },
@@ -279,14 +286,35 @@ export class DocumentHtmlService {
           foot,
         },
       ]) as Section[]),
-        ...this.pendingSections(statement, Number(customer.currentBalance), query.view === 'daily', cur),
+        ...this.pendingSections(statement, balancesOf(customer), query.view === 'daily'),
       ],
     };
   }
 
+  /** Raporun birimi: istenen geçerliyse o, yoksa işletmenin ana para birimi. */
+  async reportUnit(wanted?: string): Promise<string> {
+    if (wanted && (CURRENCIES as readonly string[]).includes(wanted)) return wanted;
+    return (await this.currency?.shopPrefs())?.main ?? LEDGER_CURRENCY;
+  }
+
+  /** Hesap birimi dışındaki raporun başlığında birimi ve çevirme kuralı yazar. */
+  private unitMeta(currency: string): [string, string][] {
+    return currency === LEDGER_CURRENCY ? [] : [['Para birimi', `${currency} (geçmiş tutarlar işlem günü kuruyla)`]];
+  }
+
+  /** Tutarın karşılığı; gerekmiyorsa satır yok. */
+  private totalRow(t: BalanceTotal | null | undefined, sum = false): [string, string][] {
+    return t ? [totalRow(t, sum ? 'Toplam karşılığı' : undefined)] : [];
+  }
+
+  /** Belge toplamının altına yazılacak karşılık satırı (ayar: "karşılık yazsın"). */
+  private async equivalentRow(amount: number, currency: string): Promise<[string, string][]> {
+    return this.totalRow(await this.currency?.equivalent(amount, currency));
+  }
+
   /** Bekleyen işler: borca girmeyen, iş bitince yazılacak tutarlar ayrı bölümde (yoksa bölüm çıkmaz). */
-  private pendingSections(s: CustomerStatement, balance: number, daily: boolean, cur: string): Section[] {
-    const { rows, total } = s.pending;
+  private pendingSections(s: CustomerStatement, balance: Balances, daily: boolean): Section[] {
+    const { rows, totals } = s.pending;
     if (!rows.length) return [];
     return [
       {
@@ -294,15 +322,15 @@ export class DocumentHtmlService {
         headers: ['Tarih', 'İş', 'Tutar'],
         aligns: ['left', 'left', 'right'],
         rows: daily
-          ? [['', `${rows.length} iş`, this.money.format(total)]]
+          ? [['', `${rows.length} iş`, s.foreign ? docBalances(totals) : this.money.format(s.pending.total)]]
           : rows.map((r) => [
               r.date.split('-').reverse().join('.'),
               [r.text, r.quoteNo, r.inProgress ? 'yapılıyor' : ''].filter(Boolean).join(' · '),
-              this.money.format(r.amount),
+              s.foreign ? docMoney(r.amount, r.currency) : this.money.format(r.amount),
             ]),
         foot: [
-          ['Bekleyen toplam', this.cur(total, cur)],
-          ['İşler bitince toplam bakiye', this.cur(balance + total, cur)],
+          ['Bekleyen toplam', docBalances(totals)],
+          ['İşler bitince toplam bakiye', docBalances(Object.entries(totals).reduce((b, [c, v]) => addBalance(b, c, v), balance))],
         ],
       },
     ];
@@ -370,17 +398,17 @@ export class DocumentHtmlService {
   }
 
   // ── Mali rapor (kâr/zarar + yaşlandırma) ────────────────────────────
-  async financialReportHtml(from?: string, to?: string): Promise<string> {
+  async financialReportHtml(from?: string, to?: string, currency?: string): Promise<string> {
     const business = await this.settings.getBusinessWithLogo();
     // `to` günü dahil (Türkiye saati); profitLoss bitişi hariç tutar.
     const period = reportPeriod(from, to);
     const fromDate = from ? period.start : undefined;
     const toDate = period.end;
-    const pl = await this.financialReports.profitLoss(fromDate, toDate);
+    const cur = await this.reportUnit(currency);
+    const pl = await this.financialReports.profitLoss(fromDate, toDate, cur);
     // Geçmiş dönemde yaşlandırma o dönemin son anına göredir; dönem sürüyorsa bugüne göre (ekranla aynı).
     const lastMoment = toDate && toDate.getTime() <= Date.now() ? new Date(toDate.getTime() - 1) : undefined;
-    const aging = await this.financialReports.aging(undefined, lastMoment);
-    const cur = business.defaultCurrency;
+    const aging = await this.financialReports.aging(undefined, lastMoment, cur);
 
     const plRows: [string, number][] = [
       ['İşleme geliri', pl.processingRevenue],
@@ -445,7 +473,7 @@ export class DocumentHtmlService {
       business,
       docTitle: 'İŞLETME ÖZET RAPORU',
       pageTitle: 'Mali Rapor',
-      meta: [['Dönem', this.period(from, to)]],
+      meta: [['Dönem', this.period(from, to)], ...this.unitMeta(cur)],
       parties: [],
       sections,
     });
@@ -475,6 +503,7 @@ export class DocumentHtmlService {
       meta: [
         ['Dönem', r.current.label],
         ['Karşılaştırılan', r.previous.label],
+        ...this.unitMeta(r.currency),
       ],
       parties: [],
       sections: [

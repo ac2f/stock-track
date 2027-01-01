@@ -6,6 +6,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { ReportsModule } from '../reports/reports.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { StockModule } from '../stock/stock.module';
+import { CurrencyModule } from '../currency/currency.module';
 import { SettingsModule } from '../settings/settings.module';
 import { DocumentsController } from './documents.controller';
 import { ExportService } from './services/export.service';
@@ -28,6 +29,7 @@ import { DocumentPdfService } from './services/document-pdf.service';
     ExpensesModule,
     SettingsModule,
     StockModule,
+    CurrencyModule,
   ],
   controllers: [DocumentsController],
   providers: [

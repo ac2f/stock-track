@@ -71,9 +71,7 @@ describe('ekstre görünümü', () => {
     expect(q.groups[1].lines.map((l) => l.kind)).toEqual(['material', 'processing']);
     expect(sales.kind).toBe('sales');
     expect(pay.kind).toBe('entry');
-    expect(days[0].closingBalance).toBe(13350);
-    expect(days[0].debit).toBe(15350);
-    expect(days[0].credit).toBe(2000);
+    expect(days[0].balances).toEqual({ TRY: 13350 });
   });
 
   it('günler ayrı; alacak (iptal/sahip payı) hareketleri gruplanmaz', () => {
@@ -93,7 +91,7 @@ describe('ekstre görünümü', () => {
     ];
     const details = { s1: { quote, lines: [line('Pleksi', 'Beyaz 3 mm', 4320, { size: '1500×1200', measure: 1.8, unit: 'm²', unitPrice: 2400 })] } };
     const rows = flattenStatement(
-      { entries, details, hasEarlier: true, openingBalance: 10, lastSettledAt: null, scope: 'all' },
+      { entries, details, hasEarlier: true, opening: { TRY: 10 }, lastSettledAt: null, scope: 'all' },
       { sale: 'Satış' },
       'TRY',
     );
@@ -192,9 +190,33 @@ describe('ekstre ayrıntı düzeyi ve basit görünüm', () => {
       balance += r.work + r.other - r.paid - r.discount;
       expect(balance).toBe(r.balance);
     }
-    const t = dailyTable({ daily: rows, hasEarlier: false, openingBalance: 0 });
+    const t = dailyTable({ daily: rows, hasEarlier: false, opening: {} });
     expect(t.headers).toEqual(['Gün', 'Açıklama', 'Yapılan iş', 'Tahsilat', 'İndirim', 'Diğer', 'Bakiye']);
     expect(t.rows[1].amounts).toEqual([null, 5000, 200, -100, 8900]);
-    expect(dailyTable({ daily: rows.slice(0, 1), hasEarlier: true, openingBalance: 50 }).headers).toHaveLength(5);
+    expect(dailyTable({ daily: rows.slice(0, 1), hasEarlier: true, opening: { TRY: 50 } }).headers).toHaveLength(5);
+  });
+
+  it('iki birim: her satır kendi birimiyle, bakiyeler ayrı yürür', () => {
+    const usd = (e: ReturnType<typeof entry>) => ({ ...e, currency: 'USD' });
+    const entries = [
+      entry('a', '2026-12-12T08:00:00Z', 'debit', 'sale', 5000, 5000),
+      usd(entry('b', '2026-12-12T09:00:00Z', 'debit', 'sale', 1000, 1300)),
+      usd(entry('c', '2026-12-13T09:00:00Z', 'credit', 'payment', 300, 1000, 'Nakit tahsilat')),
+    ];
+    const details = { a: { quote, lines: [line('Pleksi', '', 5000)] }, b: { quote, lines: [line('Pleksi', '', 1000, { currency: 'USD' })] } };
+    const days = buildStatementDays(entries, details, { USD: 300 });
+    expect(days.map((d) => d.balances)).toEqual([{ TRY: 5000, USD: 1300 }, { TRY: 5000, USD: 1000 }]);
+    // Aynı teklife ait olsa da farklı birimler tek kutuda toplanmaz.
+    expect(days[0].blocks.map((b) => [b.kind, b.currency, b.debit])).toEqual([['quote', 'TRY', 5000], ['quote', 'USD', 1000]]);
+    const rows = flattenStatement({ entries, details, hasEarlier: true, opening: { USD: 300 }, lastSettledAt: null, scope: 'all' }, { payment: 'Ödeme' });
+    expect(rows[0]).toMatchObject({ style: 'opening', currency: 'USD', balance: 300 });
+    expect(rows[rows.length - 1]).toMatchObject({ style: 'entry', currency: 'USD', credit: 300, balance: 1000 });
+    const daily = buildDailyRows(entries);
+    expect(daily.map((r) => [r.date, r.currency, r.work, r.paid, r.balance])).toEqual([
+      ['2026-12-12', 'TRY', 5000, 0, 5000],
+      ['2026-12-12', 'USD', 1000, 0, 1300],
+      ['2026-12-13', 'USD', 0, 300, 1000],
+    ]);
+    expect(dailyTable({ daily, hasEarlier: true, opening: { USD: 300 } }).rows[0]).toMatchObject({ currency: 'USD', amounts: [null, null, 300] });
   });
 });

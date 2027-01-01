@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ConfigService } from '@nestjs/config';
+import { CurrencyService } from '../currency/currency.service';
 import {
   AgingQueryDto,
   ComparisonQueryDto,
@@ -26,8 +26,6 @@ import { CacheGroup } from '../../common/cache/cache.groups';
 @ShopScope('reports')
 @Controller({ path: 'reports', version: '1' })
 export class ReportsController {
-  private readonly baseCurrency: string;
-
   constructor(
     private readonly dashboardService: DashboardService,
     private readonly financialReports: FinancialReportsService,
@@ -35,25 +33,26 @@ export class ReportsController {
     private readonly profitAnalysis: ProfitAnalysisService,
     private readonly wasteReport: WasteReportService,
     private readonly comparison: ComparisonService,
-    configService: ConfigService,
-  ) {
-    this.baseCurrency =
-      configService.get<string>('currency.base') ??
-      configService.get<string>('business.defaultCurrency') ??
-      'TRY';
+    private readonly currency: CurrencyService,
+  ) {}
+
+  /** Raporun birimi: istenen ya da işletmenin ana para birimi. */
+  private async unit(wanted?: string): Promise<string> {
+    return wanted ?? (await this.currency.shopPrefs()).main;
   }
 
   @Cached({ group: CacheGroup.SHOP, ttl: 30 })
   @Get('dashboard')
-  dashboard(@Query() query: ReportQueryDto) {
-    return this.dashboardService.summary(this.baseCurrency, query.from, query.to);
+  async dashboard(@Query() query: ReportQueryDto) {
+    return this.dashboardService.summary(await this.unit(query.currency), query.from, query.to);
   }
 
   @Get('aging')
-  aging(@Query() query: AgingQueryDto) {
+  async aging(@Query() query: AgingQueryDto) {
     return this.financialReports.aging(
       query.customerId,
       query.asOf ? filterTo(query.asOf) : undefined,
+      await this.unit(query.currency),
     );
   }
 
@@ -62,25 +61,25 @@ export class ReportsController {
    * müşteriye ve ürün türüne göre. `from`/`to` (YYYY-MM-DD, ikisi de dahil); varsayılan bu ay.
    */
   @Get('profit-analysis')
-  profitAnalysisReport(@Query() query: ReportQueryDto) {
+  async profitAnalysisReport(@Query() query: ReportQueryDto) {
     // Gün sınırları Türkiye saatine göre (gün başı 00:00 +03:00); `to` günü dahil.
     const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
-    return this.profitAnalysis.analyze(start, end);
+    return this.profitAnalysis.analyze(start, end, await this.unit(query.currency));
   }
 
   /** Karşılaştırmalı rapor: hafta/ay/yıl ya da seçilen aralık, bir önceki dönemle; son 12 hafta/ay ve en çok değişenler. */
   @Get('comparison')
-  comparisonReport(@Query() query: ComparisonQueryDto) {
-    return this.comparison.compare(query.period ?? 'month', query);
+  async comparisonReport(@Query() query: ComparisonQueryDto) {
+    return this.comparison.compare(query.period ?? 'month', query, await this.unit(query.currency));
   }
 
   /** Makine kazancı: dönemde cariye yansıyan iş ve satışlar bağlı oldukları makineye göre (varsayılan bu ay). */
   @Get('machine-earnings')
-  machineEarnings(@Query() query: ReportQueryDto) {
+  async machineEarnings(@Query() query: ReportQueryDto) {
     const { start } = reportPeriod(query.from, query.to);
     const end = reportPeriod(undefined, query.to ?? todayIn()).end!;
-    return this.profitAnalysis.machineEarnings(start, end);
+    return this.profitAnalysis.machineEarnings(start, end, await this.unit(query.currency));
   }
 
   /** Fire: dönemde kendi tabakalarınızdan düşen, kullanılan ve boşa giden m² (varsayılan bu ay). Kâr hesabına karışmaz. */
@@ -92,10 +91,10 @@ export class ReportsController {
   }
 
   @Get('profit-loss')
-  profitLoss(@Query() query: ReportQueryDto) {
+  async profitLoss(@Query() query: ReportQueryDto) {
     // `to` günü dahil (Türkiye saati); servis bitişi hariç tutar.
     const p = reportPeriod(query.from, query.to);
-    return this.financialReports.profitLoss(query.from ? p.start : undefined, p.end);
+    return this.financialReports.profitLoss(query.from ? p.start : undefined, p.end, await this.unit(query.currency));
   }
 
   /** Teklifte yazandan fazlası borç yazılmış teklifler (yalnız liste). */
@@ -105,13 +104,13 @@ export class ReportsController {
   }
 
   @Get('top-debtors')
-  topDebtors(@Query() query: TopListQueryDto) {
-    return this.financialReports.topDebtors(query.limit);
+  async topDebtors(@Query() query: TopListQueryDto) {
+    return this.financialReports.topDebtors(query.limit, await this.unit(query.currency));
   }
 
   @Get('top-creditors')
-  topCreditors(@Query() query: TopListQueryDto) {
-    return this.financialReports.topCreditors(query.limit);
+  async topCreditors(@Query() query: TopListQueryDto) {
+    return this.financialReports.topCreditors(query.limit, await this.unit(query.currency));
   }
 
   @Get('stock-value')

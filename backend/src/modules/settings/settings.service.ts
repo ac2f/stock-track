@@ -379,6 +379,16 @@ export class SettingsService {
     return this.getDisplay();
   }
 
+  // ── Döviz ───────────────────────────────────────────────────────────
+
+  async updateCurrency(dto: { main?: string; currencies?: string[]; showEquivalent?: boolean }): Promise<void> {
+    await updateColumns(this.repo, await this.getOrCreate(), (s) => {
+      if (dto.main) s.mainCurrency = dto.main;
+      if (dto.currencies) s.currencies = dto.currencies;
+      if (dto.showEquivalent !== undefined) s.showEquivalent = dto.showEquivalent;
+    });
+  }
+
   // ── Olay bildirimleri ───────────────────────────────────────────────
 
   /** Müşteri olaylarının hangisi uygulamaya, hangisi Telegram'a gider? */

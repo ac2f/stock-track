@@ -12,6 +12,8 @@ export interface QuoteCard {
   /** "Geçerlilik 30.12.2026" */
   validity: string;
   total: string;
+  /** "≈ ₺42.000,00"; yoksa boş. */
+  equivalent?: string;
 }
 
 export const CARD_W = 1200;
@@ -27,7 +29,7 @@ const plain = (s: string): string =>
   s
     .replace(/₺\s*([\d.,]+)/g, '$1 TL')
     .replace(/₺/g, 'TL')
-    .replace(/[^\u0020-\u007e\u00a1-\u024f\u0370-\u04ff\u2010-\u2027\u20ac\u2122\u2300]/gu, ' ')
+    .replace(/[^\u0020-\u007e\u00a1-\u024f\u0370-\u04ff\u2010-\u2027\u20ac\u2122\u2248\u2300]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 const xml = (s: string): string => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -85,7 +87,8 @@ export function quoteCardSvg(c: QuoteCard, measure: Measure): string {
   const rest = c.items.length - shown.length;
   if (rest > 0) out.push(text(PAD, 226 + shown.length * 62, `+ ${rest} kalem daha`, 32, { fill: SOFT }));
 
-  out.push(hr(508), text(PAD, 574, c.validity, 30, { fill: SOFT }), text(right, 580, plain(c.total), 54, { bold: true, end: true }));
+  out.push(hr(508), text(PAD, 574, c.validity, 30, { fill: SOFT }), text(right, c.equivalent ? 566 : 580, plain(c.total), c.equivalent ? 48 : 54, { bold: true, end: true }));
+  if (c.equivalent) out.push(text(right, 606, plain(c.equivalent), 28, { end: true, fill: SOFT }));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}">${out.join('')}</svg>`;
 }
 

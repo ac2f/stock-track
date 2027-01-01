@@ -66,7 +66,7 @@ export class LinkPreviewService {
       description: [
         q.revisedAt ? `Revize ${trDateText(q.revisedAt)}` : `Tarih ${trDateText(q.date)}`,
         `${q.items.length} kalem`,
-        money(q.total, q.currency),
+        money(q.total, q.currency) + (q.equivalent ? ` (≈ ${money(q.equivalent.amount, q.equivalent.currency)})` : ''),
       ].join(' · '),
       // Sürüm adreste: teklif değişince uygulamalar eski resmi kullanmasın.
       image: { path: `/public/link-preview/teklif/${token}/kart.png?v=${q.revision.slice(0, 10)}`, width: 1200, height: 630, large: true },
@@ -109,6 +109,7 @@ export class LinkPreviewService {
       items: q.items.map((i) => ({ name: i.name, qty: cardQuantity(i) })),
       validity: q.validUntil ? `Geçerlilik ${trDateText(q.validUntil)}` : '',
       total: money(q.total, q.currency),
+      equivalent: q.equivalent ? `≈ ${money(q.equivalent.amount, q.equivalent.currency)}` : '',
     };
   }
 }

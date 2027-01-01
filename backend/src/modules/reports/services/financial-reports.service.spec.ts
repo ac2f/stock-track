@@ -17,7 +17,7 @@ describe('FinancialReportsService.aging', () => {
       ledgerRepo as never,
       {} as never,
       {} as never,
-      {} as never,
+      { rates: async () => ({ TRY: 1, USD: 42 }) } as never,
     );
     return { service, ledgerRepo };
   }
@@ -33,14 +33,25 @@ describe('FinancialReportsService.aging', () => {
     const rows = await ShopContext.forShop(SHOP, () => service.aging(undefined, asOf));
 
     expect(rows).toEqual([
-      { customerId: 'b', customerName: 'Banu', current: 0, days31to60: 0, days61to90: 300, over90: 0, total: 300 },
-      { customerId: 'a', customerName: 'Ali', current: 10.5, days31to60: 20, days61to90: 0, over90: 50, total: 80.5 },
+      { customerId: 'b', customerName: 'Banu', currency: 'TRY', current: 0, days31to60: 0, days61to90: 300, over90: 0, total: 300 },
+      { customerId: 'a', customerName: 'Ali', currency: 'TRY', current: 10.5, days31to60: 20, days61to90: 0, over90: 50, total: 80.5 },
     ]);
     // Tek sorgu, dükkân elle süzülür (ham SQL).
     expect(ledgerRepo.query).toHaveBeenCalledTimes(1);
     const [sql, params] = ledgerRepo.query.mock.calls[0] as unknown as [string, unknown[]];
     expect(params[0]).toBe(SHOP);
     expect(sql).toContain('e.shop_id = $1');
+  });
+
+  it('dolar borcu güncel kurla toplama girer; rapor dolar istenirse TL borç çevrilir', async () => {
+    const open = [
+      { customer_id: 'a', customer_name: 'Ali', occurred_at: daysAgo(5), currency: 'USD', remaining: '100' },
+      { customer_id: 'a', customer_name: 'Ali', occurred_at: daysAgo(5), currency: 'TRY', remaining: '420' },
+    ];
+    const tl = await ShopContext.forShop(SHOP, () => build(open).service.aging(undefined, asOf));
+    expect(tl[0]).toMatchObject({ currency: 'TRY', total: 4620 });
+    const usd = await ShopContext.forShop(SHOP, () => build(open).service.aging(undefined, asOf, 'USD'));
+    expect(usd[0]).toMatchObject({ currency: 'USD', total: 110 });
   });
 
   it('tek müşteri istenirse kimliğe göre süzer', async () => {

@@ -1,5 +1,5 @@
 import { Allocation, AllocationRequest, allocate } from '../../../common/money/allocate';
-import { Balances, LEDGER_CURRENCY, balancesText, currencyOf, moneyText } from '../../../common/money/currency';
+import { Balances, LEDGER_CURRENCY, balancesOf, balancesText, currencyOf, moneyText } from '../../../common/money/currency';
 import { toKurus } from '../../../common/money/vat-calc';
 import { adjustInstallment } from '../../fiscal/installment-link';
 import {
@@ -40,6 +40,7 @@ import { ShopAccessService } from '../../shops/shop-access.service';
 import { CurrencyService } from '../../currency/currency.service';
 import { BankTxMatchType } from '../../bank-reconciliation/entities/bank-transaction.entity';
 import { releaseBankMatch } from '../../bank-reconciliation/release-match';
+import { Customer } from '../entities/customer.entity';
 import { Payment } from '../entities/payment.entity';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -299,6 +300,11 @@ export class PaymentsService {
     });
 
     return result;
+  }
+
+  /** Tahsilat kaydedilmeden önce: para hangi borçlara, hangi kurla dağılacak. */
+  async previewAllocations(customer: Customer, amount: number, currency: string = LEDGER_CURRENCY): Promise<Allocation[]> {
+    return allocate(amount, currency, balancesOf(customer), rateIn(await this.currencyService.rates(), currency));
   }
 
   /** Dövizli tahsilat ya da birden çok birimde hesabı olan cari: para borçlara dağıtılır, her birim ayrı hareket olur. */

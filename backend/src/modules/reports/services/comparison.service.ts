@@ -1,3 +1,5 @@
+import { LEDGER_CURRENCY } from '../../../common/money/currency';
+import { reportAmountSql } from '../../../common/money/rate-sql';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -57,6 +59,8 @@ export interface ComparisonReport {
   previous: DayRange & { label: string };
   /** Dönem sürüyor: öncekinin aynı günleriyle karşılaştırıldı. */
   partial: boolean;
+  /** Tutarların birimi. */
+  currency: string;
   /** Önceki / sonraki dönemin bir günü (gezinme); sonraki yoksa null. */
   prevDate: string | null;
   nextDate: string | null;
@@ -151,7 +155,7 @@ export class ComparisonService {
     private readonly profit: ProfitAnalysisService,
   ) {}
 
-  async compare(period: ComparisonPeriod, opts: { date?: string; from?: string; to?: string } = {}): Promise<ComparisonReport> {
+  async compare(period: ComparisonPeriod, opts: { date?: string; from?: string; to?: string } = {}, currency = LEDGER_CURRENCY): Promise<ComparisonReport> {
     const today = todayIn('Europe/Istanbul');
     const day = (v?: string) => v?.slice(0, 10);
     const { current, previous, partial } = comparisonRanges(period, today, { date: day(opts.date), from: day(opts.from), to: day(opts.to) });
@@ -160,7 +164,7 @@ export class ComparisonService {
     const facts = await this.load({
       from: all.reduce((m, r) => (r.from < m ? r.from : m), current.from),
       to: all.reduce((m, r) => (r.to > m ? r.to : m), current.to),
-    });
+    }, currency);
     const points = buckets.map((b) => ({ ...b, label: bucketLabel(unit, b), title: rangeLabel(b), ...figuresOf(facts, b) }));
     const next = period === 'custom' ? null : addDays(fullPeriod(period, current.from).to, 1);
     const customers = [...facts.sales, ...facts.jobs].map((x) => ({ day: x.day, key: x.cid ?? '-', name: x.cname ?? 'Müşterisiz', revenue: x.revenue }));
@@ -168,6 +172,7 @@ export class ComparisonService {
     const now = figuresOf(facts, current);
     const before = figuresOf(facts, previous);
     return {
+      currency,
       period,
       current: { ...current, label: rangeLabel(current) },
       previous: { ...previous, label: rangeLabel(previous) },
@@ -185,17 +190,19 @@ export class ComparisonService {
     };
   }
 
-  private async load(r: DayRange): Promise<ComparisonFacts> {
+  private async load(r: DayRange, currency: string): Promise<ComparisonFacts> {
     const start = trDayStart(r.from);
     const end = trDayStart(addDays(r.to, 1));
+    const shopId = ShopContext.requireShopId();
+    const paid = reportAmountSql(currency, { currency: 'currency', amount: 'amount', base: 'base_amount', at: 'payment_date' }, shopId);
     const [facts, payments] = await Promise.all([
-      this.profit.facts(start, end),
+      this.profit.facts(start, end, currency),
       this.ds.query(
-        `SELECT to_char(payment_date AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD') AS day, SUM(base_amount) AS v
+        `SELECT to_char(payment_date AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD') AS day, SUM(${paid}) AS v
            FROM payments
           WHERE shop_id = $1 AND deleted_at IS NULL AND direction = 'incoming' AND payment_date >= $2 AND payment_date < $3
           GROUP BY 1`,
-        [ShopContext.requireShopId(), start, end],
+        [shopId, start, end],
       ) as Promise<{ day: string; v: string }[]>,
     ]);
     return { ...facts, payments: payments.map((p) => ({ day: p.day, v: Number(p.v) || 0 })) };

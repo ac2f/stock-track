@@ -192,22 +192,23 @@ export class DocumentsController {
     @Res({ passthrough: true }) res: Response,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('currency') currency?: string,
   ): Promise<string> {
     res.set({ 'Content-Type': HTML });
-    return this.html.financialReportHtml(from, to);
+    return this.html.financialReportHtml(from, to, currency);
   }
 
   @ShopAccess('reports', 'read')
   @Get('reports/comparison/print')
   async comparisonPrint(@Query() q: ComparisonQueryDto, @Res({ passthrough: true }) res: Response): Promise<string> {
     res.set({ 'Content-Type': HTML });
-    return this.html.comparisonHtml(await this.comparison.compare(q.period ?? 'month', q));
+    return this.html.comparisonHtml(await this.comparison.compare(q.period ?? 'month', q, await this.html.reportUnit(q.currency)));
   }
 
   @ShopAccess('reports', 'read')
   @Get('reports/comparison.xlsx')
   async comparisonXlsx(@Query() q: ComparisonQueryDto, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
-    const report = await this.comparison.compare(q.period ?? 'month', q);
+    const report = await this.comparison.compare(q.period ?? 'month', q, await this.html.reportUnit(q.currency));
     return this.stream(res, await this.exports.comparisonXlsx(report), XLSX, `karsilastirma-${report.current.from}.xlsx`);
   }
 
@@ -219,10 +220,12 @@ export class DocumentsController {
     @Res({ passthrough: true }) res: Response,
     @Query('customerId') customerId?: string,
     @Query('asOf') asOf?: string,
+    @Query('currency') currency?: string,
   ): Promise<StreamableFile> {
     const buf = await this.exports.agingXlsx(
       customerId,
       asOf ? filterTo(asOf) : undefined,
+      await this.html.reportUnit(currency),
     );
     return this.stream(res, buf, XLSX, 'yaslandirma.xlsx');
   }
@@ -233,10 +236,11 @@ export class DocumentsController {
     @Res({ passthrough: true }) res: Response,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('currency') currency?: string,
   ): Promise<StreamableFile> {
     // `to` günü dahil (Türkiye saati); profitLoss bitişi hariç tutar.
     const period = reportPeriod(from, to);
-    const buf = await this.exports.profitLossXlsx(from ? period.start : undefined, period.end);
+    const buf = await this.exports.profitLossXlsx(from ? period.start : undefined, period.end, await this.html.reportUnit(currency));
     return this.stream(res, buf, XLSX, 'kar-zarar.xlsx');
   }
 

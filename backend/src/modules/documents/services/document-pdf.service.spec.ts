@@ -245,8 +245,10 @@ describe('Cari ekstre belgesi', () => {
       getStatement: jest.fn(() =>
         Promise.resolve({
           entries: [entry('debit', 1000, 1000), entry('credit', 400, 600), entry('debit', 50.5, 650.5)],
-          openingBalance: 0,
-          closingBalance: 650.5,
+          opening: {},
+          closing: { TRY: 650.5 },
+          total: null,
+          foreign: false,
           lastSettledAt: null,
           from: null,
           to: null,

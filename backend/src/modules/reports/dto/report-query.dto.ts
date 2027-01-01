@@ -1,8 +1,14 @@
+import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { COMPARISON_PERIODS, ComparisonPeriod } from '../comparison-period';
 
 export class ReportQueryDto {
+  /** Tutarların birimi; verilmezse işletmenin ana para birimi. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
+
   @IsOptional()
   @IsDateString()
   from?: string;
@@ -17,6 +23,11 @@ export class ReportQueryDto {
 }
 
 export class ComparisonQueryDto {
+  /** Tutarların birimi; verilmezse işletmenin ana para birimi. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
+
   @IsOptional()
   @IsIn(COMPARISON_PERIODS)
   period?: ComparisonPeriod;
@@ -37,6 +48,11 @@ export class ComparisonQueryDto {
 }
 
 export class AgingQueryDto {
+  /** Tutarların birimi; verilmezse işletmenin ana para birimi. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
+
   @IsOptional()
   @IsUUID()
   customerId?: string;
@@ -48,6 +64,11 @@ export class AgingQueryDto {
 }
 
 export class TopListQueryDto {
+  /** Tutarların birimi; verilmezse işletmenin ana para birimi. */
+  @IsOptional()
+  @IsCurrency()
+  currency?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

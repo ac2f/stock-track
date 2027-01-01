@@ -1,3 +1,4 @@
+import { BalanceTotal, Balances } from '../../../common/money/currency';
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { CustomerLedgerEntry } from '../entities/customer-ledger-entry.entity';
 import { DOC_DETAILS, DocDetail } from '../../../common/utils/doc-detail';
@@ -46,9 +47,16 @@ export class QueryStatementDto {
 export interface CustomerStatement {
   /** Dönemdeki hareketler (eskiden yeniye). */
   entries: CustomerLedgerEntry[];
-  /** Dönem başındaki bakiye (devir). */
+  /** Dönem başındaki bakiye (devir), birim birim. */
+  opening: Balances;
+  /** Dönem sonundaki bakiye, birim birim. */
+  closing: Balances;
+  /** Kapanışın tek birimdeki karşılığı (güncel kur); gerekmiyorsa null. */
+  total: BalanceTotal | null;
+  /** Hesap birimi dışında hareket ya da bakiye var: tutarlar sembolleriyle yazılır. */
+  foreign: boolean;
+  /** `opening` / `closing` içindeki hesap birimi (TRY) payı. */
   openingBalance: number;
-  /** Dönem sonundaki bakiye. */
   closingBalance: number;
   /** Borcun en son kapandığı (bakiyenin sıfırlandığı) an; yoksa null. */
   lastSettledAt: string | null;

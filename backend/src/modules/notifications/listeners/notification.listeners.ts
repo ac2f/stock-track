@@ -8,6 +8,7 @@ import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
 import { AlertInput, AlertsService } from '../alerts.service';
 import { NotificationTopic } from '../enums/notification-topic';
+import { Balances, LEDGER_CURRENCY, balancesText } from '../../../common/money/currency';
 import { formatMoney } from '../customer/customer-notice.util';
 import { saleQuantityUnit } from '../../quotes/quote-measure';
 import { ShopContext } from '../../../common/shop/shop-context';
@@ -19,6 +20,10 @@ export interface PaymentReceivedEvent {
   baseAmount: number;
   direction: PaymentDirection;
   balanceAfter: number;
+  /** Alınan paranın birimi; yoksa hesap birimi. */
+  currency?: string;
+  /** Dövizli hesapta bütün birimlerdeki bakiye. */
+  balances?: Balances;
 }
 
 export interface SaleCreatedEvent {
@@ -61,8 +66,8 @@ export class NotificationListeners {
       type: NotificationType.PAYMENT_RECEIVED,
       subject: kind,
       body:
-        `${customer?.name ?? 'Müşteri'} — tutar: ${formatMoney(e.baseAmount)}. ` +
-        `Kalan bakiye: ${formatMoney(e.balanceAfter)}.`,
+        `${customer?.name ?? 'Müşteri'} — tutar: ${formatMoney(e.amount, e.currency)}. ` +
+        `Kalan bakiye: ${e.balances ? balancesText(e.balances, LEDGER_CURRENCY, formatMoney) : formatMoney(e.balanceAfter)}.`,
       telegramChatId: customer?.telegramChatId,
       // WhatsApp/e-posta ile müşteriye bildirim artık müşteri bildirimleri matrisinden (customer/) gider: şube ayarı,
       // vazgeçme ve günlük sınır orada uygulanır. Bu iç kanal yalnız Telegram ve defterdir.

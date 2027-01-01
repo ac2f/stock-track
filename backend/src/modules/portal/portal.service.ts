@@ -10,6 +10,8 @@ import { maskEntryText } from '../customers/services/statement-view';
 import { loadPendingJobs, publicPending } from '../customers/services/pending-jobs';
 import { CustomerAccountService } from '../customers/services/customer-account.service';
 import { SettingsService } from '../settings/settings.service';
+import { balancesOf, currencyOf } from '../../common/money/currency';
+import { CurrencyService } from '../currency/currency.service';
 import { ShopContext } from '../../common/shop/shop-context';
 import { CustomerScope, FieldCustomerService, ProofDecision } from '../field/services/field-customer.service';
 
@@ -30,6 +32,7 @@ export class PortalService {
     private readonly accountService: CustomerAccountService,
     private readonly settingsService: SettingsService,
     private readonly field: FieldCustomerService,
+    private readonly currency: CurrencyService,
     configService: ConfigService,
   ) {
     this.baseCurrency =
@@ -48,6 +51,8 @@ export class PortalService {
       companyName: customer.companyName ?? null,
       currentBalance: Number(customer.currentBalance),
       currency: this.baseCurrency,
+      balances: balancesOf(customer),
+      total: await this.currency.balanceTotal(balancesOf(customer)),
     };
   }
 
@@ -62,6 +67,7 @@ export class PortalService {
       sourceType: e.sourceType,
       amount: Number(e.amount),
       balanceAfter: Number(e.balanceAfter),
+      currency: currencyOf(e.currency),
       description: maskEntryText(e.sourceType, e.description, detail),
     }));
   }

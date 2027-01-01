@@ -260,7 +260,6 @@ export class AppSetting extends ShopScopedEntity {
   @Column({ name: 'statement_detail', type: 'varchar', length: 10, default: 'total' })
   statementDetail: string;
 
-  /** Müşteriye giden teklifte (PDF, bağlantı, panel) ayrıntı. */
   /** Ana para birimi (boş: TRY). Yalnız görüntüleme ve yeni kayıtta önce gelen birim; kayıtlar çevrilmez. */
   @Column({ name: 'main_currency', type: 'varchar', length: 3, nullable: true })
   mainCurrency?: string | null;
@@ -273,6 +272,7 @@ export class AppSetting extends ShopScopedEntity {
   @Column({ name: 'show_equivalent', type: 'boolean', default: true })
   showEquivalent: boolean;
 
+  /** Müşteriye giden teklifte (PDF, bağlantı, panel) ayrıntı. */
   @Column({ name: 'quote_detail', type: 'varchar', length: 10, default: 'full' })
   quoteDetail: string;
 

@@ -14,6 +14,9 @@ import { UsersService } from '../users/users.service';
 import { SettingsService } from '../settings/settings.service';
 import { ShopAccessService } from '../shops/shop-access.service';
 import { ShopsService } from '../shops/shops.service';
+import { Balances, LEDGER_CURRENCY, balancesOf, balancesText, currencyOf, moneyText, totalText } from '../../common/money/currency';
+import { CurrencyService } from '../currency/currency.service';
+import { Customer } from '../customers/entities/customer.entity';
 import { ShopContext } from '../../common/shop/shop-context';
 import { Keyboard, TelegramApiService } from './telegram-api.service';
 import { TelegramSessionService } from './telegram-session.service';
@@ -24,10 +27,9 @@ export interface Screen {
   keyboard: Keyboard;
 }
 
-const money = new Intl.NumberFormat('tr-TR', {
-  style: 'currency',
-  currency: 'TRY',
-});
+/** Telegram'da girilen tutarlar hesap birimindedir (TRY). */
+const money = { format: (v: number) => moneyText(v) };
+const debtText = (c: Customer) => balancesText(balancesOf(c));
 
 const esc = TelegramApiService.escape;
 
@@ -36,6 +38,10 @@ const dayTr = (d: Date | string) => new Date(d).toLocaleDateString('tr-TR', { ti
 
 /** Listelerde sayfa başına kaç kayıt gösterilir. */
 const PAGE = 8;
+
+/** Onay ekranında görülen bakiyeler oturumda tutulur; kayıtta bu arada değişip değişmediğine bakılır. */
+const seenOf = (c: Customer) => ({ seenBalance: String(Number(c.currentBalance)), seenOther: JSON.stringify(c.otherBalances ?? {}) });
+const expectedOf = (d: Record<string, string>) => ({ expectedBalance: Number(d.seenBalance), expectedOther: JSON.parse(d.seenOther || '{}') as Balances });
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
   [PaymentMethod.CASH]: 'Nakit',
@@ -68,6 +74,7 @@ export class TelegramScreensService {
     private readonly sessions: TelegramSessionService,
     private readonly shopAccess: ShopAccessService,
     private readonly shopsService: ShopsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   // ── Ana menü ────────────────────────────────────────────────────────
@@ -167,7 +174,7 @@ export class TelegramScreensService {
       keyboard: [
         ...found.items.map((c) => [
           {
-            text: `${c.name} · ${money.format(Number(c.currentBalance))}`,
+            text: `${c.name} · ${debtText(c)}`,
             data: `cst:${c.id}`,
           },
         ]),
@@ -183,12 +190,14 @@ export class TelegramScreensService {
   async customerCard(customerId: string): Promise<Screen> {
     const customer = await this.customers.findOne(customerId);
     const statement = await this.customers.getStatement(customerId);
-    const balance = Number(customer.currentBalance);
+    const balance = await this.currency.total(balancesOf(customer));
+
+    const total = await this.currency.balanceTotal(balancesOf(customer));
 
     const lines = statement.entries.slice(-5).map((e) => {
       const sign = e.entryType === LedgerEntryType.DEBIT ? '➕' : '➖';
       const date = dayTr(e.occurredAt);
-      return `${sign} ${date} · ${money.format(Number(e.amount))} — ${esc(
+      return `${sign} ${date} · ${moneyText(e.amount, currencyOf(e.currency))} — ${esc(
         e.description ?? e.sourceType,
       )}`;
     });
@@ -203,8 +212,9 @@ export class TelegramScreensService {
         `<b>${esc(customer.name)}</b>\n` +
         (customer.companyName ? `${esc(customer.companyName)}\n` : '') +
         (customer.phone ? `📞 ${esc(customer.phone)}\n` : '') +
-        `\n<b>Güncel bakiye: ${money.format(balance)}</b>` +
+        `\n<b>Güncel bakiye: ${debtText(customer)}</b>` +
         (balance > 0 ? ' (borçlu)' : balance < 0 ? ' (alacaklı)' : '') +
+        (total ? `\n${totalText(total)}` : '') +
         `\n\n<i>${period}</i>\n` +
         (lines.length ? lines.join('\n') : 'Bu dönemde hareket yok.'),
       keyboard: [
@@ -236,8 +246,9 @@ export class TelegramScreensService {
     const rows = statement.entries.slice(-20).map((e) => {
       const date = dayTr(e.occurredAt);
       const kind = e.entryType === LedgerEntryType.DEBIT ? 'Borç ' : 'Ödeme';
-      return `${date} ${kind} ${money.format(Number(e.amount))} → ${money.format(
-        Number(e.balanceAfter),
+      return `${date} ${kind} ${moneyText(e.amount, currencyOf(e.currency))} → ${moneyText(
+        e.balanceAfter,
+        currencyOf(e.currency),
       )}`;
     });
     return {
@@ -246,7 +257,7 @@ export class TelegramScreensService {
         `Toplam ${statement.entries.length} hareket` +
         (statement.entries.length > 20 ? ' (son 20 gösteriliyor)' : '') +
         `\n\n<pre>${esc(rows.join('\n') || 'Hareket yok.')}</pre>\n` +
-        `<b>Bakiye: ${money.format(statement.closingBalance)}</b>`,
+        `<b>Bakiye: ${balancesText(statement.closing)}</b>`,
       keyboard: [
         [{ text: '⬅️ Müşteri kartı', data: `cst:${customerId}` }],
         [{ text: '⬅️ Ana menü', data: 'home' }],
@@ -265,7 +276,7 @@ export class TelegramScreensService {
     return {
       text:
         `<b>💰 Tahsilat — ${esc(customer.name)}</b>\n` +
-        `Güncel borç: ${money.format(Number(customer.currentBalance))}\n\n` +
+        `Güncel borç: ${debtText(customer)}\n\n` +
         'Tahsil edilen tutarı yazın (örn. <code>1500</code> veya <code>1500,50</code>).',
       keyboard: [[{ text: '↩️ Vazgeç', data: `cst:${customerId}` }]],
     };
@@ -349,15 +360,17 @@ export class TelegramScreensService {
         ? (await this.banks.findOne(data.bankAccountId)).bankName
         : '';
     const closing = data.closeDebt === '1';
-    this.sessions.patch(chatId, { data: { seenBalance: String(Number(customer.currentBalance)) } });
+    const split = (await this.payments.previewAllocations(customer, amount)).filter((a) => a.currency !== LEDGER_CURRENCY);
+    this.sessions.patch(chatId, { data: seenOf(customer) });
     return {
       text:
         '<b>Onay</b>\n\n' +
         `Müşteri: ${esc(customer.name)}\n` +
         `Tutar: <b>${money.format(amount)}</b>\n` +
         `Yöntem: ${METHOD_LABEL[method]}${extra ? ` · ${esc(extra)}` : ''}\n` +
+        split.map((a) => `${moneyText(a.paid)} → ${moneyText(a.amount, a.currency)} borcundan düşer (kur ${moneyText(a.rate)})\n`).join('') +
         (closing ? 'Kalan borç <b>indirimle kapatılacak</b>.\n' : '') +
-        `\nMevcut borç: ${money.format(Number(customer.currentBalance))}`,
+        `\nMevcut borç: ${debtText(customer)}`,
       keyboard: [
         [{ text: '✅ Kaydet', data: `payok:${this.sessions.newConfirm(chatId)}` }],
         [{ text: '↩️ Vazgeç', data: `cst:${data.customerId}` }],
@@ -370,13 +383,13 @@ export class TelegramScreensService {
     const { data } = this.sessions.get(chatId);
     const customerId = data.customerId;
     const closeDebt = data.closeDebt === '1';
-    const result = await this.payments.create(customerId, {
+    await this.payments.create(customerId, {
       amount: Number(data.amount),
       method: data.method as PaymentMethod,
       receivedById: data.receivedById || undefined,
       bankAccountId: data.bankAccountId || undefined,
       closeDebt,
-      ...(closeDebt && data.seenBalance ? { expectedBalance: Number(data.seenBalance) } : {}),
+      ...(closeDebt && data.seenBalance ? expectedOf(data) : {}),
       note: 'Telegram üzerinden kaydedildi',
       // Onay beklerken borç başka yerden kapandıysa ikinci bir tahsilat yazılmaz.
     } as never, { requireDebt: closeDebt });
@@ -387,7 +400,7 @@ export class TelegramScreensService {
         '✅ <b>Tahsilat kaydedildi.</b>\n\n' +
         `${esc(customer.name)}\n` +
         `Tutar: ${money.format(Number(data.amount))}\n` +
-        `<b>Kalan bakiye: ${money.format(result.currentBalance)}</b>`,
+        `<b>Kalan bakiye: ${debtText(customer)}</b>`,
       keyboard: [
         [{ text: '👤 Müşteri kartı', data: `cst:${customerId}` }],
         [{ text: '⬅️ Ana menü', data: 'home' }],
@@ -398,13 +411,13 @@ export class TelegramScreensService {
   // ── Borç kapatma ────────────────────────────────────────────────────
   async settlePrompt(chatId: number, customerId: string): Promise<Screen> {
     const customer = await this.customers.findOne(customerId);
-    const balance = Number(customer.currentBalance);
+    const balance = await this.debtValue(customer);
     this.sessions.reset(chatId);
     // Eski mesajdaki düğme: borç bu arada kapanmış olabilir. Seçenek sunulursa "tamamını tahsil et"
     // sıfır ya da eksi tutarlı tahsilat yazardı.
     if (balance <= 0) {
       return {
-        text: `<b>${esc(customer.name)}</b>\nKapatılacak borcu yok. Güncel bakiye: <b>${money.format(balance)}</b>`,
+        text: `<b>${esc(customer.name)}</b>\nKapatılacak borcu yok. Güncel bakiye: <b>${debtText(customer)}</b>`,
         keyboard: [[{ text: '👤 Müşteri kartı', data: `cst:${customerId}` }]],
       };
     }
@@ -412,7 +425,7 @@ export class TelegramScreensService {
     return {
       text:
         `<b>🧾 Borç kapatma — ${esc(customer.name)}</b>\n` +
-        `Güncel borç: <b>${money.format(balance)}</b>\n\n` +
+        `Güncel borç: <b>${debtText(customer)}</b>\n\n` +
         'Borcun tamamını tahsil mi ediyorsunuz, yoksa bir kısmını alıp ' +
         'kalanını indirim olarak mı kapatacaksınız?',
       keyboard: [
@@ -427,19 +440,24 @@ export class TelegramScreensService {
   /** Bir carinin güncel bakiyesi ("tamamını tahsil et" tutarını belirler). */
   async customerBalance(customerId: string): Promise<number> {
     const customer = await this.customers.findOne(customerId);
-    return Number(customer.currentBalance);
+    return this.debtValue(customer);
+  }
+
+  /** Bütün birimlerdeki borcun güncel kurla TL tutarı; borç yoksa 0. */
+  private debtValue(customer: Customer): Promise<number> {
+    return this.currency.total(Object.fromEntries(Object.entries(balancesOf(customer)).filter(([, v]) => v > 0)));
   }
 
   /** Para alınmadan borç kapatma — geri alınabilir ama yine de onay ister. */
   async settleFreeConfirm(chatId: number): Promise<Screen> {
     const { data } = this.sessions.get(chatId);
     const customer = await this.customers.findOne(data.customerId);
-    this.sessions.patch(chatId, { data: { seenBalance: String(Number(customer.currentBalance)) } });
+    this.sessions.patch(chatId, { data: seenOf(customer) });
     return {
       text:
         '⚠️ <b>Onay</b>\n\n' +
         `${esc(customer.name)} carisinde ` +
-        `<b>${money.format(Number(customer.currentBalance))}</b> borç, hiç para ` +
+        `<b>${debtText(customer)}</b> borç, hiç para ` +
         'alınmadan <b>indirimle</b> kapatılacak.\n\nDevam edilsin mi?',
       keyboard: [
         [{ text: '✅ Evet, kapat', data: `setfreeok:${this.sessions.newConfirm(chatId)}` }],
@@ -453,7 +471,7 @@ export class TelegramScreensService {
     const customerId = data.customerId;
     const customer = await this.customers.settleDebt(customerId, {
       paidAmount: 0,
-      ...(data.seenBalance ? { expectedBalance: Number(data.seenBalance) } : {}),
+      ...(data.seenBalance ? expectedOf(data) : {}),
       note: 'Telegram üzerinden borç kapatma',
     } as never);
     this.sessions.reset(chatId);
@@ -461,7 +479,7 @@ export class TelegramScreensService {
       text:
         '✅ <b>Borç kapatıldı.</b>\n\n' +
         `${esc(customer.name)}\n` +
-        `Yeni bakiye: <b>${money.format(Number(customer.currentBalance))}</b>`,
+        `Yeni bakiye: <b>${debtText(customer)}</b>`,
       keyboard: [
         [{ text: '👤 Müşteri kartı', data: `cst:${customerId}` }],
         [{ text: '⬅️ Ana menü', data: 'home' }],
@@ -485,7 +503,7 @@ export class TelegramScreensService {
     return {
       text:
         `<b>${isDebit ? '➕ Borç ekle' : '➖ Alacak ekle'} — ${esc(customer.name)}</b>\n` +
-        `Güncel bakiye: ${money.format(Number(customer.currentBalance))}\n\n` +
+        `Güncel bakiye: ${debtText(customer)}\n\n` +
         `Tutarı yazın${isDebit ? '' : ' (bu tutar borçtan düşülecek)'}.`,
       keyboard: [[{ text: '↩️ Vazgeç', data: `cst:${customerId}` }]],
     };
@@ -504,7 +522,7 @@ export class TelegramScreensService {
       text:
         '✅ <b>Hareket eklendi.</b>\n\n' +
         `${esc(customer.name)}\n` +
-        `Yeni bakiye: <b>${money.format(Number(customer.currentBalance))}</b>`,
+        `Yeni bakiye: <b>${debtText(customer)}</b>`,
       keyboard: [
         [{ text: '👤 Müşteri kartı', data: `cst:${customerId}` }],
         [{ text: '⬅️ Ana menü', data: 'home' }],
@@ -605,18 +623,19 @@ export class TelegramScreensService {
   }
 
   async topDebtors(): Promise<Screen> {
-    const list = await this.reports.topDebtors(10);
-    const total = list.reduce((s, c) => s + Number(c.currentBalance), 0);
+    const unit = (await this.currency.shopPrefs()).main;
+    const list = await this.reports.topDebtors(10, unit);
+    const total = list.reduce((s, c) => s + c.balanceValue, 0);
     return {
       text:
         '<b>🔴 En borçlu müşteriler</b>\n\n' +
         (list
           .map(
             (c, i) =>
-              `${i + 1}. ${esc(c.name)} — <b>${money.format(Number(c.currentBalance))}</b>`,
+              `${i + 1}. ${esc(c.name)} — <b>${debtText(c)}</b>`,
           )
           .join('\n') || 'Borçlu müşteri yok.') +
-        (list.length ? `\n\nToplam: <b>${money.format(total)}</b>` : ''),
+        (list.length ? `\n\nToplam: <b>${moneyText(total, unit)}</b>` : ''),
       keyboard: [
         ...list.slice(0, 6).map((c) => [
           { text: `👤 ${c.name}`, data: `cst:${c.id}` },
@@ -637,9 +656,7 @@ export class TelegramScreensService {
         (list
           .map(
             (c, i) =>
-              `${i + 1}. ${esc(c.name)} — <b>${money.format(
-                Math.abs(Number(c.currentBalance)),
-              )}</b>`,
+              `${i + 1}. ${esc(c.name)} — <b>${debtText(c).replace(/-/g, '')}</b>`,
           )
           .join('\n') || 'Alacaklı yok.'),
       keyboard: [
@@ -657,9 +674,10 @@ export class TelegramScreensService {
   async profitLoss(): Promise<Screen> {
     // Ayın başı ve bugünün sonu Türkiye saatine göre (sunucu UTC olabilir).
     const { start } = reportPeriod();
-    const pl = await this.reports.profitLoss(start, todayPeriod().end);
+    const unit = (await this.currency.shopPrefs()).main;
+    const pl = await this.reports.profitLoss(start, todayPeriod().end, unit);
     const row = (label: string, value: number) =>
-      `${label}: <b>${money.format(value)}</b>`;
+      `${label}: <b>${moneyText(value, unit)}</b>`;
     return {
       text:
         `<b>💹 Kâr-zarar</b>\n${dayTr(start)} — ${dayTr(new Date())}\n\n` +

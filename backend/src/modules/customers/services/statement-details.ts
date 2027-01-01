@@ -3,6 +3,7 @@
  * kalem ayrıntılarını çözer. Kaynağı silinmiş/bulunamayan hareket ayrıntısız
  * kalır ve ekstrede kayıtlı açıklamasıyla görünür.
  */
+import { currencyOf } from '../../../common/money/currency';
 import { exactUnitPrice } from '../../../common/utils/unit-price';
 import { EntityManager, In } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
@@ -254,11 +255,10 @@ export async function loadStatementDetails(
       // Satış kalemi not saklamaz: tekliften geldiyse kalem notu teklif kaleminden.
       if (quote?.items?.length) attachQuoteNotes(sale.items, lines, quote.items);
       // KDV / tevkifat vb. farkı: cariye yazılan tutar kalemlerin toplamından farklıysa
-      // (yalnız aynı para biriminde; döviz satışında kur farkı karıştırılmaz).
-      const rate = num(sale.exchangeRate) || 1;
+      // (yalnız aynı para biriminde; TRY yazılmış eski döviz satışında kur farkı karıştırılmaz).
       const sum = roundMoney(lines.reduce((s, l) => s + l.amount, 0));
       const diff = roundMoney(num(e.amount) - sum);
-      if (rate === 1 && Math.abs(diff) >= 0.01) {
+      if (currencyOf(e.currency) === currencyOf(sale.currency) && Math.abs(diff) >= 0.01) {
         lines.push({
           kind: 'adjust',
           group: 'Vergi ve kesintiler',

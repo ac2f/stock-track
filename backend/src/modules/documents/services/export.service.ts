@@ -1,3 +1,4 @@
+import { Balances, LEDGER_CURRENCY, currencyOf, sortCurrencies, totalRow } from '../../../common/money/currency';
 import { toCsv } from '../../../common/utils/csv.util';
 import { trDateText } from '../../../common/utils/tr-day.util';
 import { SettingsService } from '../../settings/settings.service';
@@ -12,6 +13,10 @@ import { PENDING_TITLE } from '../../customers/services/pending-jobs';
 import { QueryStatementDto } from '../../customers/dto/query-statement.dto';
 import { DOC_DISCLAIMER } from './document-model';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+
+/** Birim başına bir satır; bakiye yoksa tek sıfır satırı. */
+const balanceRows = (b: Balances): [string, number][] =>
+  Object.keys(b).length ? sortCurrencies(Object.keys(b)).map((c) => [c, b[c]]) : [[LEDGER_CURRENCY, 0]];
 
 /** Cari hareket kaynağının Türkçe etiketleri (ekstre çıktılarında). */
 const LEDGER_SOURCE_LABELS: Record<string, string> = {
@@ -42,8 +47,8 @@ export class ExportService {
     return this.customersService.getStatement(customerId, { ...query, detail });
   }
 
-  async agingXlsx(customerId?: string, asOf?: Date): Promise<Buffer> {
-    const rows = await this.financialReports.aging(customerId, asOf);
+  async agingXlsx(customerId?: string, asOf?: Date, currency = LEDGER_CURRENCY): Promise<Buffer> {
+    const rows = await this.financialReports.aging(customerId, asOf, currency);
     const wb = new Workbook();
     const ws = wb.addWorksheet('Yaşlandırma');
     ws.columns = [
@@ -53,19 +58,20 @@ export class ExportService {
       { header: '61-90', key: 'days61to90', width: 14, style: this.money },
       { header: '90+', key: 'over90', width: 14, style: this.money },
       { header: 'Toplam', key: 'total', width: 16, style: this.money },
+      ...(currency === LEDGER_CURRENCY ? [] : [{ header: 'Birim', key: 'currency', width: 8 }]),
     ];
     rows.forEach((r) => ws.addRow(r));
     this.styleHeader(ws);
     return this.toBuffer(wb);
   }
 
-  async profitLossXlsx(from?: Date, to?: Date): Promise<Buffer> {
-    const pl = await this.financialReports.profitLoss(from, to);
+  async profitLossXlsx(from?: Date, to?: Date, currency = LEDGER_CURRENCY): Promise<Buffer> {
+    const pl = await this.financialReports.profitLoss(from, to, currency);
     const wb = new Workbook();
     const ws = wb.addWorksheet('Kar-Zarar');
     ws.columns = [
       { header: 'Kalem', key: 'label', width: 42 },
-      { header: 'Tutar', key: 'value', width: 18, style: this.money },
+      { header: currency === LEDGER_CURRENCY ? 'Tutar' : `Tutar (${currency})`, key: 'value', width: 18, style: this.money },
     ];
     const rows: [string, number][] = [
       ['İşleme geliri', pl.processingRevenue],
@@ -169,12 +175,11 @@ export class ExportService {
       { header: 'Alacak', key: 'credit', width: 14, style: this.money },
       { header: 'Bakiye', key: 'balance', width: 16, style: this.money },
     ];
-    // Dönem başı bakiyesi devir satırı olarak en üstte.
+    // Dövizli ekstrede her satırın birimi ayrı sütunda.
+    if (statement.foreign) ws.columns = [...ws.columns, { header: 'Birim', key: 'currency', width: 8 }];
+    // Dönem başı bakiyesi devir satırı olarak en üstte (birim başına bir satır).
     if (statement.hasEarlier) {
-      ws.addRow({
-        description: 'Devir (önceki dönemden bakiye)',
-        balance: statement.openingBalance,
-      });
+      for (const [currency, balance] of balanceRows(statement.opening)) ws.addRow({ description: 'Devir (önceki dönemden bakiye)', balance, currency });
     }
     // Kronolojik sıra ve yürüyen bakiye getStatement'ta hazırlanır.
     statement.entries.forEach((e) =>
@@ -184,12 +189,11 @@ export class ExportService {
         debit: e.entryType === 'debit' ? Number(e.amount) : null,
         credit: e.entryType === 'credit' ? Number(e.amount) : null,
         balance: Number(e.balanceAfter),
+        currency: currencyOf(e.currency),
       }),
     );
-    ws.addRow({
-      description: `${customer.name} — Dönem sonu bakiye`,
-      balance: statement.closingBalance,
-    });
+    for (const [currency, balance] of balanceRows(statement.closing)) ws.addRow({ description: `${customer.name} — Dönem sonu bakiye`, balance, currency });
+    if (statement.total) ws.addRow({ description: totalRow(statement.total)[0], balance: statement.total.amount, currency: statement.total.currency });
     ws.addRow({ description: DOC_DISCLAIMER });
     this.styleHeader(ws);
     return this.toBuffer(wb);
@@ -205,19 +209,24 @@ export class ExportService {
   ): Promise<string> {
     const customer = await this.customersService.findOne(customerId);
     const statement = await this.statement(customerId, query);
+    // Dövizli ekstrede son sütun satırın birimidir; yalnız TRY olan ekstre eskisi gibi.
+    const unit = (c: string): string[] => (statement.foreign ? [c] : []);
     if (query.view === 'daily') {
       const t = dailyTable(statement);
       const pad = (label: string, value: string | number = '') => [label, ...t.headers.slice(2).map(() => ''), value];
       return toCsv([
-        t.headers,
-        ...t.rows.map((r) => [...r.cells, ...r.amounts.map((v) => v ?? '')]),
-        pad(`${customer.name} — Dönem sonu bakiye`, statement.closingBalance),
-        ...(statement.pending.total ? [pad(`${PENDING_TITLE}: ${statement.pending.rows.length} iş`, statement.pending.total)] : []),
+        [...t.headers, ...unit('Birim')],
+        ...t.rows.map((r) => [...r.cells, ...r.amounts.map((v) => v ?? ''), ...unit(r.currency)]),
+        ...balanceRows(statement.closing).map(([c, v]) => [...pad(`${customer.name} — Dönem sonu bakiye`, v), ...unit(c)]),
+        ...(statement.total ? [[...pad(totalRow(statement.total)[0], statement.total.amount), ...unit(statement.total.currency)]] : []),
+        ...(statement.pending.rows.length
+          ? balanceRows(statement.pending.totals).map(([c, v]) => [...pad(`${PENDING_TITLE}: ${statement.pending.rows.length} iş`, v), ...unit(c)])
+          : []),
         pad(DOC_DISCLAIMER),
       ]);
     }
     // Kalem başına bir satır: Excel'de teklif/malzemeye göre süzülebilir.
-    const header = ['Tarih', 'Teklif', 'Malzeme', 'Açıklama', 'Kalem tutarı', 'Borç', 'Alacak', 'Bakiye'];
+    const header = ['Tarih', 'Teklif', 'Malzeme', 'Açıklama', 'Kalem tutarı', 'Borç', 'Alacak', 'Bakiye', ...unit('Birim')];
     const flat = flattenStatement(statement, LEDGER_SOURCE_LABELS);
     const rows: (string | number)[][] = flat
       // Gün ve tür başlıkları Tarih/Malzeme sütunlarında zaten var.
@@ -231,14 +240,16 @@ export class ExportService {
         r.debit ?? '',
         r.credit ?? '',
         r.balance ?? '',
+        ...unit(r.currency),
       ]);
-    rows.push(['', '', '', `${customer.name} — Dönem sonu bakiye`, '', '', '', statement.closingBalance]);
+    for (const [c, v] of balanceRows(statement.closing)) rows.push(['', '', '', `${customer.name} — Dönem sonu bakiye`, '', '', '', v, ...unit(c)]);
+    if (statement.total) rows.push(['', '', '', totalRow(statement.total)[0], '', '', '', statement.total.amount, ...unit(statement.total.currency)]);
     if (statement.pending.rows.length) {
       rows.push(['', '', '', PENDING_TITLE, '', '', '', '']);
       for (const p of statement.pending.rows) {
-        rows.push([p.date.split('-').reverse().join('.'), p.quoteNo ?? '', '', `  ${p.text}`, p.amount, '', '', '']);
+        rows.push([p.date.split('-').reverse().join('.'), p.quoteNo ?? '', '', `  ${p.text}`, p.amount, '', '', '', ...unit(p.currency)]);
       }
-      rows.push(['', '', '', 'Bekleyen toplam', statement.pending.total, '', '', '']);
+      for (const [c, v] of balanceRows(statement.pending.totals)) rows.push(['', '', '', 'Bekleyen toplam', v, '', '', '', ...unit(c)]);
     }
     rows.push(['', '', '', DOC_DISCLAIMER, '', '', '', '']);
     return toCsv([header, ...rows]);

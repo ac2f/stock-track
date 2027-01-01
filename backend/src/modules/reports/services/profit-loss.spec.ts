@@ -13,14 +13,14 @@ describe('FinancialReportsService.profitLoss', () => {
     const qb: Record<string, unknown> = { getRawMany: async () => alimlar };
     for (const m of ['select', 'addSelect', 'where', 'andWhere', 'groupBy', 'addGroupBy']) qb[m] = () => qb;
     // Dolar 1 Ağustos'tan beri 40; avronun yalnız son kuru var; sterlinin hiç yok.
-    const toBase = async (amount: number, cur: string, at?: Date) => {
-      if (cur === 'TRY') return amount;
-      if (cur === 'USD' && (!at || at >= new Date('2026-08-01'))) return amount * 40;
-      if (cur === 'EUR' && !at) return amount * 50;
+    const convert = async (amount: number, cur: string, _to: string, at?: Date) => {
+      if (cur === 'TRY') return { amount };
+      if (cur === 'USD' && (!at || at >= new Date('2026-08-01'))) return { amount: amount * 40 };
+      if (cur === 'EUR' && !at) return { amount: amount * 50 };
       throw new Error('kur yok');
     };
     const service = new FinancialReportsService(
-      {} as never, {} as never, { createQueryBuilder: () => qb } as never, { analyze } as never, { toBase } as never,
+      {} as never, {} as never, { createQueryBuilder: () => qb } as never, { analyze } as never, { convert } as never,
     );
     return { service, analyze };
   }

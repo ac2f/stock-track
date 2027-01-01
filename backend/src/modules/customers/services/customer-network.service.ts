@@ -153,7 +153,7 @@ export class CustomerNetworkService {
                      AND s.status = 'active' AND s.share_debt_info
                      AND COALESCE((s.features ->> 'network')::boolean, true)
         WHERE c.phone_normalized = $1 AND c.shop_id <> $2 AND c.deleted_at IS NULL
-          AND c.current_balance > 0`,
+          AND (c.current_balance > 0 OR EXISTS (SELECT 1 FROM jsonb_each_text(c.other_balances) b WHERE b.value::numeric > 0))`,
       [phone, shopId],
     );
     if (!debtors.length) return [];
@@ -162,19 +162,19 @@ export class CustomerNetworkService {
     // raporuyla aynı yöntem). Yalnız TARİHLER okunur; tutarlar sorgudan dışarı çıkmaz.
     const open: { customer_id: string; occurred_at: Date }[] = await this.dataSource.query(
       `WITH l AS (
-         SELECT e.id, e.customer_id, e.entry_type, e.amount, e.occurred_at
+         SELECT e.id, e.customer_id, e.entry_type, e.amount, e.currency, e.occurred_at
            FROM customer_ledger_entries e
           WHERE e.customer_id = ANY($1) AND e.deleted_at IS NULL
        ),
-       credit AS (SELECT customer_id, SUM(amount) AS total FROM l WHERE entry_type = 'credit' GROUP BY customer_id),
+       credit AS (SELECT customer_id, currency, SUM(amount) AS total FROM l WHERE entry_type = 'credit' GROUP BY customer_id, currency),
        debit AS (
-         SELECT customer_id, occurred_at,
-                SUM(amount) OVER (PARTITION BY customer_id ORDER BY occurred_at, id
+         SELECT customer_id, currency, occurred_at,
+                SUM(amount) OVER (PARTITION BY customer_id, currency ORDER BY occurred_at, id
                                   ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running
            FROM l WHERE entry_type = 'debit'
        )
        SELECT d.customer_id, d.occurred_at
-         FROM debit d LEFT JOIN credit cr ON cr.customer_id = d.customer_id
+         FROM debit d LEFT JOIN credit cr ON cr.customer_id = d.customer_id AND cr.currency = d.currency
         WHERE d.running - COALESCE(cr.total, 0) > 0
         ORDER BY d.customer_id, d.occurred_at`,
       [debtors.map((d) => d.id)],

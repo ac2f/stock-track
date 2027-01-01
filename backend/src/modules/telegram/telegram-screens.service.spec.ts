@@ -8,11 +8,12 @@ describe('TelegramScreensService — borç kapatma', () => {
   function build(currentBalance: number) {
     const sessions = new TelegramSessionService();
     const customers = { findOne: jest.fn(async () => ({ id: 'c1', name: 'Ahmet', currentBalance })) };
-    const payments = { create: jest.fn(async () => ({ currentBalance: 0 })) };
+    const payments = { create: jest.fn(async () => ({ currentBalance: 0 })), previewAllocations: jest.fn(async () => []) };
+    const currency = { total: jest.fn(async (b: Record<string, number>) => Object.values(b).reduce((s, v) => s + v, 0)) };
     const none = {} as never;
     const categories = { findAll: jest.fn(async () => Array.from({ length: 15 }, (_, i) => ({ id: `k${i}`, name: `Tür ${i}` }))) };
     const screens = new TelegramScreensService(
-      customers as never, payments as never, none, categories as never, none, none, none, none, none, sessions, none, none,
+      customers as never, payments as never, none, categories as never, none, none, none, none, none, sessions, none, none, currency as never,
     );
     return { screens, sessions, payments };
   }

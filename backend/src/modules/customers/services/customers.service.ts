@@ -1,3 +1,4 @@
+import { CurrencyService } from '../../currency/currency.service';
 import { foldedWords, phoneDigits, sqlFold, sqlPhoneDigits } from '../../../common/utils/search.util';
 import { randomBytes } from 'crypto';
 import {
@@ -12,7 +13,7 @@ import { Brackets, DataSource, EntityManager, Repository } from 'typeorm';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger-entry-type.enum';
 import { UserRole } from '../../../common/enums/user-role.enum';
-import { LEDGER_CURRENCY, balancesOf, currencyOf } from '../../../common/money/currency';
+import { Balances, LEDGER_CURRENCY, addBalance, balanceValueSql, balancesOf, currencyOf, hasForeign } from '../../../common/money/currency';
 import { roundMoney } from '../../../common/utils/area.util';
 import { definedFields } from '../../../common/utils/defined-fields.util';
 import { normalizePhone } from '../../../common/utils/phone.util';
@@ -85,6 +86,7 @@ export class CustomersService {
     private readonly dataSource: DataSource,
     @Optional() private readonly access?: ShopAccessService,
     @Optional() private readonly limits?: LimitsService,
+    @Optional() private readonly currency?: CurrencyService,
   ) {}
 
   /** Gelişmiş mali özellikler kapalıyken kredi limiti alanı yok sayılır (docs/MALI.md). */
@@ -147,6 +149,8 @@ export class CustomersService {
    */
   async findAll(query: QueryCustomerDto): Promise<PaginatedResult<Customer>> {
     const qb = this.customersRepo.createQueryBuilder('customer');
+    // Birden çok birimde borcu olan carinin değeri: güncel kurla hesap birimindeki toplam.
+    const value = balanceValueSql('customer', (await this.currency?.rates()) ?? {});
 
     // Her sözcük ad, firma ya da telefonda geçmeli (Türkçe harf fark etmez,
     // sözcük sırası önemsiz: "ozturk reklam", "reklam ali").
@@ -163,10 +167,10 @@ export class CustomersService {
     });
     if (query.status) qb.andWhere('customer.is_active = :act', { act: query.status === 'active' });
     if (query.hasDebt) {
-      qb.andWhere('customer.current_balance > 0');
+      qb.andWhere(`${value} > 0`);
     }
     if (query.minDebt != null) {
-      qb.andWhere('customer.current_balance >= :minDebt', {
+      qb.andWhere(`${value} >= :minDebt`, {
         minDebt: query.minDebt,
       });
     }
@@ -179,7 +183,8 @@ export class CustomersService {
 
     switch (query.sort) {
       case 'balance':
-        qb.orderBy('customer.current_balance', 'DESC');
+        // Takma adlı seçim: TypeORM sayfalarken hesaplanan ifadeyi sıralamada adıyla arar.
+        qb.addSelect(value, 'balance_value').orderBy('balance_value', 'DESC');
         break;
       case 'recent':
         qb.orderBy('customer.updated_at', 'DESC');
@@ -343,10 +348,15 @@ export class CustomersService {
 
     // Bakiyenin en son sıfırlandığı hareket = en son borç kapatma. Bitiş günü verildiyse o günden sonraki kapatma
     // sayılmaz: "15 Ağustos'a kadar" istenince, eylülde kapanan borç ekstreyi boşaltıyordu.
+    // Birden çok birim varsa hepsinin birlikte sıfır olduğu an aranır.
     let settledIndex = -1;
+    /** Hareketten sonra bütün birimlerdeki bakiye. */
+    const after: Balances[] = [];
     all.forEach((entry, i) => {
+      const cur = currencyOf(entry.currency);
+      after.push(addBalance({ ...after[i - 1], [cur]: 0 }, cur, Number(entry.balanceAfter)));
       if (toDate && new Date(entry.occurredAt) > toDate) return;
-      if (roundMoney(Number(entry.balanceAfter)) === 0) settledIndex = i;
+      if (!Object.keys(after[i]).length) settledIndex = i;
     });
     const lastSettledAt =
       settledIndex >= 0 ? new Date(all[settledIndex].occurredAt) : null;
@@ -372,11 +382,8 @@ export class CustomersService {
     }
 
     const entries = all.slice(startIndex, endIndex);
-    const openingBalance =
-      startIndex > 0 ? Number(all[startIndex - 1].balanceAfter) : 0;
-    const closingBalance = entries.length
-      ? Number(entries[entries.length - 1].balanceAfter)
-      : openingBalance;
+    const opening = after[startIndex - 1] ?? {};
+    const closing = entries.length ? after[endIndex - 1] : opening;
     // Kalem ayrıntıları ve gruplu görünüm; çözülemezse ekstre yine düz listelenir.
     let details: Record<string, StatementEntryDetail> = {};
     try {
@@ -395,10 +402,16 @@ export class CustomersService {
         ? entries
         : entries.map((e) => ({ ...e, description: maskEntryText(e.sourceType, e.description, detail) ?? undefined }) as CustomerLedgerEntry);
 
+    const pending = query.pending === 'hide' ? { rows: [], total: 0, totals: {} } : await loadPendingJobs(this.dataSource.manager, id, detail);
+
     return {
       entries: shown,
-      openingBalance: roundMoney(openingBalance),
-      closingBalance: roundMoney(closingBalance),
+      opening,
+      closing,
+      total: (await this.currency?.balanceTotal(closing)) ?? null,
+      foreign: hasForeign([...entries.map((e) => currencyOf(e.currency)), ...Object.keys(opening), ...Object.keys(pending.totals)]),
+      openingBalance: opening[LEDGER_CURRENCY] ?? 0,
+      closingBalance: closing[LEDGER_CURRENCY] ?? 0,
       lastSettledAt: lastSettledAt ? lastSettledAt.toISOString() : null,
       from: entries.length ? new Date(entries[0].occurredAt).toISOString() : null,
       to: toDate ? toDate.toISOString() : null,
@@ -406,10 +419,10 @@ export class CustomersService {
       hasEarlier: startIndex > 0,
       totalCount: all.length,
       details,
-      days: buildStatementDays(shown, details),
+      days: buildStatementDays(shown, details, opening),
       daily: buildDailyRows(shown),
       detail,
-      pending: query.pending === 'hide' ? { rows: [], total: 0, totals: {} } : await loadPendingJobs(this.dataSource.manager, id, detail),
+      pending,
     };
   }
 

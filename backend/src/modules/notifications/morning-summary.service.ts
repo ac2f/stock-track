@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { reportAmountSql } from '../../common/money/rate-sql';
+import { CurrencyService } from '../currency/currency.service';
 import { ShopContext } from '../../common/shop/shop-context';
 import { ProcessingStatus } from '../../common/enums/processing-status.enum';
 import { QuoteStatus } from '../../common/enums/quote-status.enum';
@@ -64,6 +66,7 @@ export class MorningSummaryService {
     private readonly dataSource: DataSource,
     private readonly suppliers: SupplierAccountsService,
     private readonly machineLoad: MachineLoadService,
+    private readonly currency: CurrencyService,
   ) {
     this.schedulerEnabled =
       configService.get<boolean>('scheduler.enabled') ?? true;
@@ -220,19 +223,21 @@ export class MorningSummaryService {
         return 0; // özet, ek bilgi okunamasa da gönderilir
       }
     };
+    const unit = (await this.currency.shopPrefs()).main;
+    const inUnit = (amount: string, base: string, at: string) => reportAmountSql(unit, { currency: 'currency', amount, base, at }, shopId);
     const [collected, sales, jobs, waiting, recurring] = await Promise.all([
       one(
-        `SELECT COALESCE(SUM(base_amount), 0) AS v FROM payments
+        `SELECT COALESCE(SUM(${inUnit('amount', 'base_amount', 'payment_date')}), 0) AS v FROM payments
           WHERE shop_id = $1 AND deleted_at IS NULL AND direction = 'incoming' AND payment_date >= $2 AND payment_date < $3`,
         [shopId, start, end],
       ),
       one(
-        `SELECT COALESCE(SUM(base_sale_total), 0) AS v FROM sales
+        `SELECT COALESCE(SUM(${inUnit('sale_total', 'base_sale_total', 'sale_date')}), 0) AS v FROM sales
           WHERE shop_id = $1 AND deleted_at IS NULL AND sale_date >= $2 AND sale_date < $3`,
         [shopId, start, end],
       ),
       one(
-        `SELECT COALESCE(SUM(base_total_cost), 0) AS v FROM processing_jobs
+        `SELECT COALESCE(SUM(${inUnit('total_cost', 'base_total_cost', 'completed_at')}), 0) AS v FROM processing_jobs
           WHERE shop_id = $1 AND deleted_at IS NULL AND status = 'completed' AND completed_at >= $2 AND completed_at < $3`,
         [shopId, start, end],
       ),
@@ -243,7 +248,7 @@ export class MorningSummaryService {
       ),
     ]);
     return {
-      yesterday: { collected, turnover: Math.round((sales + jobs) * 100) / 100, currency: 'TRY' },
+      yesterday: { collected: Math.round(collected * 100) / 100, turnover: Math.round((sales + jobs) * 100) / 100, currency: unit },
       waitingQuotes: waiting,
       recurringToday: recurring,
     };

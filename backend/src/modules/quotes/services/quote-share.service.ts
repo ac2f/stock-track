@@ -1,3 +1,4 @@
+import { CurrencyService } from '../../currency/currency.service';
 import {
   BadRequestException,
   ConflictException,
@@ -75,6 +76,7 @@ export class QuoteShareService {
     private readonly shops: ShopAccessService,
     private readonly events: EventEmitter2,
     private readonly ds: DataSource,
+    private readonly currency: CurrencyService,
   ) {}
 
   // ── Paylaşım ──────────────────────────────────────────────────────
@@ -255,7 +257,9 @@ export class QuoteShareService {
     };
     // İz, gizlenmemiş hâlden alınır: ayar değişince müşterinin yanıtı geri çevrilmesin.
     const detail = (await this.settings.getDisplay()).quoteDetail;
-    return { ...view, items: view.items.map((i) => maskQuoteItem(i, detail)), revision: quoteRevision(view) };
+    // Tutarın karşılığı yanıt izine girmez: kur her gün değişir, teklif değişmiş sayılmamalı.
+    const equivalent = await this.currency.equivalent(view.total, view.currency);
+    return { ...view, equivalent, items: view.items.map((i) => maskQuoteItem(i, detail)), revision: quoteRevision(view) };
   }
 
   /**

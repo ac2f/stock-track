@@ -11,6 +11,9 @@ import { MaterialPlate } from '../../materials/entities/material-plate.entity';
 import { Sale } from '../../sales/entities/sale.entity';
 import { ExpensesService } from '../../expenses/expenses.service';
 import { reportPeriod, todayPeriod } from '../report-period';
+import { balanceValueSql } from '../../../common/money/currency';
+import { reportAmountSql } from '../../../common/money/rate-sql';
+import { CurrencyService } from '../../currency/currency.service';
 import { roundMoney } from '../../../common/utils/area.util';
 import { SupplierAccountsService } from '../../suppliers/supplier-accounts.service';
 import { netSaleSql } from '../../sales/sale-calc.util';
@@ -51,6 +54,7 @@ export class DashboardService {
     private readonly expensesService: ExpensesService,
     private readonly profitAnalysis: ProfitAnalysisService,
     private readonly suppliers: SupplierAccountsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   /**
@@ -62,18 +66,23 @@ export class DashboardService {
    * tamamlanma, hemen faturalananda işlem tarihi) — Kâr analizi ve Kâr-Zarar ile aynı kural.
    * Satış kârı: Kâr analiziyle aynı hesap (satış − malzeme maliyeti).
    */
-  async summary(baseCurrency: string, from?: string, to?: string): Promise<DashboardSummary> {
+  async summary(currency: string, from?: string, to?: string): Promise<DashboardSummary> {
+    const shopId = ShopContext.requireShopId();
+    // Nokta-anı tutarlar (alacak, borç) güncel kurla, dönem tutarları işlem günü kuruyla rapor birimine çevrilir.
+    const rates = await this.currency.rates();
+    const now = (v: number) => roundMoney(v / (rates[currency] ?? 1));
+    const balance = balanceValueSql('c', rates);
     const { start: periodStart, end: periodEnd } = reportPeriod(from, to);
     const today = todayPeriod();
 
     const processingQb = this.jobsRepo
       .createQueryBuilder('j')
-      .select('COALESCE(SUM(j.base_total_cost), 0)', 'v')
+      .select(`COALESCE(SUM(${reportAmountSql(currency, { currency: 'j.currency', amount: 'j.total_cost', base: 'j.base_total_cost', at: 'COALESCE(CASE WHEN j.bill_on_completion THEN j.completed_at END, j.processed_at)' }, shopId)}), 0)`, 'v')
       .where('j.is_billed = true')
       .andWhere('CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END >= :periodStart', { periodStart });
     const salesQb = this.salesRepo
       .createQueryBuilder('s')
-      .select(`COALESCE(SUM(${netSaleSql('s')}), 0)`, 'turnover')
+      .select(`COALESCE(SUM(${reportAmountSql(currency, { currency: 's.currency', amount: `(${netSaleSql('s')}) / NULLIF(s.exchange_rate, 0)`, base: netSaleSql('s'), at: 's.sale_date' }, shopId)}), 0)`, 'turnover')
       .where('s.sale_date >= :periodStart', { periodStart });
     if (periodEnd) {
       processingQb.andWhere('CASE WHEN j.bill_on_completion THEN COALESCE(j.completed_at, j.processed_at) ELSE j.processed_at END < :periodEnd', { periodEnd });
@@ -91,10 +100,10 @@ export class DashboardService {
       pendingExpenses,
       supplierDebts,
     ] = await Promise.all([
-      this.sum(this.customersRepo, 'c', 'c.current_balance', 'c.current_balance > 0'),
-      this.sum(this.customersRepo, 'c', '-c.current_balance', 'c.current_balance < 0'),
-      this.sumPayments(PaymentDirection.INCOMING, today.start, today.end),
-      this.sumPayments(PaymentDirection.INCOMING, periodStart, periodEnd),
+      this.sum(this.customersRepo, 'c', balance, `${balance} > 0`),
+      this.sum(this.customersRepo, 'c', `-${balance}`, `${balance} < 0`),
+      this.sumPayments(PaymentDirection.INCOMING, today.start, today.end, currency),
+      this.sumPayments(PaymentDirection.INCOMING, periodStart, periodEnd, currency),
       processingQb.getRawOne<{ v: string }>(),
       salesQb.getRawOne<{ turnover: string }>(),
       this.platesRepo.query(LOW_STOCK_SQL, [ShopContext.requireShopId()]).then((rows: LowStockRow[]) => rows.length),
@@ -102,23 +111,23 @@ export class DashboardService {
       this.suppliers.totals(),
     ]);
     // Satış kârı Kâr analiziyle aynı kaynaktan (bitiş yoksa yarına kadar: ileri tarihli satış da dahil olsun).
-    const pa = await this.profitAnalysis.analyze(periodStart, periodEnd ?? new Date(today.end.getTime() + 3650 * 86_400_000));
+    const pa = await this.profitAnalysis.analyze(periodStart, periodEnd ?? new Date(today.end.getTime() + 3650 * 86_400_000), currency);
     const salesProfit = pa.totals.salesRevenue - pa.totals.unknownCostRevenue - pa.totals.materialCost;
 
-    const supplierPayable = supplierDebts.find((d) => d.currency === baseCurrency)?.amount ?? 0;
+    const supplierPayable = supplierDebts.find((d) => d.currency === currency)?.amount ?? 0;
 
     return {
-      baseCurrency,
-      totalReceivable: Number(receivable),
+      baseCurrency: currency,
+      totalReceivable: now(receivable),
       // Sahiplere borç + tedarikçi borcu + bu ay ödenmemiş sürekli giderler.
-      totalPayable: roundMoney(Number(payable) + supplierPayable + Number(pendingExpenses)),
+      totalPayable: roundMoney(now(payable) + supplierPayable + now(Number(pendingExpenses))),
       supplierPayable,
-      supplierPayableOther: supplierDebts.filter((d) => d.currency !== baseCurrency),
-      pendingExpenses: Number(pendingExpenses),
-      todayCollected: Number(todayCollected),
-      monthCollected: Number(monthCollected),
-      monthProcessingRevenue: Number(processingRevenue?.v ?? 0),
-      monthSalesTurnover: Number(sales?.turnover ?? 0),
+      supplierPayableOther: supplierDebts.filter((d) => d.currency !== currency),
+      pendingExpenses: now(Number(pendingExpenses)),
+      todayCollected: roundMoney(todayCollected),
+      monthCollected: roundMoney(monthCollected),
+      monthProcessingRevenue: roundMoney(Number(processingRevenue?.v ?? 0)),
+      monthSalesTurnover: roundMoney(Number(sales?.turnover ?? 0)),
       monthSalesMargin: Math.round(salesProfit * 100) / 100,
       salesUnknownCostRevenue: pa.totals.unknownCostRevenue,
       criticalStockCount,
@@ -142,11 +151,12 @@ export class DashboardService {
   private async sumPayments(
     direction: PaymentDirection,
     from: Date,
-    to?: Date,
+    to: Date | undefined,
+    currency: string,
   ): Promise<number> {
     const qb = this.paymentsRepo
       .createQueryBuilder('p')
-      .select('COALESCE(SUM(p.base_amount), 0)', 'v')
+      .select(`COALESCE(SUM(${reportAmountSql(currency, { currency: 'p.currency', amount: 'p.amount', base: 'p.base_amount', at: 'p.payment_date' }, ShopContext.requireShopId())}), 0)`, 'v')
       .where('p.direction = :direction', { direction })
       .andWhere('p.payment_date >= :from', { from });
     if (to) {

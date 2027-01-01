@@ -18,6 +18,8 @@ import { UpdateBusinessDto } from './dto/update-business.dto';
 import { UpdateTelegramDto } from './dto/update-telegram.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
 import { UpdateDisplayDto } from './dto/update-display.dto';
+import { UpdateCurrencyDto } from './dto/update-currency.dto';
+import { CurrencyService } from '../currency/currency.service';
 import { UpdateFinanceDto } from './dto/update-finance.dto';
 import { UpdateCutPricingDto } from './dto/update-cut-pricing.dto';
 import { UpdateCustomerPricingDto } from './dto/update-customer-pricing.dto';
@@ -29,6 +31,7 @@ import {
   ShopFeatureRequired,
   ShopScope,
 } from '../../common/shop/shop-access.decorator';
+import { LEDGER_CURRENCY } from '../../common/money/currency';
 import { PrimaryOnly } from '../sync/sync.decorators';
 import { Cached } from '../../common/cache/cached.decorator';
 import { CacheGroup } from '../../common/cache/cache.groups';
@@ -55,6 +58,7 @@ export class SettingsController {
     private readonly settings: SettingsService,
     private readonly approvals: BusinessApprovalService,
     private readonly requests: ChangeRequestsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   // Yanıt, oturumdaki kullanıcının rolüne göre değişir (portal adresi yalnız sistem sahibine)
@@ -137,6 +141,21 @@ export class SettingsController {
 
   private async pendingInfo(shopId: string) {
     return (await this.requests.pendingForShop(shopId)).find((r) => r.type === 'business_info') ?? null;
+  }
+
+  /** Ana para birimi, kullanılan birimler, güncel kurlar (işletmenin kendi kuru varsa o). Bütün formlar okur. */
+  @AnyShopMember()
+  @Get('currency')
+  async getCurrency() {
+    return { ...(await this.currency.shopPrefs()), base: LEDGER_CURRENCY, rates: await this.currency.rateList() };
+  }
+
+  /** Kayıtlı tutarlar değişmez: yalnız görüntüleme, yeni kayıtların birimi ve işletmenin kendi kuru. */
+  @Put('currency')
+  async updateCurrency(@Body() dto: UpdateCurrencyDto) {
+    await this.settings.updateCurrency(dto);
+    for (const r of dto.rates ?? []) await this.currency.setShopRate(r.currency, r.rate);
+    return this.getCurrency();
   }
 
   /**

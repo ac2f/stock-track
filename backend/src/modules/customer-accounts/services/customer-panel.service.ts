@@ -4,7 +4,7 @@ import { loadPendingJobs, publicPending } from '../../customers/services/pending
 import { loadStatementDetails } from '../../customers/services/statement-details';
 import { validityPassed } from '../../../common/utils/tr-day.util';
 import { JOB_NAME_COLS, LineNameRow, loadLineNames, withJobNames } from '../../materials/line-name.loader';
-import { buildStatementDays, maskDetails, maskEntryText, StatementEntryDetail } from '../../customers/services/statement-view';
+import { buildStatementDays, openingOf, maskDetails, maskEntryText, StatementEntryDetail } from '../../customers/services/statement-view';
 import {
   BadRequestException,
   ConflictException,
@@ -18,6 +18,8 @@ import { createHash } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { buildPaginatedResult, PaginatedResult } from '../../../common/dto/paginated-result';
 import { QuoteStatus } from '../../../common/enums/quote-status.enum';
+import { balancesOf, currencyOf } from '../../../common/money/currency';
+import { CurrencyService } from '../../currency/currency.service';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { foldedWords, foldTr, sqlFold } from '../../../common/utils/search.util';
 import { CustomerAccountService as LedgerService } from '../../customers/services/customer-account.service';
@@ -107,6 +109,7 @@ export class CustomerPanelService {
     private readonly field: FieldCustomerService,
     private readonly ownerMaterials: OwnerMaterialsService,
     private readonly settings: SettingsService,
+    private readonly currency: CurrencyService,
   ) {}
 
   /** İşletmenin belge ayrıntısı ayarı (hesap işletme bağlamı dışında çalışır). */
@@ -495,7 +498,7 @@ export class CustomerPanelService {
       `SELECT l.id, l.status, l.initiated_by, l.created_at, l.decided_at, l.request_note, l.show_materials,
               s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
               s.province AS shop_province, s.district AS shop_district,
-              CASE WHEN l.status = 'active' THEN c.current_balance END AS balance
+              CASE WHEN l.status = 'active' THEN c.current_balance END AS balance, c.other_balances
          FROM customer_account_links l
          JOIN shops s ON s.id = l.shop_id
          LEFT JOIN customers c ON c.id = l.customer_id AND c.shop_id = l.shop_id AND c.deleted_at IS NULL
@@ -515,6 +518,7 @@ export class CustomerPanelService {
       shop: this.shopView(r, 'shop_'),
       // Bakiye yalnız etkin bağda (pozitif: müşteri borçlu).
       balance: r.balance == null ? null : Number(r.balance),
+      balances: r.balance == null ? null : balancesOf({ currentBalance: r.balance as string, otherBalances: r.other_balances as Record<string, number> }),
     }));
   }
 
@@ -607,7 +611,7 @@ export class CustomerPanelService {
   async statement(acc: CustomerAccount, linkId: string) {
     const rows: Record<string, unknown>[] = await this.dataSource.query(
       `SELECT l.customer_id, s.id AS shop_id, s.name AS shop_name, s.phone AS shop_phone, s.email AS shop_email,
-              s.province AS shop_province, s.district AS shop_district, c.current_balance
+              s.province AS shop_province, s.district AS shop_district, c.current_balance, c.other_balances
          FROM customer_account_links l
          JOIN shops s ON s.id = l.shop_id
          JOIN customers c ON c.id = l.customer_id AND c.shop_id = l.shop_id AND c.deleted_at IS NULL
@@ -633,12 +637,15 @@ export class CustomerPanelService {
     const pending = await ShopContext.forShop(shopId, () =>
       loadPendingJobs(this.dataSource.manager, String(r.customer_id), detail),
     );
+    const balances = balancesOf({ currentBalance: r.current_balance as string, otherBalances: r.other_balances as Record<string, number> });
     return {
       pending: publicPending(pending),
       shop: this.shopView(r, 'shop_'),
       balance: Number(r.current_balance),
+      balances,
+      total: await ShopContext.forShop(shopId, () => this.currency.balanceTotal(balances)),
       details,
-      days: buildStatementDays(entries, details),
+      days: buildStatementDays(entries, details, openingOf(entries, balances)),
       entries: entries.map((e) => ({
         id: e.id,
         date: e.occurredAt,
@@ -646,6 +653,7 @@ export class CustomerPanelService {
         sourceType: e.sourceType,
         amount: Number(e.amount),
         balanceAfter: Number(e.balanceAfter),
+        currency: currencyOf(e.currency),
         description: maskEntryText(e.sourceType, e.description, detail),
       })),
     };

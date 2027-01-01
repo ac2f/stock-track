@@ -10,6 +10,7 @@
 import { unitPriceFormat } from '../../../common/utils/unit-price';
 import { DocDetail, maskDetailText } from '../../../common/utils/doc-detail';
 import { LedgerSourceType } from '../../../common/enums/ledger-source-type.enum';
+import { Balances, LEDGER_CURRENCY, addBalance, currencyOf, sortCurrencies } from '../../../common/money/currency';
 import { roundMoney } from '../../../common/utils/area.util';
 
 type Num = number | string | null | undefined;
@@ -62,7 +63,9 @@ export interface StatementBlock {
   /** Kutudaki hareketler (kronolojik). */
   entryIds: string[];
   quote?: StatementQuoteRef | null;
-  /** Kutudan cariye yazılan borç / alacak (ana para birimi). */
+  /** Kutudaki hareketlerin birimi: farklı birimler ayrı kutudadır. */
+  currency: string;
+  /** Kutudan cariye yazılan borç / alacak (kutunun biriminde). */
   debit: number;
   credit: number;
   /** Kutudaki son hareketten sonraki bakiye. */
@@ -73,9 +76,8 @@ export interface StatementBlock {
 export interface StatementDay {
   /** Türkiye saatine göre gün (YYYY-AA-GG). */
   date: string;
-  closingBalance: number;
-  debit: number;
-  credit: number;
+  /** Gün sonunda bütün birimlerdeki bakiye. */
+  balances: Balances;
   blocks: StatementBlock[];
 }
 
@@ -85,6 +87,8 @@ export interface StatementEntryLike {
   sourceType: string;
   amount: Num;
   balanceAfter: Num;
+  /** Hareketin birimi (boş: hesap birimi); `balanceAfter` bu birimin bakiyesidir. */
+  currency?: string | null;
   occurredAt: Date | string;
   description?: string | null;
 }
@@ -106,6 +110,10 @@ const n = (v: Num): number => {
   const x = Number(v);
   return Number.isFinite(x) ? x : 0;
 };
+
+/** Listelenen hareketlerden önceki bakiyeler: son bakiyeden hareketler geri alınır. */
+export const openingOf = (entries: StatementEntryLike[], closing: Balances): Balances =>
+  entries.reduce((b, e) => addBalance(b, currencyOf(e.currency), e.entryType === 'debit' ? -n(e.amount) : n(e.amount)), closing);
 
 /** Kalemleri malzeme türüne göre (ilk görünüş sırasıyla) toplar; işlemeler türün sonunda. */
 export function groupLines(lines: StatementLine[]): StatementMaterialGroup[] {
@@ -133,21 +141,23 @@ export function groupLines(lines: StatementLine[]): StatementMaterialGroup[] {
 export function buildStatementDays(
   entries: StatementEntryLike[],
   details: Record<string, StatementEntryDetail | undefined>,
+  opening: Balances = {},
 ): StatementDay[] {
+  let running = opening;
   const days: StatementDay[] = [];
   let day: StatementDay | null = null;
   for (const e of entries) {
     const date = statementDayOf(e.occurredAt);
     if (!day || day.date !== date) {
-      day = { date, closingBalance: 0, debit: 0, credit: 0, blocks: [] };
+      day = { date, balances: {}, blocks: [] };
       days.push(day);
     }
     const amount = n(e.amount);
     const debit = e.entryType === 'debit' ? amount : 0;
     const credit = e.entryType === 'credit' ? amount : 0;
-    day.debit = roundMoney(day.debit + debit);
-    day.credit = roundMoney(day.credit + credit);
-    day.closingBalance = roundMoney(n(e.balanceAfter));
+    const currency = currencyOf(e.currency);
+    running = addBalance({ ...running, [currency]: 0 }, currency, n(e.balanceAfter));
+    day.balances = running;
 
     const d = debit > 0 ? details[e.id] : undefined;
     const groupable =
@@ -155,19 +165,19 @@ export function buildStatementDays(
       (e.sourceType === LedgerSourceType.SALE || e.sourceType === LedgerSourceType.PROCESSING);
     let block: StatementBlock | undefined;
     if (groupable && d!.quote) {
-      block = day.blocks.find((b) => b.kind === 'quote' && b.quote?.id === d!.quote!.id);
+      block = day.blocks.find((b) => b.kind === 'quote' && b.currency === currency && b.quote?.id === d!.quote!.id);
       if (!block) {
-        block = { kind: 'quote', entryIds: [], quote: d!.quote, debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+        block = { kind: 'quote', currency, entryIds: [], quote: d!.quote, debit: 0, credit: 0, balanceAfter: 0, groups: [] };
         day.blocks.push(block);
       }
     } else if (groupable) {
-      block = day.blocks.find((b) => b.kind === 'sales');
+      block = day.blocks.find((b) => b.kind === 'sales' && b.currency === currency);
       if (!block) {
-        block = { kind: 'sales', entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+        block = { kind: 'sales', currency, entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
         day.blocks.push(block);
       }
     } else {
-      block = { kind: 'entry', entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
+      block = { kind: 'entry', currency, entryIds: [], debit: 0, credit: 0, balanceAfter: 0, groups: [] };
       day.blocks.push(block);
     }
     block.entryIds.push(e.id);
@@ -206,9 +216,10 @@ export function maskEntryText(sourceType: string, text: string | null | undefine
 
 // ── Basit görünüm ──────────────────────────────────────────────────────
 
-/** Bir günün özeti: önceki bakiye + iş + diğer − tahsilat − indirim = gün sonu bakiyesi. */
+/** Bir günün bir birimdeki özeti: önceki bakiye + iş + diğer − tahsilat − indirim = gün sonu bakiyesi. */
 export interface StatementDailyRow {
   date: string;
+  currency: string;
   /** "Satış ve işleme"; iş yoksa boş. */
   workLabel: string;
   work: number;
@@ -249,9 +260,10 @@ export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow
   const rows: (StatementDailyRow & { kinds: Set<string>; methods: Set<string>; others: Set<string> })[] = [];
   for (const e of entries) {
     const date = statementDayOf(e.occurredAt);
-    let r = rows[rows.length - 1];
-    if (!r || r.date !== date) {
-      r = { date, workLabel: '', work: 0, paidLabel: '', paid: 0, discount: 0, other: 0, otherLabel: '', balance: 0, kinds: new Set(), methods: new Set(), others: new Set() };
+    const currency = currencyOf(e.currency);
+    let r = rows.find((x) => x.date === date && x.currency === currency);
+    if (!r) {
+      r = { date, currency, workLabel: '', work: 0, paidLabel: '', paid: 0, discount: 0, other: 0, otherLabel: '', balance: 0, kinds: new Set(), methods: new Set(), others: new Set() };
       rows.push(r);
     }
     const amount = n(e.amount);
@@ -281,25 +293,33 @@ export function buildDailyRows(entries: StatementEntryLike[]): StatementDailyRow
   }));
 }
 
+const OPENING_TEXT = 'Devir (önceki dönemden bakiye)';
+/** Devir satırları: birim başına bir satır; hepsi sıfırsa tek satır. */
+const openingRows = (b: Balances): [string, number][] => {
+  const list = sortCurrencies(Object.keys(b)).map((c): [string, number] => [c, b[c]]);
+  return list.length ? list : [[LEDGER_CURRENCY, 0]];
+};
+
 export interface DailyTable {
   headers: string[];
-  rows: { cells: string[]; amounts: (number | null)[] }[];
+  rows: { cells: string[]; currency: string; amounts: (number | null)[] }[];
 }
 
 /** Basit görünümün tablosu (PDF, yazdırma, CSV): İndirim ve Diğer sütunları yalnız varsa çıkar. */
-export function dailyTable(s: { daily: StatementDailyRow[]; hasEarlier: boolean; openingBalance: number }): DailyTable {
+export function dailyTable(s: { daily: StatementDailyRow[]; hasEarlier: boolean; opening: Balances }): DailyTable {
   const discount = s.daily.some((r) => r.discount);
   const other = s.daily.some((r) => r.other);
   const z = (v: number) => v || null;
-  const line = (day: string, text: string, r?: StatementDailyRow, balance = r?.balance ?? 0) => ({
+  const line = (day: string, text: string, currency: string, r?: StatementDailyRow, balance = r?.balance ?? 0) => ({
     cells: [day, text],
+    currency,
     amounts: [z(r?.work ?? 0), z(r?.paid ?? 0), ...(discount ? [z(r?.discount ?? 0)] : []), ...(other ? [z(r?.other ?? 0)] : []), balance],
   });
   return {
     headers: ['Gün', 'Açıklama', 'Yapılan iş', 'Tahsilat', ...(discount ? ['İndirim'] : []), ...(other ? ['Diğer'] : []), 'Bakiye'],
     rows: [
-      ...(s.hasEarlier ? [line('', 'Devir (önceki dönemden bakiye)', undefined, s.openingBalance)] : []),
-      ...s.daily.map((r) => line(dayLabel(r.date), [r.workLabel, r.paidLabel, r.discount ? 'İndirim' : '', r.otherLabel].filter(Boolean).join(' · '), r)),
+      ...(s.hasEarlier ? openingRows(s.opening).map(([c, v]) => line('', OPENING_TEXT, c, undefined, v)) : []),
+      ...s.daily.map((r) => line(dayLabel(r.date), [r.workLabel, r.paidLabel, r.discount ? 'İndirim' : '', r.otherLabel].filter(Boolean).join(' · '), r.currency, r)),
     ],
   };
 }
@@ -315,6 +335,10 @@ export interface StatementFlatRow {
   style: StatementRowStyle;
   tag?: StatementRowTag;
   text: string;
+  /** Satırdaki tutarların birimi (kalem satırında kalemin birimi). */
+  currency: string;
+  /** Yalnız gün satırında: bütün birimlerdeki bakiye. */
+  balances?: Balances;
   /** Kalem tutarı (yalnız kalem satırlarında). */
   lineAmount: number | null;
   debit: number | null;
@@ -375,7 +399,7 @@ export interface FlattenInput {
   days?: StatementDay[];
   details?: Record<string, StatementEntryDetail | undefined>;
   hasEarlier: boolean;
-  openingBalance: number;
+  opening: Balances;
   lastSettledAt: string | null;
   scope: string;
 }
@@ -421,21 +445,22 @@ export function flattenStatement(
 ): StatementFlatRow[] {
   const byId = new Map(s.entries.map((e) => [e.id, e]));
   const details = s.details ?? {};
-  const days = s.days ?? buildStatementDays(s.entries, details);
+  const days = s.days ?? buildStatementDays(s.entries, details, s.opening);
   const rows: StatementFlatRow[] = [];
   const row = (r: Partial<StatementFlatRow> & Pick<StatementFlatRow, 'style' | 'text'>): void => {
-    rows.push({ lineAmount: null, debit: null, credit: null, balance: null, date: '', quoteNo: '', group: '', ...r });
+    rows.push({ lineAmount: null, debit: null, credit: null, balance: null, date: '', quoteNo: '', group: '', currency: LEDGER_CURRENCY, ...r });
   };
-  if (s.hasEarlier) {
+  for (const [currency, balance] of s.hasEarlier ? openingRows(s.opening) : []) {
     row({
       style: 'opening',
-      text: 'Devir (önceki dönemden bakiye)',
-      balance: s.openingBalance,
+      text: OPENING_TEXT,
+      currency,
+      balance,
       date: s.lastSettledAt && s.scope === 'since-settlement' ? statementDayOf(s.lastSettledAt) : '',
     });
   }
   for (const day of days) {
-    row({ style: 'day', text: dayLabel(day.date), balance: day.closingBalance, date: day.date });
+    row({ style: 'day', text: dayLabel(day.date), balance: day.balances[LEDGER_CURRENCY] ?? 0, balances: day.balances, date: day.date });
     for (const b of day.blocks) {
       if (b.kind === 'entry') {
         const e = byId.get(b.entryIds[0]);
@@ -448,7 +473,7 @@ export function flattenStatement(
             : null;
         // Toplam fiyatlı teklif: açıklama "Teklif 1042: …" diye başlar, etiket tekrar yazılmaz.
         const text = e.sourceType === LedgerSourceType.QUOTE && e.description ? e.description : legacy ? legacy.head : e.description ? `${label} · ${e.description}` : label;
-        row({ style: 'entry', text, debit: b.debit || null, credit: b.credit || null, balance: b.balanceAfter, date: day.date });
+        row({ style: 'entry', currency: b.currency, text, debit: b.debit || null, credit: b.credit || null, balance: b.balanceAfter, date: day.date });
         for (const it of legacy?.items ?? []) 
           row({ style: 'sub', tag: e.sourceType === LedgerSourceType.SALE ? 'Malzeme' : 'İşleme', text: it, date: day.date });
         continue;
@@ -456,6 +481,7 @@ export function flattenStatement(
       const quoteNo = b.quote?.quoteNo ?? '';
       row({
         style: 'block',
+        currency: b.currency,
         text: blockTitle(b, byId, details),
         debit: b.debit || null,
         credit: b.credit || null,
@@ -471,6 +497,7 @@ export function flattenStatement(
             tag: l.kind === 'material' ? 'Malzeme' : l.kind === 'processing' ? 'İşleme' : undefined,
             text: lineText(l, baseCurrency),
             lineAmount: l.amount,
+            currency: l.currency,
             date: day.date,
             quoteNo,
             group: g.group,

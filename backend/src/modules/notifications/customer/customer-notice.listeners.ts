@@ -139,7 +139,7 @@ export class CustomerNoticeListeners {
   }
 
   @OnEvent('payment.received')
-  onPayment(e: { customerId: string; paymentId: string; baseAmount: number; direction: PaymentDirection }): Promise<void> {
+  onPayment(e: { customerId: string; paymentId: string; amount: number; currency?: string; direction: PaymentDirection }): Promise<void> {
     return this.run('ödeme', async () => {
       // Yalnız müşteriden gelen tahsilat; müşteriye yapılan ödeme (iade/avans) bildirilmez.
       if (e.direction !== PaymentDirection.INCOMING) return;
@@ -149,7 +149,7 @@ export class CustomerNoticeListeners {
         eventKey: `payment:${e.paymentId}`,
         relatedType: 'payment',
         relatedId: e.paymentId,
-        values: { tutar: formatMoney(e.baseAmount), tarih: formatDateTr(new Date()) },
+        values: { tutar: formatMoney(e.amount, e.currency), tarih: formatDateTr(new Date()) },
       });
     });
   }

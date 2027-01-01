@@ -4,6 +4,8 @@ import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
+import { LEDGER_CURRENCY, balanceValueSql, balancesOf, balancesText } from '../../../common/money/currency';
+import { CurrencyService } from '../../currency/currency.service';
 import { formatMoney } from '../customer/customer-notice.util';
 import { NotificationType } from '../enums/notification.enums';
 import { NotificationsService } from '../notifications.service';
@@ -24,6 +26,7 @@ export class DebtReminderScheduler {
     private readonly notifications: NotificationsService,
     private readonly shops: ShopAccessService,
     private readonly settings: SettingsService,
+    private readonly currency: CurrencyService,
     @InjectRepository(Customer)
     private readonly customersRepo: Repository<Customer>,
     configService: ConfigService,
@@ -47,7 +50,7 @@ export class DebtReminderScheduler {
     const debtors = await this.customersRepo
       .createQueryBuilder('c')
       .addSelect('c.portalToken')
-      .where('c.current_balance > :threshold', { threshold: this.threshold })
+      .where(`${balanceValueSql('c', await this.currency.rates())} > :threshold`, { threshold: this.threshold })
       .andWhere('c.is_active AND c.anonymized_at IS NULL')
       .getMany();
     this.logger.log(`Borç hatırlatma: ${debtors.length} müşteri.`);
@@ -63,7 +66,7 @@ export class DebtReminderScheduler {
         type: NotificationType.DEBT_REMINDER,
         subject: 'Borç hatırlatması',
         body:
-          `Sayın ${customer.name}, güncel bakiyeniz ${formatMoney(customer.currentBalance)}. ` +
+          `Sayın ${customer.name}, güncel bakiyeniz ${balancesText(balancesOf(customer), LEDGER_CURRENCY, formatMoney)}. ` +
           `Ödemeniz için teşekkür ederiz.${portalLink}`,
         telegramChatId: customer.telegramChatId,
         relatedType: 'customer',
