@@ -205,7 +205,7 @@ export async function repriceQuote(id: string, items: RepriceLines, preview: boo
 
 // ── Bağlantıyla paylaşım, hatırlatma, istatistik, şablonlar ──
 
-export async function shareQuote(id: string): Promise<{ token: string; quoteNo: string; status: QuoteStatus }> {
+export async function shareQuote(id: string): Promise<{ token: string; quoteNo: string; status: QuoteStatus; date: string; revisedAt: string | null }> {
   const { data } = await api.post(`/quotes/${id}/share`);
   return data;
 }

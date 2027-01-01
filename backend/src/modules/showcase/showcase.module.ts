@@ -21,5 +21,6 @@ import { ShowcaseService } from './showcase.service';
   imports: [GeoModule],
   controllers: [PublicShowcaseController, PublicQuoteRequestController, ShowcaseController, CustomerReviewsController, ShowcaseAdminController],
   providers: [ShowcaseFlagsService, ShowcaseService, ReviewsService, PublicShowcaseService, ShowcaseRequestService, ShowcaseAdminService],
+  exports: [PublicShowcaseService],
 })
 export class ShowcaseModule {}

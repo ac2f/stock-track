@@ -19,7 +19,7 @@ import {
   type LostReason,
   type QuoteTemplate,
 } from '../../api/quotes.api';
-import { formatDateTime, formatMoney } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote, QuoteItemInput } from '../../types';
@@ -67,8 +67,16 @@ export function QuoteFollowBadges({ q }: { q: Quote }) {
   );
 }
 
-function shareText(q: Quote, url: string): string {
-  return `Merhaba${q.buyerCustomer?.name ? ` ${q.buyerCustomer.name}` : ''}, ${q.quoteNo} numaralı teklifiniz hazır (${formatMoney(
+export interface SharedQuote {
+  url: string;
+  date: string;
+  /** Gönderildikten sonra değiştiyse. */
+  revisedAt: string | null;
+}
+
+export function shareText(q: Pick<Quote, 'quoteNo' | 'total' | 'currency' | 'buyerCustomer'>, { url, date, revisedAt }: SharedQuote): string {
+  const state = revisedAt ? `teklifiniz ${formatDate(revisedAt)} tarihinde güncellendi` : `${formatDate(date)} tarihli teklifiniz hazır`;
+  return `Merhaba${q.buyerCustomer?.name ? ` ${q.buyerCustomer.name}` : ''}, ${q.quoteNo} numaralı ${state} (${formatMoney(
     Number(q.total),
     q.currency,
   )}). Teklifi görüp tek tıkla onaylayabilirsiniz: ${url}`;
@@ -88,11 +96,12 @@ export function ShareQuoteButton({
   message?: (url: string) => string;
 }) {
   const qc = useQueryClient();
-  const [url, setUrl] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedQuote | null>(null);
+  const url = shared?.url;
   const share = useMutation({
     mutationFn: () => shareQuote(q.id),
     onSuccess: (r) => {
-      setUrl(quoteShareUrl(r.token));
+      setShared({ url: quoteShareUrl(r.token), date: r.date, revisedAt: r.revisedAt });
       void qc.invalidateQueries({ queryKey: ['quotes'] });
     },
     onError: (e) => toast.error(apiErrorMessage(e, 'Bağlantı oluşturulamadı.')),
@@ -100,7 +109,7 @@ export function ShareQuoteButton({
   const cancel = useMutation({
     mutationFn: () => unshareQuote(q.id),
     onSuccess: () => {
-      setUrl(null);
+      setShared(null);
       toast.success('Bağlantı iptal edildi; eski bağlantı artık açılmaz.');
     },
   });
@@ -109,12 +118,12 @@ export function ShareQuoteButton({
       <button className={className} disabled={share.isPending} title="Teklifi bağlantıyla gönder: müşteri online onaylasın" onClick={() => share.mutate()}>
         {share.isPending ? <Spinner /> : '🔗'} {label}
       </button>
-      {url && (
+      {shared && url && (
         <div className="animate-fade fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Teklif bağlantısı">
           <div className="w-full max-w-lg space-y-3 rounded-t-2xl bg-white p-4 shadow-2xl sm:rounded-2xl dark:bg-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">🔗 {q.quoteNo} — müşteri bağlantısı</h2>
-              <button className="btn-ghost btn-sm" aria-label="Kapat" onClick={() => setUrl(null)}>
+              <button className="btn-ghost btn-sm" aria-label="Kapat" onClick={() => setShared(null)}>
                 ✕
               </button>
             </div>
@@ -132,7 +141,7 @@ export function ShareQuoteButton({
               >
                 Kopyala
               </button>
-              <a className="btn-success flex-1" href={waLink(q.buyerCustomer?.phone, message ? message(url) : shareText(q, url))} target="_blank" rel="noreferrer">
+              <a className="btn-success flex-1" href={waLink(q.buyerCustomer?.phone, message ? message(url) : shareText(q, shared))} target="_blank" rel="noreferrer">
                 WhatsApp ile gönder
               </a>
               <a className="btn-ghost" href={`${url}?onizleme=1`} target="_blank" rel="noreferrer">

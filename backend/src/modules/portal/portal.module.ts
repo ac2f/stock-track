@@ -17,5 +17,6 @@ import { PortalService } from './portal.service';
   ],
   controllers: [PortalController],
   providers: [PortalService],
+  exports: [PortalService],
 })
 export class PortalModule {}

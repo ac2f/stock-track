@@ -40,6 +40,9 @@ export const LOST_REASON_LABELS: Record<string, string> = {
   other: 'Diğer',
 };
 
+/** Gönderildikten sonra değişen teklifin güncel hâlinin müşteriye gittiği an; değişmediyse null. */
+const revisedAt = (q: Pick<Quote, 'version' | 'sentAt'>): Date | null => ((q.version ?? 1) > 1 ? (q.sentAt ?? null) : null);
+
 const num = (v: unknown) => Number(v ?? 0) || 0;
 
 /** Yanıtsız gönderilmiş teklifin hatırlatma eşikleri (gün). */
@@ -80,7 +83,7 @@ export class QuoteShareService {
    * Teklif için herkese açık bağlantı jetonu üretir (varsa aynısı döner). Taslak teklif "gönderildi" olur.
    * Kabul edilmiş/dönüştürülmüş teklif de paylaşılabilir (müşteri yalnız görür).
    */
-  async share(id: string, userId: string): Promise<{ token: string; quoteNo: string; status: QuoteStatus }> {
+  async share(id: string, userId: string): Promise<{ token: string; quoteNo: string; status: QuoteStatus; date: Date; revisedAt: Date | null }> {
     const quote = await this.quotes.findOne(id);
     if (quote.status === QuoteStatus.REJECTED) {
       throw new BadRequestException('Reddedilmiş teklif paylaşılamaz; önce durumunu değiştirin.');
@@ -103,10 +106,11 @@ export class QuoteShareService {
       sharedAt: quote.sharedAt ?? ShopContext.now(),
       sentAt: quote.sentAt ?? ShopContext.now(),
     });
+    const dates = { date: quote.quoteDate ?? quote.createdAt, revisedAt: revisedAt({ version: quote.version, sentAt: quote.sentAt ?? ShopContext.now() }) };
     // Yalnız taslak "gönderildi" olur; bu sırada kabul edilen/dönüştürülen teklifin durumu geri yazılmaz.
-    if (quote.status !== QuoteStatus.DRAFT) return { token, quoteNo: quote.quoteNo, status: quote.status };
+    if (quote.status !== QuoteStatus.DRAFT) return { token, quoteNo: quote.quoteNo, status: quote.status, ...dates };
     await this.quotesRepo.update({ id, status: QuoteStatus.DRAFT }, { status: QuoteStatus.SENT });
-    return { token, quoteNo: quote.quoteNo, status: QuoteStatus.SENT };
+    return { token, quoteNo: quote.quoteNo, status: QuoteStatus.SENT, ...dates };
   }
 
   /** Bağlantıyı iptal eder (eski bağlantı artık açılmaz). */
@@ -208,6 +212,8 @@ export class QuoteShareService {
       quoteNo: full.quoteNo,
       status: full.status,
       date: full.quoteDate ?? full.createdAt,
+      // Müşteriye gittikten sonra değiştiyse, güncel hâlin ona gittiği an.
+      revisedAt: revisedAt(full),
       validUntil: full.validUntil ?? null,
       expired,
       currency: full.currency,

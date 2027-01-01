@@ -1389,6 +1389,8 @@ kiralaması bitmemiş (`subscription_until`), profili açık ve moderasyonla kal
 | GET | `/public/shops/:slug` | Profil: `name, intro, province, district, hours, contact{phone, whatsapp{number,link}, website}, labels, hasLogo, photoIds, reviews{enabled,count,average,score,distribution}, featured`. İletişim yalnız işletmenin görünür dediği kadar |
 | GET | `/public/shops/:slug/reviews` | Yayındaki yorumlar (sayfalı): `id, authorKind, authorName, rating, body, verified, reply, createdAt, edited` |
 | GET | `/public/shops/:slug/logo` · `/photos/:photoId` | Görsel (`nosniff`, sandbox'lı CSP) |
+| GET | `/public/link-preview/:kind/:key` | Mesajlaşma uygulamaları için önizleme etiketli HTML (`kind`: `teklif`, `portal`, `i`). nginx yalnız önizleme robotlarını yönlendirir; geçersiz bağlantıda genel metin |
+| GET | `/public/link-preview/teklif/:token/kart.png` | Teklif kartı (1200×630 PNG). Müşteri adı ve kalem fiyatı yoktur; görüntülenme sayılmaz |
 | GET | `/public/showcase` · `/public/showcase/items/:itemId/image` | "Öne çıkanlar" şeridi (en çok 12) ve kart görseli |
 
 Tek yazma ucu: `POST /public/shops/:slug/quote-requests` `{ serviceTypeId, measure?, quantity, name, phone, note?, accepted: true }` → `{ ok }`

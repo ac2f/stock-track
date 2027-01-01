@@ -777,6 +777,11 @@ portal bağlantısı müşterinin **bakiyesini, son hesap hareketlerini ve satı
 > Teklif kaydedilince durumu **Taslak**tır; müşteriye gönderdikten sonra durumu değiştirmeniz gerekmez, karar
 > gelince **Kabul** ya da **Reddet** demeniz yeter.
 
+**Mesajdaki önizleme:** teklif bağlantısı WhatsApp, Telegram gibi uygulamalarda işletme adı, logo, teklif no, tarih, son
+revize tarihi, ilk kalemler ve toplamla bir kart olarak görünür. Müşteri adı ve kalem fiyatı kartta yazmaz; önizlemenin
+yüklenmesi "görüldü" sayılmaz. Kart mesaj gönderilirken alınır: teklifi sonra değiştirirseniz eski mesajdaki kart değişmez,
+bağlantı ise hep son hâli açar; yeni kart için bağlantıyı yeniden gönderin. Önizleme, site internetten `https` ile açılıyorsa çıkar.
+
 <a id="revizyon"></a>
 ### 5.12 Revizyon (teklifi değiştirme)
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { statSync } from 'fs';
+import { existsSync, statSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
 import { isReadablePng } from '../../../common/logo.util';
@@ -98,6 +98,15 @@ const PAD_Y = 5;
  * - Tablo sayfaya sığmazsa yeni sayfada BAŞLIK SATIRI tekrarlanır.
  * - Her sayfanın altında "Sayfa x / y" ve oluşturulma tarihi.
  */
+/** Belge yazı tipinin dosyaları (Türkçe harfler); bulunamazsa null. */
+export function findDocFonts(): { regular: string; bold: string } | null {
+  for (const dir of fontDirs()) {
+    const [regular, bold] = FONT_FILES.map((f) => join(dir, f));
+    if (existsSync(regular) && existsSync(bold)) return { regular, bold };
+  }
+  return null;
+}
+
 /** Tek bir hücre/satır için üst sınır: kontrolsüz uzun metin sayfaları şişirmesin. */
 const MAX_TEXT = 4000;
 
