@@ -27,7 +27,10 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Menü grupları; telefondaki alt çubukta ilk dört görünür öğe yer alır. */
+/**
+ * Menü grupları. İlk grup hep açıktır ve telefondaki alt çubuk ilk dört görünür öğeyi alır; ötekiler masaüstünde açılıp
+ * kapanır. Her ekranın simgesi ayrıdır.
+ */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Günlük işler',
@@ -36,51 +39,65 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/quotes', label: 'Teklif', title: 'Teklifler', icon: '📝', module: 'quotes', keywords: 'fiyat teklifi' },
       { to: '/queue', label: 'Kuyruk', title: 'Üretim Kuyruğu', icon: '🛠️', module: 'processing', keywords: 'iş kesim işleme üretim' },
       { to: '/payments', label: 'Tahsilat', title: 'Ödemeler / Tahsilat', icon: '💵', module: 'payments', keywords: 'ödeme kasa nakit' },
-      { to: '/field-board', label: 'Pano', title: 'İş Panosu (aşamalar)', icon: '🧭', module: 'processing', keywords: 'aşama tasarım onay üretim montaj teslim kanban saha iş emri' },
-      { to: '/schedule', label: 'Takvim', title: 'Keşif / Montaj Takvimi', icon: '📅', module: 'processing', keywords: 'randevu keşif montaj teslim takvim bugünkü işlerim saha' },
-      { to: '/stock-history', label: 'Stok geçmişi', title: 'Stok geçmişi', icon: '🕘', module: 'stock', keywords: 'ne girdi ne kestim kesilen satılan giren malzeme hareket tarih girişi sil' },
-      { to: '/stock-tools', label: 'Sayım / Geçmiş', title: 'Stok hareketleri, sayım ve içe aktarma', icon: '🧮', module: 'stock', keywords: 'stok sayım hareket geçmiş defter içe aktar excel csv toplu aktarım şablon kurulum' },
+      { to: '/customers', label: 'Cari', title: 'Müşteriler / Cari', icon: '💳', module: 'customers', keywords: 'müşteri borç ekstre' },
     ],
   },
   {
-    label: 'Cari ve finans',
+    label: 'İş takibi',
     items: [
-      { to: '/customers', label: 'Cari', title: 'Müşteriler / Cari', icon: '💳', module: 'customers', keywords: 'müşteri borç ekstre' },
-      { to: '/cheques', label: 'Çek/Senet', title: 'Çek / Senet', icon: '🧾', module: 'payments', feature: 'advancedFinance', keywords: 'çek senet portföy vade ciro tahsil karşılıksız' },
-      { to: '/purchases', label: 'Satın Alma', title: 'Satın Alma', icon: '🛒', module: 'purchases', keywords: 'tedarikçi alış' },
-      { to: '/shop-transfers', label: 'İşletmeler Arası', title: 'İşletmeler Arası Satış', icon: '🔁', anyOf: ['sales', 'purchases', 'stock', 'settings'], feature: 'trade', keywords: 'işletme dükkân şube transfer aktarım satış alış onay bende var stok paylaşım pazar yetki otomatik onay' },
+      { to: '/field-board', label: 'Pano', title: 'İş Panosu (aşamalar)', icon: '📋', module: 'processing', keywords: 'aşama tasarım onay üretim montaj teslim kanban saha iş emri' },
+      { to: '/schedule', label: 'Takvim', title: 'Keşif / Montaj Takvimi', icon: '📅', module: 'processing', keywords: 'randevu keşif montaj teslim takvim bugünkü işlerim saha' },
       { to: '/customer-requests', label: 'Gelen talepler', title: 'Gelen talepler (müşteri hesapları)', icon: '📥', anyOf: ['quotes', 'customers'], feature: 'customerRequests', keywords: 'müşteri talep teklif isteği hesap bağlama davet kodu' },
-      { to: '/expenses', label: 'Gider', title: 'Giderler', icon: '🧾', module: 'expenses', keywords: 'masraf' },
+    ],
+  },
+  {
+    label: 'Stok işlemleri',
+    items: [
+      { to: '/purchases', label: 'Satın Alma', title: 'Satın Alma', icon: '🛒', module: 'purchases', keywords: 'tedarikçi alış' },
+      { to: '/stock-history', label: 'Stok geçmişi', title: 'Stok geçmişi', icon: '🕘', module: 'stock', keywords: 'ne girdi ne kestim kesilen satılan giren malzeme hareket tarih girişi sil' },
+      { to: '/stock-tools', label: 'Sayım ve aktarma', title: 'Stok hareketleri, sayım ve içe aktarma', icon: '🔢', module: 'stock', keywords: 'stok sayım hareket geçmiş defter içe aktar excel csv toplu aktarım şablon kurulum' },
+    ],
+  },
+  {
+    label: 'Para',
+    items: [
+      { to: '/expenses', label: 'Gider', title: 'Giderler', icon: '💸', module: 'expenses', keywords: 'masraf' },
+      { to: '/cheques', label: 'Çek/Senet', title: 'Çek / Senet', icon: '🧾', module: 'payments', feature: 'advancedFinance', keywords: 'çek senet portföy vade ciro tahsil karşılıksız' },
       { to: '/bank-reconciliation', label: 'Mutabakat', title: 'Banka Mutabakatı', icon: '🏦', module: 'banking', keywords: 'banka ekstre' },
       { to: '/reports', label: 'Rapor', title: 'İşletme Özeti', icon: '📊', module: 'reports', keywords: 'rapor kâr zarar dashboard' },
     ],
   },
   {
+    label: 'Fiyat ve katalog',
+    items: [
+      { to: '/catalog', label: 'Katalog', title: 'Katalog', icon: '🗂️', module: 'catalog', keywords: 'ürün türü malzeme türü şablon kategori marka renk kalınlık ebat pleksi dekota' },
+      { to: '/services', label: 'Hizmetler', title: 'Hizmet listesi', icon: '🧰', module: 'catalog', keywords: 'hizmet grup tür harf büküm yapıştırma montaj kademe kombinasyon indirim paket' },
+      { to: '/price-rules', label: 'Fiyat Çatıları', title: 'Fiyat Çatıları', icon: '💰', module: 'catalog', keywords: 'fiyat çatı malzemeci tedarikçi referans döviz dolar satış önerisi' },
+      { to: '/price-strategies', label: 'Fiyat Stratejileri', title: 'Fiyat Stratejileri', icon: '🧮', module: 'strategies', keywords: 'fiyat strateji formül algoritma hesap katsayı saat ücreti açılış ücreti işleme' },
+    ],
+  },
+  {
     label: 'İşletmeler ağı',
     items: [
+      { to: '/shop-transfers', label: 'İşletmeler Arası', title: 'İşletmeler Arası Satış', icon: '🔁', anyOf: ['sales', 'purchases', 'stock', 'settings'], feature: 'trade', keywords: 'işletme dükkân şube transfer aktarım satış alış onay bende var stok paylaşım pazar yetki otomatik onay' },
       { to: '/directory', label: 'Rehber', title: 'İşletme Rehberi', icon: '🧭', feature: 'directory', keywords: 'işletme firma rehber il ilçe makine lazer cnc ebat etiket iş kolu ara bul telefon' },
-      { to: '/vitrin', label: 'Vitrin', title: 'Vitrin (herkese açık işletme sayfaları)', icon: '🪪', keywords: 'vitrin yorum puan değerlendirme herkese açık profil öne çıkan işletme sayfası' },
+      { to: '/vitrin', label: 'Vitrin', title: 'Vitrin (herkese açık işletme sayfaları)', icon: '🛍️', keywords: 'vitrin yorum puan değerlendirme herkese açık profil öne çıkan işletme sayfası' },
     ],
   },
   {
     label: 'Yönetim',
     items: [
       { to: '/business', label: 'İşletme Profili', title: 'İşletme profili ve makineler', icon: '🪪', anyOf: ['settings', 'catalog'], keywords: 'profil adres il ilçe iletişim etiket makine envanter ebat rehber paylaşım borç uyarı vitrin yorum öne çıkarma' },
-      { to: '/platform', label: 'Platform', title: 'Platform yönetimi', icon: '🛰️', owner: true, keywords: 'kiralama işletme onay kayıt etiket makine türü abonelik süre askıya redis önbellek' },
-      { to: '/price-rules', label: 'Fiyat Çatıları', title: 'Fiyat Çatıları', icon: '💰', module: 'catalog', keywords: 'fiyat çatı malzemeci tedarikçi referans döviz dolar satış önerisi' },
-      { to: '/price-strategies', label: 'Fiyat Stratejileri', title: 'Fiyat Stratejileri', icon: '🧮', module: 'strategies', keywords: 'fiyat strateji formül algoritma hesap katsayı saat ücreti açılış ücreti işleme' },
-      { to: '/services', label: 'Hizmetler', title: 'Hizmet listesi', icon: '🛠️', module: 'catalog', keywords: 'hizmet grup tür harf büküm yapıştırma montaj kademe kombinasyon indirim paket' },
-      { to: '/catalog', label: 'Katalog', title: 'Katalog', icon: '🗂️', module: 'catalog', keywords: 'ürün türü malzeme türü şablon kategori marka renk kalınlık ebat pleksi dekota' },
       { to: '/team', label: 'Ekip', title: 'Ekip ve yetkiler', icon: '👥', team: true, keywords: 'çalışan kullanıcı yetki dükkân' },
-      { to: '/audit', label: 'Hareket Geçmişi', title: 'Hareket geçmişi', icon: '🧾', team: true, keywords: 'denetim kayıt log kim sildi işlem geçmişi' },
-      { to: '/privacy', label: 'Veri ve Gizlilik', title: 'Veri ve gizlilik', icon: '🔐', keywords: 'kvkk kişisel veri dışa aktar rıza izin pazarlama yedek' },
       { to: '/settings', label: 'Ayarlar', title: 'Dükkân ayarları', icon: '⚙️', module: 'settings', keywords: 'ayar telegram fiyat yedek' },
+      { to: '/audit', label: 'Hareket Geçmişi', title: 'Hareket geçmişi', icon: '📜', team: true, keywords: 'denetim kayıt log kim sildi işlem geçmişi' },
+      { to: '/privacy', label: 'Veri ve Gizlilik', title: 'Veri ve gizlilik', icon: '🔐', keywords: 'kvkk kişisel veri dışa aktar rıza izin pazarlama yedek' },
+      { to: '/platform', label: 'Platform', title: 'Platform yönetimi', icon: '🛰️', owner: true, keywords: 'kiralama işletme onay kayıt etiket makine türü abonelik süre askıya redis önbellek' },
     ],
   },
   {
     label: 'Yardım',
     items: [
-      // İzin gerektirmez: herkes rehberi okuyabilir.
       { to: '/help', label: 'Yardım', title: 'Kullanım rehberi', icon: '❓', keywords: 'yardım kılavuz nasıl kullanılır sss soru sorun teklif nasıl hazırlanır' },
     ],
   },

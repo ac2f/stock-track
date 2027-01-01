@@ -97,7 +97,7 @@ export function ServicesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Hizmetler"
-        icon="🛠️"
+        icon="🧰"
         subtitle="Teklifte “Hizmet kalemi” buradan fiyatlanır. Kademeli fiyat (ör. harf boyuna göre) ve birlikte alınan hizmetlere kombinasyon indirimi tanımlanır. Teklif onaylanınca hizmetler iş kuyruğuna düşer."
         actions={
           canWrite && (
@@ -147,7 +147,7 @@ export function ServicesPage() {
       {isLoading ? (
         <LoadingBlock />
       ) : !groups.length ? (
-        <EmptyState icon="🛠️" title="Henüz hizmet grubu yok" hint="Önce bir grup (ör. Harf İşleri) ekleyin, sonra hizmetleri." />
+        <EmptyState icon="🧰" title="Henüz hizmet grubu yok" hint="Önce bir grup (ör. Harf İşleri) ekleyin, sonra hizmetleri." />
       ) : (
         groups.map((g) => (
           <section key={g.id} className={`space-y-2 ${g.isActive ? '' : 'opacity-60'}`}>

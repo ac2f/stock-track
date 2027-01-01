@@ -23,7 +23,7 @@ export function StockToolsPage() {
   const kind = params.get('kind') as ImportKind | null;
   return (
     <div>
-      <PageHeader icon="🧮" title="Stok hareketleri, sayım ve içe aktarma" help="stok-hareketleri" />
+      <PageHeader icon="🔢" title="Stok hareketleri, sayım ve içe aktarma" help="stok-hareketleri" />
       <div ref={slideTabs} className="mb-3 flex gap-1 overflow-x-auto" role="tablist">
         {TABS.map((t) => (
           <button

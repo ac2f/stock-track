@@ -208,7 +208,16 @@ export function ShopSwitcher({
  * Başlıktaki dükkân rozeti: o anki dükkân, renkli. Birden çok dükkânda
  * dokununca liste açılır, seçince geçilir; tek dükkânda yalnız ad.
  */
-export function ShopChip({ className = '', compact = false }: { className?: string; compact?: boolean }) {
+export function ShopChip({
+  className = '',
+  compact = false,
+  iconOnly = false,
+}: {
+  className?: string;
+  compact?: boolean;
+  /** Daraltılmış yan menü: ad sığmaz, yalnız renkli simge. */
+  iconOnly?: boolean;
+}) {
   const { shop, shops, isOwner } = useAuth();
   const list = useShopList();
   const switchShop = useSwitchShop();
@@ -232,8 +241,8 @@ export function ShopChip({ className = '', compact = false }: { className?: stri
       style={{ background: shopColor(shop.id) }}
     >
       <span aria-hidden>🏪</span>
-      <span className="truncate">{shop.name}</span>
-      {multi && <span aria-hidden>▾</span>}
+      <span className={iconOnly ? 'sr-only' : 'truncate'}>{shop.name}</span>
+      {multi && !iconOnly && <span aria-hidden>▾</span>}
     </span>
   );
   if (!multi) {
@@ -251,7 +260,7 @@ export function ShopChip({ className = '', compact = false }: { className?: stri
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        title="Dükkân değiştir"
+        title={iconOnly ? `${shop.name} · dükkân değiştir` : 'Dükkân değiştir'}
       >
         {chip}
       </button>

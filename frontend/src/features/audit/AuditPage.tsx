@@ -100,7 +100,7 @@ export function AuditPage() {
 
   return (
     <div>
-      <PageHeader icon="🧾" title="Hareket geçmişi" subtitle="Kritik işlemlerin kaydı (giriş, silme, ayar, yetki, tahsilat ...). Kayıtlar değiştirilemez ve iki yıl saklanır; bir yıldan eskiler arşivdedir." />
+      <PageHeader icon="📜" title="Hareket geçmişi" subtitle="Kritik işlemlerin kaydı (giriş, silme, ayar, yetki, tahsilat ...). Kayıtlar değiştirilemez ve iki yıl saklanır; bir yıldan eskiler arşivdedir." />
       <div className="card mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <label className="block">
           <span className="label">Kayıt türü</span>

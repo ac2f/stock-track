@@ -29,12 +29,24 @@ import { LoadFailedBar } from '../components/LoadFailedBar';
 import { OfflineBar } from '../components/OfflineBar';
 import { SetupGate } from '../features/setup/SetupGate';
 import { CommandPalette, ShortcutsHelp, useGlobalShortcuts } from '../components/CommandPalette';
-import { NAV_ITEMS, visibleNav, type NavItem } from './nav';
+import { NAV_ITEMS, visibleNav, type NavGroup, type NavItem } from './nav';
+import { Collapse } from '../components/motion/Collapse';
 import { SyncStatusBar } from '../components/SyncStatusBar';
 import { ExpiredBar, ExpiringBar } from '../components/network/AccountGate';
 import { EmailVerifyBanner } from '../features/security/EmailVerifyBanner';
 
 const COLLAPSE_KEY = 'st_sidebar_collapsed';
+const GROUPS_KEY = 'st_sidebar_groups';
+
+/** Yan menüde kullanıcının açık bıraktığı gruplar. */
+function readOpenGroups(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 function readCollapsed(): boolean {
   try {
@@ -207,7 +219,7 @@ export function ResponsiveLayout() {
           </div>
 
           {collapsed ? (
-            shops.length > 1 && <ShopChip className="mx-auto mt-3" compact />
+            shops.length > 1 && <ShopChip className="mx-auto mt-3" compact iconOnly />
           ) : (
             <ShopSwitcher className="mx-2.5 mt-2" hideName={brandName} />
           )}
@@ -238,21 +250,8 @@ export function ResponsiveLayout() {
           </div>
 
           <nav className="mt-1 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2" aria-label="Ana menü">
-            {groups.map((g) => (
-              <div key={g.label} className="mt-2">
-                {collapsed ? (
-                  <div className="mx-auto mb-1 h-px w-8 bg-slate-200" />
-                ) : (
-                  <div className="mb-0.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    {g.label}
-                  </div>
-                )}
-                <div className="space-y-0.5">
-                  {g.items.map((item) => (
-                    <SideLink key={item.to} item={item} collapsed={collapsed} badge={badges[item.to]} />
-                  ))}
-                </div>
-              </div>
+            {groups.map((g, i) => (
+              <SideGroup key={g.label} group={g} always={i === 0} collapsed={collapsed} badges={badges} />
             ))}
           </nav>
 
@@ -388,6 +387,88 @@ function CountBadge({ n, floating = false }: { n?: number; floating?: boolean })
     >
       {n > 99 ? '99+' : n}
     </span>
+  );
+}
+
+/**
+ * Yan menü grubu: başlığına basınca açılır/kapanır ve hatırlanır. Açık ekranın grubu kendiliğinden açılır. Tek öğeli grup
+ * (ör. yetkisi az çalışan) başlıksızdır. Daraltılmış menüde yer zaten az olduğundan hepsi simge olarak görünür.
+ */
+function SideGroup({
+  group,
+  always,
+  collapsed,
+  badges,
+}: {
+  group: NavGroup;
+  always: boolean;
+  collapsed: boolean;
+  badges: Record<string, number>;
+}) {
+  const { pathname } = useLocation();
+  const here = group.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
+  const [open, setOpen] = useState(() => here || readOpenGroups().includes(group.label));
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!here) return;
+    setOpen(true);
+    // Açılma bitince bulunulan ekranın satırı menüde görünsün.
+    const t = window.setTimeout(
+      () => box.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }),
+      400,
+    );
+    return () => window.clearTimeout(t);
+  }, [here, pathname]);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      const rest = readOpenGroups().filter((l) => l !== group.label);
+      localStorage.setItem(GROUPS_KEY, JSON.stringify(next ? [...rest, group.label] : rest));
+    } catch {
+      /* depolama kapalı */
+    }
+  };
+
+  const links = (
+    <div className="space-y-0.5">
+      {group.items.map((item) => (
+        <SideLink key={item.to} item={item} collapsed={collapsed} badge={badges[item.to]} />
+      ))}
+    </div>
+  );
+  if (collapsed || always || group.items.length === 1) {
+    return (
+      <div ref={box} className="mt-2">
+        {collapsed && <div className="mx-auto mb-1 h-px w-8 bg-slate-200" />}
+        {links}
+      </div>
+    );
+  }
+  const waiting = group.items.reduce((n, i) => n + (badges[i.to] ?? 0), 0);
+  return (
+    <div ref={box} className="mt-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      >
+        <span className={`text-[9px] leading-none transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>
+          ▶
+        </span>
+        <span className="min-w-0 flex-1 truncate">{group.label}</span>
+        {!open && waiting > 0 && <CountBadge n={waiting} />}
+        {!open && waiting === 0 && (
+          <span className="font-normal text-slate-500" aria-hidden>
+            {group.items.length}
+          </span>
+        )}
+      </button>
+      <Collapse open={open}>{links}</Collapse>
+    </div>
   );
 }
 
@@ -712,13 +793,13 @@ function MobileMenu({
         {groups.map((g) => (
           <div key={g.label} className="mt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.label}</div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-1.5">
               {g.items.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `relative flex flex-col items-center gap-1 rounded-2xl border px-1 py-3 text-center text-xs ${
+                    `relative flex flex-col items-center gap-1 rounded-2xl border px-0.5 py-2 text-center text-[11px] leading-tight ${
                       isActive
                         ? 'border-blue-200 bg-blue-50 font-semibold text-blue-700'
                         : 'border-slate-200 text-slate-700'

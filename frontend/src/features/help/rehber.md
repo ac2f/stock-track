@@ -134,8 +134,10 @@ gelmez, sizin veriniz de kimseye gitmez.
 <a id="arayuz"></a>
 ### 3.2 Ekranı tanıyın
 
-- **Menü** solda (telefonda altta dört ana ekran + **Menü**). Gruplar: *Günlük işler* (Stok, Teklif, Kuyruk,
-  Tahsilat), *Cari ve finans*, *Yönetim*, *Yardım*.
+- **Menü** solda (telefonda altta dört ana ekran + **Menü**). Stok, Teklif, Kuyruk, Tahsilat ve Cari
+  hep görünür; ötekiler gruptadır: *İş takibi*, *Stok işlemleri*, *Para*, *Fiyat ve katalog*, *İşletmeler ağı*,
+  *Yönetim*. Bilgisayarda grubun adına basınca açılır/kapanır ve öyle hatırlanır; kapalı grubun yanındaki mavi sayı
+  orada bekleyen iş olduğunu söyler.
 - Başlığın yanındaki **i** düğmesi ekranın ne işe yaradığını söyler; **?** düğmesi bu rehberin ilgili bölümünü açar.
 - Listelerin süzgeçleri **Filtreler** düğmesinin arkasındadır. Tarih süzgeçlerinde tek dokunuşla *Bugün, Dün,
   Bu hafta, Bu ay, Geçen ay, Son 30 gün, Bu yıl*.
@@ -453,7 +455,7 @@ Sistem tabakayı **giyotin kesim** gibi düşünür: tabakadan bir parça kesili
 <a id="stok-hareketleri"></a>
 ### 4.5 Stok hareketleri, sayım ve toplu içe aktarma
 
-**Stok › 🧮 Sayım / Geçmiş** ekranında üç sekme vardır.
+**Stok › 🔢 Sayım ve aktarma** ekranında üç sekme vardır.
 
 - **Hareketler:** stoğu değiştiren her işlem (alış, satış, işleme, işletmeler arası giriş/çıkış, sahiplik devri,
   düzeltme, sayım farkı, iade, tükenme) tek defterde kayıtlıdır; kim, ne zaman, ne kadar ve hangi belgeden

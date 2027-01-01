@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { ShopFeatureKey } from '../types';
-import { visibleNav } from './nav';
+import { NAV_ITEMS, visibleNav } from './nav';
 
 const all = () => true;
 
 describe('menü', () => {
   const items = (hasFeature: (f: ShopFeatureKey) => boolean, isOwner = false) =>
     visibleNav(all, false, 1, isOwner, hasFeature).flatMap((g) => g.items.map((i) => i.to));
+
+  it('ilk grup telefonun alt çubuğuyla başlar; simge ve adres yinelenmez', () => {
+    expect(visibleNav(all, true)[0].items.map((i) => i.to)).toEqual(['/plates', '/quotes', '/queue', '/payments', '/customers']);
+    expect(new Set(NAV_ITEMS.map((i) => i.icon)).size).toBe(NAV_ITEMS.length);
+    expect(new Set(NAV_ITEMS.map((i) => i.to)).size).toBe(NAV_ITEMS.length);
+  });
 
   it('rehber özelliği kapalıysa Rehber menüde yok', () => {
     expect(items((f) => f !== 'directory')).not.toContain('/directory');

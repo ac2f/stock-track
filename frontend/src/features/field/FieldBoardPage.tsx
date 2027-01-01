@@ -27,7 +27,7 @@ export function FieldBoardPage() {
   return (
     <div>
       <PageHeader
-        icon="🧭"
+        icon="📋"
         title="İş panosu"
         subtitle="Aktif işler aşamalarına göre. Düğmeyle sıradaki aşamaya ilerletin; müşteri yalnız aşamanın adını görür."
         actions={can('settings', 'write') ? <button className="btn btn-secondary btn-sm" onClick={() => setEditing(!editing)}>{editing ? 'Aşama ayarını kapat' : 'Aşamaları düzenle'}</button> : undefined}

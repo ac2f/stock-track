@@ -9,7 +9,7 @@ const ACTIONS: { icon: string; label: string; to: string; module: ShopModule }[]
   { icon: '💰', label: 'Tahsilat al', to: '/payments', module: 'payments' },
   { icon: '👤', label: 'Yeni müşteri', to: '/customers?new=1', module: 'customers' },
   { icon: '📦', label: 'Yeni stok kalemi', to: '/plates?new=1', module: 'stock' },
-  { icon: '🧾', label: 'Gider gir', to: '/expenses?new=1', module: 'expenses' },
+  { icon: '💸', label: 'Gider gir', to: '/expenses?new=1', module: 'expenses' },
 ];
 
 /**

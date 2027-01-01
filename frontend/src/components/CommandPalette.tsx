@@ -62,7 +62,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { id: 'payment', icon: '💵', label: 'Tahsilat al', to: '/payments', module: 'payments', level: 'write', keywords: 'ödeme nakit kart para' },
   { id: 'new-customer', icon: '👤', label: 'Yeni müşteri', to: '/customers?new=1', module: 'customers', level: 'write', keywords: 'cari ekle' },
   { id: 'new-plate', icon: '📦', label: 'Yeni stok kalemi', to: '/plates?new=1', module: 'stock', level: 'write', keywords: 'plaka ekle stok girişi' },
-  { id: 'new-expense', icon: '🧾', label: 'Gider gir', to: '/expenses?new=1', module: 'expenses', level: 'write', keywords: 'masraf ekle' },
+  { id: 'new-expense', icon: '💸', label: 'Gider gir', to: '/expenses?new=1', module: 'expenses', level: 'write', keywords: 'masraf ekle' },
   { id: 'new-purchase', icon: '🛒', label: 'Yeni alım', to: '/purchases?new=1', module: 'purchases', level: 'write', keywords: 'satın alma tedarikçi' },
   { id: 'debtors', icon: '⚠️', label: 'Borçlu müşteriler', to: '/customers?debt=1', module: 'customers', level: 'read', keywords: 'alacak borç liste' },
   { id: 'shop-transfer', icon: '🔁', label: 'Başka işletmeye malzeme sat', to: '/shop-transfers?new=1', module: 'sales', level: 'write', feature: 'trade', keywords: 'işletme dükkân şube transfer aktarım teklif' },
