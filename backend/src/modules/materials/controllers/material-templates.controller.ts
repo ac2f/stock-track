@@ -80,11 +80,28 @@ export class MaterialTemplatesController {
     return this.templatesService.findOne(id);
   }
 
+  /** Ayrıntılı kipte düzenleme onaya gider (pasife alma dahil); onaylanana dek tür eski hâliyle kullanılır. */
   @Patch(':id')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateMaterialTemplateDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
+    if (await this.approval.required()) {
+      const { template, values, before } = await this.templatesService.updateDiff(id, dto);
+      const request = await this.approval.submitTemplateUpdate(
+        template,
+        { values, text: await this.templatesService.readable(values) },
+        { values: before, text: await this.templatesService.readable(before) },
+      );
+      // Değişen bir şey yok: talep açılmaz.
+      if (!request) return template;
+      res.status(202);
+      return pendingResponse(
+        request,
+        `"${template.name}" ürün türündeki değişiklik sistem yöneticisinin onayına gönderildi. Onaylanana dek eski hâliyle kullanılır.`,
+      );
+    }
     return this.templatesService.update(id, dto);
   }
 

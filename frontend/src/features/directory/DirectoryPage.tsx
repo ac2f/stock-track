@@ -1,3 +1,4 @@
+import { telHref, waLink } from '../../lib/phone';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useMemo, useState } from 'react';
 import { useUrlField } from '../../hooks/useUrlState';
@@ -28,12 +29,6 @@ import { NumberInput } from '../../components/ui/NumberInput';
 
 type Tab = 'shops' | 'machines';
 
-const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
-const waHref = (p: string) => {
-  const d = p.replace(/\D/g, '');
-  const intl = d.startsWith('90') ? d : d.startsWith('0') ? `9${d}` : d.length === 10 ? `90${d}` : d;
-  return `https://wa.me/${intl}`;
-};
 const webHref = (w: string) => (/^https?:\/\//i.test(w) ? w : `https://${w}`);
 
 /**
@@ -263,7 +258,7 @@ function Contact({ phone, email, website }: { phone: string | null; email: strin
         </a>
       )}
       {phone && (
-        <a className="btn-secondary btn-sm" href={waHref(phone)} target="_blank" rel="noreferrer noopener">
+        <a className="btn-secondary btn-sm" href={waLink(phone)} target="_blank" rel="noreferrer noopener">
           💬 WhatsApp
         </a>
       )}

@@ -8,7 +8,7 @@ import { ownerSummaryText } from '../../lib/ownerMaterials';
 import { nameSlug } from '../../lib/statementFileName';
 import { apiErrorMessage } from '../../lib/toast';
 import type { Customer } from '../../types';
-import { waLink, waPhone } from '../quotes/QuoteFollowUp';
+import { waLink, waPhone } from '../../lib/phone';
 import { MaterialsShareToggle } from './MaterialsShareToggle';
 import { OwnerMaterialsList } from './OwnerMaterialsList';
 

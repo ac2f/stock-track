@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { normalizeCatalogMode } from '../../../common/shop/catalog-mode';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { UserRole } from '../../../common/enums/user-role.enum';
+import type { PendingStrategy } from '../../change-requests/change-request.types';
 import { ChangeRequestsService, ChangeRequestView } from '../../change-requests/change-requests.service';
 import { normalizeName, normalizeNumber, templateKey } from '../catalog-key.util';
 import { CreateMaterialCategoryDto } from '../dto/create-material-category.dto';
@@ -51,6 +52,26 @@ export class CategoryApprovalNeeded extends Error {
     super('Malzeme türü onay gerektiriyor.');
     this.name = 'CategoryApprovalNeeded';
   }
+}
+
+interface CatalogSubmit {
+  type:
+    | 'catalog_category_create'
+    | 'catalog_category_rename'
+    | 'catalog_category_delete'
+    | 'catalog_template_create'
+    | 'catalog_template_update'
+    | 'catalog_template_delete'
+    | 'catalog_template_merge'
+    | 'catalog_dedupe'
+    | 'catalog_template_review';
+  subjectKey: string;
+  title: string;
+  proposed: Record<string, unknown>;
+  snapshot: Record<string, unknown>;
+  reason?: string;
+  /** Varsayılan: aynı kayıt için ikinci talep açılmaz, bekleyen döner. */
+  strategy?: PendingStrategy;
 }
 
 /** Onaya gönderilen katalog değişikliğinin yanıtı (HTTP 202). */
@@ -110,7 +131,7 @@ function cleanNames(n: TemplateNames): TemplateNames {
  *
  * İki katalog kipinde de (`categoryRequired`): malzeme türü (kategori) ekleme, adını değiştirme ve silme.
  * Yalnız `catalog_mode = 'detailed'` işletmede (`required`) ayrıca:
- *  - ürün türü ekleme (marka/renk/ebat/kalınlık adları talebin parçasıdır), silme ve birleştirme.
+ *  - ürün türü ekleme (marka/renk/ebat/kalınlık adları talebin parçasıdır), düzenleme, silme ve birleştirme.
  * Marka/renk/ebat/kalınlık sözlüklerine tek başına kayıt eklemek onaysızdır: tek başına seçilebilir
  * bir ürün oluşturmazlar; ürün türü olarak kullanılmaları zaten onaydan geçer.
  *
@@ -220,6 +241,25 @@ export class CatalogApprovalGate {
     });
   }
 
+  /**
+   * Ürün türü düzenleme: yalnız değişen alanlar saklanır. Aynı tür için bekleyen talep varsa yeni alanlar ona eklenir;
+   * eski değerine döndürülen alan talepten düşer. Değişen bir şey kalmazsa null.
+   */
+  async submitTemplateUpdate(
+    template: MaterialTemplate,
+    proposed: { values: Record<string, unknown>; text: Record<string, unknown> },
+    snapshot: { values: Record<string, unknown>; text: Record<string, unknown> },
+  ): Promise<ChangeRequestView | null> {
+    return this.submitRaw({
+      type: 'catalog_template_update',
+      subjectKey: template.id,
+      title: `Ürün türü düzenleme: ${template.name}`,
+      proposed,
+      snapshot,
+      strategy: 'merge',
+    });
+  }
+
   async submitTemplateDelete(template: MaterialTemplate, plateCount: number, reason?: string): Promise<ChangeRequestView> {
     return this.submit({
       type: 'catalog_template_delete',
@@ -291,25 +331,16 @@ export class CatalogApprovalGate {
     );
   }
 
-  private async submit(
-    input: {
-      type:
-        | 'catalog_category_create'
-        | 'catalog_category_rename'
-        | 'catalog_category_delete'
-        | 'catalog_template_create'
-        | 'catalog_template_delete'
-        | 'catalog_template_merge'
-        | 'catalog_dedupe'
-        | 'catalog_template_review';
-      subjectKey: string;
-      title: string;
-      proposed: Record<string, unknown>;
-      snapshot: Record<string, unknown>;
-      reason?: string;
-    },
+  private async submit(input: CatalogSubmit, actorId?: string | null): Promise<ChangeRequestView> {
+    const request = await this.submitRaw(input, actorId);
+    if (!request) throw new ConflictException('Talep açılamadı.');
+    return request;
+  }
+
+  private async submitRaw(
+    input: CatalogSubmit,
     actorId?: string | null,
-  ): Promise<ChangeRequestView> {
+  ): Promise<ChangeRequestView | null> {
     const shopId = ShopContext.requireShopId();
     const uid = actorId ?? ShopContext.current()?.userId ?? null;
     let name = '';
@@ -326,10 +357,8 @@ export class CatalogApprovalGate {
       snapshot: input.snapshot,
       reason: input.reason ?? null,
       actor: { id: uid, name: name || 'Sistem' },
-      // Aynı kayıt için ikinci talep açılmaz: bekleyen talep döner.
-      strategy: 'keep',
+      strategy: input.strategy ?? 'keep',
     });
-    if (!request) throw new ConflictException('Talep açılamadı.');
     return request;
   }
 }

@@ -1353,7 +1353,7 @@ Bazı değişiklikler **hemen uygulanmaz**; talep olarak sistem sahibine gider. 
 | *Ayarlar › İşletme bilgileri*: işletme adı, adres, telefon, vergi no | Evet |
 | **Logo** yükleme ya da kaldırma (*İşletme Profili › Logo*) | Evet |
 | Malzeme türü ekleme, adını değiştirme, silme (iki katalog kipinde de) | Evet |
-| **Ayrıntılı** katalog kipinde ürün türü ekleme, silme, birleştirme | Evet |
+| **Ayrıntılı** katalog kipinde ürün türü ekleme, düzenleme, pasife alma, silme, birleştirme | Evet |
 | Rehberde görünme, paylaşım tercihleri, iş kolu etiketleri, katalog kipi | Hayır, anında |
 | **Basit** katalog kipinde, var olan malzeme türünün altına ürün türü | Hayır, anında |
 

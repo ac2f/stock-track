@@ -193,7 +193,7 @@ satış, müşteri ve ödemelerde okuma+yazma izniyle eklenir. Sistem sahibi
 Talep türleri: `catalog_category_create|delete`, `catalog_template_create|delete|merge`, `catalog_dedupe`,
 `catalog_template_review`, `business_info`, `business_logo`. Durumlar: `pending`, `approved`, `rejected`, `cancelled`.
 `/material-categories` ekleme, ad değiştirme ve silme her iki kipte; aşağıdakiler ayrıntılı kipte
-`202 { pendingApproval, message, changeRequest }` dönebilir: `POST /material-templates`, `DELETE /material-templates/:id`,
+`202 { pendingApproval, message, changeRequest }` dönebilir: `POST /material-templates`, `PATCH /material-templates/:id`, `DELETE /material-templates/:id`,
 `POST /material-templates/:id/merge`, `POST /material-catalog/dedupe`, `POST /plates/ensure-template`
 (`template: null`); `POST /plates/batch` eksik tür için `409 { code: 'CATALOG_APPROVAL_PENDING' }`.
 Basit kipte son iki uç ve teklifteki `newMaterial` yalnız **malzeme türü** katalogda yoksa aynı yanıtı verir.

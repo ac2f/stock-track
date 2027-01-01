@@ -54,6 +54,7 @@ export const REQUEST_TYPES: { id: string; label: string }[] = [
   { id: 'catalog_category_rename', label: 'Malzeme türü adı değişikliği' },
   { id: 'catalog_category_delete', label: 'Malzeme türü silme' },
   { id: 'catalog_template_create', label: 'Yeni ürün türü' },
+  { id: 'catalog_template_update', label: 'Ürün türü düzenleme' },
   { id: 'catalog_template_delete', label: 'Ürün türü silme' },
   { id: 'catalog_template_merge', label: 'Ürün türü birleştirme' },
   { id: 'catalog_dedupe', label: 'Katalog kopya temizliği' },

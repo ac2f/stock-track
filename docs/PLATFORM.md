@@ -191,6 +191,7 @@ onaysızdır. Aşağıdaki **ürün türü** satırları yalnız `catalog_mode =
 | `PATCH /material-categories/:id` | ad değişikliği `202` + talep (`catalog_category_rename`); öteki alanlar hemen yazılır |
 | `DELETE /material-categories/:id` | `202` + talep; kullanılan tür için talep açılmadan `409` |
 | `POST /material-templates` | doğrulamalar önce yapılır, geçerliyse `202` + talep; marka/renk/ebat/kalınlık adları **ürün türü talebinin parçasıdır** (onayda açılır) |
+| `PATCH /material-templates/:id` | değişen alan varsa `202` + talep (`catalog_template_update`; pasife alma ve yeniden açma dahil). Talep yalnız değişen alanları taşır; bekleyen talep varsa yeni düzenleme ona eklenir, eski değerine dönen alan düşer. Onaylanana dek tür eski hâliyle kullanılır |
 | `DELETE /material-templates/:id`, `POST /material-templates/:id/merge` | `202` + talep (silme/birleştirme onaylanana dek tür durur) |
 | `POST /material-catalog/dedupe` | malzeme/ürün türü kopyası varsa `202` + talep (onayda katalog yeniden taranıp birleştirilir); yalnız marka/renk/ebat/kalınlık kopyası olanlar anında birleşir |
 | `POST /plates/ensure-template` ("kaydet ve kullan", "eşleşme yoksa hazır satır") | tür yoksa `202` `{ template: null, pendingApproval, message }`; kullanıcı teklif kalemini **stoksuz (adla)** sürdürebilir, stok girişi onaydan sonra |

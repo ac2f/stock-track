@@ -5,7 +5,7 @@ import { displayPlateName, prettyAutoName, stockQtyUnit, stripNamePlaceholders }
 import type { Plate } from '../../types';
 import { formatMoney, formatNumber } from '../../lib/format';
 import { toast } from '../../lib/toast';
-import { waLink, waPhone } from '../quotes/QuoteFollowUp';
+import { waLink, waPhone } from '../../lib/phone';
 
 /** Kalemin adı; tabakada kesilmiş kalanın değil, sipariş edilecek tam tabakanın ebadıyla. */
 function lineName(l: { name: string; plate?: Plate; sheetWidthMm?: number | null; sheetHeightMm?: number | null }): string {

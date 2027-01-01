@@ -1,3 +1,4 @@
+import { telHref } from '../../lib/phone';
 import { SlideIn } from '../../components/motion/SlideIn';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useState } from 'react';
@@ -161,7 +162,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <b>{data.contact.companyName || data.contact.name}</b>
           {data.contact.companyName && <span> ({data.contact.name})</span>}
           <br />
-          <a className="text-blue-700" href={`tel:${data.contact.phone}`}>
+          <a className="text-blue-700" href={telHref(data.contact.phone)}>
             {data.contact.phone}
           </a>
           {[data.contact.email, [data.contact.district, data.contact.province].filter(Boolean).join('/')].filter(Boolean).map((x) => ` · ${x}`)}

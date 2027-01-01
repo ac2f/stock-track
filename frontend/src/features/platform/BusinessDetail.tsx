@@ -1,3 +1,4 @@
+import { telHref } from '../../lib/phone';
 import { FormatInput } from '../../components/ui/FormatInput';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -240,7 +241,7 @@ function OwnerTab({ b, busy, assign }: { b: BusinessRow; busy: boolean; assign: 
           <Row label={o.kind === 'company' ? 'Ünvan' : 'Ad soyad'}>
             {o.name} <span className={`badge ml-1 ${OWNER_STATUS[o.status as keyof typeof OWNER_STATUS]?.cls ?? ''}`}>{OWNER_STATUS[o.status as keyof typeof OWNER_STATUS]?.label}</span>
           </Row>
-          <Row label="Telefon">{o.phone ? <a className="text-blue-700 hover:underline dark:text-blue-300" href={`tel:${o.phone}`}>{o.phone}</a> : 'yazılmamış'}</Row>
+          <Row label="Telefon">{o.phone ? <a className="text-blue-700 hover:underline dark:text-blue-300" href={telHref(o.phone)}>{o.phone}</a> : 'yazılmamış'}</Row>
           <Row label="E-posta">{o.email ? <a className="text-blue-700 hover:underline dark:text-blue-300" href={`mailto:${o.email}`}>{o.email}</a> : 'yazılmamış'}</Row>
         </dl>
       ) : (

@@ -20,6 +20,23 @@ import { templateKey, TemplateKeyFields } from '../catalog-key.util';
 import { refreshTemplateNames } from '../template-names';
 import { catalogInOrder } from '../catalog-order';
 
+/** Ürün türünün düzenlenebilen alanları ve onay ekranındaki adları. */
+export const TEMPLATE_FIELDS = {
+  categoryId: 'Malzeme türü',
+  measurementType: 'Ölçü birimi',
+  defaultBrandId: 'Marka',
+  defaultColorId: 'Renk',
+  defaultThicknessId: 'Kalınlık',
+  defaultSizeId: 'Ebat',
+  defaultVariant: 'Alt tür',
+  defaultAttributes: 'Özellikler',
+  description: 'Açıklama',
+  isActive: 'Durum',
+} as const;
+export type TemplateField = keyof typeof TEMPLATE_FIELDS;
+
+const MEASUREMENT_NAMES: Record<string, string> = { area: 'Alan (m²)', length: 'Uzunluk (m)', piece: 'Adet' };
+
 @Injectable()
 export class MaterialTemplatesService {
   constructor(
@@ -129,6 +146,29 @@ export class MaterialTemplatesService {
       .join(' · ');
   }
 
+  /** Alan değerlerinin okunur karşılığı (onay ekranındaki eski/yeni farkı). */
+  async readable(fields: Partial<Record<TemplateField, unknown>>): Promise<Record<string, unknown>> {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      const id = v as string;
+      if (v === null || v === undefined || v === '') out[k] = null;
+      else if (k === 'categoryId') out[k] = (await this.categoriesService.findOne(id)).name;
+      else if (k === 'defaultBrandId') out[k] = (await this.brandsService.findOne(id)).name;
+      else if (k === 'defaultColorId') {
+        const c = await this.colorsService.findOne(id);
+        out[k] = [c.name, c.code].filter(Boolean).join(' ');
+      } else if (k === 'defaultThicknessId') out[k] = `${Number((await this.thicknessesService.findOne(id)).valueMm)} mm`;
+      else if (k === 'defaultSizeId') {
+        const s = await this.sizesService.findOne(id);
+        out[k] = `${Number(s.widthMm)}×${Number(s.heightMm)}`;
+      } else if (k === 'measurementType') out[k] = MEASUREMENT_NAMES[id] ?? id;
+      else if (k === 'isActive') out[k] = v ? 'Aktif' : 'Pasif';
+      else if (typeof v === 'object') out[k] = Object.entries(v).map(([a, b]) => `${a}: ${String(b)}`).join(', ') || null;
+      else out[k] = v;
+    }
+    return out;
+  }
+
   create(dto: CreateMaterialTemplateDto): Promise<MaterialTemplate> {
     return catalogInOrder(() => this.createUnique(dto));
   }
@@ -170,10 +210,11 @@ export class MaterialTemplatesService {
     return template;
   }
 
-  async update(
+  /** Düzenleme denetimleri (onaya göndermeden önce ve onay anında da çalışır). Yazılacak alanlar `fields`tadır. */
+  async prepareUpdate(
     id: string,
     input: UpdateMaterialTemplateDto,
-  ): Promise<MaterialTemplate> {
+  ): Promise<{ template: MaterialTemplate; fields: Omit<UpdateMaterialTemplateDto, 'name'> }> {
     const template = await this.findOne(id);
     // Marka, renk, ebat ve kalınlık malzeme türünün kataloğundandır: tür değişince yenisi verilmeyen silinir,
     // yoksa Dekota'ya çevrilen kayıtta Pleksi'nin markası kalırdı.
@@ -210,11 +251,29 @@ export class MaterialTemplatesService {
       },
       id,
     );
+    // Ad elle verilmez (eski istemcinin yolladığı yok sayılır); özellikler değişince yeniden üretilir.
+    const { name: _name, ...fields } = dto;
+    return { template, fields };
+  }
+
+  /** Verilen alanlar ve türdeki şimdiki değerleri (aynı olanları talep servisi eler). */
+  async updateDiff(id: string, input: UpdateMaterialTemplateDto) {
+    const { template, fields } = await this.prepareUpdate(id, input);
+    const values: Record<string, unknown> = {};
+    const before: Record<string, unknown> = {};
+    for (const k of Object.keys(TEMPLATE_FIELDS) as TemplateField[]) {
+      if (fields[k] === undefined) continue;
+      values[k] = fields[k];
+      before[k] = template[k] ?? null;
+    }
+    return { template, values, before };
+  }
+
+  async update(id: string, input: UpdateMaterialTemplateDto): Promise<MaterialTemplate> {
+    const { fields } = await this.prepareUpdate(id, input);
     // Object.assign + save, eager yüklü ilişki nesneleri (defaultSize vb.) FK
     // kolonundaki değişikliği eziyordu (TypeORM ilişki nesnesini önceler) →
     // kolonları doğrudan güncelle, sonra taze halini dön.
-    // Ad elle verilmez (eski istemcinin yolladığı yok sayılır); özellikler değişince yeniden üretilir.
-    const { name: _name, ...fields } = dto;
     if (Object.keys(fields).length > 0) {
       await this.templatesRepo.update(
         id,

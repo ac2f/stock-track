@@ -11,6 +11,8 @@ export const CHANGE_REQUEST_TYPES = {
   catalog_category_delete: 'Malzeme türü silme',
   /** Ayrıntılı katalog: yeni ürün türü (marka/renk/ebat/kalınlık adları talebin parçasıdır). */
   catalog_template_create: 'Yeni ürün türü',
+  /** Ayrıntılı katalog: ürün türünün özelliklerini (pasife alma ve yeniden açma dahil) düzenleme. */
+  catalog_template_update: 'Ürün türü düzenleme',
   /** Ayrıntılı katalog: ürün türünü silme. */
   catalog_template_delete: 'Ürün türü silme',
   /** Ayrıntılı katalog: ürün türlerini birleştirme (kopyalar silinir). */

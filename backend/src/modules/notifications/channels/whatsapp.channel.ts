@@ -1,3 +1,4 @@
+import { normalizePhone } from '../../../common/utils/phone.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel } from '../enums/notification.enums';
@@ -90,8 +91,8 @@ export class WhatsappChannel implements NotificationChannelPort {
     }
   }
 
-  /** Telefonu sade rakam dizisine indirger (E.164 için '+', boşluk vb. temizlenir). */
+  /** Cloud API ülke kodlu rakam dizisi ister: "0532 123 45 67" → "905321234567". */
   private normalize(phone: string): string {
-    return phone.replace(/[^\d]/g, '');
+    return normalizePhone(phone) ?? phone.replace(/\D/g, '');
   }
 }

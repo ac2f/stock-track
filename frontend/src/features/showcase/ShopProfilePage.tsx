@@ -1,3 +1,4 @@
+import { telHref } from '../../lib/phone';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -139,7 +140,7 @@ export function ShopProfilePage() {
               <section className="card space-y-2" aria-label="İletişim">
                 <h2 className="text-base font-semibold">İletişim</h2>
                 {shop.contact.phone && (
-                  <a className="btn-secondary w-full justify-start" href={`tel:${shop.contact.phone.replace(/[^\d+]/g, '')}`}>
+                  <a className="btn-secondary w-full justify-start" href={telHref(shop.contact.phone)}>
                     📞 {shop.contact.phone}
                   </a>
                 )}

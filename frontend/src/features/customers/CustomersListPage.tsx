@@ -1,3 +1,4 @@
+import { telHref, waLink } from '../../lib/phone';
 import type { TextKind } from '../../lib/textFormat';
 import { FormatInput } from '../../components/ui/FormatInput';
 import { priceWithVat } from '../../lib/vatCalc';
@@ -83,10 +84,6 @@ function balanceLabel(balance: number): string {
   return 'bakiye yok';
 }
 
-/** tel: bağlantısı için yalnız rakam ve + kalsın. */
-function telHref(phone: string): string {
-  return `tel:${phone.replace(/[^\d+]/g, '')}`;
-}
 
 const METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
   { value: 'cash', label: 'Nakit' },
@@ -897,9 +894,7 @@ function PortalLinkPanel({ customer }: { customer: Customer }) {
   };
 
   const waHref = link
-    ? `https://wa.me/${(customer.phone ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(
-        `Merhaba ${customer.name}, güncel hesap ekstrenizi buradan görüntüleyebilirsiniz: ${link}`,
-      )}`
+    ? waLink(customer.phone, `Merhaba ${customer.name}, güncel hesap ekstrenizi buradan görüntüleyebilirsiniz: ${link}`)
     : '#';
 
   return (

@@ -1,3 +1,4 @@
+import { waLink } from '../../lib/phone';
 import { linesToTemplate } from '../../lib/quoteTemplate';
 import { flipList } from '../../components/motion/flipList';
 import { useState } from 'react';
@@ -22,21 +23,6 @@ import { formatDateTime, formatMoney } from '../../lib/format';
 import { apiErrorMessage, toast, undoToast } from '../../lib/toast';
 import { Spinner } from '../../components/ui/Loading';
 import type { Quote, QuoteItemInput } from '../../types';
-
-/** Türkiye cep numarasını wa.me biçimine çevirir (0532… / 532… / +90532… → 90532…). */
-export function waPhone(phone?: string | null): string {
-  const d = (phone ?? '').replace(/\D/g, '');
-  if (!d) return '';
-  if (d.startsWith('90') && d.length === 12) return d;
-  if (d.startsWith('0') && d.length === 11) return `9${d}`;
-  if (d.length === 10 && d.startsWith('5')) return `90${d}`;
-  return d;
-}
-
-export function waLink(phone: string | null | undefined, text: string): string {
-  const p = waPhone(phone);
-  return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
-}
 
 /** Gönderilmiş ve yanıt bekleyen teklifin kaç gündür beklediği (paylaşım ya da son güncellemeden). */
 export function waitingDays(q: Pick<Quote, 'status' | 'sharedAt' | 'updatedAt' | 'createdAt'>, now = Date.now()): number | null {

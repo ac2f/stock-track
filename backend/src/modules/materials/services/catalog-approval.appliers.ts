@@ -4,16 +4,17 @@ import { Repository } from 'typeorm';
 import { ShopContext } from '../../../common/shop/shop-context';
 import { ChangeRequestAppliers } from '../../change-requests/change-request-appliers';
 import type { ChangeRequest } from '../../change-requests/change-request.entity';
-import type { ChangeRow } from '../../change-requests/change-request.types';
+import { sameValue, type ChangeRow } from '../../change-requests/change-request.types';
 import { CreateMaterialCategoryDto } from '../dto/create-material-category.dto';
 import { CreateMaterialTemplateDto } from '../dto/create-material-template.dto';
+import { UpdateMaterialTemplateDto } from '../dto/update-material-template.dto';
 import { EnsureTemplateDto } from '../dto/ensure-template.dto';
 import { MaterialCategoryEntity } from '../entities/material-category.entity';
 import { MaterialTemplate } from '../entities/material-template.entity';
 import { CatalogApprovalGate, namesLabel, TemplateNames } from './catalog-approval.service';
 import { CatalogDedupeService } from './catalog-dedupe.service';
 import { MaterialCategoriesService } from './material-categories.service';
-import { MaterialTemplatesService } from './material-templates.service';
+import { MaterialTemplatesService, TEMPLATE_FIELDS, type TemplateField } from './material-templates.service';
 import { PlateIntakeService } from './plate-intake.service';
 
 /** Talebin işletmesinde, onay denetimi olmadan çalıştırır. */
@@ -133,6 +134,35 @@ export class CatalogApprovalAppliers implements OnModuleInit {
       },
     });
 
+    this.appliers.register('catalog_template_update', {
+      conflicts: (cr) =>
+        inShop(cr, async () => {
+          const was = (cr.snapshot.values ?? {}) as Record<string, unknown>;
+          try {
+            const { before } = await this.templates.updateDiff(cr.subjectKey, templateValues(cr));
+            const moved = Object.keys(before).filter((k) => !sameValue(before[k], was[k]));
+            if (!moved.length) return [];
+            const now = await this.templates.readable(before);
+            const text = (cr.snapshot.text ?? {}) as Record<string, unknown>;
+            return moved.map((k) => `${TEMPLATE_FIELDS[k as TemplateField]} bu arada değişmiş: ${String(text[k] ?? '—')} → ${String(now[k] ?? '—')}`);
+          } catch (e) {
+            return [(e as Error).message];
+          }
+        }),
+      apply: (cr) =>
+        inShop(cr, async () => {
+          const t = await this.templates.update(cr.subjectKey, templateValues(cr));
+          return { templateId: t.id, name: t.name };
+        }),
+      rows: (cr) => {
+        const before = (cr.snapshot.text ?? {}) as Record<string, unknown>;
+        const after = (cr.proposed.text ?? {}) as Record<string, unknown>;
+        return (Object.keys(TEMPLATE_FIELDS) as TemplateField[])
+          .filter((k) => k in templateValues(cr))
+          .map((k) => ({ key: k, label: TEMPLATE_FIELDS[k], before: before[k] ?? null, after: after[k] ?? null }));
+      },
+    });
+
     this.appliers.register('catalog_template_delete', {
       conflicts: (cr) =>
         inShop(cr, async () => {
@@ -215,6 +245,8 @@ export class CatalogApprovalAppliers implements OnModuleInit {
     });
   }
 }
+
+const templateValues = (cr: ChangeRequest): UpdateMaterialTemplateDto => (cr.proposed.values ?? {}) as UpdateMaterialTemplateDto;
 
 function nameRows(names: TemplateNames): ChangeRow[] {
   const rows: ChangeRow[] = [{ key: 'label', label: 'Ürün türü', before: null, after: namesLabel(names) }];
