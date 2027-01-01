@@ -2,7 +2,8 @@ import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchProfitAnalysis, type ProfitRow } from '../../api/reports.api';
-import { formatMoney } from '../../lib/format';
+import { useReportMoney } from './reportUnit';
+import { useMoney } from '../../hooks/useMoney';
 
 /** Kâr marjı (%): maliyeti bilinen ciro üzerinden. */
 export function marginPct(r: Pick<ProfitRow, 'revenue' | 'unknownCostRevenue' | 'profit'>): number | null {
@@ -20,6 +21,7 @@ function Bar({ value, max }: { value: number; max: number }) {
 }
 
 function Table({ title, rows }: { title: string; rows: ProfitRow[] }) {
+  const formatMoney = useReportMoney();
   const max = Math.max(0, ...rows.map((r) => r.profit));
   return (
     <div className="min-w-0 space-y-2">
@@ -58,9 +60,11 @@ function Table({ title, rows }: { title: string; rows: ProfitRow[] }) {
  */
 export function ProfitAnalysisPanel({ range }: { range: { from?: string; to?: string } }) {
   const [open, setOpen] = useState(true);
+  const formatMoney = useReportMoney();
+  const { view } = useMoney();
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['profit-analysis', range.from ?? '', range.to ?? ''],
-    queryFn: () => fetchProfitAnalysis(range),
+    queryKey: ['profit-analysis', range.from ?? '', range.to ?? '', view],
+    queryFn: () => fetchProfitAnalysis({ ...range, currency: view }),
     enabled: open,
   });
   const t = data?.totals;

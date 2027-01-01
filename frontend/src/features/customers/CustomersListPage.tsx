@@ -5,7 +5,6 @@ import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from '../payments/VatIncludedField';
 import { flipList } from '../../components/motion/flipList';
 import { Collapse } from '../../components/motion/Collapse';
-import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { UsageLimitNotice } from '../../components/UsageLimitNotice';
 import { Can } from '../../components/Can';
@@ -51,6 +50,10 @@ import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { usePageSize } from '../../hooks/usePageSize';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
+import { BalanceText, CurrencySelect } from '../../components/Money';
+import { useMoney } from '../../hooks/useMoney';
+import { addTo, balancesOf, balancesText, LEDGER_CURRENCY, otherOf, type Balances } from '../../lib/money';
+import { PaymentSplitPanel, usePaymentSplit } from '../payments/PaymentSplit';
 import { nameSlug, statementFileName } from '../../lib/statementFileName';
 import { OwnerMaterialsPanel } from './OwnerMaterialsPanel';
 import { DiscountPanel } from './DiscountPanel';
@@ -961,6 +964,10 @@ function PortalLinkPanel({ customer }: { customer: Customer }) {
   );
 }
 
+/** Listelenen hareketlerin birim birim borç ya da ödeme toplamı. */
+const periodTotal = (rows: CustomerLedgerEntry[], type: 'debit' | 'credit'): Balances =>
+  rows.reduce<Balances>((b, e) => (e.entryType === type ? addTo(b, e.currency ?? LEDGER_CURRENCY, Number(e.amount)) : b), {});
+
 /** Tek cari satırı: bakiye + ekstre + düzenle/sil. */
 function CustomerRow({
   customer,
@@ -981,7 +988,8 @@ function CustomerRow({
   const [portalOpen, setPortalOpen] = useState(false);
   const [flash, setFlash] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
-  const balance = Number(customer.currentBalance);
+  const balances = balancesOf(customer);
+  const balance = useMoney().valueOf(balances);
 
   useEffect(() => {
     if (!autoOpen) return;
@@ -1083,8 +1091,8 @@ function CustomerRow({
             </h3>
           </div>
           <span className={`whitespace-nowrap font-bold ${balanceTone(balance)}`}>
-            <AnimatedNumber value={balance} format={formatMoney} />
-            <PendingHint total={customer.pendingJobsTotal} />
+            <BalanceText balances={balances} className="text-right" />
+            <PendingHint totals={customer.pendingTotals} />
           </span>
           {actions}
         </div>
@@ -1114,10 +1122,10 @@ function CustomerRow({
             </div>
             <div className="shrink-0 text-right">
               <div className={`text-lg font-bold leading-tight ${balanceTone(balance)}`}>
-                <AnimatedNumber value={balance} format={formatMoney} />
+                <BalanceText balances={balances} className="text-right" />
               </div>
               <div className="text-xs text-slate-500">{balanceLabel(balance)}</div>
-              <PendingHint total={customer.pendingJobsTotal} />
+              <PendingHint totals={customer.pendingTotals} />
             </div>
           </div>
           {actions}
@@ -1134,8 +1142,8 @@ function CustomerRow({
           card={rowRef}
           customerId={customer.id}
           name={customer.name}
-          balance={balance}
-          pending={customer.pendingJobsTotal}
+          balances={balances}
+          pending={customer.pendingTotals}
           onCommand={(name) => setCommand((c) => ({ name, n: (c?.n ?? 0) + 1 }))}
           onClose={() => {
             setOpenStatement(false);
@@ -1235,6 +1243,9 @@ function CustomerStatement({
   const [view, setView] = useStatementView();
   const [showPending, setShowPending] = useShowPending();
   const today = todayIso();
+  const { main } = useMoney();
+  const [entryCurrencyPick, setEntryCurrency] = useState('');
+  const entryCurrency = entryCurrencyPick || main;
   const [entryType, setEntryType] = useState<'debit' | 'credit'>('debit');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
@@ -1285,6 +1296,7 @@ function CustomerStatement({
     mutationFn: () =>
       addCustomerLedgerEntry(customerId, {
         entryType,
+        currency: entryCurrency,
         amount: Number(amount),
         occurredAt: date,
         description: desc || undefined,
@@ -1342,20 +1354,14 @@ function CustomerStatement({
     ...e,
     running: Number(e.balanceAfter),
   }));
-  const ledgerBalance = statement?.closingBalance ?? 0;
+  const ledgerBalances = statement?.closing ?? balancesOf({ currentBalance: statement?.closingBalance ?? 0 });
   // Borç kapatma için backend'in cache'li bakiyesini esas al (settle onu kullanır);
   // henüz gelmemişse ledger toplamına düş.
-  const currentBalance =
-    freshCustomer != null ? Number(freshCustomer.currentBalance) : ledgerBalance;
+  const balances = freshCustomer != null ? balancesOf(freshCustomer) : ledgerBalances;
+  const { valueOf } = useMoney();
   // Yalnız gösterim: listelenen dönemin borç/ödeme toplamları.
-  const periodDebit = computed.reduce(
-    (s, e) => s + (e.entryType === 'debit' ? Number(e.amount) : 0),
-    0,
-  );
-  const periodCredit = computed.reduce(
-    (s, e) => s + (e.entryType === 'credit' ? Number(e.amount) : 0),
-    0,
-  );
+  const periodDebit = periodTotal(computed, 'debit');
+  const periodCredit = periodTotal(computed, 'credit');
 
   // #5 Borç kapatma: müşterinin ödediği tutarı (varsa) ve ödeme yöntemini gir.
   // Tahsil edilen tutar gerçek bir ödeme olarak kaydedilir (ödeme geçmişinde
@@ -1363,6 +1369,8 @@ function CustomerStatement({
   // Hiç para almadan kapatmak için tutarı 0 (boş) bırakın → tamamı indirim.
   const [paid, setPaid] = useState('');
   // KDV'li tahsilat: borçtan yalnız KDV hariç kısım düşer, kalanı indirimdir.
+  // Ana birim dolar da olsa tahsilat çoğunlukla TL yapılır: kutu TL ile açılır.
+  const [settleCurrency, setSettleCurrency] = useState<string>(LEDGER_CURRENCY);
   const [settleVat, setSettleVat] = useState<number | undefined>(undefined);
   const [settleMethod, setSettleMethod] = useState<PaymentMethod>('cash');
   const [settleReceivedById, setSettleReceivedById] = useState('');
@@ -1371,13 +1379,14 @@ function CustomerStatement({
   const [settleDate, setSettleDate] = useState(today);
   const paidNum = Number(paid) || 0;
   const paidCredit = ledgerAmountOf(paidNum, settleVat);
-  const discountAmount = Math.max(
-    0,
-    Math.round((currentBalance - paidCredit) * 100) / 100,
-  );
+  const split = usePaymentSplit({ credit: paidCredit, currency: settleCurrency, debts: balances, date: settleDate, customerId });
+  const hasDebt = Object.values(balances).some((v) => v > 0);
+  /** Kapanışta indirim yazılacak (kalan borç) ve fazla ödenen kısımlar, birim birim. */
+  const discountLeft = Object.fromEntries(Object.entries(split.left).filter(([, v]) => v > 0));
+  const overpaid = Object.fromEntries(Object.entries(split.left).filter(([c, v]) => v < 0 && v < Math.min(0, balances[c] ?? 0)).map(([c, v]) => [c, -v + Math.min(0, balances[c] ?? 0)]));
   // Çalışan/banka listeleri yalnız borç kapatma formunda tahsil edilen tutar
   // girilip ilgili yöntem seçilince gerekir (ekstre her açılışta istemez).
-  const settleNeedsMethod = currentBalance > 0 && paidNum > 0;
+  const settleNeedsMethod = hasDebt && paidNum > 0;
   const { data: settleEmployees } = useStaff({
     enabled: settleNeedsMethod && settleMethod === 'cash',
   });
@@ -1396,10 +1405,13 @@ function CustomerStatement({
     mutationFn: () =>
       settleCustomerDebt(customerId, {
         paidAmount: paidNum,
-        expectedBalance: currentBalance,
+        expectedBalance: balances[LEDGER_CURRENCY] ?? 0,
+        expectedOther: otherOf(balances),
         paymentDate: settleDate || undefined,
         ...(paidNum > 0
           ? {
+              currency: settleCurrency,
+              allocations: split.payload,
               vatRate: settleVat || undefined,
               method: settleMethod,
               receivedById:
@@ -1573,7 +1585,7 @@ function CustomerStatement({
         </div>
       )}
       {statement && view === 'daily' && computed.length > 0 && (
-        <StatementDaily rows={statement.daily ?? []} opening={statement.hasEarlier ? statement.openingBalance : undefined} />
+        <StatementDaily rows={statement.daily ?? []} opening={statement.hasEarlier ? (statement.opening ?? balancesOf({ currentBalance: statement.openingBalance })) : undefined} />
       )}
       {statement && view === 'lines' && (
         <StatementView
@@ -1614,18 +1626,18 @@ function CustomerStatement({
         <div className="grid grid-cols-3 gap-2 rounded-xl border-2 border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
           <div>
             <div className="text-[11px] uppercase tracking-wide text-slate-500">Dönem borç</div>
-            <div className="font-semibold tabular-nums text-red-600">{formatMoney(periodDebit)}</div>
+            <div className="font-semibold tabular-nums text-red-600">{balancesText(periodDebit)}</div>
           </div>
           <div>
             <div className="text-[11px] uppercase tracking-wide text-slate-500">Dönem ödeme</div>
             <div className="font-semibold tabular-nums text-emerald-700">
-              {formatMoney(periodCredit)}
+              {balancesText(periodCredit)}
             </div>
           </div>
           <div className="text-right">
             <div className="text-[11px] uppercase tracking-wide text-slate-500">Son bakiye</div>
-            <div className={`font-semibold tabular-nums ${balanceTone(Number(ledgerBalance))}`}>
-              {formatMoney(ledgerBalance)}
+            <div className={`font-semibold tabular-nums ${balanceTone(valueOf(ledgerBalances))}`}>
+              <BalanceText balances={ledgerBalances} className="text-right" />
             </div>
           </div>
         </div>
@@ -1645,15 +1657,15 @@ function CustomerStatement({
               Bekleyen işleri göster (PDF ve CSV'de de)
             </label>
           )}
-          {showPending && <PendingJobsCard pending={statement.pending} balance={currentBalance} compact={view === 'daily'} />}
+          {showPending && <PendingJobsCard pending={statement.pending} balances={balances} compact={view === 'daily'} />}
         </>
       )}
-      <DiscountPanel customerId={customerId} balance={currentBalance} onOpenStatement={() => setPdfOpen(true)} openSignal={command?.name === 'discount' ? command.n : 0} />
+      <DiscountPanel customerId={customerId} balances={balances} onOpenStatement={() => setPdfOpen(true)} openSignal={command?.name === 'discount' ? command.n : 0} />
 
       {/* Geçmiş tarihli borç/ödeme ekle */}
       <div className="space-y-2 border-t border-slate-200 pt-3">
         <h4 className="text-sm font-semibold">Hareket ekle</h4>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_8rem_auto_1fr_auto] sm:items-end">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_8rem_6rem_auto_1fr_auto] sm:items-end">
           <label className="block min-w-0">
             <span className="label">Tür</span>
             <select
@@ -1676,6 +1688,10 @@ function CustomerStatement({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
+          </label>
+          <label className="block min-w-0">
+            <span className="label">Birim</span>
+            <CurrencySelect value={entryCurrency} onChange={setEntryCurrency} label="Hareketin para birimi" />
           </label>
           <label className="block min-w-0">
             <span className="label">Tarih</span>
@@ -1707,7 +1723,7 @@ function CustomerStatement({
 
       {/* #5 Borcu kapat: tahsil edilen tutarı ve yöntemini gir; kalan fark
           "İndirim" olur. Hiç para almadan kapatmak için tutarı boş/0 bırakın. */}
-      {currentBalance > 0 && (
+      {hasDebt && (
         <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-300">
@@ -1715,7 +1731,7 @@ function CustomerStatement({
             </h4>
             <span className="text-sm text-slate-600">
               Güncel borç:{' '}
-              <span className="font-bold text-red-600">{formatMoney(currentBalance)}</span>
+              <span className="font-bold text-red-600"><BalanceText balances={balances} /></span>
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-end">
@@ -1734,12 +1750,12 @@ function CustomerStatement({
                   value={paid}
                   onChange={(e) => setPaid(e.target.value)}
                 />
+                <CurrencySelect className="input !w-24 shrink-0" value={settleCurrency} onChange={setSettleCurrency} label="Alınan paranın birimi" />
                 <button
                   className="btn-secondary shrink-0"
                   title="Kalan borcun tamamını tahsilat olarak yaz (indirim yok)"
-                  onClick={() =>
-                    setPaid(String(settleVat ? priceWithVat(currentBalance, settleVat) : currentBalance))
-                  }
+                  disabled={split.fullDebt == null}
+                  onClick={() => setPaid(String(settleVat ? priceWithVat(split.fullDebt ?? 0, settleVat) : split.fullDebt))}
                 >
                   Tümü
                 </button>
@@ -1757,16 +1773,17 @@ function CustomerStatement({
             <div className="flex min-h-[44px] items-center text-sm text-slate-600">
               İndirim olarak yazılacak:&nbsp;
               <span className="font-bold text-amber-600">
-                {formatMoney(discountAmount)}
+                {balancesText(discountLeft, settleCurrency)}
               </span>
             </div>
           </div>
-          <VatIncludedField amount={paidNum} rate={settleVat} onChange={setSettleVat} />
-          {paidCredit > currentBalance && (
+          <VatIncludedField amount={paidNum} rate={settleVat} onChange={setSettleVat} currency={settleCurrency} />
+          <PaymentSplitPanel split={split} debts={balances} currency={settleCurrency} credit={paidCredit} />
+          {Object.keys(overpaid).length > 0 && (
             <p className="rounded-lg bg-white/70 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
               Not: Fazla ödenen{' '}
-              {formatMoney(Math.round((paidCredit - currentBalance) * 100) / 100)} alacak olarak
-              görünmeyecek, bakiye 0 TL olacak.
+              {balancesText(overpaid)} alacak olarak
+              görünmeyecek, bakiye sıfır olacak.
             </p>
           )}
 
@@ -1840,12 +1857,12 @@ function CustomerStatement({
           <div className="flex flex-wrap items-center gap-2">
             <button
               className="btn bg-amber-600 text-white hover:bg-amber-700"
-              disabled={!settleMethodReady || discountMut.isPending}
+              disabled={!settleMethodReady || !split.valid || discountMut.isPending}
               onClick={async () => {
                 if (
                   paidNum <= 0 &&
                   !(await confirmDialog({
-                    message: `Hiç para alınmadan ${formatMoney(currentBalance)} borç kapatılacak (tamamı indirim). Devam edilsin mi?`,
+                    message: `Hiç para alınmadan ${balancesText(discountLeft)} borç kapatılacak (tamamı indirim). Devam edilsin mi?`,
                     confirmText: 'Borcu kapat',
                     danger: true,
                   }))

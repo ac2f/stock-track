@@ -20,6 +20,7 @@ import { preloadPages } from '../lib/lazyPage';
 import { applyTheme, resolveInitialTheme, type Theme } from '../lib/theme';
 import { applyFontScale, FONT_SCALES, getFontScale, type FontScale } from '../lib/fontScale';
 import { getBrand, setBrand } from '../lib/brand';
+import { ViewCurrencyToggle } from '../components/Money';
 import { CurrencyTicker } from '../components/CurrencyTicker';
 import { LockProvider, useLock } from '../context/LockContext';
 import { ShopChip, ShopColorBar, ShopSwitcher, useShopShortcuts } from '../components/ShopSwitcher';
@@ -256,7 +257,12 @@ export function ResponsiveLayout() {
           </nav>
 
           <div className="border-t border-slate-200 p-2">
-            {!collapsed && <CurrencyTicker className="mb-1.5" />}
+            {!collapsed && (
+              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                <ViewCurrencyToggle />
+                <CurrencyTicker />
+              </div>
+            )}
             <UserMenu
               collapsed={collapsed}
               onToggleCollapse={toggleCollapsed}

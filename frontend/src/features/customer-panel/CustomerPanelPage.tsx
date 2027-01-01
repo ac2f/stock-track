@@ -20,6 +20,7 @@ import { LocationPicker } from '../../components/network/LocationPicker';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingBlock, Spinner } from '../../components/ui/Loading';
 import { useUrlField } from '../../hooks/useUrlState';
+import { balancesOf, balancesText, debtSign, totalText, type Balances } from '../../lib/money';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { ACTION_LABEL, JOB_STATUS, QUOTE_STATUS, REQUEST_STATUS, requestLabel, requestQuoteText, validPhone } from './customerLabels';
@@ -653,7 +654,7 @@ function AccountsTab() {
             </div>
             {l.status === 'active' && l.balance != null && (
               <p className="text-sm">
-                Bakiye: <b className={l.balance > 0 ? 'text-red-700' : ''}>{formatMoney(Math.abs(l.balance))}</b> {l.balance > 0 ? '(borcunuz)' : l.balance < 0 ? '(alacağınız)' : ''}
+                Bakiye: <AccountBalance balances={l.balances ?? balancesOf({ currentBalance: l.balance })} />
               </p>
             )}
             <div className="mt-2 flex gap-2">
@@ -683,6 +684,19 @@ function AccountsTab() {
   );
 }
 
+/** "₺500,00 (borcunuz)"; birimler farklı yöndeyse işaretleriyle yazılır. */
+function AccountBalance({ balances }: { balances: Balances }) {
+  const v = Object.values(balances);
+  const sign = debtSign(balances);
+  const mixed = v.some((x) => x > 0) && v.some((x) => x < 0);
+  const shown = mixed ? balances : Object.fromEntries(Object.entries(balances).map(([c, x]) => [c, Math.abs(x)]));
+  return (
+    <>
+      <b className={sign > 0 ? 'text-red-700' : ''}>{balancesText(shown)}</b> {mixed ? '(artı: borcunuz, eksi: alacağınız)' : sign > 0 ? '(borcunuz)' : sign < 0 ? '(alacağınız)' : ''}
+    </>
+  );
+}
+
 const PANEL_SOURCE_LABELS: Record<string, string> = {
   opening: 'Açılış',
   processing: 'İşleme',
@@ -705,6 +719,7 @@ const PANEL_SOURCE_BADGES: Record<string, string> = {
 function Statement({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, error } = useQuery({ queryKey: ['cp', 'statement', id], queryFn: () => customerPanel.statement(id) });
   if (!data) return error ? <DetailError error={error} onBack={onBack} /> : <LoadingBlock rows={4} />;
+  const balances = data.balances ?? balancesOf({ currentBalance: data.balance });
   return (
     <section className="space-y-3">
       <button className="text-sm text-blue-700 hover:underline" onClick={onBack}>
@@ -713,7 +728,8 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="card space-y-2">
         <h2 className="text-base font-semibold">{data.shop.name} — ekstre</h2>
         <p className="text-sm">
-          Bakiye: <b>{formatMoney(data.balance)}</b>
+          Bakiye: <b>{balancesText(balances)}</b>
+          {data.total && <span className="block text-xs text-slate-500">{totalText(data.total)}</span>}
         </p>
         <StatementView
           statement={{
@@ -724,6 +740,7 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
               sourceType: e.sourceType ?? 'manual_adjustment',
               amount: e.amount,
               balanceAfter: e.balanceAfter,
+              currency: e.currency,
               description: e.description ?? undefined,
             })) as never,
             openingBalance: 0,
@@ -741,7 +758,7 @@ function Statement({ id, onBack }: { id: string; onBack: () => void }) {
           badges={PANEL_SOURCE_BADGES}
         />
         {!data.entries.length && <p className="text-sm text-slate-500">Henüz hareket yok.</p>}
-        {data.pending && <PendingJobsCard pending={data.pending} balance={data.balance} />}
+        {data.pending && <PendingJobsCard pending={data.pending} balances={balances} />}
         <p className="mt-3 text-xs text-slate-400">{DOC_DISCLAIMER}</p>
       </div>
     </section>

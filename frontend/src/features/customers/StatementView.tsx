@@ -8,6 +8,7 @@ import type {
   StatementLine,
 } from '../../api/customers.api';
 import { formatMoney } from '../../lib/format';
+import { balancesOf, balancesText, debtSign, isForeign, LEDGER_CURRENCY, type Balances } from '../../lib/money';
 
 /**
  * Cari ekstresi: gün → teklif / teklifsiz satış grubu → malzeme türü → kalem.
@@ -38,22 +39,24 @@ function tone(balance: number): string {
 /** Arka uç gruplu görünüm göndermediyse (eski sürüm) her hareket kendi satırında. */
 export function fallbackDays(entries: CustomerLedgerEntry[]): StatementDay[] {
   const days: StatementDay[] = [];
+  const running: Balances = {};
   for (const e of entries) {
     const date = new Date(e.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
     let day = days[days.length - 1];
     if (!day || day.date !== date) {
-      day = { date, closingBalance: 0, debit: 0, credit: 0, blocks: [] };
+      day = { date, balances: {}, blocks: [] };
       days.push(day);
     }
     const amount = Number(e.amount);
     const debit = e.entryType === 'debit' ? amount : 0;
     const credit = e.entryType === 'credit' ? amount : 0;
-    day.debit += debit;
-    day.credit += credit;
-    day.closingBalance = Number(e.balanceAfter);
+    const currency = e.currency ?? LEDGER_CURRENCY;
+    running[currency] = Number(e.balanceAfter);
+    day.balances = Object.fromEntries(Object.entries(running).filter(([, v]) => v !== 0));
     day.blocks.push({
       kind: 'entry',
       entryIds: [e.id],
+      currency,
       debit,
       credit,
       balanceAfter: Number(e.balanceAfter),
@@ -176,7 +179,7 @@ function GroupedBlock({
         </div>
         <div className="text-right">
           <span className="font-semibold tabular-nums text-red-600">
-            Borç {formatMoney(block.debit)}
+            Borç {formatMoney(block.debit, block.currency)}
           </span>
         </div>
       </div>
@@ -203,7 +206,10 @@ function EntryRow({
   labels,
   badges,
   action,
+  multi,
 }: {
+  /** Ekstrede birden çok birim var: satırda o birimin kalan bakiyesi de yazılır. */
+  multi: boolean;
   entry: CustomerLedgerEntry;
   labels: Record<string, string>;
   badges: Record<string, string>;
@@ -243,7 +249,8 @@ function EntryRow({
           debit ? 'text-red-600' : 'text-emerald-700'
         }`}
       >
-        {debit ? 'Borç' : 'Ödeme'} {formatMoney(entry.amount)}
+        {debit ? 'Borç' : 'Ödeme'} {formatMoney(entry.amount, entry.currency)}
+        {multi && <span className="block text-right text-xs font-normal text-slate-500">{formatMoney(entry.balanceAfter, entry.currency)}</span>}
       </span>
       {action}
     </div>
@@ -265,13 +272,15 @@ export function StatementView({
   const entries = new Map(statement.entries.map((e) => [e.id, e]));
   const details = statement.details ?? {};
   const days = statement.days ?? fallbackDays(statement.entries);
+  const multi = isForeign(Object.fromEntries(statement.entries.map((e) => [e.currency ?? LEDGER_CURRENCY, 1])));
+  const opening = statement.opening ?? balancesOf({ currentBalance: statement.openingBalance });
   return (
     <div className="space-y-4">
       {statement.hasEarlier && (
         <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm italic text-slate-500 dark:bg-slate-900/30">
           <span>Devir (önceki dönemden bakiye)</span>
-          <span className={`font-semibold not-italic tabular-nums ${tone(Number(statement.openingBalance))}`}>
-            {formatMoney(statement.openingBalance)}
+          <span className={`font-semibold not-italic tabular-nums ${tone(debtSign(opening))}`}>
+            {balancesText(opening)}
           </span>
         </div>
       )}
@@ -286,8 +295,8 @@ export function StatementView({
               </span>
               <span className="text-slate-500">
                 Gün sonu bakiye{' '}
-                <b className={`tabular-nums ${tone(day.closingBalance)}`}>
-                  {formatMoney(day.closingBalance)}
+                <b className={`tabular-nums ${tone(debtSign(day.balances))}`}>
+                  {balancesText(day.balances)}
                 </b>
               </span>
             </header>
@@ -296,6 +305,7 @@ export function StatementView({
                 const e = entries.get(b.entryIds[0]);
                 return e ? (
                   <EntryRow
+                    multi={multi}
                     key={e.id}
                     entry={e}
                     labels={labels}

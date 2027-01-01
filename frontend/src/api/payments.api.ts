@@ -1,3 +1,4 @@
+import type { AllocationRequest } from '../lib/money';
 import { api } from './client';
 import type {
   LegacyDebtClose,
@@ -23,6 +24,10 @@ export interface CreatePaymentInput {
   closeDebt?: boolean; // tahsilattan sonra kalan borcu indirimle kapat
   /** Borç kapatmada ekranda görülen bakiye: bu arada değiştiyse sunucu kapatmaz, yeni bakiyeyi söyler. */
   expectedBalance?: number;
+  /** Ekranda görülen, TRY dışındaki bakiyeler. */
+  expectedOther?: Record<string, number>;
+  /** Paranın borçlara dağılımı (ekranda görülen). */
+  allocations?: AllocationRequest[];
 }
 
 export interface CustomerPaymentFilters {
@@ -48,8 +53,8 @@ export async function fetchPayments(
 export async function createPayment(
   customerId: string,
   input: CreatePaymentInput,
-): Promise<{ payment: Payment; currentBalance: number }> {
-  const { data } = await api.post<{ payment: Payment; currentBalance: number }>(
+): Promise<{ payment: Payment; currentBalance: number; balances?: Record<string, number> }> {
+  const { data } = await api.post<{ payment: Payment; currentBalance: number; balances?: Record<string, number> }>(
     `/customers/${customerId}/payments`,
     input,
   );
@@ -75,8 +80,8 @@ export async function updatePayment(
   customerId: string,
   paymentId: string,
   input: UpdatePaymentInput,
-): Promise<{ payment: Payment; currentBalance: number }> {
-  const { data } = await api.patch<{ payment: Payment; currentBalance: number }>(
+): Promise<{ payment: Payment; currentBalance: number; balances?: Record<string, number> }> {
+  const { data } = await api.patch<{ payment: Payment; currentBalance: number; balances?: Record<string, number> }>(
     `/customers/${customerId}/payments/${paymentId}`,
     input,
   );
@@ -87,8 +92,8 @@ export async function updatePayment(
 export async function deletePayment(
   customerId: string,
   paymentId: string,
-): Promise<{ currentBalance: number }> {
-  const { data } = await api.delete<{ currentBalance: number }>(
+): Promise<{ currentBalance: number; balances?: Record<string, number> }> {
+  const { data } = await api.delete<{ currentBalance: number; balances?: Record<string, number> }>(
     `/customers/${customerId}/payments/${paymentId}`,
   );
   return data;
@@ -127,7 +132,9 @@ export interface CashCollection {
   employeeId: string;
   employeeName: string;
   count: number;
+  /** TRY nakit; dövizli nakit `totals` içinde ayrı. */
   total: number;
+  totals?: Record<string, number>;
 }
 
 export async function fetchCashCollections(): Promise<CashCollection[]> {

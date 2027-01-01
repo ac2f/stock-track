@@ -5,6 +5,7 @@ import { Can } from '../../components/Can';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { discountOf, roundingOptions, type DiscountMode } from '../../lib/discount';
 import { formatMoney, todayIso } from '../../lib/format';
+import { LEDGER_CURRENCY, sortCurrencies, type Balances } from '../../lib/money';
 import { apiErrorMessage } from '../../lib/toast';
 
 const MODES: { key: DiscountMode; label: string; field: string }[] = [
@@ -15,8 +16,8 @@ const MODES: { key: DiscountMode; label: string; field: string }[] = [
 
 interface Props {
   customerId: string;
-  /** Müşterinin güncel borcu; borcu yoksa düğme çıkmaz. */
-  balance: number;
+  /** Müşterinin güncel bakiyeleri; hiçbir birimde borcu yoksa düğme çıkmaz. */
+  balances: Balances;
   /** Verilirse indirimden sonra "Ekstreyi aç" düğmesi çıkar. */
   onOpenStatement?: () => void;
   /** Artınca panel açılır ve görünür alana gelir. */
@@ -24,7 +25,7 @@ interface Props {
 }
 
 /** Cariye doğrudan indirim: tahsilat ya da alacak girmeden borcu düşürür, ekstrede "İndirim" yazar. */
-export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal = 0 }: Props) {
+export function DiscountPanel({ customerId, balances, onOpenStatement, openSignal = 0 }: Props) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -33,6 +34,11 @@ export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal
     setOpen(true);
     requestAnimationFrame(() => root.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }, [openSignal]);
+  // İndirim tek birimdeki borçtan düşer; borç birden çok birimdeyse seçilir.
+  const debts = sortCurrencies(Object.keys(balances).filter((c) => balances[c] > 0));
+  const [picked, setPicked] = useState('');
+  const currency = debts.includes(picked) ? picked : (debts[0] ?? LEDGER_CURRENCY);
+  const balance = balances[currency] ?? 0;
   const [mode, setMode] = useState<DiscountMode>('amount');
   const [value, setValue] = useState('');
   // Küsurat düğmesiyle seçilen indirim; elle yazılınca bırakılır.
@@ -51,6 +57,7 @@ export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal
     mutationFn: (amount: number) =>
       applyCustomerDiscount(customerId, {
         amount,
+        currency,
         expectedBalance: balance,
         description: note.trim() || (rounded ? 'Küsurat indirimi' : undefined),
         // Bugünse saati sunucu yazar: ekstrede aynı günün öteki hareketlerinden sonra gelir.
@@ -96,6 +103,25 @@ export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal
         </div>
         {open && balance > 0 && (
           <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+            {debts.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="İndirimin düşeceği borç">
+                {debts.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={c === currency}
+                    className={`${c === currency ? 'btn-primary' : 'btn-secondary'} btn-sm`}
+                    onClick={() => {
+                      setPicked(c);
+                      setValue('');
+                      setRounded(false);
+                    }}
+                  >
+                    {formatMoney(balances[c], c)} borçtan
+                  </button>
+                ))}
+              </div>
+            )}
             {options.length > 0 && (
               <div>
                 <span className="label">Küsuratı sil</span>
@@ -112,7 +138,7 @@ export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal
                         setRounded(true);
                       }}
                     >
-                      {o.label}: {formatMoney(o.target)}
+                      {o.label}: {formatMoney(o.target, currency)}
                     </button>
                   ))}
                 </div>
@@ -162,8 +188,8 @@ export function DiscountPanel({ customerId, balance, onOpenStatement, openSignal
             {error && <p className="text-sm text-red-600">{error}</p>}
             {discount != null && (
               <p className="text-sm" aria-live="polite">
-                Borç {formatMoney(balance)} → <b>{formatMoney((Math.round(balance * 100) - Math.round(discount * 100)) / 100)}</b>, indirim{' '}
-                {formatMoney(discount)}
+                Borç {formatMoney(balance, currency)} → <b>{formatMoney((Math.round(balance * 100) - Math.round(discount * 100)) / 100, currency)}</b>, indirim{' '}
+                {formatMoney(discount, currency)}
               </p>
             )}
             {mut.isError && (

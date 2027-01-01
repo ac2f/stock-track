@@ -2,7 +2,7 @@ import { FormatInput } from '../../components/ui/FormatInput';
 import { formatIban, isValidIban } from '../../lib/textFormat';
 import { slideTabs } from '../../components/motion/slideTabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchCustomer } from '../../api/customers.api';
 import { CustomerPicker } from '../../components/CustomerPicker';
@@ -16,7 +16,7 @@ import { LoadingBlock } from '../../components/ui/Loading';
 import { Filters } from '../../components/ui/Filters';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { useUrlParam } from '../../hooks/useUrlParam';
-import { formatDate, formatMoney, isoDay, todayIso } from '../../lib/format';
+import { formatDate, formatMoney, formatNumber, isoDay, todayIso } from '../../lib/format';
 import { apiErrorMessage, toast } from '../../lib/toast';
 import { type StaffMember } from '../../api/shops.api';
 import { createBankAccount, deleteBankAccount } from '../../api/bank-accounts.api';
@@ -41,6 +41,10 @@ import { useAuth } from '../../context/AuthContext';
 import type { BankAccount, Customer, Payment, PaymentMethod } from '../../types';
 import { priceWithVat } from '../../lib/vatCalc';
 import { ledgerAmountOf, VatIncludedField } from './VatIncludedField';
+import { BalanceText, CurrencySelect } from '../../components/Money';
+import { useMoney } from '../../hooks/useMoney';
+import { balancesOf, balancesText, LEDGER_CURRENCY, otherOf, type Balances } from '../../lib/money';
+import { PaymentSplitPanel, usePaymentSplit } from './PaymentSplit';
 import { NumberInput } from '../../components/ui/NumberInput';
 import { changedFields } from '../../lib/changedFields';
 
@@ -220,12 +224,16 @@ export function PaymentsPage() {
     queryFn: () => fetchCustomer(customerId),
     enabled: !!customerId,
   });
-  const displayBalance = selectedCustomer ? Number(selectedCustomer.currentBalance) : null;
+  const { valueOf } = useMoney();
+  const balances = useMemo(() => (selectedCustomer ? balancesOf(selectedCustomer) : null), [selectedCustomer]);
+  /** Bütün birimlerin TRY değeri: yalnız borç/alacak ayrımı ve renk için. */
+  const displayBalance = balances ? valueOf(balances) : null;
+  const hasDebt = !!balances && Object.values(balances).some((v) => v > 0);
   // #6 Anlık bakiye: kaydın döndürdüğü bakiye o müşterinin kendi kaydına yazılır. Ayrı tutulsaydı kayıt sürerken
   // seçilen başka müşterinin altında görünür, sonraki değişiklikleri de örterdi.
-  const applyBalance = (id: string, balance?: number) => {
+  const applyBalance = (id: string, balance?: number, all?: Record<string, number>) => {
     if (typeof balance !== 'number') return;
-    qc.setQueryData<Customer>(['customers', 'one', id], (c) => c && { ...c, currentBalance: balance });
+    qc.setQueryData<Customer>(['customers', 'one', id], (c) => c && { ...c, currentBalance: balance, ...(all ? { otherBalances: otherOf(all) } : {}) });
     setSavedFor(id);
   };
 
@@ -251,7 +259,7 @@ export function PaymentsPage() {
   const createMut = useMutation({
     mutationFn: ({ customerId: id, input }: { customerId: string; input: CreatePaymentInput }) => createPayment(id, input),
     onSuccess: (res, { customerId: id }) => {
-      applyBalance(id, res.currentBalance);
+      applyBalance(id, res.currentBalance, res.balances);
       qc.invalidateQueries({ queryKey: ['payments', id] });
       qc.invalidateQueries({ queryKey: ['customers'] });
       // Aynı sayfadaki çalışan kasası ve müşterinin ekstresi de bu tahsilatı içerir.
@@ -265,9 +273,23 @@ export function PaymentsPage() {
     onError: () => qc.invalidateQueries({ queryKey: ['customers'] }),
   });
 
+  // KDV'li tahsilatta bakiyeden yalnız KDV hariç kısım düşer (kapatma tahminleri buna göre).
+  const creditAmount = ledgerAmountOf(form.amount, form.vatRate);
+  const payCurrency = form.currency ?? LEDGER_CURRENCY;
+  // Müşteriye ödemede kapanan, onun alacağıdır: işaret çevrilir.
+  const debts = useMemo<Balances>(
+    () => (form.direction === 'outgoing' ? Object.fromEntries(Object.entries(balances ?? {}).map(([c, v]) => [c, -v])) : (balances ?? {})),
+    [balances, form.direction],
+  );
+  const split = usePaymentSplit({ credit: creditAmount, currency: payCurrency, debts, date: form.paymentDate, customerId });
+  const fullDebtAmount = split.fullDebt != null && form.vatRate ? priceWithVat(split.fullDebt, form.vatRate) : split.fullDebt;
+  const discountLeft = Object.fromEntries(Object.entries(split.left).filter(([, v]) => v > 0));
+  const overpaid = Object.fromEntries(Object.entries(split.left).filter(([c, v]) => v < Math.min(0, debts[c] ?? 0)).map(([c, v]) => [c, Math.min(0, debts[c] ?? 0) - v]));
+
   const canSubmit =
     customerId &&
     form.amount > 0 &&
+    split.valid &&
     (form.method !== 'cash' || form.receivedById) &&
     (form.method !== 'bank_transfer' || form.bankAccountId) &&
     !createMut.isPending;
@@ -281,10 +303,6 @@ export function PaymentsPage() {
         ? 'Banka hesabını seçin.'
         : null;
 
-  // KDV'li tahsilatta bakiyeden yalnız KDV hariç kısım düşer (kapatma tahminleri buna göre).
-  const creditAmount = ledgerAmountOf(form.amount, form.vatRate);
-  const fullDebtAmount =
-    displayBalance != null && form.vatRate ? priceWithVat(displayBalance, form.vatRate) : displayBalance;
 
   const histActive = (histFrom || histTo ? 1 : 0) + (histMethod ? 1 : 0);
 
@@ -331,7 +349,7 @@ export function PaymentsPage() {
               </div>
               {displayBalance != null ? (
                 <div className={`text-2xl font-bold leading-tight ${balanceTone(displayBalance)}`}>
-                  {formatMoney(displayBalance)}
+                  <BalanceText balances={balances!} />
                 </div>
               ) : (
                 <div className="skeleton mt-1 h-7 w-32" />
@@ -359,7 +377,7 @@ export function PaymentsPage() {
             )}
           </div>
         )}
-        {displayBalance != null && <DiscountPanel key={customerId} customerId={customerId} balance={displayBalance} />}
+        {balances && <DiscountPanel key={customerId} customerId={customerId} balances={balances} />}
       </section>
 
       {/* Adım 2 — tutar, yöntem ve çalışan */}
@@ -392,6 +410,7 @@ export function PaymentsPage() {
               </select>
             </label>
             <div className="min-w-0">
+              <div className="grid grid-cols-[1fr_6rem] items-end gap-2">
               <label className="block">
                 <span className="label">
                   Tutar <span className="text-red-600">*</span>
@@ -407,14 +426,16 @@ export function PaymentsPage() {
                   onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
                 />
               </label>
+                <CurrencySelect value={payCurrency} onChange={(currency) => setForm({ ...form, currency })} label="Alınan paranın birimi" />
+              </div>
               {/* Tek dokunuşla borcun tamamını yaz. */}
-              {form.direction === 'incoming' && displayBalance != null && fullDebtAmount != null && displayBalance > 0 && (
+              {form.direction === 'incoming' && hasDebt && !!fullDebtAmount && (
                 <button
                   type="button"
                   className="mt-1 text-xs font-medium text-blue-600 hover:underline relative before:absolute before:-inset-x-2 before:-inset-y-1 before:content-['']"
                   onClick={() => setForm({ ...form, amount: fullDebtAmount })}
                 >
-                  Borcun tamamı: {formatMoney(fullDebtAmount)}
+                  Borcun tamamı: {formatMoney(fullDebtAmount, payCurrency)}
                   {form.vatRate ? " (KDV'li)" : ''}
                 </button>
               )}
@@ -422,11 +443,14 @@ export function PaymentsPage() {
                 <VatIncludedField
                   amount={form.amount}
                   rate={form.vatRate}
+                  currency={payCurrency}
                   onChange={(vatRate) => setForm({ ...form, vatRate })}
                 />
               )}
             </div>
           </div>
+
+          <PaymentSplitPanel split={split} debts={debts} currency={payCurrency} credit={creditAmount} />
 
           <div>
             <span className="label">Ödeme yöntemi</span>
@@ -532,17 +556,13 @@ export function PaymentsPage() {
                 <span className="block text-xs text-slate-500">
                   Bu tahsilattan sonra kalan borç varsa, kalan fark <b>indirim</b>{' '}
                   olarak yazılıp cari borcu sıfırlanır.
-                  {displayBalance != null && form.amount > 0 && displayBalance - creditAmount > 0
-                    ? ` Tahmini indirim: ${formatMoney(
-                        Math.round((displayBalance - creditAmount) * 100) / 100,
-                      )}`
-                    : ''}
+                  {balances && form.amount > 0 && Object.keys(discountLeft).length > 0 ? ` Tahmini indirim: ${balancesText(discountLeft)}` : ''}
                 </span>
-                {displayBalance != null && form.closeDebt && creditAmount > Math.max(0, displayBalance) && (
+                {balances && form.closeDebt && Object.keys(overpaid).length > 0 && (
                   <span className="mt-1 block rounded-lg bg-white/70 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-slate-900/40 dark:text-amber-200">
                     Not: Fazla ödenen{' '}
-                    {formatMoney(Math.round((creditAmount - Math.max(0, displayBalance)) * 100) / 100)}{' '}
-                    alacak olarak görünmeyecek, bakiye 0 TL olacak.
+                    {balancesText(overpaid)}{' '}
+                    alacak olarak görünmeyecek, bakiye sıfır olacak.
                   </span>
                 )}
               </span>
@@ -555,13 +575,13 @@ export function PaymentsPage() {
                 <span className="text-amber-700">{missing}</span>
               ) : (
                 <>
-                  <b className="text-slate-800">{formatMoney(form.amount)}</b>{' '}
+                  <b className="text-slate-800">{formatMoney(form.amount, payCurrency)}</b>{' '}
                   {form.direction === 'incoming' ? 'tahsil edilecek' : 'ödenecek'} ·{' '}
                   {METHOD_LABELS[form.method]}
                   {form.vatRate ? (
                     <>
                       {' '}
-                      · bakiyeden <b className="text-slate-800">{formatMoney(creditAmount)}</b> düşecek
+                      · bakiyeden <b className="text-slate-800">{formatMoney(creditAmount, payCurrency)}</b> düşecek
                     </>
                   ) : null}
                 </>
@@ -573,7 +593,12 @@ export function PaymentsPage() {
               onClick={() =>
                 createMut.mutate({
                   customerId,
-                  input: form.closeDebt && displayBalance != null ? { ...form, expectedBalance: displayBalance } : form,
+                  input: {
+                    ...form,
+                    currency: payCurrency,
+                    allocations: split.payload,
+                    ...(form.closeDebt && balances ? { expectedBalance: balances[LEDGER_CURRENCY] ?? 0, expectedOther: otherOf(balances) } : {}),
+                  },
                 })
               }
             >
@@ -726,7 +751,7 @@ function CashCollectionsPanel() {
               <div className="text-xs text-slate-500">{c.count} tahsilat</div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-lg font-bold text-amber-700">{formatMoney(c.total)}</span>
+              <span className="text-lg font-bold text-amber-700">{balancesText(c.totals ?? { TRY: c.total })}</span>
               <button
                 className="btn-secondary btn-sm"
                 aria-expanded={detailFor === c.employeeId}
@@ -741,7 +766,7 @@ function CashCollectionsPanel() {
                   if (
                     await confirmDialog({
                       title: 'Nakit tahsil edildi mi?',
-                      message: `${c.employeeName} çalışanından ${formatMoney(c.total)} nakit tahsil edildi olarak işaretlensin mi?`,
+                      message: `${c.employeeName} çalışanından ${balancesText(c.totals ?? { TRY: c.total })} nakit tahsil edildi olarak işaretlensin mi?`,
                       confirmText: 'Tahsil ettim',
                       danger: false,
                     })
@@ -761,7 +786,7 @@ function CashCollectionsPanel() {
                   <span className="min-w-0">
                     {formatDate(isoDay(p.paymentDate))} · {p.customer?.name ?? 'Müşteri'}
                   </span>
-                  <span className="whitespace-nowrap font-medium">{formatMoney(p.amount)}</span>
+                  <span className="whitespace-nowrap font-medium">{formatMoney(p.amount, p.currency)}</span>
                 </div>
               ))}
               {!detail?.length && <p className="text-slate-400">—</p>}
@@ -871,7 +896,7 @@ function PaymentRow({
     if (
       await confirmDialog({
         title: 'Ödeme silinsin mi?',
-        message: `${formatMoney(p.amount)} tutarındaki bu ${
+        message: `${formatMoney(p.amount, p.currency)} tutarındaki bu ${
           incoming ? 'tahsilat' : 'ödeme'
         } silinsin mi?${extra} Cari bakiyesi yeniden hesaplanır.`,
         confirmText: 'Sil',
@@ -921,13 +946,17 @@ function PaymentRow({
             {p.ledgerAmount != null && Number(p.vatRate) > 0 && (
               <>
                 Bakiyeden düşen:{' '}
-                <span className="font-medium text-slate-700">{formatMoney(Number(p.ledgerAmount))}</span> ·{' '}
+                <span className="font-medium text-slate-700">{formatMoney(Number(p.ledgerAmount), p.currency)}</span> ·{' '}
               </>
             )}
-            Kalan bakiye:{' '}
-            <span className={`font-medium ${balanceTone(Number(p.balanceAfter))}`}>
-              {formatMoney(p.balanceAfter)}
-            </span>
+            {p.allocations?.length ? (
+              <>Borçtan düşen: {p.allocations.map((a) => `${formatMoney(a.amount, a.currency)}${a.rate !== 1 ? ` (kur ${formatNumber(a.rate, 4)})` : ''}`).join(' + ')}</>
+            ) : p.currency === LEDGER_CURRENCY ? (
+              <>
+                Kalan bakiye:{' '}
+                <span className={`font-medium ${balanceTone(Number(p.balanceAfter))}`}>{formatMoney(p.balanceAfter)}</span>
+              </>
+            ) : null}
           </p>
         </div>
         <span
@@ -935,7 +964,7 @@ function PaymentRow({
             incoming ? 'text-emerald-600' : 'text-orange-600'
           }`}
         >
-          {formatMoney(p.amount)}
+          {formatMoney(p.amount, p.currency)}
         </span>
       </div>
 

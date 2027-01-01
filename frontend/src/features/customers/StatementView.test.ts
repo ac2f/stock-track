@@ -21,7 +21,7 @@ describe('ekstre görünümü', () => {
     ] as never);
     expect(days).toHaveLength(1);
     expect(days[0].date).toBe('2026-12-12');
-    expect(days[0].closingBalance).toBe(6);
+    expect(days[0].balances).toEqual({ TRY: 6 });
     expect(days[0].blocks.map((b) => b.kind)).toEqual(['entry', 'entry']);
   });
 });

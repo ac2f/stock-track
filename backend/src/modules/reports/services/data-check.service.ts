@@ -13,7 +13,7 @@ export interface DataCheck {
   /** Bağlı olduğu tahsilat/gider silinmiş ama "eşleşti" görünen banka hareketleri. */
   bank: { id: string; day: string; amount: number; currency: string; description: string }[];
   /** Saklı bakiyesi cari hareketlerinin toplamından farklı müşteriler. */
-  balances: { customerId: string; name: string; stored: number; ledger: number }[];
+  balances: { customerId: string; name: string; currency: string; stored: number; ledger: number }[];
   /** Depolardaki toplamı kalemin stok miktarından fazla olan işletme malları. */
   warehouse: { plateId: string; name: string; inWarehouses: number; inStock: number }[];
   /** Türü silindiği için adı eksik görünen, stokta duran kalemler. */
@@ -100,7 +100,7 @@ export class DataCheckService {
     const nameOf = (id: string) => named.get(id)?.name || 'Adsız kalem';
     return {
       bank,
-      balances: balances.map((r: Record<string, string>) => ({ customerId: r.id, name: r.name, stored: Number(r.stored), ledger: Number(r.ledger) })),
+      balances: balances.map((r: Record<string, string>) => ({ customerId: r.id, name: r.name, currency: r.currency, stored: Number(r.stored), ledger: Number(r.ledger) })),
       warehouse: warehouse.map((r: Record<string, string>) => ({ plateId: r.id, name: nameOf(r.id), inWarehouses: Number(r.levels), inStock: Number(r.stock) })),
       nameless: nameless.map((r: Record<string, string>) => ({ plateId: r.id, name: nameOf(r.id), sku: r.sku, quantity: Number(r.qty) })),
       metres: metres.map((r: Record<string, string>) => ({

@@ -1,3 +1,4 @@
+import type { AllocationRequest } from '../lib/money';
 import { api } from './client';
 import type {
   Customer,
@@ -128,6 +129,9 @@ export interface CustomerStatement {
   /** Dönem başındaki devir bakiyesi. */
   openingBalance: number;
   closingBalance: number;
+  /** Birim birim devir ve kapanış bakiyesi. */
+  opening?: Record<string, number>;
+  closing?: Record<string, number>;
   /** Borcun en son kapandığı (bakiyenin sıfırlandığı) an. */
   lastSettledAt: string | null;
   from: string | null;
@@ -148,11 +152,13 @@ export interface CustomerStatement {
 
 export interface PendingJobs {
   total: number;
-  rows: { id?: string; date: string; text: string; quoteNo: string | null; inProgress: boolean; amount: number }[];
+  totals?: Record<string, number>;
+  rows: { id?: string; date: string; text: string; quoteNo: string | null; inProgress: boolean; amount: number; currency?: string }[];
 }
 
 export interface StatementDailyRow {
   date: string;
+  currency?: string;
   workLabel: string;
   work: number;
   paidLabel: string;
@@ -194,6 +200,7 @@ export interface StatementEntryDetail {
 export interface StatementBlock {
   kind: 'quote' | 'sales' | 'entry';
   entryIds: string[];
+  currency?: string;
   quote?: StatementQuoteRef | null;
   debit: number;
   credit: number;
@@ -203,9 +210,8 @@ export interface StatementBlock {
 
 export interface StatementDay {
   date: string;
-  closingBalance: number;
-  debit: number;
-  credit: number;
+  /** Gün sonunda bütün birimlerdeki bakiye. */
+  balances: Record<string, number>;
   blocks: StatementBlock[];
 }
 
@@ -227,6 +233,7 @@ export async function fetchCustomerStatement(
 export interface LedgerEntryInput {
   entryType: 'debit' | 'credit';
   amount: number;
+  currency?: string;
   occurredAt?: string;
   description?: string;
 }
@@ -257,6 +264,8 @@ export async function deleteCustomerLedgerEntry(
 
 export interface DiscountInput {
   amount: number;
+  /** İndirimin düşeceği borcun birimi. */
+  currency?: string;
   /** Ekranda görülen borç: bu arada değiştiyse sunucu yazmaz. */
   expectedBalance?: number;
   description?: string;
@@ -274,6 +283,11 @@ export async function applyCustomerDiscount(
 
 export interface SettleDebtInput {
   paidAmount: number;
+  /** Alınan paranın birimi. */
+  currency?: string;
+  allocations?: AllocationRequest[];
+  /** Ekranda görülen, TRY dışındaki bakiyeler. */
+  expectedOther?: Record<string, number>;
   /** Ekranda görülen borç: bu arada değiştiyse sunucu kapatmaz, yeni bakiyeyi söyler. */
   expectedBalance?: number;
   /** KDV'li tahsilat oranı (yüzde): bakiyeden KDV hariç kısım düşer. */

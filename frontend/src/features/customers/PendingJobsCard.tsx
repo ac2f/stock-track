@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PendingJobs } from '../../api/customers.api';
 import { formatMoney } from '../../lib/format';
+import { addTo, balancesText, type Balances } from '../../lib/money';
 
 const KEY = 'st_statement_pending';
 /** Çok işi olan caride liste uzamasın: kalanı düğmeyle açılır (PDF ve CSV'de hepsi çıkar). */
@@ -19,19 +20,21 @@ export function useShowPending() {
 }
 
 /** Borcun altında küçük not: iş bitince yazılacak tutar. */
-export function PendingHint({ total }: { total?: number }) {
-  if (!total) return null;
+export function PendingHint({ totals }: { totals?: Balances }) {
+  if (!totals || !Object.keys(totals).length) return null;
   return (
     <span className="block text-right text-xs font-normal tabular-nums text-slate-500" title="Bekleyen işler: iş bitince borç yazılacak">
-      ⏳ +{formatMoney(total)} bekleyen
+      ⏳ +{balancesText(totals)} bekleyen
     </span>
   );
 }
 
 /** Bitmemiş işlerin tutarı: bakiyeye girmez, iş tamamlanınca borç yazılır. */
-export function PendingJobsCard({ pending, balance, compact }: { pending: PendingJobs; balance: number; compact?: boolean }) {
+export function PendingJobsCard({ pending, balances, compact }: { pending: PendingJobs; balances: Balances; compact?: boolean }) {
   const [all, setAll] = useState(false);
   if (!pending.rows.length) return null;
+  const totals = pending.totals ?? { TRY: pending.total };
+  const after = Object.entries(totals).reduce((b, [c, v]) => addTo(b, c, v), balances);
   const rows = all ? pending.rows : pending.rows.slice(0, FIRST);
   return (
     <section className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-900/40 dark:text-slate-300">
@@ -47,7 +50,7 @@ export function PendingJobsCard({ pending, balance, compact }: { pending: Pendin
                   {[r.date.split('-').reverse().join('.'), r.quoteNo, r.inProgress ? 'yapılıyor' : ''].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span className="shrink-0 tabular-nums">{formatMoney(r.amount)}</span>
+              <span className="shrink-0 tabular-nums">{formatMoney(r.amount, r.currency)}</span>
             </li>
           ))}
         </ul>
@@ -60,11 +63,11 @@ export function PendingJobsCard({ pending, balance, compact }: { pending: Pendin
       <dl className="mt-1 space-y-0.5 border-t border-slate-200 pt-1.5 dark:border-slate-700">
         <div className="flex justify-between gap-3 font-semibold">
           <dt>Bekleyen toplam</dt>
-          <dd className="tabular-nums">{formatMoney(pending.total)}</dd>
+          <dd className="tabular-nums">{balancesText(totals)}</dd>
         </div>
         <div className="flex justify-between gap-3">
           <dt>İşler bitince toplam bakiye</dt>
-          <dd className="tabular-nums">{formatMoney(balance + pending.total)}</dd>
+          <dd className="tabular-nums">{balancesText(after)}</dd>
         </div>
       </dl>
     </section>

@@ -4,6 +4,7 @@ import type { CustomerAging, DashboardSummary } from '../types';
 export interface DashboardFilters {
   from?: string; // YYYY-MM-DD
   to?: string;
+  currency?: string;
 }
 
 export async function fetchDashboard(
@@ -15,8 +16,8 @@ export async function fetchDashboard(
   return data;
 }
 
-export async function fetchAging(): Promise<CustomerAging[]> {
-  const { data } = await api.get<CustomerAging[]>('/reports/aging');
+export async function fetchAging(currency?: string): Promise<CustomerAging[]> {
+  const { data } = await api.get<CustomerAging[]>('/reports/aging', { params: { currency } });
   return data;
 }
 
@@ -93,7 +94,7 @@ export interface MachineEarnings {
 }
 
 /** Makine kazancı: dönemde cariye yansıyan iş ve satışlar, bağlı oldukları makineye göre. */
-export async function fetchMachineEarnings(range: { from?: string; to?: string }): Promise<MachineEarnings> {
+export async function fetchMachineEarnings(range: { from?: string; to?: string; currency?: string }): Promise<MachineEarnings> {
   const { data } = await api.get<MachineEarnings>('/reports/machine-earnings', { params: range });
   return data;
 }
@@ -130,7 +131,7 @@ export async function fetchWaste(range: { from?: string; to?: string }): Promise
 }
 
 /** Malzeme maliyeti düşülmüş kâr; müşteriye ve ürün türüne göre (`from`/`to` YYYY-MM-DD). */
-export async function fetchProfitAnalysis(range: { from?: string; to?: string }): Promise<ProfitAnalysis> {
+export async function fetchProfitAnalysis(range: { from?: string; to?: string; currency?: string }): Promise<ProfitAnalysis> {
   const { data } = await api.get<ProfitAnalysis>('/reports/profit-analysis', { params: range });
   return data;
 }
@@ -144,6 +145,7 @@ export interface ComparisonQuery {
   date?: string;
   from?: string;
   to?: string;
+  currency?: string;
 }
 
 export interface PeriodFigures {
@@ -190,6 +192,8 @@ export interface TrendPoint extends PeriodFigures {
 }
 
 export interface ComparisonReport {
+  /** Bütün tutarların birimi. */
+  currency?: string;
   period: ComparisonPeriod;
   current: { from: string; to: string; label: string };
   previous: { from: string; to: string; label: string };

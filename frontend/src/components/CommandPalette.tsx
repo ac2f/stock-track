@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { fetchCustomers } from '../api/customers.api';
 import { fetchPlates } from '../api/materials.api';
 import { fetchQuotes } from '../api/quotes.api';
+import { formatMoney } from '../lib/format';
+import { balancesOf, balancesText, debtSign } from '../lib/money';
 import { applyTheme, resolveInitialTheme } from '../lib/theme';
 import { applyFontScale, getFontScale } from '../lib/fontScale';
 import { formatNumber } from '../lib/format';
@@ -121,15 +123,7 @@ function pushRecent(scope: string, entry: RecentEntry) {
   }
 }
 
-const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 });
-
-function formatQuoteTotal(total: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: currency || 'TRY' }).format(Number(total) || 0);
-  } catch {
-    return money.format(Number(total) || 0);
-  }
-}
+const formatQuoteTotal = (total: number, currency: string): string => formatMoney(total, currency || 'TRY');
 
 export function CommandPalette({
   nav,
@@ -288,13 +282,14 @@ export function CommandPalette({
     out.push(...commands.filter((c) => matches(c, tokens)));
     if (resultsMatch(q, term)) {
       for (const c of customers?.items ?? []) {
-        const bal = Number(c.currentBalance) || 0;
+        const balances = balancesOf(c);
+        const bal = debtSign(balances);
         out.push({
           id: `customer:${c.id}`,
           group: 'Müşteriler',
           icon: '👤',
           label: c.companyName ? `${c.name} · ${c.companyName}` : c.name,
-          hint: bal > 0 ? `Borç ${money.format(bal)}` : bal < 0 ? `Alacaklı ${money.format(-bal)}` : 'Bakiye yok',
+          hint: bal > 0 ? `Borç ${balancesText(balances)}` : bal < 0 ? `Alacaklı ${balancesText(balances).replace(/-/g, '')}` : 'Bakiye yok',
           to: `/customers?q=${encodeURIComponent(c.name)}&open=${c.id}`,
           run: () => go(`/customers?q=${encodeURIComponent(c.name)}&open=${c.id}`),
           alt: can('payments', 'write')

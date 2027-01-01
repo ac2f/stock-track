@@ -33,6 +33,8 @@ export interface Payment {
   /** Cariye işlenen (KDV hariç) baz tutar; boşsa tutarın tamamı. */
   ledgerAmount?: number | string | null;
   currency: string;
+  /** Başka birimdeki borca düşen kısımlar ve kur; yoksa tahsilat kendi birimindeki borca. */
+  allocations?: { currency: string; paid: number; amount: number; rate: number }[] | null;
   paymentDate: string;
   method: PaymentMethod;
   receivedBy?: { id: string; fullName: string };
@@ -79,6 +81,8 @@ export interface CustomerLedgerEntry {
   /** Hareketi doğuran kayıt (ör. ödeme id'si); serbest hareketlerde boş. */
   sourceId?: string | null;
   amount: number;
+  /** Hareketin birimi; `balanceAfter` bu birimin bakiyesidir. */
+  currency?: string;
   balanceAfter: number;
   occurredAt: string;
   /** Kaydın girildiği an — "geri alma" süre penceresi buna göre işler. */
@@ -351,7 +355,11 @@ export interface Customer {
   email?: string;
   address?: string;
   taxNumber?: string;
+  /** TRY bakiyesi; öbür birimler `otherBalances` içinde ({"USD": 1000}). Tümü için lib/money balancesOf. */
   currentBalance: number;
+  otherBalances?: Record<string, number>;
+  /** Açık işlerin birim birim toplamı. */
+  pendingTotals?: Record<string, number>;
   /** Varsayılan ödeme koşulu (gün); boşsa işletme varsayılanı. */
   paymentTermDays?: number | null;
   /** Kredi limiti; boş = sınırsız. */
@@ -687,6 +695,8 @@ export interface PortalSummary {
   companyName?: string | null;
   currentBalance: number;
   currency: string;
+  balances?: Record<string, number>;
+  total?: { amount: number; currency: string; rates: Record<string, number> } | null;
 }
 
 export interface PortalLedgerEntry {
@@ -695,6 +705,7 @@ export interface PortalLedgerEntry {
   sourceType: string;
   amount: number;
   balanceAfter: number;
+  currency?: string;
   description?: string | null;
 }
 

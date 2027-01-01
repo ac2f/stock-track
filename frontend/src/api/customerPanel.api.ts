@@ -1,3 +1,4 @@
+import type { BalanceTotal } from '../lib/money';
 import type { QuoteReply } from '../lib/quoteReply';
 import type { OwnerMaterials } from './stock.api';
 import type { QuoteLineMeasure } from '../lib/quoteLineMeasure';
@@ -95,11 +96,14 @@ export interface PanelLink {
   /** İşletme malzemenizi burada göstermeyi açtı mı? */
   showMaterials?: boolean;
   balance: number | null;
+  balances?: Record<string, number> | null;
 }
 
 export interface PanelStatement {
   shop: PanelShop;
   balance: number;
+  balances?: Record<string, number>;
+  total?: BalanceTotal | null;
   entries: {
     id?: string;
     date: string;
@@ -107,6 +111,7 @@ export interface PanelStatement {
     sourceType?: string;
     amount: number;
     balanceAfter: number;
+    currency?: string;
     description: string | null;
   }[];
   /** Gün → teklif → malzeme türü görünümü (eski sürüm arka uçta yok). */

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
@@ -18,7 +18,7 @@ import { UpdateBusinessDto } from './dto/update-business.dto';
 import { UpdateTelegramDto } from './dto/update-telegram.dto';
 import { UpdatePricingDto } from './dto/update-pricing.dto';
 import { UpdateDisplayDto } from './dto/update-display.dto';
-import { UpdateCurrencyDto } from './dto/update-currency.dto';
+import { DayRatesDto, UpdateCurrencyDto } from './dto/update-currency.dto';
 import { CurrencyService } from '../currency/currency.service';
 import { UpdateFinanceDto } from './dto/update-finance.dto';
 import { UpdateCutPricingDto } from './dto/update-cut-pricing.dto';
@@ -148,6 +148,13 @@ export class SettingsController {
   @Get('currency')
   async getCurrency() {
     return { ...(await this.currency.shopPrefs()), base: LEDGER_CURRENCY, rates: await this.currency.rateList() };
+  }
+
+  /** Bir günün kurları (geçmiş tarihli tahsilat için): {"TRY": 1, "USD": 42}. */
+  @AnyShopMember()
+  @Get('currency/rates')
+  dayRates(@Query() q: DayRatesDto) {
+    return this.currency.rates(new Date(q.date));
   }
 
   /** Kayıtlı tutarlar değişmez: yalnız görüntüleme, yeni kayıtların birimi ve işletmenin kendi kuru. */

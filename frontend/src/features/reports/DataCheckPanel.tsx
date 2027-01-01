@@ -78,7 +78,7 @@ export function DataCheckPanel() {
           <Section
             title="Bakiyesi hareketlerini tutmayan müşteriler"
             hint="Listede görünen bakiye, ekstredeki hareketlerin toplamından farklı. Doğru tutar ekstredeki toplamdır. Yalnız listelenir."
-            rows={data.balances.map((b) => ({ key: b.customerId, left: b.name, right: `görünen ${formatMoney(b.stored)} · ekstre ${formatMoney(b.ledger)}` }))}
+            rows={data.balances.map((b) => ({ key: `${b.customerId}${b.currency ?? ''}`, left: b.name, right: `görünen ${formatMoney(b.stored, b.currency)} · ekstre ${formatMoney(b.ledger, b.currency)}` }))}
           />
           <Section
             title="Depoda fazla görünen mallar"

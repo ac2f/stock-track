@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMachineEarnings, type MachineEarningRow } from '../../api/reports.api';
-import { formatMoney } from '../../lib/format';
+import { useReportMoney } from './reportUnit';
+import { useMoney } from '../../hooks/useMoney';
 
 type Figures = Omit<MachineEarningRow, 'machineId' | 'name'>;
 
@@ -10,7 +11,7 @@ export function earningShare(earning: number, total: number): number | null {
   return total > 0 && earning > 0 ? Math.round((earning / total) * 1000) / 10 : null;
 }
 
-const COLUMNS: { label: string; get: (f: Figures) => string; note?: (f: Figures) => string | null }[] = [
+const columnsOf = (formatMoney: (n: number) => string): { label: string; get: (f: Figures) => string; note?: (f: Figures) => string | null }[] => [
   { label: 'Teklif', get: (f) => String(f.quotes) },
   { label: 'İşleme / hizmet', get: (f) => formatMoney(f.processing) },
   {
@@ -23,6 +24,7 @@ const COLUMNS: { label: string; get: (f: Figures) => string; note?: (f: Figures)
 ];
 
 function Earning({ value, share }: { value: number; share: number | null }) {
+  const formatMoney = useReportMoney();
   return (
     <>
       <span className={`font-semibold ${value < 0 ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}`}>
@@ -38,9 +40,12 @@ function Earning({ value, share }: { value: number; share: number | null }) {
  */
 export function MachineEarningsPanel({ range }: { range: { from?: string; to?: string } }) {
   const [open, setOpen] = useState(true);
+  const formatMoney = useReportMoney();
+  const COLUMNS = columnsOf(formatMoney);
+  const { view } = useMoney();
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['machine-earnings', range.from ?? '', range.to ?? ''],
-    queryFn: () => fetchMachineEarnings(range),
+    queryKey: ['machine-earnings', range.from ?? '', range.to ?? '', view],
+    queryFn: () => fetchMachineEarnings({ ...range, currency: view }),
     enabled: open,
   });
   const rows = data ? [...data.machines, ...(data.unassigned ? [data.unassigned] : [])] : [];

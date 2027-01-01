@@ -1,5 +1,5 @@
 import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchAging,
@@ -17,6 +17,8 @@ import { WastePanel } from './WastePanel';
 import { DailySummaryCard } from './DailySummaryCard';
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useMoney } from '../../hooks/useMoney';
+import { ReportUnit } from './reportUnit';
 import { formatDate, formatMoney, todayIso } from '../../lib/format';
 import type { CustomerAging, DashboardSummary } from '../../types';
 
@@ -67,17 +69,13 @@ const COLS: Record<number, string> = {
 export function DashboardPage() {
   const [range, setRange] = useState<DashboardFilters>({});
   const hasRange = !!(range.from || range.to);
+  const { view } = useMoney();
 
   const { data: kpi, isLoading, isError } = useQuery({
-    queryKey: ['dashboard', range],
-    queryFn: () => fetchDashboard(range),
+    queryKey: ['dashboard', range, view],
+    queryFn: () => fetchDashboard({ ...range, currency: view }),
   });
-  const { data: aging, isLoading: agingLoading } = useQuery({ queryKey: ['aging'], queryFn: fetchAging });
-
-  // Yaşlandırma tutarları işletmenin ana para birimiyle gösterilir; dönem
-  // değişip KPI yeniden yüklenirken tablo yanıp sönmesin diye son bilinen birim tutulur.
-  const currencyRef = useRef<string>();
-  if (kpi) currencyRef.current = kpi.baseCurrency;
+  const { data: aging, isLoading: agingLoading } = useQuery({ queryKey: ['aging', view], queryFn: () => fetchAging(view) });
 
   const periodPrefix = hasRange ? 'Dönem' : 'Ay';
   const rangeText = hasRange
@@ -90,6 +88,7 @@ export function DashboardPage() {
   const periodQuery = new URLSearchParams({
     ...(from ? { from } : {}),
     to: range.to || todayIso(),
+    currency: view,
   }).toString();
 
   const exportButtons = (
@@ -102,7 +101,7 @@ export function DashboardPage() {
       </button>
       <button
         className="btn-secondary btn-sm"
-        onClick={() => downloadFile('/reports/aging.xlsx', 'yaslandirma.xlsx')}
+        onClick={() => downloadFile(`/reports/aging.xlsx?currency=${view}`, 'yaslandirma.xlsx')}
       >
         ⬇ Yaşlandırma
       </button>
@@ -122,6 +121,7 @@ export function DashboardPage() {
   );
 
   return (
+    <ReportUnit value={view}>
     <div className="space-y-5">
       <PageHeader
         title="İşletme Özeti"
@@ -175,10 +175,11 @@ export function DashboardPage() {
 
       <AgingTable
         rows={aging}
-        loading={agingLoading || (!currencyRef.current && !isError)}
-        currency={currencyRef.current ?? 'TRY'}
+        loading={agingLoading}
+        currency={view}
       />
     </div>
+    </ReportUnit>
   );
 }
 

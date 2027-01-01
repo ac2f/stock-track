@@ -15,6 +15,7 @@ import {
   PortalError,
 } from '../../api/portal.api';
 import { PendingJobsCard } from '../customers/PendingJobsCard';
+import { balancesOf, balancesText, debtSign, totalText } from '../../lib/money';
 import { formatDate, formatMoney } from '../../lib/format';
 
 /**
@@ -124,8 +125,9 @@ export function PortalPage() {
   }
 
   const s = summaryQ.data;
-  const money = { format: (n: number) => formatMoney(n, s.currency) };
-  const owes = s.currentBalance > 0;
+  const money = { format: (n: number, c?: string) => formatMoney(n, c ?? s.currency) };
+  const balances = s.balances ?? balancesOf(s);
+  const owes = debtSign(balances) > 0;
   const ledger = ledgerQ.data ?? [];
   const docs = docsQ.data;
   const hasDocs = !!docs && (docs.sales.length > 0 || docs.processing.length > 0);
@@ -150,8 +152,9 @@ export function PortalPage() {
             owes ? 'text-red-600' : 'text-emerald-600'
           }`}
         >
-          {money.format(s.currentBalance)}
+          {balancesText(balances)}
         </p>
+        {s.total && <p className="mt-1 text-sm tabular-nums text-slate-500">{totalText(s.total)}</p>}
         <p className="mt-2 text-sm text-slate-500">
           {owes ? 'Bu tutar tarafımıza borcunuzu gösterir.' : 'Ödenmemiş borcunuz bulunmuyor.'}
         </p>
@@ -189,11 +192,11 @@ export function PortalPage() {
                         e.type === 'credit' ? 'text-emerald-600' : 'text-slate-900'
                       }`}
                     >
-                      {money.format(e.amount)}
+                      {money.format(e.amount, e.currency)}
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {e.type === 'credit' ? 'Alacak' : 'Borç'} · bakiye{' '}
-                      <span className="tabular-nums">{money.format(e.balanceAfter)}</span>
+                      <span className="tabular-nums">{money.format(e.balanceAfter, e.currency)}</span>
                     </p>
                   </div>
                 </li>
@@ -218,13 +221,13 @@ export function PortalPage() {
                       <td className="whitespace-nowrap py-2 pr-2 text-slate-600">{formatDate(e.date)}</td>
                       <td className="px-2 py-2">{e.description ?? e.sourceType}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right">
-                        {e.type === 'debit' ? money.format(e.amount) : ''}
+                        {e.type === 'debit' ? money.format(e.amount, e.currency) : ''}
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 text-right text-emerald-600">
-                        {e.type === 'credit' ? money.format(e.amount) : ''}
+                        {e.type === 'credit' ? money.format(e.amount, e.currency) : ''}
                       </td>
                       <td className="whitespace-nowrap py-2 pl-2 text-right font-medium">
-                        {money.format(e.balanceAfter)}
+                        {money.format(e.balanceAfter, e.currency)}
                       </td>
                     </tr>
                   ))}
@@ -236,7 +239,7 @@ export function PortalPage() {
         )}
       </div>
 
-      {pendingQ.data && <PendingJobsCard pending={pendingQ.data} balance={s.currentBalance} />}
+      {pendingQ.data && <PendingJobsCard pending={pendingQ.data} balances={balances} />}
 
       {!!proofsQ.data?.length && (
         <div className="card space-y-2">

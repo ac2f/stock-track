@@ -4,6 +4,8 @@ import { downloadFile, openPdf } from '../../api/documents.api';
 import { fetchComparison, type ComparisonMetric, type ComparisonPeriod, type ComparisonQuery, type ComparisonReport, type MoverRow } from '../../api/reports.api';
 import { DateRangeFilter, type DateRange } from '../../components/ui/DateRangeFilter';
 import { formatMoney, formatNumber } from '../../lib/format';
+import { useMoney } from '../../hooks/useMoney';
+import { ReportUnit, useReportMoney } from './reportUnit';
 import { TrendChart } from './TrendChart';
 
 const PERIODS: [ComparisonPeriod, string][] = [
@@ -13,8 +15,12 @@ const PERIODS: [ComparisonPeriod, string][] = [
   ['custom', 'Tarih seç'],
 ];
 
-const value = (n: number, kind: ComparisonMetric['kind']) => (kind === 'count' ? formatNumber(n, 0) : formatMoney(n));
-const signed = (n: number, kind: ComparisonMetric['kind'] = 'money') => `${n > 0 ? '+' : ''}${value(n, kind)}`;
+/** Kalemin yazısı: adet ya da rapor birimindeki tutar. */
+function useValue() {
+  const formatMoney = useReportMoney();
+  const value = (n: number, kind: ComparisonMetric['kind']) => (kind === 'count' ? formatNumber(n, 0) : formatMoney(n));
+  return { value, signed: (n: number, kind: ComparisonMetric['kind'] = 'money') => `${n > 0 ? '+' : ''}${value(n, kind)}` };
+}
 const tone = (good: boolean | null) =>
   good == null ? 'text-slate-500' : good ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
 
@@ -28,6 +34,7 @@ function Change({ m }: { m: Pick<ComparisonMetric, 'diff' | 'pct' | 'lowerIsBett
 }
 
 function MetricTable({ r }: { r: ComparisonReport }) {
+  const { value, signed } = useValue();
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs tabular-nums sm:text-sm">
@@ -59,6 +66,7 @@ function MetricTable({ r }: { r: ComparisonReport }) {
 
 /** Bütün aylar (ya da haftalar) alt alta; satıra dokununca o dönem açılır. */
 function PeriodTable({ r, onPick }: { r: ComparisonReport; onPick: (date: string) => void }) {
+  const formatMoney = useReportMoney();
   const { points, total, unit } = r.trend;
   const cells = ['revenue', 'materialCost', 'expenses', 'netProfit', 'payments'] as const;
   return (
@@ -106,6 +114,8 @@ function PeriodTable({ r, onPick }: { r: ComparisonReport; onPick: (date: string
 }
 
 function Movers({ title, rows }: { title: string; rows: MoverRow[] }) {
+  const formatMoney = useReportMoney();
+  const { signed } = useValue();
   return (
     <div className="min-w-0 space-y-1.5">
       <h4 className="text-xs font-semibold text-slate-500">{title}</h4>
@@ -139,7 +149,8 @@ export function ComparisonPanel() {
   const [period, setPeriod] = useState<ComparisonPeriod>('month');
   const [date, setDate] = useState<string>();
   const [range, setRange] = useState<DateRange>({});
-  const query: ComparisonQuery = period === 'custom' ? { period, from: range.from, to: range.to } : { period, date };
+  const { view } = useMoney();
+  const query: ComparisonQuery = { ...(period === 'custom' ? { period, from: range.from, to: range.to } : { period, date }), currency: view };
   const waiting = period === 'custom' && !range.from;
   const { data: r, isError, isFetching } = useQuery({
     queryKey: ['comparison', query],
@@ -196,15 +207,15 @@ export function ComparisonPanel() {
       ) : !r ? (
         <p className="text-sm text-slate-500">Hesaplanıyor…</p>
       ) : (
-        <>
+        <ReportUnit value={r.currency ?? 'TRY'}>
           {r.partial && <p className="text-xs text-slate-500">Dönem sürüyor: önceki dönemin aynı günleriyle karşılaştırılıyor.</p>}
           <div className="grid gap-5 xl:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <MetricTable r={r} />
               {(r.unknownCost.current > 0 || r.unknownCost.previous > 0) && (
                 <p className="text-xs text-slate-500">
-                  Alış maliyeti bilinmeyen satış ciroya girer, kâra katılmaz: {formatMoney(r.unknownCost.current)} (önceki{' '}
-                  {formatMoney(r.unknownCost.previous)}).
+                  Alış maliyeti bilinmeyen satış ciroya girer, kâra katılmaz: {formatMoney(r.unknownCost.current, r.currency)} (önceki{' '}
+                  {formatMoney(r.unknownCost.previous, r.currency)}).
                 </p>
               )}
             </div>
@@ -225,7 +236,7 @@ export function ComparisonPanel() {
               <Movers title="İşlemeler" rows={r.movers.processes} />
             </div>
           </div>
-        </>
+        </ReportUnit>
       )}
     </section>
   );

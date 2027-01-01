@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchCustomers } from '../api/customers.api';
-import { formatMoney } from '../lib/format';
+import { balancesOf, balancesText, debtSign } from '../lib/money';
 import { useDebounced } from '../hooks/useDebounced';
 import { SelectedCard } from './ui/SelectedCard';
 
@@ -123,7 +123,8 @@ export function CustomerPicker({
           className="animate-pop absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-600 dark:bg-slate-800"
         >
           {results.map((c, idx) => {
-            const balance = Number(c.currentBalance) || 0;
+            const balances = balancesOf(c);
+            const balance = debtSign(balances);
             const isActive = idx === active;
             return (
               <li key={c.id}>
@@ -160,7 +161,7 @@ export function CustomerPicker({
                       }`}
                       title={balance > 0 ? 'Borç' : 'Alacak'}
                     >
-                      {formatMoney(balance)}
+                      {balancesText(balances)}
                     </span>
                   )}
                 </button>

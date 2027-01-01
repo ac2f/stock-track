@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TrendPoint } from '../../api/reports.api';
 import { compactMoney, niceTicks, spreadLabels } from '../../lib/chartScale';
-import { formatMoney } from '../../lib/format';
+import { useReportMoney } from './reportUnit';
 
 /** Renkler açık ve koyu kart zemininde renk körlüğü denetiminden geçti; sıra seriye bağlıdır, değişmez. */
 export const TREND_SERIES = [
@@ -16,6 +16,7 @@ const LEFT = 46;
 
 /** Ciro, net kâr ve tahsilatın haftalık/aylık gidişi. Aynı sayılar altındaki tabloda da vardır. */
 export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: 'week' | 'month' }) {
+  const formatMoney = useReportMoney();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [hover, setHover] = useState<number | null>(null);

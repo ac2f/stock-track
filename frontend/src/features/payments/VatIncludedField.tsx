@@ -19,7 +19,9 @@ export function VatIncludedField({
   amount,
   rate,
   onChange,
+  currency,
 }: {
+  currency?: string;
   amount: number;
   rate: number | undefined;
   onChange: (rate: number | undefined) => void;
@@ -54,8 +56,8 @@ export function VatIncludedField({
         <span className="w-full text-xs text-slate-500 tabular-nums" aria-live="polite">
           {rate ? (
             <>
-              KDV {formatMoney(amount - net)} · bakiyeden düşecek{' '}
-              <span className="font-semibold text-slate-800">{formatMoney(net)}</span>
+              KDV {formatMoney(amount - net, currency)} · bakiyeden düşecek{' '}
+              <span className="font-semibold text-slate-800">{formatMoney(net, currency)}</span>
             </>
           ) : (
             'KDV oranını girin; boşsa tutarın tamamı bakiyeden düşer.'

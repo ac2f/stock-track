@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchWaste, type WasteRanking, type WasteTotals } from '../../api/reports.api';
+import { Approx } from '../../components/Money';
 import { formatDate, formatMoney, formatNumber } from '../../lib/format';
 
 const m2 = (n: number) => `${formatNumber(n, 2)} m²`;
@@ -35,7 +36,10 @@ function RankList<T extends WasteTotals>({
               </div>
               <div className="flex items-start justify-between gap-3 text-xs text-slate-500">
                 <span className="min-w-0">{r.detail}</span>
-                <span className="shrink-0 tabular-nums">{costOf(row) ?? 'alış fiyatı yok'}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {costOf(row) ?? 'alış fiyatı yok'}
+                  {costOf(row) && <Approx amount={row.wasteCost} className="block" />}
+                </span>
               </div>
               <div className="mt-1 h-1 rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden="true">
                 <div className="h-1 rounded-full bg-amber-500" style={{ width: `${Math.max(2, (row.wasteM2 / max) * 100)}%` }} />

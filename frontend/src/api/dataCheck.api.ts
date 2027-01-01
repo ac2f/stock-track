@@ -3,7 +3,7 @@ import { api } from './client';
 /** Eski sürümlerin hatalarından kalmış olabilecek tutarsızlıklar (backend: reports/services/data-check.service.ts). */
 export interface DataCheck {
   bank: { id: string; day: string; amount: number; currency: string; description: string }[];
-  balances: { customerId: string; name: string; stored: number; ledger: number }[];
+  balances: { customerId: string; name: string; currency?: string; stored: number; ledger: number }[];
   warehouse: { plateId: string; name: string; inWarehouses: number; inStock: number }[];
   nameless: { plateId: string; name: string; sku: string | null; quantity: number }[];
   metres: { jobId: string; title: string | null; customer: string | null; plateName: string; day: string; consumed: number; needed: number; missing: number }[];

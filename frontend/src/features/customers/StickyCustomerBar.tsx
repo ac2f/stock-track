@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useAuth } from '../../context/AuthContext';
 import { PendingHint } from './PendingJobsCard';
-import { formatMoney } from '../../lib/format';
+import { useMoney } from '../../hooks/useMoney';
+import { balancesText, type Balances } from '../../lib/money';
 
 /** Çubuktan ekstreye giden istek; `n` her basışta artar. */
 export interface StatementCommand {
@@ -29,14 +30,14 @@ interface Props {
   card: RefObject<HTMLElement>;
   customerId: string;
   name: string;
-  balance: number;
-  pending?: number;
+  balances: Balances;
+  pending?: Balances;
   onCommand: (name: StatementCommand['name']) => void;
   onClose: () => void;
 }
 
 /** Uzun ekstrede müşterinin başlığı ekrandan çıkınca üstte sabitlenen çubuk; yer kaplamaz, sayfayı kaydırmaz. */
-export function StickyCustomerBar({ card, customerId, name, balance, pending, onCommand, onClose }: Props) {
+export function StickyCustomerBar({ card, customerId, name, balances, pending, onCommand, onClose }: Props) {
   const { can } = useAuth();
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -53,6 +54,7 @@ export function StickyCustomerBar({ card, customerId, name, balance, pending, on
       window.removeEventListener('resize', check);
     };
   }, [card]);
+  const balance = useMoney().valueOf(balances);
   const pay = can('payments', 'write');
   const discount = pay && balance > 0;
   return (
@@ -65,8 +67,8 @@ export function StickyCustomerBar({ card, customerId, name, balance, pending, on
               balance > 0 ? 'text-red-600' : balance < 0 ? 'text-emerald-700' : 'text-slate-500'
             }`}
           >
-            {formatMoney(balance)}
-            <PendingHint total={pending} />
+            {balancesText(balances)}
+            <PendingHint totals={pending} />
           </span>
           {pay && (
             <Link className="btn-primary btn-sm whitespace-nowrap" to={`/payments?customer=${customerId}`}>

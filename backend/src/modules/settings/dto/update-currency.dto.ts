@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsNumber, IsOptional, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { CURRENCIES, LEDGER_CURRENCY } from '../../../common/money/currency';
 import { IsCurrency } from '../../../common/validators/is-currency.decorator';
 
@@ -13,6 +13,11 @@ export class ShopRateDto {
   @Min(0.000001)
   @Max(1_000_000)
   rate: number | null;
+}
+
+export class DayRatesDto {
+  @IsDateString()
+  date: string;
 }
 
 /** Döviz tercihleri. Kayıtlar çevrilmez; yalnız görüntüleme ve yeni kayıtta önce gelen birim değişir. */
