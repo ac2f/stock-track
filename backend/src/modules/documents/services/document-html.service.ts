@@ -293,8 +293,8 @@ export class DocumentHtmlService {
 
   /** Raporun birimi: istenen geçerliyse o, yoksa işletmenin ana para birimi. */
   async reportUnit(wanted?: string): Promise<string> {
-    if (wanted && (CURRENCIES as readonly string[]).includes(wanted)) return wanted;
-    return (await this.currency?.shopPrefs())?.main ?? LEDGER_CURRENCY;
+    const ok = wanted && (CURRENCIES as readonly string[]).includes(wanted);
+    return (await this.currency?.reportUnit(ok ? wanted : undefined)) ?? LEDGER_CURRENCY;
   }
 
   /** Hesap birimi dışındaki raporun başlığında birimi ve çevirme kuralı yazar. */

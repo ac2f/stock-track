@@ -153,8 +153,10 @@ export class SettingsController {
   /** Kayıtlı tutarlar değişmez: yalnız görüntüleme, yeni kayıtların birimi ve işletmenin kendi kuru. */
   @Put('currency')
   async updateCurrency(@Body() dto: UpdateCurrencyDto) {
-    await this.settings.updateCurrency(dto);
     for (const r of dto.rates ?? []) await this.currency.setShopRate(r.currency, r.rate);
+    // Kuru olmayan birim ana birim olamaz.
+    if (dto.main) await this.currency.reportUnit(dto.main);
+    await this.settings.updateCurrency(dto);
     return this.getCurrency();
   }
 

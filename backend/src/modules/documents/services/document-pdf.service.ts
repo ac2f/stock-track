@@ -111,7 +111,7 @@ export function findDocFonts(): { regular: string; bold: string } | null {
 const MAX_TEXT = 4000;
 
 const TR_ASCII: Record<string, string> = {
-  ğ: 'g', Ğ: 'G', ş: 's', Ş: 'S', ı: 'i', İ: 'I', '₺': 'TL',
+  ğ: 'g', Ğ: 'G', ş: 's', Ş: 'S', ı: 'i', İ: 'I',
 };
 
 /**
@@ -126,10 +126,13 @@ function clean(v: unknown, ascii: boolean): string {
     .replace(/\r\n?/g, '\n')
     // eslint-disable-next-line no-control-regex -- kontrol karakterlerini ayıklamak bilerek
     .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, ' ')
-    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD')
+    // Belge yazı tipinde ₺ yok: "₺21.000,00" → "21.000,00 TL".
+    .replace(/₺\s*([\d.,]*\d)/g, '$1 TL')
+    .replace(/₺/g, 'TL');
   if (ascii) {
     s = s
-      .replace(/[ğĞşŞıİ₺]/g, (c) => TR_ASCII[c])
+      .replace(/[ğĞşŞıİ]/g, (c) => TR_ASCII[c])
       .replace(/[^\n\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]/gu, '?');
   }
   return s;

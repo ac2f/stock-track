@@ -220,7 +220,8 @@ export class BankReconciliationService {
         txAmount: Number(tx.amount),
         txDate: tx.transactionDate,
         txText: text,
-        candidateAmount: Number(p.baseAmount ?? p.amount),
+        // Dövizli hesabın hareketi, aynı birimdeki tahsilatın kendi tutarıyla karşılaştırılır.
+        candidateAmount: Number(p.currency === tx.currency ? p.amount : (p.baseAmount ?? p.amount)),
         candidateDate: p.paymentDate,
         candidateName: p.customer?.name,
         candidateReference: p.referenceNo,

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { roundMoney } from '../../common/utils/area.util';
 import { trDayEndOf } from '../../common/utils/tr-day.util';
 import { BalanceTotal, Balances, CURRENCIES, LEDGER_CURRENCY, sortCurrencies } from '../../common/money/currency';
@@ -179,7 +179,10 @@ export class CurrencyService {
     const row =
       (await this.ratesRepo.findOne({ where: { ...where, ...(at ? { asOf: LessThanOrEqual(at) } : {}) }, order: { asOf: 'DESC' } })) ??
       (at ? await this.ratesRepo.findOne({ where, order: { asOf: 'ASC' } }) : null);
-    return row ? Number(row.rate) : null;
+    if (row) return Number(row.rate);
+    // Yalnız işletmenin kendi kuru varsa ve kayıt ondan eskiyse: bilinen en eski kendi kuru.
+    const first = inShop && at ? await this.ratesRepo.manager?.getRepository(ShopExchangeRate).findOne({ where: { currency, rate: Not(IsNull()) }, order: { asOf: 'ASC' } }) : null;
+    return first?.rate != null ? Number(first.rate) : null;
   }
 
   /** Bütün birimlerin kuru: 1 birim = kaç hesap birimi. Kuru bilinmeyen birim yoktur. */
@@ -210,6 +213,17 @@ export class CurrencyService {
         )) as { main_currency: string | null; currencies: string[] | null; show_equivalent: boolean }[])
       : [];
     return prefsOf(row?.main_currency, row?.currencies, row?.show_equivalent);
+  }
+
+  /**
+   * Raporun birimi: istenen ya da ana birim. Kuru bilinmeyen birim istenirse hata verilir (çevrilmemiş tutar o
+   * birimdeymiş gibi görünmesin); ana birimin kuru yoksa rapor hesap biriminde kalır.
+   */
+  async reportUnit(wanted?: string): Promise<string> {
+    const to = (wanted ?? (await this.shopPrefs()).main).toUpperCase();
+    if (to === LEDGER_CURRENCY || (await this.rates())[to]) return to;
+    if (wanted) throw new BadRequestException(`${to} için kur yok. Ayarlar → Döviz bölümünden kur yazabilirsiniz.`);
+    return LEDGER_CURRENCY;
   }
 
   /**

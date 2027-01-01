@@ -37,8 +37,8 @@ export class ReportsController {
   ) {}
 
   /** Raporun birimi: istenen ya da işletmenin ana para birimi. */
-  private async unit(wanted?: string): Promise<string> {
-    return wanted ?? (await this.currency.shopPrefs()).main;
+  private unit(wanted?: string): Promise<string> {
+    return this.currency.reportUnit(wanted);
   }
 
   @Cached({ group: CacheGroup.SHOP, ttl: 30 })

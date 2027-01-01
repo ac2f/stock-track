@@ -12,14 +12,15 @@ const uuid = (id: string): string => {
 
 /**
  * `at` anında 1 `cur` kaç hesap birimi (TRY) eder; `cur` ve `at` SQL ifadesidir. İşletmenin kendi kuru, yoksa o andaki
- * genel kur, o da yoksa bilinen en eski kur (CurrencyService.findRate ile aynı kural).
+ * genel kur, o da yoksa bilinen en eski genel, sonra en eski kendi kuru (CurrencyService.findRate ile aynı kural).
  */
 export function rateAtSql(cur: string, at: string, shopId: string): string {
   const global = `SELECT r.rate FROM exchange_rates r WHERE r.base_currency = '${code(LEDGER_CURRENCY)}' AND r.quote_currency = ${cur} AND r.deleted_at IS NULL`;
   return `(CASE WHEN ${cur} = '${LEDGER_CURRENCY}' THEN 1 ELSE COALESCE(
     (SELECT r.rate FROM shop_exchange_rates r WHERE r.shop_id = '${uuid(shopId)}' AND r.currency = ${cur} AND r.deleted_at IS NULL AND r.as_of <= ${at} ORDER BY r.as_of DESC LIMIT 1),
     (${global} AND r.as_of <= ${at} ORDER BY r.as_of DESC LIMIT 1),
-    (${global} ORDER BY r.as_of ASC LIMIT 1)) END)`;
+    (${global} ORDER BY r.as_of ASC LIMIT 1),
+    (SELECT r.rate FROM shop_exchange_rates r WHERE r.shop_id = '${uuid(shopId)}' AND r.currency = ${cur} AND r.deleted_at IS NULL AND r.rate IS NOT NULL ORDER BY r.as_of ASC LIMIT 1)) END)`;
 }
 
 /**

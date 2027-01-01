@@ -1,3 +1,5 @@
+import { LEDGER_CURRENCY } from '../../common/money/currency';
+import { reportLedgerSql } from '../../common/money/rate-sql';
 import { createOrRevive, releaseDeletedKey } from '../../common/utils/create-or-revive';
 import { definedFields } from '../../common/utils/defined-fields.util';
 import {
@@ -167,10 +169,12 @@ export class ExpensesService {
 
   /** Filtrelenen aralık için toplam + tür/iş bazlı kırılım. */
   async summary(query: QueryExpenseDto): Promise<ExpenseSummary> {
+    // Dövizli gider, gününün kuruyla hesap birimine çevrilip toplanır.
+    const inLedger = reportLedgerSql(LEDGER_CURRENCY, { currency: 'e.currency', amount: 'e.amount', at: '(e.expense_date + 1)' }, ShopContext.requireShopId());
     const byCategory = await this.applyFilters(query)
       .leftJoin('e.category', 'c')
       .select('c.name', 'name')
-      .addSelect('COALESCE(SUM(e.amount), 0)', 'total')
+      .addSelect(`COALESCE(SUM(${inLedger}), 0)`, 'total')
       .groupBy('c.name')
       .orderBy('total', 'DESC')
       .getRawMany<{ name: string; total: string }>();
@@ -178,7 +182,7 @@ export class ExpensesService {
       .leftJoin('e.project', 'p')
       .andWhere('e.project_id IS NOT NULL')
       .select('p.name', 'name')
-      .addSelect('COALESCE(SUM(e.amount), 0)', 'total')
+      .addSelect(`COALESCE(SUM(${inLedger}), 0)`, 'total')
       .groupBy('p.name')
       .orderBy('total', 'DESC')
       .getRawMany<{ name: string; total: string }>();
